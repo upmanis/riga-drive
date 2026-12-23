@@ -3,15 +3,16 @@
 A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the Freedom Monument to Alberta iela) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library, and no downloaded art. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
 
     npm install
-    npm run cities     # first time: build the city and the small map from the map data (about a minute)
+    npm run cities     # first time: build the city and the small map from the map data (a minute or less)
     npm run dev        # play locally, needs a browser with WebGPU
     npm run build      # static site in dist/, upload to any host with HTTPS
-    npm run city       # quick rebuild after changing tools/ (larger file)
+    npm run city       # rebuild only what changed, in seconds (larger file)
     npm run osm        # download fresh map data
 
 | Path | What it does |
 |---|---|
-| `tools/build-city.mjs` | Turns `data/osm.json` into `public/city.pack`: ground, kerbs, buildings, markings, trees, colliders, lamps |
+| `tools/city.mjs` | Builds `public/city.pack`: cuts the map into 256 m tiles, builds the changed ones side by side and joins them, see below |
+| `tools/build-city.mjs` | The two halves of that work. `buildTile` turns map data into ground, kerbs, buildings, markings and colliders; `joinCity` places lamps and trees and writes the file |
 | `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
 | `tools/car.mjs` | The car, see below |
@@ -32,6 +33,14 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `src/daytime.ts` | The sun and the light at any hour, see below |
 
 `groundH` in `src/world.ts` must stay in step with `smoothH` in `tools/build-city.mjs`.
+
+## Tiles
+
+Finished tiles are kept in `node_modules/.cache/tiles` (at most about 1 GB) under a hash of everything that goes into them: the map data around the tile, the code, and the descriptions of the houses in it. After an edit only the tiles around it are built again; signs and packing always run, which takes most of a small rebuild. `FRESH=1 npm run city` ignores them. Rules for `buildTile`:
+
+- It may read only its `job`, the modules imported at the top of `build-city.mjs`, and JSON files those modules name in a plain `new URL('...json', import.meta.url)`. `data/facades/` and `data/buildings/` are counted per building. Any other input must be added to the hash in `city.mjs`, or old tiles are used after it changes.
+- Build a thing only if `own(point)` is true, so that no two tiles build it. Houses next door are only claimed, so that shared walls stay hidden. Ground fields are right only near what the tile owns.
+- Anything that depends on its neighbours across the map (spacing, a shared random sequence, every sign and poster) belongs in `joinCity`. What only `joinCity` uses, such as `data/osm-signs.json`, is read fresh each time and needs no hash.
 
 Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; every building has a record in `data/buildings/` that says where its look comes from: about 470 of 1,272 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
 
