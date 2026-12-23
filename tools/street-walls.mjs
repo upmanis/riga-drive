@@ -1,6 +1,6 @@
 // Finds the walls that face a street, from the map alone. Usage: node tools/street-walls.mjs alberta > walls.json
-import { readFileSync } from 'node:fs'; import { PLACES } from './places.mjs';
-const PL = PLACES[process.argv[2]], E = JSON.parse(readFileSync(new URL('../data/' + PL.osm, import.meta.url))).elements, KX = 111320 * Math.cos(PL.lat * Math.PI / 180), KZ = 111132;
+import { readFileSync } from 'node:fs'; import { AREAS } from './places.mjs';
+const PL = AREAS[process.argv[2]], E = JSON.parse(readFileSync(new URL('../data/osm.json', import.meta.url))).elements, KX = 111320 * Math.cos(PL.lat * Math.PI / 180), KZ = 111132;
 const N = new Map(E.filter(e => e.type === 'node').map(e => [e.id, [(e.lon - PL.lon) * KX, -(e.lat - PL.lat) * KZ]])), W = new Map(E.filter(e => e.type === 'way').map(e => [e.id, e]));
 const lines = E.filter(e => e.type === 'way' && e.tags?.highway && e.tags.name === PL.street).map(w => w.nodes.map(n => N.get(n)).filter(Boolean));
 const area = r => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;

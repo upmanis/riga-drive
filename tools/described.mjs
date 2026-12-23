@@ -136,8 +136,8 @@ export function buildDescribed(f, d) {
   return { openings: O.map(o => ({ type: o.type, shape: o.shape || (num(o.arch, 0) ? 'arch' : 'rect'), u: o.c, v: o.v, w: o.w, h: o.h, path: o.path.map(([x, y]) => [o.c + x, o.v + y]) })), masses: mass.filter(m => m.dep > .3).map(m => [m.u, m.v]) };
 }
 /** Reads data/facades/<place>/*.json into the same table shape the compiler uses for hand-modelled buildings. */
-export function loadFacades(place, put) {
+export function loadFacades(place, put, at = p => p) {
   const dir = new URL(`../data/facades/${place}/`, import.meta.url), T = {}; if (!existsSync(dir)) return T;
-  for (const n of readdirSync(dir).filter(n => n.endsWith('.json')).sort()) { const d = JSON.parse(readFileSync(new URL(n, dir))); const t = T[d.building] ||= { h: 0, col: hex(d.wall), walls: [] }; t.h = Math.max(t.h, d.eave_m); t.walls.push([d.from, d.to, f => { f.put = put; buildDescribed(f, d); }]); }
+  for (const n of readdirSync(dir).filter(n => n.endsWith('.json')).sort()) { const d = JSON.parse(readFileSync(new URL(n, dir))); const t = T[d.building] ||= { h: 0, col: hex(d.wall), walls: [] }; t.h = Math.max(t.h, d.eave_m); t.walls.push([at(d.from), at(d.to), f => { f.put = put; buildDescribed(f, d); }]); }
   return T;
 }
