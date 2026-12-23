@@ -11,7 +11,10 @@ export class Car {
   private contacts = new Set<number>(); private safeT = 0;
   constructor(private wld: World) { this.reset(true); }
   get speed() { return this.vx * Math.sin(this.yaw) + this.vz * Math.cos(this.yaw); }
-  reset(home = false) { const s = this.wld.head.spawn, p = home || !this.safe.length ? [s.x, s.z, s.yaw] : this.safe; [this.x, this.z, this.yaw] = p; this.vx = this.vz = this.w = this.vy = this.vp = this.vr = this.pitch = this.roll = this.steer = this.wetT = 0; this.gear = 1; this.y = this.wld.groundH(this.x, this.z); }
+  reset(home = false) { const s = this.wld.head.spawn; this.put(home || !this.safe.length ? [s.x, s.z, s.yaw] : this.safe); }
+  /** Jump to another place; from then on that is also where "back to the road" leads. */
+  teleport(x: number, z: number, yaw: number) { this.safe = [x, z, yaw]; this.safeT = 0; this.put(this.safe); }
+  private put(p: number[]) { [this.x, this.z, this.yaw] = p; this.vx = this.vz = this.w = this.vy = this.vp = this.vr = this.pitch = this.roll = this.steer = this.wetT = 0; this.gear = 1; this.y = this.wld.groundH(this.x, this.z); }
   step(dt: number, i: Input) {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let u = this.vx * s + this.vz * c, v = this.vx * c - this.vz * s; // u forward, v towards local +x
     const au = Math.abs(u), lock = .62 / (1 + (au / 11) ** 1.5) + .035; this.steer += clamp(i.steer * lock - this.steer, -dt * 2.6, dt * 2.6);
