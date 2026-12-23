@@ -80,12 +80,6 @@ export function benchMesh() {
   for (const x of [-.75, .7]) { m.box([x, 0, -.22], [.05, .43, .05], D, M.METAL); m.box([x, 0, .2], [.05, .43, .05], D, M.METAL); m.box([x, .4, -.3], [.05, .5, .04], D, M.METAL); } return m;
 }
 export function bollardMesh() { const m = new Mesh(); m.lathe([0, 0, 0], [[.08, 0], [.07, .75], [.09, .8], [.05, .9], [0, .93]], 8, [.05, .05, .055], M.METAL); return m; }
-export function laimaClock() { // the Laima clock: square brown pillar with four white dials
-  const m = new Mesh(), b = [.2, .1, .06]; m.box([-.75, 0, -.75], [1.5, .35, 1.5], [.3, .29, .28], M.GRANITE); m.box([-.5, .35, -.5], [1, 5, 1], b, M.PAINT); m.box([-.68, 5.35, -.68], [1.36, 1.5, 1.36], b, M.PAINT); m.box([-.8, 6.85, -.8], [1.6, .16, 1.6], b, M.PAINT);
-  for (const [n, u] of [[[0, 0, 1], [1, 0, 0]], [[0, 0, -1], [-1, 0, 0]], [[1, 0, 0], [0, 0, -1]], [[-1, 0, 0], [0, 0, 1]]]) { const c = add([0, 6.1, 0], mul(n, .69)), a = mul(u, .6); const P = (s, t) => add(add(c, mul(a, s)), [0, t * .6, 0]); m.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), [[-1, -1], [1, -1], [1, 1], [-1, 1]], W, M.CLOCK, [0, 0, 0, 0], n);
-    const c2 = add([0, 3.4, 0], mul(n, .51)), Q = (s, t) => add(add(c2, mul(u, s * .36)), [0, t * 1.5, 0]); m.quad(Q(-1, -1), Q(1, -1), Q(1, 1), Q(-1, 1), null, [.93, .85, .68], M.SIGN, [0, 1, 0, 0], n); }
-  return m;
-}
 export function monument() { // Freedom Monument, 42.7 m. Faces +z here (south-west side is rotated on placement).
   const m = new Mesh(), G = [.23, .155, .13], T = hex('#b9b3a6'), C = [.33, .5, .42];
   for (let k = 0; k < 4; k++) m.lathe([0, 0, 0], [[13.5 - k * .5, k * .17], [13.5 - k * .5, (k + 1) * .17], [k === 3 ? 0 : 13 - k * .5, (k + 1) * .17]], 48, [.27, .2, .175], M.GRANITE);

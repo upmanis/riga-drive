@@ -751,5 +751,187 @@
 "fit": null
 }
 ]
+},
+{
+"id": "lc_anno",
+"rect": [
+0,
+1700,
+512,
+120
+],
+"bg": "#3a2824",
+"items": [
+{
+"t": "ANNO 1870",
+"s": 66,
+"c": "#e2bd8e",
+"x": 0.5,
+"y": 0.54,
+"f": "700 {}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "lc_sokolade",
+"rect": [
+512,
+1700,
+512,
+120
+],
+"bg": "#3a2824",
+"items": [
+{
+"t": "ŠOKOLĀDE",
+"s": 66,
+"c": "#e2bd8e",
+"x": 0.5,
+"y": 0.54,
+"f": "700 {}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "lc_karameles",
+"rect": [
+1024,
+1700,
+512,
+120
+],
+"bg": "#3a2824",
+"items": [
+{
+"t": "KARAMELES",
+"s": 66,
+"c": "#e2bd8e",
+"x": 0.5,
+"y": 0.54,
+"f": "700 {}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "lc_konfektes",
+"rect": [
+1536,
+1700,
+512,
+120
+],
+"bg": "#3a2824",
+"items": [
+{
+"t": "KONFEKTES",
+"s": 66,
+"c": "#e2bd8e",
+"x": 0.5,
+"y": 0.54,
+"f": "700 {}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "lc_zefirs",
+"rect": [
+0,
+1824,
+512,
+120
+],
+"bg": "#3a2824",
+"items": [
+{
+"t": "ZEFĪRS",
+"s": 66,
+"c": "#e2bd8e",
+"x": 0.5,
+"y": 0.54,
+"f": "700 {}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "lc_ledenes",
+"rect": [
+512,
+1824,
+512,
+120
+],
+"bg": "#3a2824",
+"items": [
+{
+"t": "LEDENES",
+"s": 66,
+"c": "#e2bd8e",
+"x": 0.5,
+"y": 0.54,
+"f": "700 {}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "lc_screen",
+"rect": [
+820,
+1240,
+570,
+392
+],
+"bg": "#7a2b24",
+"items": [
+{
+"t": "1870",
+"s": 50,
+"c": "#e8d9c4",
+"x": 0.68,
+"y": 0.2,
+"f": "700 {}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "Laima",
+"s": 165,
+"c": "#f3e8d6",
+"x": 0.5,
+"y": 0.52,
+"f": "italic 700 {}px 'Snell Roundhand', 'Brush Script MT', 'Segoe Script', cursive",
+"a": "center",
+"fit": null
+},
+{
+"shape": "swoosh"
+}
+]
+},
+{
+"id": "lc_dial",
+"rect": [
+1400,
+1240,
+440,
+440
+],
+"bg": "#efede6",
+"items": [
+{
+"shape": "dial"
+}
+]
 }
 ]

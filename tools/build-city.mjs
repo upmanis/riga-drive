@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { Mesh, M, area, inPoly, inset, rng, hex, mul, norm } from './geom.mjs';
 import * as P from './props.mjs';
-import { carBody, wheelMesh } from './car.mjs'; import * as U from './furniture.mjs'; import { Face } from './face.mjs';
+import { carBody, wheelMesh } from './car.mjs'; import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { laimaClock } from './laima.mjs';
 import * as BR from './brivibas.mjs'; import { PLACES } from './places.mjs'; import { loadFacades } from './described.mjs'; import { carving, prepare } from './carvings.mjs';
 const PL = PLACES[process.env.PLACE || 'centrs']; if (!PL) throw new Error('Unknown PLACE');
 const HERO = PL.handmade ? BR.HERO : loadFacades(PL.facades, (...a) => put(...a));
@@ -228,7 +228,7 @@ function wallPiece(w, a, b) { { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); 
   if (PL.handmade) { const f = new Face(mesh, [103.5, -92.5], [108.2, -88.4]); f.sign(f.L / 2 - 1.35, 6.35, f.L / 2 + 1.35, 6.35 + 2.7 * 200 / 480, 0, [0, 1240, 480, 200], .05, .05, [.3, .31, .32]); for (const u of [f.L / 2 - 1.1, f.L / 2 + 1.1]) mesh.tube(f.P(u, 7.4, .02), f.P(u, 8.1, .02), .012, .012, 4, [.05, .05, .05], M.METAL); mesh.tube(f.P(-6, 8.2, .02), f.P(f.L + 6, 8.2, .02), .01, .01, 4, [.04, .04, .04], M.METAL); }
   log('signal nodes', ns);
 }
-const clock = [...N.values()].find(n => n.tags.name === 'Laimas pulkstenis'); if (clock) { put('laima', clock.p[0], groundH(...clock.p), clock.p[1], .75); circles.push(clock.p[0], clock.p[1], 1); }
+const clock = [...N.values()].find(n => n.tags.name === 'Laimas pulkstenis'); if (clock) { put('laima', clock.p[0], groundH(...clock.p), clock.p[1], .75); circles.push(clock.p[0], clock.p[1], .65); }
 if (PL.handmade) put('monument', MON[0], KERB, MON[1], .72 + Math.PI); circles.push(MON[0], MON[1], 13.6); kind(circles, 0);
 log('trees', trees, 'lamps', lampP.length, 'colliders', segs.length / 4, circles.length / 3);
 
@@ -246,7 +246,7 @@ const head = { origin: [X0, Z0], size: [WX, WZ], field: [FW, FH], spawn, meshes:
   const idx = new Uint32Array(mesh.i.length), out = []; let o = 0; for (const t of tiles.values()) { let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const i of t) for (let j = 0; j < 3; j++) { mn[j] = Math.min(mn[j], v[i * 14 + j]); mx[j] = Math.max(mx[j], v[i * 14 + j]); } idx.set(t, o); out.push([o, t.length, ...mn.map(q => +q.toFixed(1)), ...mx.map(q => +q.toFixed(1))]); o += t.length; }
   head.world = { v: add(packV(mesh)), nv: mesh.n, i: add(idx), ni: idx.length, tiles: out }; }
 const rail = new Mesh(); { const D = [.05, .055, .055]; rail.box([-.5, .95, -.04], [1, .07, .08], D, M.METAL); rail.box([-.5, .12, -.03], [1, .05, .06], D, M.METAL); for (let k = 0; k < 6; k++) rail.box([-.46 + k / 6, .12, -.012], [.025, .85, .025], D, M.METAL); }
-const kinds = { winPlain: [P.windowMesh('plain'), P.windowMesh('plain', 1)], winPediment: [P.windowMesh('pediment'), P.windowMesh('plain', 1)], winLintel: [P.windowMesh('lintel'), P.windowMesh('plain', 1)], winModern: [P.windowMesh('modern'), P.windowMesh('modern', 1)], shop: [P.shopMesh(), P.shopMesh(1)], door: [P.doorMesh()], lampMast: [P.lampMesh('mast')], lampHeritage: [P.lampMesh('heritage')], bench: [P.benchMesh()], rail: [rail], laima: [P.laimaClock()], monument: [P.monument()], carBody: [carBody()], wheel: [wheelMesh()], signalG: [U.signalMesh('g')], signalR: [U.signalMesh('r')], sgNoEntry: [U.signMesh([['rs_noentry', true]])], sgNoStop: [U.signMesh([['rs_nostop', true]])], sgOneway: [U.signMesh([['rs_oneway', false], ['rs_nostop', true]])], sgCross: [U.signMesh([['rs_crossing', false]])], sgBus: [U.busStopMesh()], planter: [U.planterMesh()] };
+const kinds = { winPlain: [P.windowMesh('plain'), P.windowMesh('plain', 1)], winPediment: [P.windowMesh('pediment'), P.windowMesh('plain', 1)], winLintel: [P.windowMesh('lintel'), P.windowMesh('plain', 1)], winModern: [P.windowMesh('modern'), P.windowMesh('modern', 1)], shop: [P.shopMesh(), P.shopMesh(1)], door: [P.doorMesh()], lampMast: [P.lampMesh('mast')], lampHeritage: [P.lampMesh('heritage')], bench: [P.benchMesh()], rail: [rail], laima: [laimaClock(), laimaClock(1)], monument: [P.monument()], carBody: [carBody()], wheel: [wheelMesh()], signalG: [U.signalMesh('g')], signalR: [U.signalMesh('r')], sgNoEntry: [U.signMesh([['rs_noentry', true]])], sgNoStop: [U.signMesh([['rs_nostop', true]])], sgOneway: [U.signMesh([['rs_oneway', false], ['rs_nostop', true]])], sgCross: [U.signMesh([['rs_crossing', false]])], sgBus: [U.busStopMesh()], planter: [U.planterMesh()] };
 for (let k = 0; k < 3; k++) kinds['treeLime' + k] = [U.limeMesh(k), U.limeMesh(k, 1)];
 for (let k = 0; k < 4; k++) kinds['tree' + k] = [P.treeMesh(k), P.treeMesh(k, 1)];
 { const n = Object.keys(insts).filter(k => k.startsWith('sc_')).sort(); await prepare(n.map(k => k.slice(3))); for (const k of n) kinds[k] = carving(k.slice(3)); }
