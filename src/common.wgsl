@@ -1,5 +1,5 @@
 struct Frame {
-  vp: mat4x4f, ivp: mat4x4f, vpNJ: mat4x4f, prevVP: mat4x4f, shadow: array<mat4x4f, 3>, dynPrev: array<mat4x4f, 31>,
+  vp: mat4x4f, ivp: mat4x4f, vpNJ: mat4x4f, prevVP: mat4x4f, shadow: array<mat4x4f, 3>, dynPrev: array<mat4x4f, 81>,
   cam: vec4f,      // xyz, time
   sun: vec4f,      // direction to sun, intensity
   sunCol: vec4f,   // rgb, shadow strength
@@ -11,7 +11,7 @@ struct Frame {
   carI: vec4f,     // headlights, brake, reverse, frame index
   splits: vec4f,   // monument x, z, picture contrast, colour strength
   out: vec4f,      // finished picture w, h, and this frame's sub-pixel shift in drawn pixels
-  traffic: array<vec4f, 10>, // other cars, two rows each: x, y, z, yaw; half width, front, rear, braking (width 0 = none)
+  traffic: array<vec4f, 16>, // the other cars nearest to the camera, two rows each: x, y, z, yaw; half width, front, rear, braking (width 0 = none)
   lights: array<vec4f, 2>, // traffic lights: lit lamps of each phase, 1 green, 2 amber, 4 red
 };
 const PI = 3.14159265;

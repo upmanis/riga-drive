@@ -2074,5 +2074,30 @@
 "shape": "lv"
 }
 ]
+},
+{
+"id": "plate_bolt",
+"rect": [
+4,
+3674,
+400,
+86
+],
+"bg": "#f5c61c",
+"items": [
+{
+"t": "TQ-5820",
+"s": 75,
+"c": "#141414",
+"x": 0.55,
+"y": 0.5,
+"f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"shape": "lv"
+}
+]
 }
 ]

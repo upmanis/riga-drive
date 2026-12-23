@@ -85,6 +85,13 @@ const cabin = (i, t) => { const b = BASE[i], r = ROOF[i], yb = deck(b[0], b[1]),
 // letters of the roof sign as strokes on a 1 x 1 field
 const LET = { T: [[0, 1, 1, 1], [.5, 1, .5, 0]], A: [[0, 0, .5, 1], [.5, 1, 1, 0], [.2, .33, .8, .33]], X: [[0, 0, 1, 1], [0, 1, 1, 0]], I: [[.5, 0, .5, 1]] };
 
+/** Lit box with TAXI on both sides, wider at its foot, on a dark base. lift = height against the Octavia's roof, z = its middle */
+export function roofSign(m, colour, lift = 0, z = -.2) {
+  const W = .3, y0 = 1.478 + lift, y1 = y0 + .154, f = new Soup(), sg = MAT.sign(colour), ring = (y, w, d, r) => round([[w, d], [w, -d], [-w, -d], [-w, d]], r, 4).map(p => [p[0], y, z + p[1]]), L = [ring(y0, W, .07, .03), ring(y1 - .015, W - .035, .042, .025), ring(y1, W - .05, .028, .02)];
+    for (let k = 0; k < 2; k++) for (let i = 0, n = L[0].length; i < n; i++) f.quad(L[k][i], L[k][(i + 1) % n], L[k + 1][(i + 1) % n], L[k + 1][i], sg); for (let i = 1; i + 1 < L[2].length; i++) f.tri(L[2][0], L[2][i], L[2][i + 1], sg); f.into(m, 40); box(m, [-W - .008, 1.445 + lift, z - .078], [2 * W + .016, .036, .156], MAT.black);
+    const H = .092, yb = y0 + .022, wd = .072, gp = .03, tot = 4 * wd + 3 * gp, th = .0095; for (const d of [1, -1]) [...'TAXI'].forEach((ch, k) => { const x0 = -tot / 2 + k * (wd + gp); LET[ch].forEach(([a, b, c0, e], q) => { const face = (x, y) => [d * x, y, z + d * (mix(.07, .042, (y - y0) / (y1 - .015 - y0)) + .003 + q * .0004)], P = (u, v) => [x0 + u * wd, yb + th + v * (H - 2 * th)], [A, B] = [P(a, b), P(c0, e)], l = Math.hypot(B[0] - A[0], B[1] - A[1]), t = [(B[0] - A[0]) / l * th, (B[1] - A[1]) / l * th], ex = ch === 'A' && q === 2 ? 0 : ch === 'T' && !q ? .5 : ch === 'I' || ch === 'T' ? 1 : .75, A2 = [A[0] - t[0] * ex, A[1] - t[1] * ex], B2 = [B[0] + t[0] * ex, B[1] + t[1] * ex], n = [-t[1], t[0]];
+      let F4 = [[A2[0] - n[0], A2[1] - n[1]], [B2[0] - n[0], B2[1] - n[1]], [B2[0] + n[0], B2[1] + n[1]], [A2[0] + n[0], A2[1] + n[1]]].map(p => face(...p)); const N3 = cross(sub(F4[1], F4[0]), sub(F4[2], F4[0])); if (N3[2] * d < 0) F4 = F4.reverse(); m.quad(...F4, null, MAT.dark[1], M.RUBBER, [0, 0]); }); });
+}
 export function body() {
   const m = new Mesh(), s = new Skin();
   s.grid(SHELL, PAINT);
@@ -182,11 +189,7 @@ export function body() {
   // aerial fin
   { const f = new Soup(), at = (x, y, z) => [x, roofY(x, -1.12 + z) - .003 + y, -1.12 + z], B = [[-.075, .013], [-.04, .02], [.02, .017], [.078, .002]], T = [[-.07, .046], [-.045, .056], [.0, .036], [.078, .002]];
     for (let i = 0; i < 3; i++) f.both(at(B[i][1], 0, B[i][0]), at(0, T[i][1], T[i][0]), at(0, T[i + 1][1], T[i + 1][0]), at(B[i + 1][1], 0, B[i + 1][0]), PAINT); f.tri(at(.013, 0, -.075), at(-.013, 0, -.075), at(0, .046, -.07), PAINT); f.into(m, 30); }
-  // roof sign: lit yellow box, wider at its foot, on a dark base
-  { const z = -.2, W = .3, y0 = 1.478, y1 = 1.632, f = new Soup(), sg = MAT.sign(YELLOW), ring = (y, w, d, r) => round([[w, d], [w, -d], [-w, -d], [-w, d]], r, 4).map(p => [p[0], y, z + p[1]]), L = [ring(y0, W, .07, .03), ring(y1 - .015, W - .035, .042, .025), ring(y1, W - .05, .028, .02)];
-    for (let k = 0; k < 2; k++) for (let i = 0, n = L[0].length; i < n; i++) f.quad(L[k][i], L[k][(i + 1) % n], L[k + 1][(i + 1) % n], L[k + 1][i], sg); for (let i = 1; i + 1 < L[2].length; i++) f.tri(L[2][0], L[2][i], L[2][i + 1], sg); f.into(m, 40); box(m, [-W - .008, 1.445, z - .078], [2 * W + .016, .036, .156], MAT.black);
-    const H = .092, yb = y0 + .022, wd = .072, gp = .03, tot = 4 * wd + 3 * gp, th = .0095; for (const d of [1, -1]) [...'TAXI'].forEach((ch, k) => { const x0 = -tot / 2 + k * (wd + gp); LET[ch].forEach(([a, b, c0, e], q) => { const face = (x, y) => [d * x, y, z + d * (mix(.07, .042, (y - y0) / (y1 - .015 - y0)) + .003 + q * .0004)], P = (u, v) => [x0 + u * wd, yb + th + v * (H - 2 * th)], [A, B] = [P(a, b), P(c0, e)], l = Math.hypot(B[0] - A[0], B[1] - A[1]), t = [(B[0] - A[0]) / l * th, (B[1] - A[1]) / l * th], ex = ch === 'A' && q === 2 ? 0 : ch === 'T' && !q ? .5 : ch === 'I' || ch === 'T' ? 1 : .75, A2 = [A[0] - t[0] * ex, A[1] - t[1] * ex], B2 = [B[0] + t[0] * ex, B[1] + t[1] * ex], n = [-t[1], t[0]];
-      let F4 = [[A2[0] - n[0], A2[1] - n[1]], [B2[0] - n[0], B2[1] - n[1]], [B2[0] + n[0], B2[1] + n[1]], [A2[0] + n[0], A2[1] + n[1]]].map(p => face(...p)); const N3 = cross(sub(F4[1], F4[0]), sub(F4[2], F4[0])); if (N3[2] * d < 0) F4 = F4.reverse(); m.quad(...F4, null, MAT.dark[1], M.RUBBER, [0, 0]); }); }); }
+  roofSign(m, YELLOW);
   return m;
 }
 
