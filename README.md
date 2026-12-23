@@ -17,7 +17,8 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
 | `tools/car.mjs` | The car, see below |
 | `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, bus stop signs, planters |
-| `tools/monument.mjs` | The Freedom Monument: 12 figures and groups and 4 reliefs sculpted in code after photographs, three levels of detail |
+| `tools/monument.mjs` | The Freedom Monument: puts stone, letters and sculptures together at measured sizes, three levels of detail |
+| `tools/monument/` | Its sculptures, made in code after photographs: body parts, faces and cloth (`kit`), the four corner groups, the figures, the reliefs, and the thinning of their surfaces |
 | `tools/mcdonalds.mjs` | The house at Meierovica bulvāris 18 with McDonald's. The names and arches are trademarks of McDonald's Corporation, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without them |
 | `tools/apsara.mjs` | The Apsara tea house (now Tējo) by the canal, Krišjāņa Barona iela 2A: glass octagon, timber frame, slatted pagoda roof, as in photographs from about 2013. `BRANDS=0 npm run cities` builds it without the signs |
 | `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
