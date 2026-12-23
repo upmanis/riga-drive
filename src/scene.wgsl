@@ -4,6 +4,8 @@ struct View { m: mat4x4f };
 @group(0) @binding(4) var tShadow: texture_depth_2d_array; @group(0) @binding(5) var tA: texture_2d_array<f32>; @group(0) @binding(6) var tB: texture_2d_array<f32>;
 @group(0) @binding(7) var tSky: texture_2d<f32>; @group(0) @binding(8) var tField: texture_2d<f32>; @group(0) @binding(9) var tAO: texture_2d<f32>; @group(0) @binding(10) var tRefl: texture_2d<f32>;
 @group(0) @binding(11) var<storage, read> grid: array<vec4u>; @group(0) @binding(12) var<storage, read> lights: array<vec4f>; @group(0) @binding(13) var tDense: texture_2d<f32>; @group(0) @binding(14) var tTwig: texture_2d<f32>; @group(0) @binding(15) var tSign: texture_2d<f32>; @group(0) @binding(16) var tBounce: texture_2d<f32>; @group(0) @binding(17) var tCity: texture_2d<f32>;
+@group(0) @binding(18) var tBlood: texture_2d<f32>; @group(0) @binding(19) var<uniform> stains: array<vec4f, 16>; // blood on the ground around the car, and on the car itself (place on the car, size)
+var<private> gore: f32 = 0.; const BLOOD = 102.4; // how bloody this spot of a person is; metres until the blood picture repeats
 @group(1) @binding(0) var<uniform> V: View;
 // every placed model of the city: three rows of its matrix, colour, a random number, and 1 + its number if it moves
 struct Placed { r0: vec4f, r1: vec4f, r2: vec4f, tint: u32, seed: f32, moving: f32, spare: f32 };
@@ -63,7 +65,8 @@ fn cabin(o: vec3f, v: vec3f) -> vec3f { // seats, dashboard and the view out thr
   let ps = bx(o, d, vec3f(0., .9, -1.36), vec3f(.66, .06, .23)); if (ps.x < t.x) { t = ps; a = vec3f(.02); } let db = bx(o, d, vec3f(0., .87, .55), vec3f(.68, .085, .22)); if (db.x < t.x) { t = db; a = vec3f(.022); } let sw = (.22 - o.z) / d.z; if (sw > 0. && sw < t.x) { let p = o + d * sw; if (abs(length(p.xy - vec2f(.34, .93)) - .17) < .016) { t = vec2f(sw, .8); a = vec3f(.015); } }
   let low = select(9., (.9 - o.y) / d.y, d.y < 0.); let out = min(select((-.72 - o.x) / d.x, (.72 - o.x) / d.x, d.x > 0.), select((-1.6 - o.z) / d.z, (.8 - o.z) / d.z, d.z > 0.)); let roof = select(9., (1.365 - o.y) / d.y, d.y > 0.); let am = F.horizon.rgb * .5;
   if (t.x < min(low, min(out, roof))) { return a * am * t.y * 1.6; } if (low < min(out, roof)) { return vec3f(.02) * am; } if (roof < out) { return vec3f(.12) * am; } let w = vec3f(d.x * c + d.z * s, d.y, -d.x * s + d.z * c); return mix(F.horizon.rgb * .14, sky(w, 5.) * .75, sst(.03, .2, w.y)) * vec3f(.2, .225, .215); }
-@fragment fn fs(i: VO, @builtin(front_facing) ff: bool) -> FO {
+@fragment fn fs(i: VO, @builtin(front_facing) ff: bool) -> FO { return shade(i, ff); }
+fn shade(i: VO, ff: bool) -> FO {
   let dpx = dpdx(i.w); let dpy = dpdy(i.w); let ux = dpdx(i.uv); let uy = dpdy(i.uv); let gx = dpx.xz; let gy = dpy.xz; let cg = vec2f(i.l.x * i.scl.x, i.w.y); let cgx = dpdx(cg); let cgy = dpdy(cg);
   let mat = select(i.mat, ONLY, ONLY != 99u); if (REFL) { if (mat == 19u && textureSampleGrad(tTwig, sR, i.uv, ux, uy).a < ign(i.pos.xy)) { discard; } if (CAR && arch(mat, i.l, i.e.x)) { discard; } }
   let v = normalize(F.cam.xyz - i.w); let dist = distance(F.cam.xyz, i.w); var N = normalize(i.n); let wet = F.par.x; var T = vec3f(1, 0, 0); if (abs(N.y) < .95) { T = normalize(cross(vec3f(0, 1, 0), N)); } let B = cross(N, T);
@@ -145,8 +148,15 @@ fn cabin(o: vec3f, v: vec3f) -> vec3f { // seats, dashboard and the view out thr
           if (l.y < .292) { s.a = vec3f(.026, .0265, .028); s.r = .7; s.coat = .05; } } if (s.r > .84) { s.m = 1.; } /* plain paint: all its shine comes from the clear coat */ } } }
     case 15u: { if (CAR) { glass = true; s.a = vec3f(.008); s.r = .05; s.em = cabin(i.l, v); } }
     case 27u: { s.em = i.c * 3.2; }
+    case 36u: { let k = u32(i.e.x + .5); let q = vec2f(i.l.x * 9. + i.l.z * 7., i.l.y * 5.); let fold = vnoise(q) * .6 + vnoise(q * 2.7 + 5.) * .4; if (dot(N, v) < 0. && !REFL) { s.n = -N; } // people, see people.wgsl
+      if (k == 0u) { s.r = .55; let l = i.l; if (l.y > 1.5 && l.z > .05) { let ax = abs(l.x); let eye = length(vec2f(ax - .031, (l.y - 1.632) * 1.9)); s.a = mix(s.a, vec3f(.55, .53, .5), sst(.0155, .0125, eye)); s.a = mix(s.a, vec3f(.03, .025, .02), sst(.008, .006, length(vec2f(ax - .031, l.y - 1.632)))); let brow = length(max(abs(vec2f(ax - .032, l.y - 1.654 + ax * .06)) - vec2f(.014, .0015), vec2f(0.))); s.a = mix(s.a, i.c * .25, sst(.0045, .001, brow)); let lip = length(vec2f(ax * .42, l.y - 1.552)); s.a = mix(s.a, i.c * vec3f(.72, .42, .4), sst(.0115, .007, lip)); s.a *= mix(.72, 1., sst(.0, .012, abs(l.y - 1.645) + sst(.045, .06, ax) * .02 + .004)); } }
+      else if (k == 1u) { s.a *= .7 + .5 * vnoise(vec2f(atan2(i.l.x, i.l.z) * 24., i.l.y * 6.)); s.r = .5; } else if (k == 4u) { s.r = .4; } else { s.a *= mix(.78, 1.1, fold) * mix(1., .75, wet); s.n = normalize(s.n + (T * (vnoise(q * 1.7 + 3.) - .5) + B * (vnoise(q * 1.7 + 9.) - .5)) * .38); s.r = .85; }
+      if (gore > 0.) { s.a = mix(s.a, mix(vec3f(.16, .008, .008), vec3f(.055, .003, .003), gore * fold), gore * .96); s.r = mix(s.r, .2, gore); } }
     default: {}
   }
+  if (!REFL && (mat == 11u || mat == 17u || mat == 18u || mat == 23u)) { let g = i.w.xz; let d = abs(g - F.car.xz); if (max(d.x, d.y) < 47.) { let b = textureSampleLevel(tBlood, sR, g / BLOOD, 0.).r; if (b > .02) { // blood on the ground: a coarse picture, given fine edges here
+    let n = vnoise(g * 21.) * .5 + vnoise(g * 57.) * .3 + vnoise(g * 140.) * .2; let k = sst(.27, .36, b + (n - .5) * .5); let deep = sst(.45, .85, b + (n - .5) * .2); s.a = mix(s.a, mix(vec3f(.13, .006, .005) * (.6 + .8 * n), vec3f(.05, .002, .002), deep), k * mix(.8, .97, deep)); s.r = mix(s.r, mix(.45, .09, deep), k); s.n = normalize(mix(s.n, N, k * deep)); s.m *= 1. - k; } } }
+  if (CAR && (mat == 13u || mat == 15u)) { let n = vnoise(i.l.xz * 24. + i.l.y * 31.) * .55 + vnoise(i.l.xz * 71. - i.l.y * 63.) * .45; var k = 0.; for (var j = 0; j < 16; j++) { let q = stains[j]; if (q.w == 0.) { break; } k = max(k, sst(1., .8, length((i.l - q.xyz) * vec3f(1., 1., .62)) / q.w + (n - .5) * 1.7)); } if (k > .0) { s.a = mix(s.a, vec3f(.13, .005, .005), k); s.r = mix(s.r, .25, k); s.m *= 1. - k; s.em *= 1. - k * .8; if (mat == 15u && k > .5) { glass = false; s.em = vec3f(0.); } } }
   let nv = sat(dot(s.n, v)); let f0 = mix(vec3f(.04), s.a, s.m); let da = s.a * (1. - s.m); let R0 = reflect(-v, s.n); let R = normalize(vec3f(R0.x, max(R0.y, -.2), R0.z)); let den = dense(i.w); let uv = i.pos.xy * F.res.zw;
   var ao = s.ao; if (!REFL) { ao *= textureSampleLevel(tAO, sC, uv, 0.).r; }
   let up = s.n.y * .5 + .5; let vis = mix(1., .38, den); var amb = mix(skySoft(vec3f(s.n.x, .25, s.n.z), 7.) * .55, skySoft(vec3f(s.n.x * .4, .9, s.n.z * .4), 7.), up) * vis * mix(.5, 1., up); amb += F.par.y * vec3f(1., .6, .3) * .022 * exp(-i.w.y * .12) * (1.2 - .5 * up) * (.3 + den); // light bounced from lamps
