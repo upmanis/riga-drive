@@ -1,4 +1,4 @@
-import { clamp, mix } from './math';
+import { clamp, mix } from './math'; import { t as tr } from './language';
 interface MapData { x: number; z: number; w: number; h: number; names: string[]; grass: number[][][]; water: number[][][]; building: number[][][]; square: number[][][]; foot: number[][]; road: number[][] }
 export interface Pose { x: number; z: number; yaw: number; speed: number }
 const PX = 2; // pixels per metre of the map drawn once at start-up
@@ -35,17 +35,17 @@ export class Minimap {
     const size = Math.max(10, Math.min(14, w / 75)), used: number[][] = []; c.font = font(size); c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [n, [, mx, mz, a0]] of [...spots].sort((a, b) => b[1][0] - a[1][0])) { const t = d.names[n], half = c.measureText(t).width / 2, a = Math.cos(a0) < 0 ? a0 + Math.PI : a0, x = X(mx), z = Z(mz), dots: number[][] = []; for (let s = -half; s <= half; s += size) dots.push([x + Math.cos(a) * s, z + Math.sin(a) * s]); if (dots.some(q => q[0] < bx + 8 || q[0] > bx + bw - 8 || q[1] < bz + 8 || q[1] > bz + bh - 8 || used.some(o => Math.hypot(q[0] - o[0], q[1] - o[1]) < size * 1.5))) continue; used.push(...dots); c.save(); c.translate(x, z); c.rotate(a); c.lineWidth = 4; c.strokeStyle = '#14181bd0'; c.strokeText(t, 0, 0); c.fillStyle = '#fff'; c.fillText(t, 0, 0); c.restore(); }
     c.restore(); c.setLineDash([10, 7]); c.lineWidth = 2.5; c.strokeStyle = '#f0a92e'; c.strokeRect(bx, bz, bw, bh); c.setLineDash([]);
     c.save(); c.translate(X(p.x), Z(p.z)); c.rotate(Math.PI - p.yaw); c.beginPath(); c.arc(0, 0, 19, 0, 7); c.fillStyle = '#f0a92e40'; c.fill(); c.beginPath(); c.moveTo(0, -13); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.lineWidth = 5; c.strokeStyle = '#14181b'; c.stroke(); c.fillStyle = '#f0a92e'; c.fill(); c.restore();
-    const bar = d.w > 700 ? 200 : 100; c.fillStyle = '#f3f1ec'; c.fillRect(pad, h - 12, bar * k, 3); c.font = font(12); c.textAlign = 'left'; c.fillText(`${bar} m`, pad + bar * k + 8, h - 10); c.textAlign = 'right'; c.fillText('N ↑', w - pad, 14);
+    const bar = d.w > 700 ? 200 : 100; c.fillStyle = '#f3f1ec'; c.fillRect(pad, h - 12, bar * k, 3); c.font = font(12); c.textAlign = 'left'; c.fillText(`${bar} m`, pad + bar * k + 8, h - 10); c.textAlign = 'right'; c.fillText(`${tr('N')} ↑`, w - pad, 14);
   }
   update(p: Pose, dt: number) {
     if ((this.wait -= dt) < 0) { this.wait = .25; const n = this.find(p); if (n !== this.street) { this.street = n; this.label.textContent = this.d.names[n] ?? ''; } }
     this.metres = mix(this.metres, 80 + clamp(Math.abs(p.speed), 0, 30) * 2.2, 1 - Math.exp(-dt * 1.5)); // shows further ahead at speed
-    const size = Math.round(this.cv.clientWidth * Math.min(devicePixelRatio || 1, 2)); if (!size) return; const key = [size, p.x.toFixed(2), p.z.toFixed(2), p.yaw.toFixed(3), this.metres.toFixed(1)].join(); if (key === this.key) return; this.key = key;
+    const size = Math.round(this.cv.clientWidth * Math.min(devicePixelRatio || 1, 2)); if (!size) return; const key = [size, p.x.toFixed(2), p.z.toFixed(2), p.yaw.toFixed(3), this.metres.toFixed(1), tr('N')].join(); if (key === this.key) return; this.key = key;
     if (this.cv.width !== size) this.cv.width = this.cv.height = size; const c = this.c, R = size / 2, u = size / 180, k = R / this.metres, cy = R * 1.3, a = p.yaw + Math.PI;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, size, size); c.save(); c.beginPath(); c.arc(R, R, R - u, 0, 7); c.clip(); c.fillStyle = '#171b1f'; c.fillRect(0, 0, size, size);
     c.translate(R, cy); c.rotate(a); c.scale(k, k); c.drawImage(this.sheet, this.d.x - p.x, this.d.z - p.z, this.d.w, this.d.h); c.restore();
     c.save(); c.translate(R, cy); c.beginPath(); c.moveTo(0, -11 * u); c.lineTo(8 * u, 9 * u); c.lineTo(0, 4.5 * u); c.lineTo(-8 * u, 9 * u); c.closePath(); c.fillStyle = '#f0a92e'; c.strokeStyle = '#14181b'; c.lineWidth = 5 * u; c.lineJoin = 'round'; c.stroke(); c.fill(); c.restore();
     c.beginPath(); c.arc(R, R, R - 1.5 * u, 0, 7); c.strokeStyle = '#f3f1ec'; c.lineWidth = 3 * u; c.stroke();
-    const nx = R + Math.sin(a) * (R - 14 * u), ny = R - Math.cos(a) * (R - 14 * u); c.beginPath(); c.arc(nx, ny, 9 * u, 0, 7); c.fillStyle = '#14181b'; c.fill(); c.fillStyle = '#f3f1ec'; c.font = `600 ${12 * u}px "Avenir Next","Segoe UI",system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + .5 * u);
+    const nx = R + Math.sin(a) * (R - 14 * u), ny = R - Math.cos(a) * (R - 14 * u); c.beginPath(); c.arc(nx, ny, 9 * u, 0, 7); c.fillStyle = '#14181b'; c.fill(); c.fillStyle = '#f3f1ec'; c.font = `600 ${12 * u}px "Avenir Next","Segoe UI",system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tr('N'), nx, ny + .5 * u);
   }
 }
