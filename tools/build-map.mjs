@@ -1,10 +1,10 @@
-// Writes the small map shown in the corner of the screen: public/<place>.map.json, straight from the OpenStreetMap extract.
+// Writes the small map shown in the corner of the screen: public/city.map.json, straight from the OpenStreetMap extract.
 // Usage: node tools/build-map.mjs. Coordinates are decimetres in the game's own axes (x east, z south); classes match tools/build-city.mjs.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { PLACES } from './places.mjs';
+import { PLACE as P } from './places.mjs';
 const CAR = new Set(['trunk', 'trunk_link', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'unclassified', 'living_street', 'busway']);
 const roadW = t => { if (+t.width) return Math.min(24, +t.width); const l = +t.lanes, h = t.highway; if (h === 'service') return l ? l * 3 : 3.6; if (h === 'living_street') return 5; if (h === 'residential') return l ? Math.max(5.5, l * 3) : 6.5; return (l || 2) * 3.15 + .7; };
-for (const P of Object.values(PLACES)) {
+{
   const KX = 111320 * Math.cos(P.lat * Math.PI / 180), KZ = 111132, N = new Map(), W = new Map(), rel = [];
   for (const e of JSON.parse(readFileSync(new URL('../data/' + P.osm, import.meta.url))).elements) {
     if (e.type === 'node') N.set(e.id, [Math.round((e.lon - P.lon) * KX * 10), Math.round(-(e.lat - P.lat) * KZ * 10)]);
