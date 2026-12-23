@@ -1,6 +1,6 @@
 # Building records, version 1
 
-`data/buildings/<district>.json` holds one record per building, keyed by OpenStreetMap ID. Districts: `old-town`, `centre`, `north` (split in `tools/list-buildings.mjs`). `tools/build-city.mjs` turns them into 3D. Every field is optional: what is missing comes from the map, then from a sensible default for the style. The hand-made fronts (`data/facades/`, `tools/brivibas.mjs`) win over a record.
+`data/buildings/<district>.json` holds one record per building, keyed by OpenStreetMap ID. Districts: `old-town`, `centre`, `north` (split in `tools/list-buildings.mjs`). `tools/build-city.mjs` turns them into 3D. Only `source` is required; what else is missing comes from the map, then from a sensible default for the style. The hand-made fronts (`data/facades/`, `tools/brivibas.mjs`) win over a record.
 
 | Field | Meaning |
 |---|---|

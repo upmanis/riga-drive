@@ -27,7 +27,7 @@ export function business(t, id) {
   else if (['hotel', 'hostel', 'guest_house', 'apartment', 'museum', 'gallery'].includes(t.tourism)) kind = t.tourism; else if (t.craft) kind = t.craft; else if (['fitness_centre', 'escape_game', 'sauna'].includes(t.leisure)) kind = t.leisure; else if (t.office) { kind = t.office; office = true; } else return;
   if (['school', 'kindergarten', 'college', 'university', 'courthouse', 'townhall', 'arts_centre', 'library'].includes(kind)) office = true;
   let [word, sch] = K[kind] || (t.shop ? ['VEIKALS', 'grey green blue'] : ['', office ? 'plaque blue' : 'grey']); if (office && !['notary', 'lawyer'].includes(kind)) sch = 'plaque blue';
-  let name = (t['name:lv'] || t.name || '').replace(/\s+/g, ' ').trim(); for (const [a, b] of FIX) name = name.replace(a, b); if (!name && !word) return; if (/[^\u0000-\u024f–—„“”’]/.test(name)) name = ''; const s = sch.split(' '); if (!name) { name = word; word = ''; }
+  let name = (t['name:lv'] || t.name || '').replace(/\s+/g, ' ').trim(); for (const [a, b] of FIX) name = name.replace(a, b); if (/[^\u0000-\u024f–—„“”’]/.test(name)) name = ''; if (!name && !word) return; const s = sch.split(' '); if (!name) { name = word; word = ''; }
   const a = plain(name).toLowerCase(), b = plain(word).toLowerCase(); if (b && b.split(' ').some(w => a.includes(w.slice(0, 5)))) word = '';
   return { id, name, word, office, scheme: SCHEMES.indexOf(s[id % s.length]), invented: !(t['name:lv'] || t.name) };
 }
