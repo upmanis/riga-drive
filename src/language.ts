@@ -2,6 +2,7 @@
 const LV = {
   'Space': 'Atstarpe', 'Drive': 'Braukt', 'Handbrake': 'Rokas bremze', 'Camera': 'Kamera', 'Time of day': 'Diennakts laiks', 'Time of day (hold)': 'Mainīt diennakts laiku (turēt)', 'Next weather and light': 'Mainīt laikapstākļus', 'Headlights': 'Lukturi', 'Back to the road': 'Atpakaļ uz ceļa', 'Big map': 'Lielā karte', 'Sound': 'Skaņa', 'Language': 'Valoda', 'Picture quality:': 'Attēla kvalitāte:', 'Performance details': 'Veiktspējas dati',
   'Steer left': 'Pa kreisi', 'Steer right': 'Pa labi', 'Accelerate': 'Gāze', 'Brake and reverse': 'Bremze un atpakaļgaita',
+  'Other cars:': 'Citas automašīnas:', 'On': 'Ieslēgtas', 'Off': 'Izslēgtas',
   'Automatic': 'Automātiska', 'Sharp': 'Asa', 'Fast': 'Ātra',
   'After the rain': 'Pēc lietus', 'Overcast': 'Apmācies', 'Dusk': 'Krēsla', 'Night': 'Nakts', 'Sunny day': 'Saulaina diena', 'Bright cloud': 'Gaiši mākoņi', 'Clear': 'Skaidrs',
   'Map data ©': 'Kartes dati ©', 'OpenStreetMap contributors': 'OpenStreetMap līdzautori', 'You can drive inside this line': 'Braukt var šīs līnijas iekšpusē', 'Close (M)': 'Aizvērt (M)', 'Click on the map to teleport': 'Noklikšķiniet kartē, lai teleportētos', 'Teleport?': 'Teleportēties?', 'Teleport': 'Teleportēties', 'Cancel': 'Atcelt', 'N': 'Z',

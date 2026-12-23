@@ -1949,5 +1949,130 @@
 "fit": 0.8
 }
 ]
+},
+{
+"id": "plate_octavia",
+"rect": [
+4,
+3580,
+400,
+86
+],
+"bg": "#f4f4f2",
+"items": [
+{
+"t": "TX-4718",
+"s": 75,
+"c": "#141414",
+"x": 0.55,
+"y": 0.5,
+"f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"shape": "lv"
+}
+]
+},
+{
+"id": "plate_corolla",
+"rect": [
+412,
+3580,
+400,
+86
+],
+"bg": "#f4f4f2",
+"items": [
+{
+"t": "LH-2093",
+"s": 75,
+"c": "#141414",
+"x": 0.55,
+"y": 0.5,
+"f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"shape": "lv"
+}
+]
+},
+{
+"id": "plate_xc60",
+"rect": [
+820,
+3580,
+400,
+86
+],
+"bg": "#f4f4f2",
+"items": [
+{
+"t": "MR-6150",
+"s": 75,
+"c": "#141414",
+"x": 0.55,
+"y": 0.5,
+"f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"shape": "lv"
+}
+]
+},
+{
+"id": "plate_model3",
+"rect": [
+1228,
+3580,
+400,
+86
+],
+"bg": "#f4f4f2",
+"items": [
+{
+"t": "EV-3307",
+"s": 75,
+"c": "#141414",
+"x": 0.55,
+"y": 0.5,
+"f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"shape": "lv"
+}
+]
+},
+{
+"id": "plate_sprinter",
+"rect": [
+1636,
+3580,
+400,
+86
+],
+"bg": "#f4f4f2",
+"items": [
+{
+"t": "KN-8412",
+"s": 75,
+"c": "#141414",
+"x": 0.55,
+"y": 0.5,
+"f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"shape": "lv"
+}
+]
 }
 ]
