@@ -4,7 +4,7 @@
 //   public/world/f_I_J.pack   simple versions of 4 x 4 tiles for the distance
 //   public/world/rim.pack     invented houses around the map
 // Every file: magic, length of the JSON, JSON, then plain arrays, all gzipped. Positions are metres from the tile's own corner, so a tile can be put anywhere.
-import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { promisify } from 'node:util'; import { gzip, gunzipSync } from 'node:zlib';
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { promisify } from 'node:util'; import { gzip, gunzipSync } from 'node:zlib';
 export const DIR = new URL('../public/world/', import.meta.url), TILE = 256, CELLS = 6, REGION = 4;
 const zip = promisify(gzip), level = process.env.RELEASE ? 9 : 4;
 export class Pack {
@@ -59,4 +59,3 @@ export function readWorld() {
   const { head } = readPack('base.pack'), [X0, Z0] = head.origin, tiles = new Map(Object.keys(head.tiles).map(k => { const p = readPack(`t_${k.replace(',', '_')}.pack`), [i, j] = k.split(',').map(Number); return [k, { ...p, ox: X0 + i * TILE, oz: Z0 + j * TILE }]; })), all = (at, n, w) => [...tiles.values()].flatMap(t => Array.from({ length: t.head[n] }, (_, k) => Array.from({ length: w }, (_, q) => t.data.readFloatLE(t.head[at] + (k * w + q) * 4) + (w === 3 && q === 2 ? 0 : q % 2 ? t.oz : t.ox))));
   return { head, segs: all('segs', 'ns', 4), circles: all('circles', 'nc', 3), field: (c, x, z) => { const t = tiles.get(Math.floor((x - X0) / TILE) + ',' + Math.floor((z - Z0) / TILE)); return t ? t.data.readInt8(t.head.fields + (Math.floor((z - t.oz) * 2) * 512 + Math.floor((x - t.ox) * 2)) * 4 + c) * 4 / 127 : -4; } };
 }
-export const sizeOf = () => readdirSync(DIR).reduce((s, n) => s + statSync(new URL(n, DIR)).size, 0);
