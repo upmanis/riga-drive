@@ -2,7 +2,7 @@ import { clamp } from './math'; import { openPack, type Unpacked } from './tile-
 export interface MeshRef { v: number; nv: number; i: number; ni: number; d?: number }
 interface Head {
   origin: [number, number]; size: [number, number]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; hill: number[]; monument: [number, number];
-  /** metres per tile, tiles per side of a distant region, and the files there are, each with its version */ tile: number; region: number; tiles: Record<string, string>; far: Record<string, string>; rim: string; /** the most that one tile holds */ max: { inst: number; cells: number; segs: number; circles: number; lights: number; rim: number };
+  /** metres per tile, tiles per side of a distant region, per side of a block of the list of files, and the blocks there are, each with its version */ tile: number; region: number; block: number; blocks: Record<string, string>; rim: string; /** the most that one tile holds */ max: { inst: number; cells: number; segs: number; circles: number; lights: number; rim: number };
   names: string[]; meshes: Record<string, MeshRef[]>; signs?: Look;
   /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean; trim?: boolean }>;
 }
@@ -23,8 +23,8 @@ export class World {
     const counted = r.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(c, k) { got += c.length; if (total) progress(Math.min(1, got / total)); k.enqueue(c); } }));
     const p = await openPack(await new Response(counted).arrayBuffer()); return new World(p.head as Head, p.buf, p.base, repeat);
   }
-  /** the file a tile of the world comes from */
-  source(i: number, j: number) { if (this.repeat) { const [a, b] = this.period; if (i < 0 || j < 0 || i >= a * this.repeat[0] || j >= b * this.repeat[1]) return; i %= a; j %= b; } const k = i + ',' + j; return this.head.tiles[k] ? k : undefined; }
+  /** where a tile of the world is in the files: the same place, unless the city is repeated */
+  home(i: number, j: number): [number, number] | undefined { if (this.repeat) { const [a, b] = this.period; if (i < 0 || j < 0 || i >= a * this.repeat[0] || j >= b * this.repeat[1]) return; i %= a; j %= b; } return [i, j]; }
   addTile(t: Tile, { head: h, buf, base }: Unpacked) {
     const put: [Map<number, number[]>, number, number][] = [], M = this.head.max, add = (g: Map<number, number[]>, x0: number, z0: number, x1: number, z1: number, i: number) => { for (let a = Math.floor(Math.min(x0, x1) / CELL); a <= Math.floor(Math.max(x0, x1) / CELL); a++) for (let b = Math.floor(Math.min(z0, z1) / CELL); b <= Math.floor(Math.max(z0, z1) / CELL); b++) { const k = a * 4096 + b; let l = g.get(k); if (!l) g.set(k, l = []); l.push(i); put.push([g, k, i]); } };
     const s = new Float32Array(buf, base + h.segs, h.ns * 4), S = this.segs, s0 = t.slot * M.segs; for (let k = 0; k < h.ns; k++) { const o = (s0 + k) * 4; for (let j = 0; j < 4; j++) S[o + j] = s[k * 4 + j] + (j % 2 ? t.oz : t.ox); this.kinds.segs[s0 + k] = +h.segK[k]; add(this.segGrid, S[o], S[o + 1], S[o + 2], S[o + 3], s0 + k); }

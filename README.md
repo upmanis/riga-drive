@@ -38,7 +38,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 
 ## Streaming
 
-The game never holds the whole city. `base.pack` has the shared models and the list of tiles; everything else is loaded around the car:
+The game never holds the whole city. `base.pack` has the shared models; everything else is loaded around the car:
 
 | Distance from the car | What is shown |
 |---|---|
@@ -49,8 +49,9 @@ The game never holds the whole city. `base.pack` has the shared models and the l
 - The game starts once the tiles within 230 m are there. If the ground under the car is missing, the car waits for it.
 - Each loaded tile has its own fixed place in the ground texture, the lamp grid, the list of models and the colliders (`slot` in `src/stream.ts`), so nothing is moved when tiles come and go.
 - `?repeat=11x10` sets the city down 110 times (173 km²) from the same files, to test a large map. `window.game.stream` shows what is loaded.
+- The list of files comes in blocks of 16 x 16 tiles (`l_I_J.json`, 4 x 4 km), loaded when the car is within 4 km. `base.pack` only names the blocks. Where the list is not there yet, the car waits as it does for a tile. `LIST=4 npm run city` makes small blocks, to test this.
 - Signs belong to their tile: the tile loader paints them in the background, and `src/signstore.ts` finds each design a place in one shared picture. A design shown in several tiles is kept once; its place is free again when the last of these tiles is dropped. The build makes the picture as high as the busiest 6 x 6 tiles need.
-- Not ready for a really larger map: the build still places all signs in one step (`tools/signage.mjs`), and the list of tiles in `base.pack` is loaded whole.
+- Not ready for a really larger map: the build still places all signs in one step (`tools/signage.mjs`).
 
 ## Tiles
 

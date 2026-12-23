@@ -1,11 +1,13 @@
 // Writes the finished city as separate files, so that the game loads only what is around the car:
-//   public/world/base.pack    models, colours of the signs, spawn points and the list of tiles
+//   public/world/base.pack    models, colours of the signs, spawn points and the blocks of the list below
+//   public/world/l_I_J.json   the list of files, for a block of 16 x 16 tiles: which there are, each with its version
 //   public/world/t_I_J.pack   one 256 m tile: geometry, placed models, colliders, lamps, ground, and the list of its signs
 //   public/world/f_I_J.pack   simple versions of 4 x 4 tiles for the distance
 //   public/world/rim.pack     invented houses around the map
 // Every file: magic, length of the JSON, JSON, then plain arrays, all gzipped. Positions are metres from the tile's own corner, so a tile can be put anywhere.
 import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { promisify } from 'node:util'; import { gzip, gunzipSync } from 'node:zlib'; import { M } from './geom.mjs';
-export const DIR = new URL('../public/world/', import.meta.url), TILE = 256, CELLS = 6, REGION = 4;
+export const DIR = new URL('../public/world/', import.meta.url), TILE = 256, CELLS = 6, REGION = 4, /** tiles per side of a block of the list; a multiple of REGION. LIST=4 makes small blocks, to test loading them */ BLOCK = +process.env.LIST || 16;
+if (BLOCK % REGION) throw new Error(`LIST must be a multiple of ${REGION}`);
 const zip = promisify(gzip), level = process.env.RELEASE ? 9 : 4;
 export class Pack {
   constructor() { this.bufs = []; this.off = 0; }
@@ -15,7 +17,7 @@ export class Pack {
 }
 export const readPack = name => { const raw = gunzipSync(readFileSync(new URL(name, DIR))), n = raw.readUInt32LE(4); return { head: JSON.parse(raw.subarray(8, 8 + n)), data: raw.subarray(8 + n) }; };
 const steps = I => { for (let k = I.length - 1; k > 2; k--) I[k] -= I[k - 3]; return I; }; // indices as differences pack better
-const f1 = v => +v.toFixed(1);
+const listName = b => `l_${b.replace(',', '_')}.json`, f1 = v => +v.toFixed(1);
 /** Shelf packing into a picture W wide, returns its height; every tile keeps a border of its own colour so that small mipmaps do not mix neighbours. */
 export function shelve(tiles, W = 1024, pad = 4) { let x = 0, y = 0, h = 0; for (const t of [...tiles].sort((a, b) => b.h - a.h || b.w - a.w)) { if (x + t.w + 2 * pad > W) { x = 0; y += h; h = 0; } t.x = x + pad; t.y = y + pad; x += t.w + 2 * pad; h = Math.max(h, t.h + 2 * pad); } return y + h; }
 /** The signs of one tile: the designs with their places in the tile's own picture, and for each corner of the sign mesh, which starts at corner v0, the number of its design (65535: none), so that the game can move it to where it paints that design. */
@@ -48,7 +50,7 @@ export async function writeWorld({ head, base, tiles, rim, insts, names, isKit, 
     }
     return { nv, v: P.add(V), ni, i: P.add(steps(I)), n, f: P.add(F), c: P.add(C), cells: out };
   };
-  const jobs = [], sizes = {}, put = (group, key, name, P, h) => jobs.push(P.write(name, h).then(r => { sizes[group] = (sizes[group] || 0) + r.size; if (key === null) head[group] = r.v; else (head[group] ||= {})[key] = r.v; }));
+  const jobs = [], sizes = {}, files = { tiles: {}, far: {} }, put = (group, key, name, P, h) => jobs.push(P.write(name, h).then(r => { sizes[group] = (sizes[group] || 0) + r.size; if (key === null) head[group] = r.v; else files[group][key] = r.v; }));
   { const P = new Pack(), g = cut(P, rim, B.get('rim')?.insts || [], X0, Z0, 1024); max.rim = g.cells.length; max.inst = g.n; put('rim', null, 'rim.pack', P, g); }
   const R = new Map();
   if (head.signs) head.signs.h = signRoom(tiles, NX, NZ);
@@ -63,13 +65,18 @@ export async function writeWorld({ head, base, tiles, rim, insts, names, isKit, 
     const k = Math.floor(i / REGION) + ',' + Math.floor(j / REGION); let r = R.get(k); if (!r) R.set(k, r = []); r.push({ i, j, far });
   }
   for (const [k, l] of R) { const P = new Pack(), nv = l.reduce((s, t) => s + t.far.nv, 0), V = new Uint8Array(nv * 32), I = new Uint32Array(l.reduce((s, t) => s + t.far.i.length, 0)), tiles = {}; let v0 = 0, o = 0; for (const { i, j, far } of l) { V.set(far.v, v0 * 32); const o0 = o; for (const q of far.i) I[o++] = q + v0; v0 += far.nv; const c = far.cells; tiles[i + ',' + j] = [o0, o - o0, ...[0, 1, 2].map(a => f1(Math.min(...c.map(q => q.mn[a])))), ...[0, 1, 2].map(a => f1(Math.max(...c.map(q => q.mx[a]))))]; } put('far', k, `f_${k.replace(',', '_')}.pack`, P, { nv, v: P.add(V), ni: I.length, i: P.add(steps(I)), tiles }); }
-  await Promise.all(jobs); head.max = max; const b = await base.write('base.pack', head); sizes.base = b.size;
-  const keep = new Set(['base.pack', 'rim.pack', ...Object.keys(head.tiles).map(k => `t_${k.replace(',', '_')}.pack`), ...Object.keys(head.far).map(k => `f_${k.replace(',', '_')}.pack`)]); for (const n of readdirSync(DIR)) if (/^[tf]_\d+_\d+\.pack$/.test(n) && !keep.has(n)) unlinkSync(new URL(n, DIR));
+  await Promise.all(jobs); head.max = max; head.block = BLOCK; head.blocks = {};
+  const lists = {}; for (const [group, side] of [['tiles', BLOCK], ['far', BLOCK / REGION]]) for (const k of Object.keys(files[group]).sort()) { const b = k.split(',').map(v => Math.floor(v / side)).join(); (lists[b] ||= { tiles: {}, far: {} })[group][k] = files[group][k]; } // sorted, so that the same city gives the same version
+  for (const [b, l] of Object.entries(lists)) { const s = JSON.stringify(l); writeFileSync(new URL(listName(b), DIR), s); head.blocks[b] = createHash('sha1').update(s).digest('hex').slice(0, 8); sizes.list = (sizes.list || 0) + s.length; }
+  const b = await base.write('base.pack', head); sizes.base = b.size;
+  const keep = new Set(['base.pack', 'rim.pack', ...Object.keys(head.blocks).map(listName), ...Object.keys(files.tiles).map(k => `t_${k.replace(',', '_')}.pack`), ...Object.keys(files.far).map(k => `f_${k.replace(',', '_')}.pack`)]); for (const n of readdirSync(DIR)) if (/^([tf]_\d+_\d+\.pack|l_\d+_\d+\.json)$/.test(n) && !keep.has(n)) unlinkSync(new URL(n, DIR));
   return { max, sizes };
 }
+/** For checks: the names of all tiles, I,J. */
+export const tileNames = () => Object.keys(readPack('base.pack').head.blocks).flatMap(b => Object.keys(JSON.parse(readFileSync(new URL(listName(b), DIR))).tiles));
 /** For checks: the whole ground and all colliders again, in the coordinates of the map. */
 export function readWorld() {
-  const { head } = readPack('base.pack'), [X0, Z0] = head.origin, tiles = new Map(Object.keys(head.tiles).map(k => { const p = readPack(`t_${k.replace(',', '_')}.pack`), [i, j] = k.split(',').map(Number); return [k, { ...p, ox: X0 + i * TILE, oz: Z0 + j * TILE }]; })), all = (at, n, w) => [...tiles.values()].flatMap(t => Array.from({ length: t.head[n] }, (_, k) => Array.from({ length: w }, (_, q) => t.data.readFloatLE(t.head[at] + (k * w + q) * 4) + (w === 3 && q === 2 ? 0 : q % 2 ? t.oz : t.ox))));
+  const { head } = readPack('base.pack'), [X0, Z0] = head.origin, tiles = new Map(tileNames().map(k => { const p = readPack(`t_${k.replace(',', '_')}.pack`), [i, j] = k.split(',').map(Number); return [k, { ...p, ox: X0 + i * TILE, oz: Z0 + j * TILE }]; })), all = (at, n, w) => [...tiles.values()].flatMap(t => Array.from({ length: t.head[n] }, (_, k) => Array.from({ length: w }, (_, q) => t.data.readFloatLE(t.head[at] + (k * w + q) * 4) + (w === 3 && q === 2 ? 0 : q % 2 ? t.oz : t.ox))));
   return { head, segs: all('segs', 'ns', 4), circles: all('circles', 'nc', 3), field: (c, x, z) => { const t = tiles.get(Math.floor((x - X0) / TILE) + ',' + Math.floor((z - Z0) / TILE)); return t ? t.data.readInt8(t.head.fields + (Math.floor((z - t.oz) * 2) * 512 + Math.floor((x - t.ox) * 2)) * 4 + c) * 4 / 127 : -4; } };
 }
 /** For checks: the list of signs of one tile, and which of its designs the mesh really shows. */
