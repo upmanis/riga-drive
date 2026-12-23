@@ -4,11 +4,13 @@
 import { writeFileSync } from 'node:fs';
 import { Mesh, M, area, inPoly, inset, rng, hex, mul, norm, packV } from './geom.mjs';
 import * as P from './props.mjs';
-import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { mcdonalds } from './mcdonalds.mjs'; import { APSARA, teaHouse, teaHouseWalls } from './apsara.mjs'; import { OPERA, opera, lowWall } from './opera.mjs';
+import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { mcdonalds } from './mcdonalds.mjs'; import { APSARA, teaHouse, teaHouseWalls } from './apsara.mjs'; import { OPERA, opera, lowWall } from './opera.mjs'; import { RADISSON, radisson } from './radisson.mjs';
 import * as BR from './brivibas.mjs'; import { PLACE as PL, AREAS, areaAt, scale, toMap } from './places.mjs'; import { loadFacades } from './described.mjs'; import { carving, prepare } from './carvings.mjs';
 import { readOsm, CAR, cen, isBuilding, isBarrier } from './osm.mjs'; import { deflateParts } from './gzip.mjs';
 import { loadBuildings } from './buildings.mjs';
 import { Kit } from './detail.mjs'; import { isKit, kitCfg, kitModel } from './kit-models.mjs';
+/** modelled by hand with their own signs, so the kit leaves them out */
+const HAND = new Set([APSARA.id, OPERA, RADISSON.id, RADISSON.canopy]);
 const X0 = PL.x0, Z0 = PL.z0, WX = PL.w, WZ = PL.h; // world window in metres; x east, z south
 export const TILE = 256, RES = 4; // metres per tile, raster cells per metre
 const KERB = .12, HILL = PL.hill, MON = PL.monument, DETAIL = loadBuildings(); // one record per building, docs/building-format.md
@@ -115,8 +117,9 @@ const num = v => { const n = parseFloat(v); return isFinite(n) ? n : undefined; 
 /** Where signs can go. walls: every street wall at ground level; anchors: each shopfront and door. p and q run right to left as seen from the street, n points to the street. */
 const walls = [], anchors = [];
 const KIT = new Kit({ mesh, put, addSeg, groundH, walls, anchors, box: [X0 + IX / RES, Z0 + IZ / RES, GW / RES, GH / RES], isStreet: (x, z, nx, nz) => maskAt(mRoad, x + nx * 9, z + nz * 9) || maskAt(mFoot, x + nx * 4, z + nz * 4) || maskAt(mRoad, x + nx * 5, z + nz * 5) }); // all house building is in detail.mjs
-const teaHouseAt = blds.find(b => b.id === APSARA.id), operaAt = blds.find(b => b.id === OPERA), houses = allBlds.filter(b => b.id !== APSARA.id && b.id !== OPERA), mine = new Set(blds); // modelled by hand with their own signs
+const teaHouseAt = blds.find(b => b.id === APSARA.id), operaAt = blds.find(b => b.id === OPERA), hotelAt = blds.find(b => b.id === RADISSON.id), houses = allBlds.filter(b => !HAND.has(b.id)), mine = new Set(blds); // modelled by hand with their own signs
 let operaLights = []; if (operaAt) { const v = mesh.v, n0 = v.length; operaLights = opera(mesh, put, KERB); for (let i = n0 + 11; i < v.length; i += 14) if (v[i] === M.STONE && v[i - 1] > .33) v[i] = M.PLASTER; /* painted mouldings have no stone joints */ for (const q of operaAt.rings.map(q => clean(q))) q.forEach((p, i) => addSeg(p, q[(i + 1) % q.length])); }
+let hotelLights = []; if (hotelAt) { const h = radisson(mesh, KERB); hotelLights = h.lights; for (const q of hotelAt.rings.slice(0, 1).map(q => clean(q))) q.forEach((p, i) => addSeg(p, q[(i + 1) % q.length])); for (const [p, q, k = 1] of h.walls) { addSeg(p, q); kind(segs, k); } for (const c of h.circles) { circles.push(...c); kind(circles, 1); } }
 if (teaHouseAt) { const c = cen(clean(teaHouseAt.rings[0])), x = c[0] + APSARA.off[0], z = c[1] + APSARA.off[1]; put('apsara', x, groundH(x, z), z, 0); for (const [p, q] of teaHouseWalls()) { addSeg([x + p[0], z + p[1]], [x + q[0], z + q[1]]); kind(segs, 2); } }
 KIT.city(houses, partsAll, { DETAIL, HERO, BR, KERB, clean, only: b => mine.has(b) }); // the houses next door only count as neighbours
 if (!job.tile) KIT.horizon([X0, Z0, WX, WZ], allBlds);
@@ -180,7 +183,7 @@ const fields = new Int8Array(job.core[2] * job.core[3] * 4 * 5), q8 = v => Math.
 /** for the signs, which look at the whole map: distance to roads, water and buildings in metres, as far as a tile can know it (MARGIN in city.mjs), and the 0.25 m building mask */
 const exact = [sRoad, sWater, sBld].map(f => { const [cx, cz, cw, ch] = job.core, o = new Float32Array(cw * ch * 4); for (let y = 0, k = 0; y < ch * 2; y++) for (let x = 0; x < cw * 2; x++, k++) o[k] = Math.max(-46, Math.min(46, f[((cz - Z0) * 2 - IZ / 2 + y) * FW + (cx - X0) * 2 - IX / 2 + x])); return o; });
 const bldAt = (() => { const [cx, cz, cw, ch] = job.core, w = cw * RES, o = new Uint8Array(w * ch * RES); for (let y = 0; y < ch * RES; y++) { const at = ((cz - Z0) * RES - IZ + y) * GW + (cx - X0) * RES - IX; o.set(mBld.subarray(at, at + w), y * w); } return o; })();
-return { core: job.core, fields, exact, mBld: bldAt, walls: walls.map(w => ({ ...w, b: w.b.key })), anchors: anchors.map(a => ({ ...a, b: a.b.key })), lights: operaLights, world: packWorld(mesh), insts, segs: new Float32Array(segs), circles: new Float32Array(circles), segK: Array.from({ length: segs.length / 4 }, (_, i) => segK[i] ?? 0), cirK: Array.from({ length: circles.length / 3 }, (_, i) => cirK[i] ?? 1), lamps, trees, benches, spawnAt, warn, stats: { buildings: blds.length, houses: KIT.n.houses, windows: KIT.n.windows, crossings: zebras } };
+return { core: job.core, fields, exact, mBld: bldAt, walls: walls.map(w => ({ ...w, b: w.b.key })), anchors: anchors.map(a => ({ ...a, b: a.b.key })), lights: [...operaLights, ...hotelLights], world: packWorld(mesh), insts, segs: new Float32Array(segs), circles: new Float32Array(circles), segK: Array.from({ length: segs.length / 4 }, (_, i) => segK[i] ?? 0), cirK: Array.from({ length: circles.length / 3 }, (_, i) => cirK[i] ?? 1), lamps, trees, benches, spawnAt, warn, stats: { buildings: blds.length, houses: KIT.n.houses, windows: KIT.n.windows, crossings: zebras } };
 }
 
 /** Groups triangles by 44 m cell, the unit the game draws or skips, and packs the vertices. */
@@ -221,7 +224,7 @@ const head = { origin: [X0, Z0], size: [WX, WZ], field: [FW, FH], spawn, spawns,
   const GW = WX * RES, mBld = new Uint8Array(GW * WZ * RES); for (const { core: [cx, cz, cw, ch], mBld: m } of parts) for (let y = 0; y < ch * RES; y++) mBld.set(m.subarray(y * cw * RES, (y + 1) * cw * RES), ((cz - Z0) * RES + y) * GW + (cx - X0) * RES);
   const samp = sampler(0, 0, FW, FH), { groundH } = heights(samp, sWater, sRoad), maskAt = (m, x, z) => { const i = (x - X0) * RES | 0, j = (z - Z0) * RES | 0; return i >= 0 && j >= 0 && i < GW && j < WZ * RES ? m[j * GW + i] : 0; };
   const nth = new Map(areas.map((a, i) => [a.key, i])), listed = name => parts.flatMap(p => p[name]).sort((a, b) => nth.get(a.b) - nth.get(b.b)).map(w => ({ ...w, b: areas[nth.get(w.b)] })); // in the order of the map
-  const houses = areas.filter(a => isBuilding(a) && inside(cen(a.rings[0]), -20) && a.id !== APSARA.id && a.id !== OPERA), rails = [...Wy.values()].filter(w => w.tags.railway === 'tram').flatMap(w => { const l = pts(w); return l.slice(1).map((p, i) => [l[i], p]); });
+  const houses = areas.filter(a => isBuilding(a) && inside(cen(a.rings[0]), -20) && !HAND.has(a.id)), rails = [...Wy.values()].filter(w => w.tags.railway === 'tram').flatMap(w => { const l = pts(w); return l.slice(1).map((p, i) => [l[i], p]); });
   const mesh = new Mesh(); head.signs = placeSigns({ areas, mesh, geo: { v: new Float32Array(V.buffer), mat: k => V[k * 32 + 27], i: I }, insts, walls: listed('walls'), anchors: listed('anchors'), blds: houses, roads, N, pts, clean, samp, sRoad, sBld, sWater, maskAt, mBld, groundH, inside, HERO: heroes(() => {}), rails, circles, place: PL, scale, log, addSeg: (a, b) => { segs.push(...a, ...b); segK.push(1); }, addCircle: (x, z, r) => circle(x, z, r) });
   parts = [...parts, { world: packWorld(mesh) }];
   const signals = trafficSignals({ roads, N, roadW, inside, log }); for (const { p, d, W, both, phase } of signals) for (const side of both ? [1] : [1, -1]) { // a post at the right-hand kerb, in one-way streets on both sides
