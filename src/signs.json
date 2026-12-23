@@ -1804,6 +1804,91 @@
 ]
 },
 {
+"id": "ap_sign",
+"rect": [
+4,
+3300,
+900,
+104
+],
+"bg": "#b3202c",
+"items": [
+{
+"shape": "teabar"
+},
+{
+"t": "TĒJNĪCA",
+"s": 48,
+"c": "#8f959b",
+"x": 0.14,
+"y": 0.52,
+"f": "500 {}px Georgia, 'Times New Roman', serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "TEA HOUSE",
+"s": 40,
+"c": "#8f959b",
+"x": 0.86,
+"y": 0.52,
+"f": "500 {}px Georgia, 'Times New Roman', serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "ap_diamond",
+"rect": [
+910,
+3300,
+480,
+240
+],
+"bg": "#c4202e",
+"items": [
+{
+"shape": "teadiamond"
+},
+{
+"t": "Apsara",
+"s": 60,
+"c": "#a81c28",
+"x": 0.5,
+"y": 0.5,
+"f": "italic 700 {}px Georgia, 'Times New Roman', serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "ap_2a",
+"rect": [
+1396,
+3300,
+104,
+140
+],
+"bg": "#1d3f8f",
+"items": [
+{
+"shape": "blank"
+},
+{
+"t": "2A",
+"s": 66,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.5,
+"f": "700 {}px Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
 "id": "op_banner",
 "rect": [
 1862,
