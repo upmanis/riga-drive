@@ -49,6 +49,16 @@ A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without b
 
 The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/*.map.json`) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
 
+Key `M`, or a click on the round map, opens the whole area with street names and the line the car cannot cross. The game waits while it is open.
+
+## Sound
+
+Everything is calculated while you play; there are no recordings. Key `N` switches it off.
+
+- `src/engine.ts`: a straight-six like the BMW M50. Six cylinders fire in the order 1-5-3-6-2-4 into two exhaust branches, a pipe and a silencer; the intake opens up with the throttle.
+- `src/impact.ts`: collisions, from the speed of the blow and what was hit (stone, metal, wood or hedge), and scraping along walls.
+- `src/audio.ts`: revs, gear changes, tyres, wind, volume and direction. What things are made of is stored in the city file (`kinds`).
+
 ## Picture quality
 
 Press `Q` in the game to switch. The choice is remembered in the browser.
