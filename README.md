@@ -19,9 +19,10 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps, monument |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
-| `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure in the two bright moods, temporal anti-aliasing |
+| `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure in the two bright moods and whenever the clock is used, temporal anti-aliasing |
 | `src/car.ts` | Tyre physics, suspension, collisions |
 | `src/main.ts` | Controls, cameras, times of day and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
+| `src/daytime.ts` | The sun and the light at any hour, see below |
 
 `groundH` in `src/world.ts` must stay in step with `smoothH` in `tools/build-city.mjs`.
 
@@ -41,6 +42,12 @@ Part of the same map, 900 m north of the monument; `?place=alberta` starts there
 ## Car
 
 A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`), lamps, panel gaps and paint in `src/scene.wgsl` (material 13), size and handling in `src/car.ts`.
+
+## Time of day
+
+Drag the slider in the top right corner, or hold `[` or `]`, to set any time from 00:00 to 23:59. Sun, shadows, sky, street lamps, lit windows and headlights follow. `?time=18:30` starts at that time. The clock does not run by itself.
+
+The sun follows its real path over Riga in late April, on a dry day (`src/daytime.ts`). Key `T` still steps through the six ready-made moods, which also change the weather; each puts the clock at a fitting hour, and moving the clock returns to dry weather.
 
 ## Small map
 
