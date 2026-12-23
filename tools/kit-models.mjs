@@ -1,7 +1,7 @@
 // Models of the building kit (tools/detail.mjs). A model is made from its name, so only the ones in use are built. Finest version first.
 // Local space: metres, y up, facing +z, origin at bottom centre on the wall plane. Parts with ext.x = 1 take the colour of the instance.
 import { Mesh, M, mul } from './geom.mjs'; import { Face } from './face.mjs';
-export const BW = 1.15, BH = 2; // every window model has this size; the instance stretches it
+export const BW = 1.15, BH = 2, RV = .22 /* how deep a window sits in the wall */; // every window model has this size; the instance stretches it
 const T = [1, 1, 1], TI = [1, 0, 0, 0], NO = [0, 0, 0, 0], DARK = [.045, .048, .05], IRON = [.03, .03, .032], { sqrt, abs, max, min, cos, sin, PI, round } = Math;
 const circ = t => sqrt(max(0, 1 - t * t)), cosines = n => Array.from({ length: n + 1 }, (_, i) => +(-cos(i / n * PI)).toFixed(5));
 /** Outline of an opening of size BW x BH: bottom and top edge at t = -1 (left) to 1 (right). */
@@ -32,6 +32,7 @@ function glazing(f, s, [nx, ny], lod, col, e, z = 0) { // frame, bars and panes
 }
 function surround(f, s, kind, lod) { // everything that stands out around an opening, in the trim colour
   const w = BW / 2, h = BH, S = M.STONE, bx = (a, b, c, d, z, sides) => f.box(a, b, c, d, 0, z, T, S, TI, lod ? '' : sides || 'lrtb'), P = pathOf(s), foot = (p, q) => s !== 'oval' && p[1] < .01 && q[1] < .01, sill = s !== 'oval', pointy = s === 'pointed', apex = topAt(s, 0);
+  if (kind !== 'lip') for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; if (lod && foot(p, q)) continue; f.quad([...p, -RV], [...q, -RV], [...q, 0], [...p, 0], null, T, S, TI); } // lining of the hole in the wall
   if (kind !== 'none') { if (lod > 1) { f.wall(-w - .14, 0, -w, h + .14, T, S, TI, .05); f.wall(w, 0, w + .14, h + .14, T, S, TI, .05); f.wall(-w, h, w, h + .14, T, S, TI, .05); } else trace(f, P, 0, kind === 'lip' ? .07 : .14, 0, kind === 'lip' ? .07 : .1, T, S, TI, { skip: foot, sides: lod ? '' : 'io' }); }
   if (sill) bx(-w - (kind === 'none' || kind === 'lip' ? .07 : .2), -.1, w + (kind === 'none' || kind === 'lip' ? .07 : .2), 0, kind === 'none' || kind === 'lip' ? .12 : .2);
   if (lod > 1) return; const y = apex + .14;
@@ -114,4 +115,4 @@ const MAKE = {
 export const isKit = k => /^win|^k[A-Z]/.test(k) && !!MAKE[k.split('_')[0]];
 export function kitModel(name) { const [k, ...a] = name.split('_'); return [0, 1, 2].map(l => { const m = new Mesh(); MAKE[k](face(m), l, ...a); return m; }); }
 /** How far each family is drawn: full detail up to far, middle up to mid, simplest up to max. */
-export const kitCfg = k => { const f = k.split('_')[0]; return { winG: { far: 34, mid: 105, max: 900 }, winY: { far: 26, mid: 85, max: 900 }, winS: { far: 32, mid: 100, max: 420 }, winQuo: { far: 40, mid: 0, max: 300 }, winPil: { far: 45, mid: 0, max: 380 }, kShop: { far: 45, mid: 130, max: 500 }, kDoor: { far: 45, mid: 0, max: 360 }, kGate: { far: 45, mid: 130, max: 500 }, kBalc: { far: 38, mid: 110, max: 450 }, kDorm: { far: 60, mid: 0, max: 800, shadow: true }, kChim: { far: 60, mid: 0, max: 900, shadow: true }, kVent: { far: 60, mid: 0, max: 800, shadow: true }, kMast: { far: 60, mid: 0, max: 200 }, kButt: { far: 60, mid: 0, max: 500, shadow: true }, kFin: { far: 50, mid: 0, max: 250 }, winGlaz: { far: 60, mid: 0, max: 350 } }[f] || { far: 32, mid: 0, max: 230 }; };
+export const kitCfg = k => { const f = k.split('_')[0]; return { winG: { far: 34, mid: 105, max: 2000 }, winY: { far: 26, mid: 85, max: 900 }, winS: { far: 32, mid: 100, max: 600 }, winQuo: { far: 40, mid: 0, max: 300 }, winPil: { far: 45, mid: 0, max: 380 }, kShop: { far: 45, mid: 130, max: 500 }, kDoor: { far: 45, mid: 0, max: 360 }, kGate: { far: 45, mid: 130, max: 500 }, kBalc: { far: 38, mid: 110, max: 450 }, kDorm: { far: 60, mid: 0, max: 800, shadow: true }, kChim: { far: 60, mid: 0, max: 900, shadow: true }, kVent: { far: 60, mid: 0, max: 800, shadow: true }, kMast: { far: 60, mid: 0, max: 200 }, kButt: { far: 60, mid: 0, max: 500, shadow: true }, kFin: { far: 50, mid: 0, max: 250 }, winGlaz: { far: 60, mid: 0, max: 350 } }[f] || { far: 32, mid: 0, max: 230 }; };
