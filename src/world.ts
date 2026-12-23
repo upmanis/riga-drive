@@ -3,7 +3,7 @@ export interface MeshRef { v: number; nv: number; i: number; ni: number }
 interface Head {
   origin: [number, number]; size: [number, number]; field: [number, number]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; hill: number[]; monument: [number, number]; fields: number;
   world: MeshRef & { d?: number; tiles: number[][] }; meshes: Record<string, MeshRef[]>; instances: Record<string, { f: number; c: number; n: number; tiles: number[][] }>;
-  kinds?: { segs: string; circles: string }; segs: { o: number; n: number }; circles: { o: number; n: number }; lights: { o: number; n: number }; dense: { o: number; w: number; h: number };
+  /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean }>; kinds?: { segs: string; circles: string }; segs: { o: number; n: number }; circles: { o: number; n: number }; lights: { o: number; n: number }; dense: { o: number; w: number; h: number };
 }
 const CELL = 8;
 /** City data plus the ground and collision queries the car needs. */

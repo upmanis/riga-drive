@@ -7,6 +7,7 @@ import { carBody, wheelMesh } from './car.mjs'; import * as U from './furniture.
 import * as BR from './brivibas.mjs'; import { PLACE as PL, AREAS, areaAt, scale, toMap } from './places.mjs'; import { loadFacades } from './described.mjs'; import { carving, prepare } from './carvings.mjs';
 import { loadBuildings } from './buildings.mjs';
 import { placeSigns } from './signage.mjs';
+import { Kit } from './detail.mjs'; import { isKit, kitCfg, kitModel } from './kit-models.mjs';
 const HERO = { ...BR.HERO, ...mcdonalds((...a) => put(...a)) }; for (const [k, a] of Object.entries(AREAS)) Object.assign(HERO, loadFacades(k, (...q) => put(...q), toMap(a)));
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a);
 const osm = JSON.parse(readFileSync(new URL('../data/' + PL.osm, import.meta.url))).elements;
@@ -120,73 +121,17 @@ const addSeg = (a, b) => segs.push(a[0], a[1], b[0], b[1]);
 log('ground', mesh.n, 'verts');
 
 // ---------- buildings ----------
-const PALETTE = ['#d8c9a3', '#cdbb93', '#c9c3b4', '#b9b7ad', '#d3b48c', '#c7a98d', '#b8c0b0', '#c4b7a6', '#dcd2bd', '#bfa58a', '#a9aca6', '#cf9f7e', '#c8c9c4', '#b7a48f', '#d9c08f'].map(hex);
-const ROOFS = ['#4a4d50', '#5a3a30', '#3d4245', '#62463a', '#54585a', '#44403c'].map(hex);
 const blds = areas.filter(a => a.tags.building && a.tags.building !== 'no' && a.tags.historic !== 'monument' && inside(cen(a.rings[0]), -20));
 const partsAll = areas.filter(a => a.tags['building:part'] && a.tags['building:part'] !== 'no');
 function cen(r) { let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); return [x / r.length, z / r.length]; }
 const clean = r => { let o = r.filter((p, i) => { const q = r[(i + 1) % r.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > .15; }); return area(o) < 0 ? o.reverse() : o; };
 const num = v => { const n = parseFloat(v); return isFinite(n) ? n : undefined; };
-let nWin = 0;
 const DETAIL = loadBuildings(); // one record per building, docs/building-format.md
 /** Where signs can go. walls: every street wall at ground level; anchors: each shopfront and door. p and q run right to left as seen from the street, n points to the street. */
 const walls = [], anchors = [];
-function facade(r, base, eave, st, R, collide, windows, hero) {
-  const levels = Math.max(1, Math.round((eave - 1) / st.fh)), gf = Math.min(eave, st.gf);
-  let per = 0; const n = r.length;
-  for (let i = 0; i < n; i++) { const p = r[i], q = r[(i + 1) % n], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz); if (L < .05) continue; if (hero && BR.onHero(hero, p, q, HERO)) { addSeg(p, q); per += L; continue; } const nx = dz / L, nz = -dx / L; const nr = [nx, 0, nz];
-    const w = (y0, y1, off, col, mat, e) => { const o = v => [v[0] + nx * off, v[1] + nz * off], P0 = o(p), Q0 = o(q); mesh.quad([Q0[0], y0, Q0[1]], [P0[0], y0, P0[1]], [P0[0], y1, P0[1]], [Q0[0], y1, Q0[1]], [[per + L, y0], [per, y0], [per, y1], [per + L, y1]], col, mat, e, nr); };
-    if (st.modern) w(base, eave, 0, st.col, st.wallMat); else { if (base < gf) w(base, gf, 0, st.gcol, st.gmat); if (eave > gf) w(Math.max(base, gf), eave, 0, st.col, st.wallMat); }
-    if (collide) addSeg(p, q);
-    const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; const open = !maskAt(mBld, mid[0] + nx * 1.2, mid[1] + nz * 1.2) || base > 6;
-    const band = (y, h, d) => { if (L < 1 || !open) return; const s = [q[0] - dx / L * -d, 0, q[1] - dz / L * -d], e = [p[0] - dx / L * d, 0, p[1] - dz / L * d]; const a = [s[0], y, s[2]], b = [e[0], y, e[2]], O = v => [v[0] + nx * d, v[1], v[2] + nz * d], U = v => [v[0], v[1] + h, v[2]]; const c = st.trim;
-      mesh.quad(O(a), O(b), U(O(b)), U(O(a)), [[per + L, y], [per, y], [per, y + h], [per + L, y + h]], c, M.STONE, undefined, nr); mesh.quad(U(O(a)), U(O(b)), U(b), U(a), null, c, M.STONE, undefined, [0, 1, 0]); mesh.quad(a, b, O(b), O(a), null, c, M.STONE, undefined, [0, -1, 0]); };
-    if (windows && !st.modern) { band(gf - .1, .28, .14); band(eave - .55, .2, .16); band(eave - .35, .18, .34); band(eave - .17, .2, .52); if (levels > 3 && st.k > .5) band(gf + st.fh * (levels - 2) - .1, .16, .1); } else if (windows) band(eave - .2, .3, .08);
-    if (windows && open && L > 2.2) { // window grid
-      const pitch = st.pitch, cnt = Math.max(1, Math.floor((L - .8) / pitch)), step = L / cnt, yaw = Math.atan2(nx, nz); const street = maskAt(mRoad, mid[0] + nx * 9, mid[1] + nz * 9) || maskAt(mFoot, mid[0] + nx * 4, mid[1] + nz * 4);
-      const door = street && L > 9 ? (cnt >> 1) : -1; if (base < 1 && collide && street) walls.push({ b: st.b, p, q, n: [nx, nz], L, yaw, gf, eave });
-      for (let k = 0; k < cnt; k++) { const t = (k + .5) * step, x = p[0] + dx / L * t, z = p[1] + dz / L * t; if (maskAt(mBld, x + nx * 1, z + nz * 1) && base < 6) continue; const gy = Math.max(base, groundH(x + nx, z + nz)); if (base < 1 && collide && street && (k === door || st.shop && step > 2.3)) anchors.push({ b: st.b, kind: k === door ? 'door' : 'shop', x, y: gy, z, n: [nx, nz], yaw, w: step, gf });
-        if (base < 1) { if (k === door) put('door', x, gy, z, yaw, [1, Math.min(1, (gf - .35) / 3.25), 1], st.trim, R()); else if (street && st.shop && step > 2.3) put('shop', x, gy, z, yaw, [Math.min(1.25, step * .86 / 2.6), Math.min(1.1, (gf - .35) / 3.05), 1], st.trim, R()); else put('winPlain', x, gy + 1, z, yaw, [st.ww, Math.max(.4, (gf - 1.75) / 2.3), 1], st.trim, R()); nWin++; }
-        for (let f = base < 1 ? 1 : 0; f < 40; f++) { const y = base < 1 ? gf + (f - 1) * st.fh + .75 : base + f * st.fh + .8; const H = Math.min(st.wh, 1); if (y + 2.0 * H + .75 > eave) break; const kind = st.modern ? 'winModern' : f === 1 && st.k > .35 ? 'winPediment' : f <= 3 && st.k > .6 ? 'winLintel' : 'winPlain'; put(kind, x, y, z, yaw, [st.ww * (st.modern ? step * .72 / 1.15 / st.ww : 1), H, 1], st.trim, R()); nWin++; } }
-    }
-    per += L; }
-}
-function roofOf(r, holes, y, h, shape, col, mat, st, R) {
-  const cap = (rr, yy, c = col, mm = mat) => mesh.polygon([rr, ...holes], yy, c, mm, undefined);
-  const slope = (o, i, y0, y1) => { let per = 0; for (let k = 0; k < o.length; k++) { const j = (k + 1) % o.length, L = Math.hypot(o[j][0] - o[k][0], o[j][1] - o[k][1]); const H = Math.hypot(y1 - y0, Math.hypot(i[k][0] - o[k][0], i[k][1] - o[k][1])); mesh.quad([o[j][0], y0, o[j][1]], [o[k][0], y0, o[k][1]], [i[k][0], y1, i[k][1]], [i[j][0], y1, i[j][1]], [[per + L, 0], [per, 0], [per, H], [per + L, H]], col, mat); per += L; } };
-  const c = cen(r);
-  if (/pyramid|cone/.test(shape)) { for (let k = 0; k < r.length; k++) { const j = (k + 1) % r.length; const a = [r[j][0], y, r[j][1]], b = [r[k][0], y, r[k][1]], t = [c[0], y + h, c[1]], n = norm([b[2] - a[2], 0, a[0] - b[0]]); const s = mesh.n, L = Math.hypot(a[0] - b[0], a[2] - b[2]); const q = Math.hypot(h, L); let nn = norm([(r[k][0] + r[j][0]) / 2 - c[0], Math.hypot((r[k][0] + r[j][0]) / 2 - c[0], (r[k][1] + r[j][1]) / 2 - c[1]) ** 2 / Math.max(h, .1), (r[k][1] + r[j][1]) / 2 - c[1]]); mesh.vert(a, nn, [L, 0], col, mat); mesh.vert(b, nn, [0, 0], col, mat); mesh.vert(t, nn, [L / 2, q], col, mat); mesh.tri(s, s + 1, s + 2); } return; }
-  if (/dome|onion|round/.test(shape)) { let prev = r, py = y; const S = 7; for (let k = 1; k <= S; k++) { const a = k / S * Math.PI / 2, f = Math.max(.02, Math.cos(a)), cur = r.map(p => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f]), cy = y + Math.sin(a) * h; slope(prev, cur, py, cy); prev = cur; py = cy; } return; }
-  if (shape === 'flat' || holes.length) { cap(r, y, [.16, .16, .165], M.ROOF_FLAT); return; }
-  if (r.length === 4) { // true gable or hip along the long axis
-    const l = k => Math.hypot(r[(k + 1) % 4][0] - r[k][0], r[(k + 1) % 4][1] - r[k][1]); const q = l(0) + l(2) >= l(1) + l(3) ? r : [r[1], r[2], r[3], r[0]]; const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let e1 = mid(q[1], q[2]), e0 = mid(q[3], q[0]); const Wd = (Math.hypot(q[1][0] - q[2][0], q[1][1] - q[2][1])) / 2, Ln = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
-    const hip = shape === 'hipped' || shape === 'pyramidal' || !shape && R() > .5; if (hip) { const k = Math.min(.49, Wd / Ln); const a = e0, b = e1; e0 = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; e1 = [b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * k]; }
-    const V = (p, yy) => [p[0], yy, p[1]], S = Math.hypot(Wd, h); mesh.quad(V(q[1], y), V(q[0], y), V(e0, y + h), V(e1, y + h), [[Ln, 0], [0, 0], [0, S], [Ln, S]], col, mat); mesh.quad(V(q[3], y), V(q[2], y), V(e1, y + h), V(e0, y + h), [[Ln, 0], [0, 0], [0, S], [Ln, S]], col, mat);
-    const end = (a, b, t) => { const s = mesh.n, A = V(a, y), B = V(b, y), T2 = V(t, y + h); const u = [B[0] - A[0], 0, B[2] - A[2]], v = [T2[0] - A[0], h, T2[2] - A[2]]; const n = norm([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]); [[A, 0, 0], [B, 2 * Wd, 0], [T2, Wd, S]].forEach(([p, a1, b1]) => mesh.vert(p, n, [a1, b1 + y], hip ? col : st.col, hip ? mat : st.wallMat)); mesh.tri(s, s + 1, s + 2); }; end(q[2], q[1], e1); end(q[0], q[3], e0); return; }
-  for (const d of [5, 3.5, 2.2, 1.2]) { const i = inset(r, d); if (i && area(i) > 4) { const hh = Math.min(h, d * .8); slope(r, i, y, y + hh); mesh.polygon([i], y + hh, mul(col, .8), M.ROOF_FLAT); if (R() > .3) for (let k = 0; k < Math.min(4, 1 + area(i) / 90); k++) { const p = i[(R() * i.length) | 0], x = p[0] + (c[0] - p[0]) * .35, z = p[1] + (c[1] - p[1]) * .35; if (inPoly(i, x, z)) mesh.box([x - .45, y + hh - .3, z - .3], [.9, 1.7, .6], [.25, .11, .07], M.BRICK); } return; } }
-  cap(r, y, [.2, .2, .205], M.ROOF_FLAT); // awkward outline: flat with a parapet
-}
-const hOf = (t, a) => { const h = num(t.height), l = num(t['building:levels']); return h ?? (l !== undefined ? l * 3.55 + 1 : undefined); };
-let withParts = 0;
-for (const b of blds) {
-  const t = b.tags, r = clean(b.rings[0]), holes = b.rings.slice(1).map(h => { h = clean(h); return h.reverse(); }); if (r.length < 3) continue; const A = Math.abs(area(r)); if (A < 3) continue;
-  const R = rng(b.id % 2147483647), c = cen(r); const parts = t.building === 'roof' ? [] : partsAll.filter(p => { const q = cen(p.rings[0]); return inPoly(r, q[0], q[1]) || inPoly(r, p.rings[0][0][0] * .98 + q[0] * .02, p.rings[0][0][1] * .98 + q[1] * .02); });
-  const civic = /cathedral|church|school|university|public|theatre/.test(t.building + (t.amenity || '')); let H = hOf(t); const isM = !civic && (/office|commercial|retail|hotel/.test(t.building) && R() > .55 || (num(t['building:levels']) || 0) > 7);
-  if (H === undefined) H = A < 40 ? 3.4 : A < 120 ? 7.5 : [11.6, 15.2, 18.7, 18.7][(R() * 4) | 0];
-  const k = R(), brick = /brick/.test(t['building:material'] || '') || !civic && R() < .12; const col = /^#/.test(t['building:colour'] || '') ? hex(t['building:colour']) : t['building:colour'] === 'white' ? [.7, .68, .63] : isM ? [.24, .25, .26] : brick ? [.27, .1, .06] : PALETTE[(R() * PALETTE.length) | 0];
-  const st = { b, d: DETAIL[b.id], k, col, wallMat: isM ? M.MODERN : brick ? M.BRICK : M.PLASTER, trim: brick ? [.5, .43, .34] : col.map(v => Math.min(.78, v * .75 + .2)), gcol: mul(col, brick ? 1 : .72), gmat: brick ? M.BRICK : M.STONE, fh: 3.55, gf: H < 5 ? H - .2 : 4.4, pitch: isM ? 3 : 2.5 + R() * .9, ww: .92 + R() * .22, wh: .9 + R() * .1, shop: R() > .4 && !civic, modern: isM };
-  const rc = /^#/.test(t['roof:colour'] || '') ? hex(t['roof:colour']) : ROOFS[(R() * ROOFS.length) | 0], rm = rc[0] > rc[2] * 1.25 ? M.ROOF_TILE : M.ROOF_METAL;
-  if (t.building === 'roof') { mesh.polygon([r], (H = Math.min(H, 4.2)), [.2, .2, .2], M.ROOF_FLAT); facade(r, H - .3, H, { ...st, modern: true, wallMat: M.METAL, col: [.2, .2, .2] }, R, false, false); continue; }
-  if (H < 5) st.gf = H;
-  if (HERO[b.id]) { const h = HERO[b.id]; Object.assign(st, { col: h.col, wallMat: M.PLASTER, gmat: M.PLASTER, gcol: h.col, trim: mul(h.col, 1.05), shop: false, modern: false }); facade(r, 0, h.h, st, R, true, true, b.id); for (const q of holes) facade(q, 0, h.h, { ...st, k: 0 }, R, false, true); BR.buildHero(mesh, b.id, KERB, HERO); roofOf(r, holes, h.h, 2.6, 'hipped', [.2, .21, .22], M.ROOF_METAL, st, R); continue; }
-  if (parts.length > 1) { withParts++; if (!parts.some(p => !num(p.tags.min_height) && !num(p.tags['building:min_level']) && Math.abs(area(p.rings[0])) > A * .4)) { facade(r, 0, H, st, R, true, true); roofOf(r, holes, H, 3, 'flat', rc, rm, st, R); } else for (let i = 0; i < r.length; i++) addSeg(r[i], r[(i + 1) % r.length]);
-    for (const p of parts) { const pt = p.tags, pr = clean(p.rings[0]); if (pr.length < 3) continue; const rh = num(pt['roof:height']) ?? (pt['roof:levels'] ? num(pt['roof:levels']) * 3 : /flat/.test(pt['roof:shape'] || 'flat') ? 0 : Math.min(6, Math.sqrt(Math.abs(area(pr))) * .5)); let ph = hOf(pt) ?? H; if (num(pt.height) !== undefined) ph -= rh; const mn = num(pt.min_height) ?? (num(pt['building:min_level']) || 0) * 3.55; if (ph <= mn) ph = mn + .3; const pc = /^#/.test(pt['building:colour'] || '') ? hex(pt['building:colour']) : col, prc = pt['roof:colour'] === 'gold' ? [1, .72, .25] : /^#/.test(pt['roof:colour'] || '') ? hex(pt['roof:colour']) : rc; const s2 = { ...st, col: pc, gcol: mul(pc, .8) }; const big = Math.abs(area(pr)) > 45; facade(pr, mn, ph, s2, R, false, big && ph - mn > 3); roofOf(pr, [], ph, Math.max(rh, .1), pt['roof:shape'] || 'flat', prc, pt['roof:colour'] === 'gold' ? M.GOLD : prc[1] > prc[0] ? M.COPPER : rm, s2, R); } continue; }
-  facade(r, 0, H, st, R, true, true); for (const h of holes) facade(h, 0, H, { ...st, shop: false, k: 0 }, R, false, true);
-  roofOf(r, holes, H, r.length === 4 ? Math.min(5, Math.sqrt(A) * .32) : 3.2, A < 40 || isM ? 'flat' : t['roof:shape'], rc, rm, st, R);
-}
-log('buildings', blds.length, 'of which detailed', withParts, 'windows', nWin, 'verts', mesh.n);
-{ // simple silhouettes beyond the map edge
-  const R = rng(7); for (let k = 0; k < 560; k++) { const a = R() * 6.283, d = 40 + R() * R() * 420, side = (R() * 4) | 0; const x = side < 2 ? (side ? X0 + WX + d : X0 - d) : X0 - 200 + R() * (WX + 400), z = side < 2 ? Z0 - 200 + R() * (WZ + 400) : side === 2 ? Z0 - d : Z0 + WZ + d; const w = 14 + R() * 26, dd = 12 + R() * 16, h = 10 + R() * 12, c = PALETTE[(R() * PALETTE.length) | 0]; if (blds.some(b => Math.hypot(b.rings[0][0][0] - x - w / 2, b.rings[0][0][1] - z - dd / 2) < 40)) continue; mesh.box([x, 0, z], [w, h, dd], c, M.MODERN, undefined, 'xXzZ'); const y = h, q = [[x, z], [x + w, z], [x + w, z + dd], [x, z + dd]]; roofOf(q, [], y, 4, 'gabled', ROOFS[k % 6], M.ROOF_METAL, { col: c, wallMat: M.PLASTER }, R); } }
+const KIT = new Kit({ mesh, put, addSeg, groundH, walls, anchors, box: [X0, Z0, WX, WZ], isStreet: (x, z, nx, nz) => maskAt(mRoad, x + nx * 9, z + nz * 9) || maskAt(mFoot, x + nx * 4, z + nz * 4) || maskAt(mRoad, x + nx * 5, z + nz * 5) }); // all house building is in detail.mjs
+KIT.city(blds, partsAll, { DETAIL, HERO, BR, KERB, clean }); log('buildings', KIT.n, 'verts', mesh.n);
+KIT.horizon([X0, Z0, WX, WZ], blds); log('horizon', mesh.n, 'walls', walls.length, 'anchors', anchors.length);
 
 // ---------- road markings, rails, wires ----------
 const flatY = (x, z, o) => groundH(x, z) + o;
@@ -263,6 +208,7 @@ const rail = new Mesh(); { const D = [.05, .055, .055]; rail.box([-.5, .95, -.04
 await prepareMonument(); const kinds = { winPlain: [P.windowMesh('plain'), P.windowMesh('plain', 1)], winPediment: [P.windowMesh('pediment'), P.windowMesh('plain', 1)], winLintel: [P.windowMesh('lintel'), P.windowMesh('plain', 1)], winModern: [P.windowMesh('modern'), P.windowMesh('modern', 1)], shop: [P.shopMesh(), P.shopMesh(1)], door: [P.doorMesh()], lampMast: [P.lampMesh('mast')], lampHeritage: [P.lampMesh('heritage')], bench: [P.benchMesh()], rail: [rail], laima: [laimaClock(), laimaClock(1)], monument: [0, 1, 2].map(monument), carBody: [carBody()], wheel: [wheelMesh()], signalG: [U.signalMesh('g')], signalR: [U.signalMesh('r')], sgNoEntry: [U.signMesh([['rs_noentry', true]])], sgNoStop: [U.signMesh([['rs_nostop', true]])], sgOneway: [U.signMesh([['rs_oneway', false], ['rs_nostop', true]])], sgCross: [U.signMesh([['rs_crossing', false]])], sgBus: [U.busStopMesh()], planter: [U.planterMesh()] };
 for (let k = 0; k < 3; k++) kinds['treeLime' + k] = [U.limeMesh(k), U.limeMesh(k, 1)];
 for (let k = 0; k < 4; k++) kinds['tree' + k] = [P.treeMesh(k), P.treeMesh(k, 1)];
+for (const k of Object.keys(insts)) if (isKit(k)) { kinds[k] = kitModel(k); (head.cfg ||= {})[k] = kitCfg(k); }
 { const n = Object.keys(insts).filter(k => k.startsWith('sc_')).sort(); await prepare(n.map(k => k.slice(3))); for (const k of n) kinds[k] = carving(k.slice(3)); }
 // carvings (sc_) store indices as differences, which pack far better
 for (const [k, l] of Object.entries(kinds)) { const sc = k.startsWith('sc_'), df = sc || k === 'monument', step = a => a.map((v, i) => v - (i > 2 ? a[i - 3] : 0)); head.meshes[k] = l.map(m => ({ v: add(packV(sc ? { n: m.n, v: m.v.map((v, i) => i % 14 === 6 || i % 14 === 7 ? 0 : v) } : m)), nv: m.n, i: add(df ? new Int32Array(step(m.i)) : new Uint32Array(m.i)), ni: m.i.length, ...(df ? { d: 1 } : {}) })); }
