@@ -1,0 +1,28 @@
+# Building records, version 1
+
+`data/buildings/<district>.json` holds one record per building, keyed by OpenStreetMap ID. Districts: `old-town`, `centre`, `north` (split in `tools/list-buildings.mjs`). `tools/build-city.mjs` turns them into 3D. Every field is optional: what is missing comes from the map, then from a sensible default for the style. The hand-made fronts (`data/facades/`, `tools/brivibas.mjs`) win over a record.
+
+| Field | Meaning |
+|---|---|
+| `label` | Address or name, only to help people read the file |
+| `style` | `medieval`, `baroque`, `classicism`, `eclectic`, `jugendstil`, `national-romantic`, `gothic-revival`, `interwar`, `stalinist`, `soviet`, `modern`, `glass`, `wooden`, `church`, `utility` |
+| `levels`, `eave_m`, `roof_m` | Floors above ground, height of the roof edge, height of the roof above it. Only where better than the map |
+| `wall`, `trim`, `frame`, `base` | Colours `#rrggbb` in neutral daylight: main wall, ornament, window frames, ground floor |
+| `material`, `base_material` | `plaster`, `brick`, `stone`, `rusticated`, `grooved`, `granite`, `wood`, `glass`, `concrete`, `panel` |
+| `windows` | `{shape, w, h, pitch, panes:[across, up], surround, group}`. `shape`: `rect`, `arch`, `segment`, `pointed`, `oval`, `ribbon`; metres; `surround`: `none`, `frame`, `lintel`, `pediment`, `hood`, `keystone`; `group`: 1 to 3 side by side |
+| `top_windows` | Same, for the top floor only |
+| `ground` | `shops`, `windows`, `arcade`, `blank`, `gates` |
+| `entrance` | `plain`, `portal`, `columns`, `canopy`, `gate` |
+| `corner` | Treatment of a street corner: `none`, `cut`, `round`, `turret`, `dome`, `spire` |
+| `bays` | Bay windows: `{count, w, depth, floors:[first, last], plan}`; `plan`: `flat`, `angled`, `round` |
+| `balconies` | `{count, kind, floors:[first, last]}`; `kind`: `iron`, `stone`, `solid`, `glass`. `count` is per street front |
+| `ornament` | `none`, `light`, `rich` |
+| `motifs` | Names of carvings from `docs/facade-format.md` that suit the front |
+| `cornice` | `none`, `string`, `band`, `heavy`, `deep` |
+| `gable` | `{shape, count, w, h}`; `shape`: `triangle`, `stepped`, `curved`, `round`, `scroll` |
+| `roof` | `{shape, material, colour, dormers, chimneys}`; `shape`: `flat`, `gabled`, `hipped`, `mansard`, `pyramid`, `dome`; `material`: `tile`, `metal`, `slate`, `copper`, `bitumen`; `dormers` per street front |
+| `source` | `photo` (looked at), `text` (reliable description), `map` (tags only), `typical` (guess from street, date and use) |
+| `refs` | Page addresses of the photos or texts, with licence for photos |
+| `confidence`, `notes` | 0 to 1; what is unsure |
+
+Floors count from 0 (ground floor). `source` must be honest: a guess is `typical`, never `photo`.

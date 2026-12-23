@@ -1,10 +1,11 @@
 // Compiles the OpenStreetMap extract into public/city.pack: ground fields, chunked meshes, instances, colliders, lights.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { Mesh, M, area, inPoly, inset, rng, hex, mul, norm } from './geom.mjs';
 import * as P from './props.mjs';
 import { carBody, wheelMesh } from './car.mjs'; import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { laimaClock } from './laima.mjs'; import { mcdonalds } from './mcdonalds.mjs'; import { monument, prepareMonument } from './monument.mjs';
 import * as BR from './brivibas.mjs'; import { PLACE as PL, AREAS, areaAt, toMap } from './places.mjs'; import { loadFacades } from './described.mjs'; import { carving, prepare } from './carvings.mjs';
+import { loadBuildings } from './buildings.mjs';
 const HERO = { ...BR.HERO, ...mcdonalds((...a) => put(...a)) }; for (const [k, a] of Object.entries(AREAS)) Object.assign(HERO, loadFacades(k, (...q) => put(...q), toMap(a)));
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a);
 const osm = JSON.parse(readFileSync(new URL('../data/' + PL.osm, import.meta.url))).elements;
@@ -70,7 +71,11 @@ function edt(src, inv) { // squared distance transform (Felzenszwalb)
   for (let y = 0; y < GH; y++) pass(y * GW, 1, GW); for (let x = 0; x < GW; x++) pass(x, GW, GH); return f;
 }
 const FW = GW / 2, FH = GH / 2; // stored fields: 0.5 m, positive inside
-function sdf(m) { const o = edt(m, 0), i = edt(m, 1), full = new Float32Array(GW * GH); for (let k = 0; k < full.length; k++) full[k] = (Math.sqrt(i[k]) - Math.sqrt(o[k])) / RES;
+const CACHE = new URL('../node_modules/.cache/riga-fields/', import.meta.url); mkdirSync(CACHE, { recursive: true });
+/** Distance fields take most of the build and only change with the map, so each is kept under the hash of its mask. Change the 'v1' when sdf or edt changes. */
+function sdf(m) { const f = new URL(createHash('sha1').update(`v1 ${GW} ${GH} ${RES} `).update(m).digest('hex') + '.f32', CACHE); if (existsSync(f)) { const b = readFileSync(f); if (b.length === FW * FH * 4) return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); }
+  const r = calcSdf(m), tmp = new URL(f.href + '.' + process.pid); writeFileSync(tmp, new Uint8Array(r.buffer)); renameSync(tmp, f); return r; }
+function calcSdf(m) { const o = edt(m, 0), i = edt(m, 1), full = new Float32Array(GW * GH); for (let k = 0; k < full.length; k++) full[k] = (Math.sqrt(i[k]) - Math.sqrt(o[k])) / RES;
   const out = new Float32Array(FW * FH); for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) { let s = 0, w = 0; for (let j = -1; j <= 2; j++) for (let k = -1; k <= 2; k++) { const X = x * 2 + k, Y = y * 2 + j; if (X < 0 || Y < 0 || X >= GW || Y >= GH) continue; const q = (j === 0 || j === 1 ? 3 : 1) * (k === 0 || k === 1 ? 3 : 1); s += full[Y * GW + X] * q; w += q; } out[y * FW + x] = s / w; } return smooth(smooth(out)); }
 function smooth(a) { const o = new Float32Array(a.length), b = new Float32Array(a.length), K = [1, 4, 6, 4, 1]; for (const [src, dst, st] of [[a, b, 1], [b, o, FW]]) for (let i = 0; i < a.length; i++) { let s = 0; for (let k = 0; k < 5; k++) s += src[Math.min(a.length - 1, Math.max(0, i + (k - 2) * st))] * K[k]; dst[i] = s / 16; } return o; } // removes raster stair-steps so kerbs run smoothly
 const sRoad = sdf(mRoad), sGrass = sdf(mGrass), sWater = sdf(mWater), sSett = sdf(mSett), sBld = sdf(mBld);
@@ -122,6 +127,9 @@ function cen(r) { let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); r
 const clean = r => { let o = r.filter((p, i) => { const q = r[(i + 1) % r.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > .15; }); return area(o) < 0 ? o.reverse() : o; };
 const num = v => { const n = parseFloat(v); return isFinite(n) ? n : undefined; };
 let nWin = 0;
+const DETAIL = loadBuildings(); // one record per building, docs/building-format.md
+/** Where signs can go. walls: every street wall at ground level; anchors: each shopfront and door. p and q run right to left as seen from the street, n points to the street. */
+const walls = [], anchors = [];
 function facade(r, base, eave, st, R, collide, windows, hero) {
   const levels = Math.max(1, Math.round((eave - 1) / st.fh)), gf = Math.min(eave, st.gf);
   let per = 0; const n = r.length;
@@ -135,8 +143,8 @@ function facade(r, base, eave, st, R, collide, windows, hero) {
     if (windows && !st.modern) { band(gf - .1, .28, .14); band(eave - .55, .2, .16); band(eave - .35, .18, .34); band(eave - .17, .2, .52); if (levels > 3 && st.k > .5) band(gf + st.fh * (levels - 2) - .1, .16, .1); } else if (windows) band(eave - .2, .3, .08);
     if (windows && open && L > 2.2) { // window grid
       const pitch = st.pitch, cnt = Math.max(1, Math.floor((L - .8) / pitch)), step = L / cnt, yaw = Math.atan2(nx, nz); const street = maskAt(mRoad, mid[0] + nx * 9, mid[1] + nz * 9) || maskAt(mFoot, mid[0] + nx * 4, mid[1] + nz * 4);
-      const door = street && L > 9 ? (cnt >> 1) : -1;
-      for (let k = 0; k < cnt; k++) { const t = (k + .5) * step, x = p[0] + dx / L * t, z = p[1] + dz / L * t; if (maskAt(mBld, x + nx * 1, z + nz * 1) && base < 6) continue; const gy = Math.max(base, groundH(x + nx, z + nz));
+      const door = street && L > 9 ? (cnt >> 1) : -1; if (base < 1 && collide && street) walls.push({ b: st.b, p, q, n: [nx, nz], L, yaw, gf, eave });
+      for (let k = 0; k < cnt; k++) { const t = (k + .5) * step, x = p[0] + dx / L * t, z = p[1] + dz / L * t; if (maskAt(mBld, x + nx * 1, z + nz * 1) && base < 6) continue; const gy = Math.max(base, groundH(x + nx, z + nz)); if (base < 1 && collide && street && (k === door || st.shop && step > 2.3)) anchors.push({ b: st.b, kind: k === door ? 'door' : 'shop', x, y: gy, z, n: [nx, nz], yaw, w: step, gf });
         if (base < 1) { if (k === door) put('door', x, gy, z, yaw, [1, Math.min(1, (gf - .35) / 3.25), 1], st.trim, R()); else if (street && st.shop && step > 2.3) put('shop', x, gy, z, yaw, [Math.min(1.25, step * .86 / 2.6), Math.min(1.1, (gf - .35) / 3.05), 1], st.trim, R()); else put('winPlain', x, gy + 1, z, yaw, [st.ww, Math.max(.4, (gf - 1.75) / 2.3), 1], st.trim, R()); nWin++; }
         for (let f = base < 1 ? 1 : 0; f < 40; f++) { const y = base < 1 ? gf + (f - 1) * st.fh + .75 : base + f * st.fh + .8; const H = Math.min(st.wh, 1); if (y + 2.0 * H + .75 > eave) break; const kind = st.modern ? 'winModern' : f === 1 && st.k > .35 ? 'winPediment' : f <= 3 && st.k > .6 ? 'winLintel' : 'winPlain'; put(kind, x, y, z, yaw, [st.ww * (st.modern ? step * .72 / 1.15 / st.ww : 1), H, 1], st.trim, R()); nWin++; } }
     }
@@ -165,7 +173,7 @@ for (const b of blds) {
   const civic = /cathedral|church|school|university|public|theatre/.test(t.building + (t.amenity || '')); let H = hOf(t); const isM = !civic && (/office|commercial|retail|hotel/.test(t.building) && R() > .55 || (num(t['building:levels']) || 0) > 7);
   if (H === undefined) H = A < 40 ? 3.4 : A < 120 ? 7.5 : [11.6, 15.2, 18.7, 18.7][(R() * 4) | 0];
   const k = R(), brick = /brick/.test(t['building:material'] || '') || !civic && R() < .12; const col = /^#/.test(t['building:colour'] || '') ? hex(t['building:colour']) : t['building:colour'] === 'white' ? [.7, .68, .63] : isM ? [.24, .25, .26] : brick ? [.27, .1, .06] : PALETTE[(R() * PALETTE.length) | 0];
-  const st = { k, col, wallMat: isM ? M.MODERN : brick ? M.BRICK : M.PLASTER, trim: brick ? [.5, .43, .34] : col.map(v => Math.min(.78, v * .75 + .2)), gcol: mul(col, brick ? 1 : .72), gmat: brick ? M.BRICK : M.STONE, fh: 3.55, gf: H < 5 ? H - .2 : 4.4, pitch: isM ? 3 : 2.5 + R() * .9, ww: .92 + R() * .22, wh: .9 + R() * .1, shop: R() > .4 && !civic, modern: isM };
+  const st = { b, d: DETAIL[b.id], k, col, wallMat: isM ? M.MODERN : brick ? M.BRICK : M.PLASTER, trim: brick ? [.5, .43, .34] : col.map(v => Math.min(.78, v * .75 + .2)), gcol: mul(col, brick ? 1 : .72), gmat: brick ? M.BRICK : M.STONE, fh: 3.55, gf: H < 5 ? H - .2 : 4.4, pitch: isM ? 3 : 2.5 + R() * .9, ww: .92 + R() * .22, wh: .9 + R() * .1, shop: R() > .4 && !civic, modern: isM };
   const rc = /^#/.test(t['roof:colour'] || '') ? hex(t['roof:colour']) : ROOFS[(R() * ROOFS.length) | 0], rm = rc[0] > rc[2] * 1.25 ? M.ROOF_TILE : M.ROOF_METAL;
   if (t.building === 'roof') { mesh.polygon([r], (H = Math.min(H, 4.2)), [.2, .2, .2], M.ROOF_FLAT); facade(r, H - .3, H, { ...st, modern: true, wallMat: M.METAL, col: [.2, .2, .2] }, R, false, false); continue; }
   if (H < 5) st.gf = H;
