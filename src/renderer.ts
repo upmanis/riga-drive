@@ -157,6 +157,9 @@ export class Renderer {
           if (q > max2 || !sh && x * S[o + 4] + z * S[o + 5] < -.6 || ax * X + ay * Y + az * Z + aw < r || bx * X + by * Y + bz * Z + bw < r || cx * X + cy * Y + cz * Z + cw < r || dx * X + dy * Y + dz * Z + dw < r) continue; const l = q <= far2 ? 0 : Math.min(last, q <= mid2 ? 1 : 2); k.pick[l][k.got[l]++] = i; } } }
     const out: Draw[] = []; for (const k of this.kinds) k.lods.forEach((l, j) => { const n = k.got[j]; if (n) { out.push({ k, l, at: this.listN, n }); this.list.set(k.pick[j].subarray(0, n), this.listN); this.listN += n; } }); return out;
   }
+  /** Puts model n of a loaded tile somewhere else: three rows of its matrix, and the ball around it. */
+  move(key: string, n: number, m: number[], [x, y, z]: V3, r: number) { const p = this.parts.get(key); if (!p) return; const at = MODELS + (p.part.at - TILES) * this.W.head.max.inst + n; this.d.queue.writeBuffer(this.placed, at * INST, new Float32Array(m)); this.spots.set([x, y, z, r], at * 6);
+    const c = p.cells.find(c => c.runs.some(([, first, count]) => at >= first && at < first + count)); if (!c) return; [x, y, z].forEach((q, j) => { c.a[j] = Math.min(c.a[j], q - r); c.b[j] = Math.max(c.b[j], q + r); }); this.bound(c); this.d.queue.writeBuffer(this.ask.box, c.id * 24, this.boxes, c.id * 6, 6); }
   private boxes = new Float32Array(0);
   /** Asks which squares are hidden behind what the depth step drew. Squares close by or out of view always count as seen. */
   private askHidden(e: GPUCommandEncoder, vp: M4, eye: V3) {
