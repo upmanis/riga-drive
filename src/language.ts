@@ -1,8 +1,8 @@
 /** Interface languages. English is the source text and also the key; add a language by adding a table with the same keys. Signs in the city are not translated. */
 const LV = {
-  'Space': 'Atstarpe', 'Drive': 'Braukt', 'Handbrake': 'Rokas bremze', 'Camera': 'Kamera', 'Time of day': 'Diennakts laiks', 'Headlights': 'Lukturi', 'Back to the road': 'Atpakaļ uz ceļa', 'Big map': 'Lielā karte', 'Sound': 'Skaņa', 'Language': 'Valoda', 'Picture quality:': 'Attēla kvalitāte:', 'Performance details': 'Veiktspējas dati',
+  'Space': 'Atstarpe', 'Drive': 'Braukt', 'Handbrake': 'Rokas bremze', 'Camera': 'Kamera', 'Time of day': 'Diennakts laiks', 'Time of day (hold)': 'Diennakts laiks (turēt)', 'Next weather and light': 'Nākamie laikapstākļi un apgaismojums', 'Headlights': 'Lukturi', 'Back to the road': 'Atpakaļ uz ceļa', 'Big map': 'Lielā karte', 'Sound': 'Skaņa', 'Language': 'Valoda', 'Picture quality:': 'Attēla kvalitāte:', 'Performance details': 'Veiktspējas dati',
   'Automatic': 'Automātiska', 'Sharp': 'Asa', 'Fast': 'Ātra',
-  'After the rain': 'Pēc lietus', 'Overcast': 'Apmācies', 'Dusk': 'Krēsla', 'Night': 'Nakts', 'Sunny day': 'Saulaina diena', 'Bright cloud': 'Gaiši mākoņi',
+  'After the rain': 'Pēc lietus', 'Overcast': 'Apmācies', 'Dusk': 'Krēsla', 'Night': 'Nakts', 'Sunny day': 'Saulaina diena', 'Bright cloud': 'Gaiši mākoņi', 'Clear': 'Skaidrs',
   'Map data ©': 'Kartes dati ©', 'OpenStreetMap contributors': 'OpenStreetMap līdzautori', 'You can drive inside this line': 'Braukt var šīs līnijas iekšpusē', 'Close (M)': 'Aizvērt (M)', 'N': 'Z',
   'Driving view of central Riga': 'Brauciena skats Rīgas centrā', 'Map of the streets around the car. Click for the big map.': 'Apkārtējo ielu karte. Noklikšķiniet, lai atvērtu lielo karti.', 'Open the big map (M)': 'Atvērt lielo karti (M)', 'Map of the whole area': 'Visas teritorijas karte', 'Language (G)': 'Valoda (G)',
   'fps': 'kadri/s', 'n/a': 'nav datu', 'M triangles': ' milj. trijstūru', 'draws': 'zīmēšanas izsaukumi',
@@ -26,7 +26,7 @@ export function setLanguage(l: Language) { current = l; try { localStorage.setIt
 // fixed texts in index.html: remember the English once, then fill in the chosen language; texts that main.ts writes are left alone
 const fixed: ((put: (s: string) => string) => void)[] = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-  const raw = n.nodeValue!, s = raw.trim(), node = n; if (!s || s === 'W A S D' || s.length === 1 || n.parentElement!.closest('script,style,h1,#dash,#status,#quality,#lang')) continue; // letters are keys
+  const raw = n.nodeValue!, s = raw.trim(), node = n; if (!s || s === 'W A S D' || s === '[ ]' || s.length === 1 || n.parentElement!.closest('script,style,h1,#dash,#status,#quality,#lang')) continue; // letters are keys
   if (!(s in LV)) { if (import.meta.env.DEV) console.warn('No translation for:', s); continue; } fixed.push(put => { node.nodeValue = raw.replace(s, () => put(s)); });
 }
 for (const e of document.querySelectorAll('[aria-label],[title]')) for (const a of ['aria-label', 'title']) { const s = e.getAttribute(a); if (s) fixed.push(put => e.setAttribute(a, put(s))); }
