@@ -11,7 +11,7 @@ const DIR = fileURLToPath(new URL('../node_modules/.cache/tiles/', import.meta.u
 const MARGIN = 48;
 
 // ---------- what every tile depends on: the code that build-city.mjs imports at the top, and the JSON files that code reads by name ----------
-const files = new Set(), follow = u => { if (files.has(u.href)) return; files.add(u.href); if (!u.href.endsWith('.mjs')) return; const s = readFileSync(u, 'utf8'); for (const m of s.matchAll(/from '(\.[^']+)'|new URL\('([^'`]+\.json)', import\.meta\.url\)/g)) follow(new URL(m[1] || m[2], u)); };
+const files = new Set(), follow = u => { if (files.has(u.href)) return; files.add(u.href); if (!u.href.endsWith('.mjs')) return; const s = readFileSync(u, 'utf8'); for (const m of s.matchAll(/from '(\.[^']+)'|new URL\('([^'`]+\.(?:json|bin))', import\.meta\.url\)/g)) follow(new URL(m[1] || m[2], u)); };
 follow(new URL('./build-city.mjs', import.meta.url));
 const CODE = sha(...[...files].sort().map(f => readFileSync(new URL(f))), readFileSync(new URL('../node_modules/earcut/package.json', import.meta.url)), process.env.BRANDS ?? '', process.version);
 /** hand-described house fronts: a file only concerns the tiles that see its building */
