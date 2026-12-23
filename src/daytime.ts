@@ -1,0 +1,26 @@
+import type { Mood } from './renderer'; import { clamp, mix, type V3 } from './math';
+// The sun over Riga on a dry day in late April, on summer time: up at about 6, highest at about 13:20, down at about 20:40.
+const LAT = 56.95 * Math.PI / 180, DECL = 12 * Math.PI / 180, NOON = 13.35;
+/** Direction to the sun; x is east, y up, z south. */
+export function sunAt(hour: number): V3 { const h = (hour - NOON) * Math.PI / 12, c = Math.cos(DECL) * Math.cos(h); return [-Math.cos(DECL) * Math.sin(h), Math.sin(LAT) * Math.sin(DECL) + Math.cos(LAT) * c, Math.sin(LAT) * c - Math.cos(LAT) * Math.sin(DECL)]; }
+type Key = Pick<Mood, 'sunI' | 'sunCol' | 'zenith' | 'horizon' | 'haze' | 'glow' | 'lamps' | 'lit' | 'exposure' | 'colour'> & { /** height of the sun: sine of its angle above the horizon */ y: number; contrast: number };
+// Contrast stays above 1 because that also switches on automatic exposure (post.wgsl), which must not flip on and off while the clock moves.
+const KEYS: Key[] = [
+  { y: -.3, sunI: 0, sunCol: [7, 2.6, .9], zenith: [.004, .006, .014], horizon: [.022, .02, .026], haze: .0009, glow: [.012, .008, .006], lamps: 1, lit: .3, exposure: 1.3, contrast: 1.05, colour: 1.28 },
+  { y: -.16, sunI: 0, sunCol: [7, 2.6, .9], zenith: [.012, .024, .066], horizon: [.06, .062, .1], haze: .0009, glow: [.1, .045, .03], lamps: 1, lit: .4, exposure: 1.2, contrast: 1.08, colour: 1.26 },
+  { y: -.05, sunI: 0, sunCol: [7, 2.6, .9], zenith: [.045, .09, .22], horizon: [.24, .23, .32], haze: .0008, glow: [.7, .27, .11], lamps: .8, lit: .34, exposure: 1.05, contrast: 1.15, colour: 1.22 },
+  { y: .02, sunI: 0, sunCol: [7, 2.6, .9], zenith: [.09, .18, .42], horizon: [.46, .44, .5], haze: .0006, glow: [1.2, .55, .22], lamps: 0, lit: .2, exposure: .9, contrast: 1.25, colour: 1.18 },
+  { y: .16, sunI: 1, sunCol: [7, 4.5, 2.5], zenith: [.15, .32, .74], horizon: [.72, .8, .95], haze: .0004, glow: [1.2, .75, .4], lamps: 0, lit: .06, exposure: .64, contrast: 1.4, colour: 1.14 },
+  { y: .4, sunI: 1, sunCol: [5.6, 4.9, 4.1], zenith: [.19, .44, 1.05], horizon: [1, 1.2, 1.48], haze: .00028, glow: [.65, .55, .42], lamps: 0, lit: .02, exposure: .52, contrast: 1.45, colour: 1.12 },
+  { y: .66, sunI: 1, sunCol: [5.05, 4.75, 4.3], zenith: [.2, .47, 1.15], horizon: [1.05, 1.28, 1.6], haze: .00025, glow: [.5, .45, .36], lamps: 0, lit: .015, exposure: .5, contrast: 1.45, colour: 1.12 },
+];
+/** Clock text for an hour of the day, such as 18:30. */
+export const clockText = (hour: number) => { const m = Math.round(hour * 60) % 1440; return `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+/** An hour from text such as 18:30 or 18.5; null when it is not a time of day. */
+export function readClock(s: string | null): number | null { const q = /^(\d{1,2})(?::([0-5]\d)|(\.\d+))?$/.exec(s ?? ''); if (!q) return null; const h = +q[1] + +(q[2] ?? 0) / 60 + +(q[3] ?? 0); return h < 24 ? h : null; }
+/** The light at any hour, 0 to 24, in dry weather with a few clouds. */
+export function daylight(hour: number): Mood {
+  const sun = sunAt(hour), y = clamp(sun[1], KEYS[0].y, KEYS[KEYS.length - 1].y); let k = 0; while (k < KEYS.length - 2 && y > KEYS[k + 1].y) k++;
+  const a = KEYS[k], b = KEYS[k + 1], t = (y - a.y) / (b.y - a.y), n = (p: number, q: number) => mix(p, q, t), g = (p: number, q: number) => p * (q / p) ** t, c = (p: V3, q: V3): V3 => [g(p[0], q[0]), g(p[1], q[1]), g(p[2], q[2])]; // brightness changes by equal factors, as the eye sees it
+  return { name: 'Clear', sun, sunI: n(a.sunI, b.sunI), sunCol: c(a.sunCol, b.sunCol), shadow: 1, zenith: c(a.zenith, b.zenith), cloud: .4, horizon: c(a.horizon, b.horizon), haze: n(a.haze, b.haze), glow: c(a.glow, b.glow), stars: 0, wet: 0, lamps: n(a.lamps, b.lamps), lit: n(a.lit, b.lit), exposure: g(a.exposure, b.exposure), contrast: n(a.contrast, b.contrast), colour: n(a.colour ?? 1, b.colour ?? 1) };
+}
