@@ -52,7 +52,7 @@ export class Renderer {
     const gridB = this.buf(gd, 128), lightB = this.buf(li, 128);
     // geometry
     this.world = { v: this.buf(u8(H.world.v, H.world.nv * 32), 32), i: this.buf(H.world.d ? undo(u8(H.world.i, H.world.ni * 4)) : u8(H.world.i, H.world.ni * 4), 16) };
-    const cfg: Record<string, Partial<Kind>> = { signalG: { max: 260 }, signalR: { max: 260 }, planter: { max: 160 }, sgNoEntry: { max: 200 }, sgNoStop: { max: 200 }, sgOneway: { max: 200 }, sgCross: { max: 200 }, sgBus: { max: 200 }, shop: { far: 90 }, door: { max: 260 }, lampMast: { max: 500 }, lampHeritage: { max: 260 }, bench: { max: 110, shadow: false }, rail: { max: 260 }, monument: { far: 45, mid: 190 } };
+    const cfg: Record<string, Partial<Kind>> = { signalG: { max: 260 }, signalR: { max: 260 }, planter: { max: 160 }, sgNoEntry: { max: 200 }, sgNoStop: { max: 200 }, sgOneway: { max: 200 }, sgCross: { max: 200 }, sgBus: { max: 200 }, shop: { far: 90 }, door: { max: 260 }, lampMast: { max: 500 }, lampHeritage: { max: 260 }, bench: { max: 110, shadow: false }, rail: { max: 260 }, monument: { far: 45, mid: 190 }, apsara: { far: 75 } };
     this.place(W, cfg, u8);
     // pipelines
     const attr = (shaderLocation: number, offset: number, format: GPUVertexFormat): GPUVertexAttribute => ({ shaderLocation, offset, format }); const buffers: GPUVertexBufferLayout[] = [{ arrayStride: 32, attributes: [attr(0, 0, 'float32x3'), attr(1, 12, 'snorm8x4'), attr(2, 16, 'float32x2'), attr(3, 24, 'unorm8x4'), attr(4, 28, 'unorm8x4')] }, { arrayStride: 4, stepMode: 'instance', attributes: [attr(5, 0, 'uint32')] }];
