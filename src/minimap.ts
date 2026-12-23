@@ -1,0 +1,37 @@
+import { clamp, mix } from './math';
+interface MapData { x: number; z: number; w: number; h: number; names: string[]; grass: number[][][]; water: number[][][]; building: number[][][]; square: number[][][]; foot: number[][]; road: number[][] }
+interface Pose { x: number; z: number; yaw: number; speed: number }
+const PX = 2; // pixels per metre of the map drawn once at start-up
+/** Round map that turns with the car. The streets are drawn once; every frame only places that picture under the arrow. */
+export class Minimap {
+  private sheet: HTMLCanvasElement; private c: CanvasRenderingContext2D; private metres = 95; private key = ''; private wait = 0; private street = -1;
+  private constructor(private d: MapData, private cv: HTMLCanvasElement, private label: HTMLElement) { this.c = cv.getContext('2d')!; this.sheet = this.paint(); }
+  static async load(url: string, cv: HTMLCanvasElement, label: HTMLElement) { const r = await fetch(url); if (!r.ok) throw new Error(`Could not load the map (${r.status})`); return new Minimap(await r.json(), cv, label); }
+  private paint() {
+    const d = this.d, s = document.createElement('canvas'); s.width = d.w * PX; s.height = d.h * PX; const c = s.getContext('2d')!;
+    c.fillStyle = '#2b3238'; c.fillRect(0, 0, s.width, s.height); c.setTransform(PX / 10, 0, 0, PX / 10, -d.x * PX, -d.z * PX); c.lineJoin = c.lineCap = 'round'; // from here on in decimetres
+    const trace = (l: number[], from = 0) => { c.moveTo(l[from], l[from + 1]); for (let i = from + 2; i < l.length; i += 2) c.lineTo(l[i], l[i + 1]); };
+    const areas = (list: number[][][], col: string) => { c.fillStyle = col; for (const a of list) { c.beginPath(); for (const r of a) { trace(r); c.closePath(); } c.fill('evenodd'); } };
+    areas(d.square, '#353d44'); areas(d.grass, '#2f4a39'); areas(d.water, '#2c5878');
+    c.strokeStyle = '#4a545c'; c.lineWidth = 18; for (const l of d.foot) { c.beginPath(); trace(l); c.stroke(); }
+    for (const pass of [0, 1]) for (const l of d.road) { c.beginPath(); trace(l, 2); c.lineWidth = Math.max(l[0], 45) + (pass ? 0 : 22); c.strokeStyle = pass ? l[1] < 0 ? '#7d878f' : '#c3cad0' : '#1f2529'; c.stroke(); }
+    areas(d.building, '#465059'); return s;
+  }
+  /** Name of the street being driven: the nearest one, preferring those that run the way the car points. */
+  private find(p: Pose) {
+    const x = p.x * 10, z = p.z * 10, fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); let best = 1e9, name = -1;
+    for (const l of this.d.road) { if (l[1] < 0) continue; for (let i = 2; i + 3 < l.length; i += 2) { const ex = l[i + 2] - l[i], ez = l[i + 3] - l[i + 1], q = ex * ex + ez * ez || 1, t = clamp(((x - l[i]) * ex + (z - l[i + 1]) * ez) / q, 0, 1), off = Math.hypot(x - l[i] - ex * t, z - l[i + 1] - ez * t); if (off > l[0] / 2 + 100) continue; const s = off + 80 * Math.abs(fx * ez - fz * ex) / Math.sqrt(q) - (l[1] === this.street ? 20 : 0); if (s < best) { best = s; name = l[1]; } } }
+    return name;
+  }
+  update(p: Pose, dt: number) {
+    if ((this.wait -= dt) < 0) { this.wait = .25; const n = this.find(p); if (n !== this.street) { this.street = n; this.label.textContent = this.d.names[n] ?? ''; } }
+    this.metres = mix(this.metres, 80 + clamp(Math.abs(p.speed), 0, 30) * 2.2, 1 - Math.exp(-dt * 1.5)); // shows further ahead at speed
+    const size = Math.round(this.cv.clientWidth * Math.min(devicePixelRatio || 1, 2)); if (!size) return; const key = [size, p.x.toFixed(2), p.z.toFixed(2), p.yaw.toFixed(3), this.metres.toFixed(1)].join(); if (key === this.key) return; this.key = key;
+    if (this.cv.width !== size) this.cv.width = this.cv.height = size; const c = this.c, R = size / 2, u = size / 180, k = R / this.metres, cy = R * 1.3, a = p.yaw + Math.PI;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, size, size); c.save(); c.beginPath(); c.arc(R, R, R - u, 0, 7); c.clip(); c.fillStyle = '#171b1f'; c.fillRect(0, 0, size, size);
+    c.translate(R, cy); c.rotate(a); c.scale(k, k); c.drawImage(this.sheet, this.d.x - p.x, this.d.z - p.z, this.d.w, this.d.h); c.restore();
+    c.save(); c.translate(R, cy); c.beginPath(); c.moveTo(0, -11 * u); c.lineTo(8 * u, 9 * u); c.lineTo(0, 4.5 * u); c.lineTo(-8 * u, 9 * u); c.closePath(); c.fillStyle = '#f0a92e'; c.strokeStyle = '#14181b'; c.lineWidth = 5 * u; c.lineJoin = 'round'; c.stroke(); c.fill(); c.restore();
+    c.beginPath(); c.arc(R, R, R - 1.5 * u, 0, 7); c.strokeStyle = '#f3f1ec'; c.lineWidth = 3 * u; c.stroke();
+    const nx = R + Math.sin(a) * (R - 14 * u), ny = R - Math.cos(a) * (R - 14 * u); c.beginPath(); c.arc(nx, ny, 9 * u, 0, 7); c.fillStyle = '#14181b'; c.fill(); c.fillStyle = '#f3f1ec'; c.font = `600 ${12 * u}px "Avenir Next","Segoe UI",system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + .5 * u);
+  }
+}

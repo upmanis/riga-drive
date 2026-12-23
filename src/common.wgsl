@@ -1,0 +1,22 @@
+struct Frame {
+  vp: mat4x4f, ivp: mat4x4f, vpNJ: mat4x4f, prevVP: mat4x4f, shadow: array<mat4x4f, 3>, dynPrev: array<mat4x4f, 6>,
+  cam: vec4f,      // xyz, time
+  sun: vec4f,      // direction to sun, intensity
+  sunCol: vec4f,   // rgb, shadow strength
+  zenith: vec4f, horizon: vec4f, glow: vec4f, // rgb + cloud cover, haze, star amount
+  par: vec4f,      // wetness, lamps on, window-lit fraction, exposure
+  res: vec4f,      // w, h, 1/w, 1/h
+  world: vec4f,    // origin xz, size xz
+  car: vec4f,      // x, y, z, yaw
+  carI: vec4f,     // headlights, brake, reverse, frame index
+  splits: vec4f,   // monument x, z, picture contrast, colour strength
+  out: vec4f,      // finished picture w, h, and this frame's sub-pixel shift in drawn pixels
+};
+const PI = 3.14159265;
+fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }
+fn sst(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); } // like smoothstep, but edges may run downwards on every browser
+fn h21(p: vec2f) -> f32 { var q = fract(vec3f(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+fn h22(p: vec2f) -> vec2f { var q = fract(vec3f(p.xyx) * vec3f(.1031, .103, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+fn vnoise(p: vec2f) -> f32 { let i = floor(p); let f = fract(p); let u = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2f(1, 0)), u.x), mix(h21(i + vec2f(0, 1)), h21(i + vec2f(1, 1)), u.x), u.y); }
+fn fbm(p0: vec2f) -> f32 { var p = p0; var s = 0.; var a = .5; for (var i = 0; i < 5; i++) { s += a * vnoise(p); p = mat2x2f(1.6, 1.2, -1.2, 1.6) * p; a *= .5; } return s; }
+fn dirUV(d: vec3f) -> vec2f { return vec2f(atan2(d.x, d.z) / (2. * PI) + .5, acos(clamp(d.y, -1., 1.)) / PI); }

@@ -1,0 +1,755 @@
+[
+{
+"id": "street",
+"rect": [
+0,
+0,
+1000,
+150
+],
+"bg": "#5d6a78",
+"items": [
+{
+"t": "STREET FOOD POINTS",
+"s": 96,
+"c": "#f3ead2",
+"x": 0.5,
+"y": 0.5,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.92
+}
+]
+},
+{
+"id": "marika",
+"rect": [
+1000,
+0,
+500,
+150
+],
+"bg": "#b98d86",
+"items": [
+{
+"t": "Marika",
+"s": 84,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.42,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "VALŪTAS MAIŅA",
+"s": 26,
+"c": "#5b2f2f",
+"x": 0.5,
+"y": 0.82,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "mamo",
+"rect": [
+0,
+150,
+1000,
+170
+],
+"bg": "#35363a",
+"items": [
+{
+"t": "MAMO 4 EVER",
+"s": 98,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.4,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.8
+},
+{
+"t": "TURKU KAFEJNĪCA",
+"s": 36,
+"c": "#e2e2e2",
+"x": 0.72,
+"y": 0.83,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "hospiss",
+"rect": [
+1000,
+150,
+700,
+110
+],
+"bg": "#cdb794",
+"items": [
+{
+"t": "Hospiss LV",
+"s": 84,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.5,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.8
+}
+]
+},
+{
+"id": "sakta",
+"rect": [
+1500,
+0,
+540,
+150
+],
+"bg": "#2b3037",
+"items": [
+{
+"t": "Sakta",
+"s": 130,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.5,
+"f": "italic 700 {}px 'Snell Roundhand', 'Brush Script MT', Georgia, serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "donor",
+"rect": [
+0,
+320,
+600,
+240
+],
+"bg": "#b3262a",
+"items": [
+{
+"t": "DONORU",
+"s": 84,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.28,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "PIEŅEMŠANAS VIETA",
+"s": 46,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.6,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "♥",
+"s": 60,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.85,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "svaigs",
+"rect": [
+600,
+320,
+300,
+300
+],
+"bg": "#3f8f3a",
+"items": [
+{
+"t": "SVAIGS",
+"s": 66,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.4,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "un gards",
+"s": 48,
+"c": "#e8f7c8",
+"x": 0.5,
+"y": 0.62,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "rocket",
+"rect": [
+900,
+320,
+300,
+240
+],
+"bg": "#1d1b1a",
+"items": [
+{
+"t": "ROCKET",
+"s": 60,
+"c": "#f1ece2",
+"x": 0.5,
+"y": 0.4,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "BEAN",
+"s": 60,
+"c": "#f1ece2",
+"x": 0.5,
+"y": 0.68,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "stripe",
+"rect": [
+1200,
+320,
+340,
+150
+],
+"bg": "#e2b21c",
+"items": []
+},
+{
+"id": "gramatas",
+"rect": [
+0,
+630,
+500,
+100
+],
+"bg": "#26423a",
+"items": [
+{
+"t": "GRĀMATAS",
+"s": 66,
+"c": "#efe6cf",
+"x": 0.5,
+"y": 0.5,
+"f": "600 {}px Georgia, serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "apavi",
+"rect": [
+500,
+630,
+500,
+100
+],
+"bg": "#6e2323",
+"items": [
+{
+"t": "APAVI",
+"s": 66,
+"c": "#f3e7d3",
+"x": 0.5,
+"y": 0.5,
+"f": "600 {}px Georgia, serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "optika",
+"rect": [
+1000,
+630,
+500,
+100
+],
+"bg": "#e8e6df",
+"items": [
+{
+"t": "OPTIKA",
+"s": 66,
+"c": "#1f3a5c",
+"x": 0.5,
+"y": 0.5,
+"f": "600 {}px Georgia, serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "audumi",
+"rect": [
+1500,
+630,
+500,
+100
+],
+"bg": "#2b2b2e",
+"items": [
+{
+"t": "AUDUMI",
+"s": 66,
+"c": "#e9dfc7",
+"x": 0.5,
+"y": 0.5,
+"f": "600 {}px Georgia, serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "kafejnica",
+"rect": [
+0,
+730,
+500,
+100
+],
+"bg": "#3a2c22",
+"items": [
+{
+"t": "KAFEJNĪCA",
+"s": 66,
+"c": "#f0dfbd",
+"x": 0.5,
+"y": 0.5,
+"f": "600 {}px Georgia, serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "ziedi",
+"rect": [
+500,
+730,
+500,
+100
+],
+"bg": "#2f4a2e",
+"items": [
+{
+"t": "ZIEDI",
+"s": 66,
+"c": "#f4efe0",
+"x": 0.5,
+"y": 0.5,
+"f": "600 {}px Georgia, serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "suveniri",
+"rect": [
+1000,
+730,
+500,
+100
+],
+"bg": "#28344a",
+"items": [
+{
+"t": "SUVENĪRI",
+"s": 66,
+"c": "#f0ebdd",
+"x": 0.5,
+"y": 0.5,
+"f": "600 {}px Georgia, serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "n19",
+"rect": [
+0,
+840,
+96,
+96
+],
+"bg": "#26282b",
+"items": [
+{
+"t": "19",
+"s": 58,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.45,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "BRĪVĪBAS BULV.",
+"s": 10,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.86,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "n21",
+"rect": [
+100,
+840,
+96,
+96
+],
+"bg": "#26282b",
+"items": [
+{
+"t": "21",
+"s": 58,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.45,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "BRĪVĪBAS BULV.",
+"s": 10,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.86,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "n30",
+"rect": [
+200,
+840,
+96,
+96
+],
+"bg": "#26282b",
+"items": [
+{
+"t": "30",
+"s": 58,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.45,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "BRĪVĪBAS BULV.",
+"s": 10,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.86,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "n32",
+"rect": [
+300,
+840,
+96,
+96
+],
+"bg": "#26282b",
+"items": [
+{
+"t": "32",
+"s": 58,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.45,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "BRĪVĪBAS BULV.",
+"s": 10,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.86,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "street_name",
+"rect": [
+420,
+840,
+560,
+96
+],
+"bg": "#1d3f8f",
+"items": [
+{
+"t": "BRĪVĪBAS BULVĀRIS",
+"s": 50,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.5,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.92
+}
+]
+},
+{
+"id": "plate",
+"rect": [
+1000,
+840,
+560,
+120
+],
+"bg": "#f4f4f2",
+"items": [
+{
+"t": "RD-2026",
+"s": 104,
+"c": "#141414",
+"x": 0.55,
+"y": 0.5,
+"f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"shape": "lv"
+}
+]
+},
+{
+"id": "rs_noentry",
+"rect": [
+0,
+980,
+244,
+244
+],
+"bg": "#8d9194",
+"items": [
+{
+"shape": "noentry"
+}
+]
+},
+{
+"id": "rs_nostop",
+"rect": [
+250,
+980,
+244,
+244
+],
+"bg": "#8d9194",
+"items": [
+{
+"shape": "nostop"
+}
+]
+},
+{
+"id": "rs_oneway",
+"rect": [
+500,
+980,
+244,
+244
+],
+"bg": "#8d9194",
+"items": [
+{
+"shape": "oneway"
+}
+]
+},
+{
+"id": "rs_crossing",
+"rect": [
+750,
+980,
+244,
+244
+],
+"bg": "#8d9194",
+"items": [
+{
+"shape": "crossing"
+}
+]
+},
+{
+"id": "rs_priority",
+"rect": [
+1000,
+980,
+244,
+244
+],
+"bg": "#8d9194",
+"items": [
+{
+"shape": "priority"
+}
+]
+},
+{
+"id": "rs_busstop",
+"rect": [
+1250,
+980,
+244,
+244
+],
+"bg": "#8d9194",
+"items": [
+{
+"shape": "busstop"
+}
+]
+},
+{
+"id": "rs_parking",
+"rect": [
+1500,
+980,
+244,
+244
+],
+"bg": "#8d9194",
+"items": [
+{
+"shape": "parking"
+}
+]
+},
+{
+"id": "rs_blank",
+"rect": [
+1750,
+980,
+244,
+244
+],
+"bg": "#8d9194",
+"items": [
+{
+"shape": "blank"
+}
+]
+},
+{
+"id": "lanes",
+"rect": [
+0,
+1240,
+480,
+200
+],
+"bg": "#1f4fa8",
+"items": [
+{
+"shape": "lanes"
+}
+]
+},
+{
+"id": "busad",
+"rect": [
+500,
+1240,
+300,
+420
+],
+"bg": "#e9e2d2",
+"items": [
+{
+"t": "RĪGA",
+"s": 90,
+"c": "#8a1f2b",
+"x": 0.5,
+"y": 0.25,
+"f": "600 {}px Georgia, serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "decembris",
+"s": 46,
+"c": "#30363c",
+"x": 0.5,
+"y": 0.42,
+"f": "600 {}px Georgia, serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "2026",
+"s": 70,
+"c": "#8a1f2b",
+"x": 0.5,
+"y": 0.62,
+"f": "600 {}px Georgia, serif",
+"a": "center",
+"fit": null
+}
+]
+}
+]

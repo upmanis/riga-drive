@@ -1,0 +1,44 @@
+import { clamp } from './math';
+export interface MeshRef { v: number; nv: number; i: number; ni: number }
+interface Head {
+  origin: [number, number]; size: [number, number]; field: [number, number]; spawn: { x: number; z: number; yaw: number }; kerb: number; hill: number[]; monument: [number, number]; fields: number;
+  world: MeshRef & { tiles: number[][] }; meshes: Record<string, MeshRef[]>; instances: Record<string, { f: number; c: number; n: number; tiles: number[][] }>;
+  segs: { o: number; n: number }; circles: { o: number; n: number }; lights: { o: number; n: number }; dense: { o: number; w: number; h: number };
+}
+const CELL = 8;
+/** City data plus the ground and collision queries the car needs. */
+export class World {
+  segGrid = new Map<number, number[]>(); cirGrid = new Map<number, number[]>(); segs: Float32Array; circles: Float32Array; fields: Int8Array;
+  constructor(public head: Head, public buf: ArrayBuffer, public base: number) {
+    this.segs = new Float32Array(buf, base + head.segs.o, head.segs.n * 4); this.circles = new Float32Array(buf, base + head.circles.o, head.circles.n * 3); this.fields = new Int8Array(buf, base + head.fields, head.field[0] * head.field[1] * 4);
+    const put = (g: Map<number, number[]>, x0: number, z0: number, x1: number, z1: number, i: number) => { for (let a = Math.floor(Math.min(x0, x1) / CELL); a <= Math.floor(Math.max(x0, x1) / CELL); a++) for (let b = Math.floor(Math.min(z0, z1) / CELL); b <= Math.floor(Math.max(z0, z1) / CELL); b++) { const k = a * 4096 + b; let l = g.get(k); if (!l) g.set(k, l = []); l.push(i); } };
+    for (let i = 0; i < head.segs.n; i++) { const s = this.segs, o = i * 4; put(this.segGrid, s[o], s[o + 1], s[o + 2], s[o + 3], i); }
+    for (let i = 0; i < head.circles.n; i++) { const c = this.circles, o = i * 3; put(this.cirGrid, c[o] - c[o + 2], c[o + 1] - c[o + 2], c[o] + c[o + 2], c[o + 1] + c[o + 2], i); }
+  }
+  static async load(url: string, progress: (f: number) => void): Promise<World> {
+    const r = await fetch(url); if (!r.ok || !r.body) throw new Error(`Could not load the city (${r.status})`);
+    const total = +(r.headers.get('content-length') || 0); let got = 0;
+    const counted = r.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(c, k) { got += c.length; if (total) progress(Math.min(1, got / total)); k.enqueue(c); } }));
+    let buf = await new Response(counted).arrayBuffer(); // some hosts gunzip for us, some do not
+    if (new Uint8Array(buf, 0, 2).join() === '31,139') buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const d = new DataView(buf); if (d.getUint32(0, true) !== 0x41474952) throw new Error('City file is not valid'); const n = d.getUint32(4, true);
+    return new World(JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))), buf, 8 + n);
+  }
+  /** Signed distance in metres to a ground class (0 road, 1 grass, 2 water, 3 cobbles); positive inside, clamped to 4 m. */
+  field(ch: number, x: number, z: number) {
+    const [w, h] = this.head.field, u = clamp((x - this.head.origin[0]) * 2 - .5, 0, w - 1.001), v = clamp((z - this.head.origin[1]) * 2 - .5, 0, h - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, f = this.fields, k = (j * w + i) * 4 + ch;
+    return ((f[k] * (1 - a) + f[k + 4] * a) * (1 - b) + (f[k + w * 4] * (1 - a) + f[k + w * 4 + 4] * a) * b) * 4 / 127;
+  }
+  groundH(x: number, z: number) { // mirrors smoothH/groundH in tools/build-city.mjs; the kerb is ramped so wheels climb it
+    const ss = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, w = this.field(2, x, z), r = this.field(0, x, z), H = this.head.hill;
+    const hill = Math.exp(-(((x - H[0]) ** 2 + (z - H[1]) ** 2) / H[2] ** 2)) * H[3] * (1 - ss(-3.9, -1, w)) * (1 - ss(-3.9, -1, r));
+    return hill - ss(-2.6, .8, w) * 2.4 + this.head.kerb * (1 - ss(-.12, .12, r));
+  }
+  near(g: Map<number, number[]>, x: number, z: number, rad: number, out: Set<number>) { for (let a = Math.floor((x - rad) / CELL); a <= Math.floor((x + rad) / CELL); a++) for (let b = Math.floor((z - rad) / CELL); b <= Math.floor((z + rad) / CELL); b++) g.get(a * 4096 + b)?.forEach(i => out.add(i)); return out; }
+  /** Distance along a 2D ray to the first wall, or max. */
+  ray(x: number, z: number, dx: number, dz: number, max: number) {
+    const set = new Set<number>(); for (let t = 0; t <= max; t += 4) this.near(this.segGrid, x + dx * t, z + dz * t, 4, set); let best = max; const s = this.segs;
+    for (const i of set) { const o = i * 4, ex = s[o + 2] - s[o], ez = s[o + 3] - s[o + 1], d = dx * ez - dz * ex; if (Math.abs(d) < 1e-9) continue; const qx = s[o] - x, qz = s[o + 1] - z, t = (qx * ez - qz * ex) / d, u = (qx * dz - qz * dx) / d; if (t > 0 && t < best && u >= 0 && u <= 1) best = t; }
+    return best;
+  }
+}

@@ -1,0 +1,20 @@
+// One bounce of sunlight. The sun's shadow map tells us which surfaces the sun hits; each of them lights its surroundings with its own colour.
+// Half resolution, a few random samples per pixel, averaged over many frames.
+@group(0) @binding(0) var<uniform> F: Frame; @group(0) @binding(1) var tS: texture_depth_2d_array; @group(0) @binding(2) var td: texture_depth_2d; @group(0) @binding(3) var tH: texture_2d<f32>; @group(0) @binding(4) var s: sampler;
+struct SO { @builtin(position) p: vec4f, @location(0) uv: vec2f };
+@vertex fn vs(@builtin(vertex_index) i: u32) -> SO { let q = vec2f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1.); return SO(vec4f(q, 0., 1.), q * vec2f(.5, -.5) + .5); }
+fn wpos(px: vec2i) -> vec3f { let q0 = clamp(px, vec2i(0), vec2i(F.res.xy) - 1); let d = textureLoad(td, q0, 0); let q = F.ivp * vec4f((vec2f(q0) + .5) * F.res.zw * vec2f(2., -2.) + vec2f(-1., 1.), max(d, 1e-6), 1.); return q.xyz / q.w; }
+fn lit(m: mat4x4f, px: vec2i, c: i32) -> vec3f { let z = textureLoad(tS, px, c, 0); let q = vec3f((vec2f(px) + .5) / 2048. * vec2f(2., -2.) + vec2f(-1., 1.), z); let a = vec3f(m[0].x, m[1].x, m[2].x); let b = vec3f(m[0].y, m[1].y, m[2].y); let k = vec3f(m[0].z, m[1].z, m[2].z); return a * (q.x - m[3].x) / dot(a, a) + b * (q.y - m[3].y) / dot(b, b) + k * (q.z - m[3].z) / dot(k, k); }
+@fragment fn fs(i: SO) -> @location(0) vec4f {
+  let px = vec2i(i.uv * F.res.xy); let p = wpos(px); let dist = distance(p, F.cam.xyz); if (F.sunCol.a < .01 || dist > 200.) { return vec4f(0., 0., 0., dist); }
+  let r = wpos(px + vec2i(1, 0)) - p; let l = p - wpos(px - vec2i(1, 0)); let u = wpos(px - vec2i(0, 1)) - p; let d = p - wpos(px + vec2i(0, 1)); let n0 = cross(select(l, r, (dot(r, r) < dot(l, l) && dot(r, r) > 0.) || dot(l, l) == 0.), select(d, u, (dot(u, u) < dot(d, d) && dot(u, u) > 0.) || dot(d, d) == 0.)); if (!(dot(n0, n0) > 0.)) { return vec4f(0., 0., 0., dist); } let n = normalize(n0);
+  var c = 1; var q = F.shadow[1] * vec4f(p, 1.); if (max(abs(q.x), abs(q.y)) > .8) { c = 2; q = F.shadow[2] * vec4f(p, 1.); } let m = F.shadow[c]; let sc = length(vec3f(m[0].x, m[1].x, m[2].x)) * .5; let uv = q.xy * vec2f(.5, -.5) + .5; const N = 12; const R = 24.;
+  let a0 = h21(i.p.xy + (F.carI.w % 61.) * 7.31) * 6.283; let j0 = h21(i.p.yx + (F.carI.w % 53.) * 3.77 + 5.); var o = vec3f(0.);
+  for (var k = 0; k < N; k++) { let t = (f32(k) + j0) / f32(N); let rad = R * t * t + .1; let a = a0 + f32(k) * 2.39996; let sp = vec2i((uv + vec2f(cos(a), sin(a)) * rad * sc) * 2048.); if (any(sp < vec2i(1)) || any(sp > vec2i(2045))) { continue; }
+    let w = lit(m, sp, c); let nq0 = cross(lit(m, sp + vec2i(1, 0), c) - w, lit(m, sp + vec2i(0, 1), c) - w); var nq = nq0 / max(length(nq0), 1e-9); if (dot(nq, F.sun.xyz) < 0.) { nq = -nq; }
+    let v = w - p; let d2 = dot(v, v); let ln = v * inverseSqrt(d2 + 1e-4); let cp = dot(n, ln) - .02; let cq = dot(nq, -ln) - .02; if (cp <= 0. || cq <= 0.) { continue; }
+    let area = 2. * PI * rad * 2. * R * t / f32(N); let up = nq.y > .7; let al = select(vec3f(.52, .45, .36), vec3f(.2, .19, .175), up); o += al * cp * cq * min(area / (PI * (d2 + .15)), .6); }
+  var e = o * F.sunCol.rgb * F.sun.w;
+  let h = F.prevVP * vec4f(p, 1.); let hu = h.xy / h.w * vec2f(.5, -.5) + .5; if (F.carI.w > .5 && all(hu > vec2f(0.)) && all(hu < vec2f(1.))) { let H = textureSampleLevel(tH, s, hu, 0.); if (abs(H.a - h.w) < h.w * .06 + .1) { e = mix(H.rgb, e, max(1. / (F.carI.w + 1.), .05)); } }
+  if (!(dot(e, e) < 1e4)) { e = vec3f(0.); } return vec4f(e, (F.vp * vec4f(p, 1.)).w); }
+@fragment fn soft(i: SO) -> @location(0) vec4f { let sz = vec2i(textureDimensions(tH)); let px = vec2i(i.p.xy); let c = textureLoad(tH, px, 0); var o = vec3f(0.); var w = 0.; for (var y = -2; y <= 2; y++) { for (var x = -2; x <= 2; x++) { let q = textureLoad(tH, clamp(px + vec2i(x, y) * 2, vec2i(0), sz - 1), 0); let k = exp(-abs(q.a - c.a) * 12. / (1. + c.a * .3)) * exp(-f32(x * x + y * y) * .18); o += q.rgb * k; w += k; } } return vec4f(o / max(w, 1e-4), 1.); }

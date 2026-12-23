@@ -1,0 +1,7 @@
+node_modules
+dist
+# built by `npm run cities`
+public/*.pack
+.DS_Store
+.env*
+.netlify

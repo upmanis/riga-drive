@@ -1,0 +1,80 @@
+# Riga Drive: Freedom Monument block
+
+A drivable piece of central Riga (about 1.05 × 0.92 km) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library, and no downloaded art. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
+
+    npm install
+    npm run cities     # first time: build both streets from the map data (a few minutes at most)
+    npm run dev        # play locally, needs a browser with WebGPU
+    npm run build      # static site in dist/, upload to any host with HTTPS
+    npm run city       # recompile the first street after changing tools/ (RELEASE=1 for smallest file)
+    npm run osm        # download fresh map data
+
+| Path | What it does |
+|---|---|
+| `tools/build-city.mjs` | Turns `data/osm.json` into `public/city.pack`: ground, kerbs, buildings, markings, trees, colliders, lamps |
+| `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
+| `tools/car.mjs` | The car, see below |
+| `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, planters |
+| `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps, monument |
+| `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
+| `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
+| `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure in the two bright moods, temporal anti-aliasing |
+| `src/car.ts` | Tyre physics, suspension, collisions |
+| `src/main.ts` | Controls, cameras, times of day and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
+
+`groundH` in `src/world.ts` must stay in step with `smoothH` in `tools/build-city.mjs`.
+
+Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; facades, shops and colours are mostly invented outside the five buildings above. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
+
+## Second street: Alberta iela (photo test)
+
+Open the game with `?place=alberta`. All 14 house fronts come from descriptions in `data/facades/alberta/`, written automatically from open photos and map data. The format is in `docs/facade-format.md`.
+
+```bash
+PLACE=alberta node tools/build-city.mjs
+```
+
+- `tools/places.mjs`: the places the compiler can build
+- `tools/described.mjs`: turns a description into a 3D wall
+- `tools/shapes.mjs`: outlines for windows (oval, horseshoe, T and others) and for gables
+- `tools/street-walls.mjs`: finds the walls facing a street, from the map
+- `tools/photo/`: `straighten.py` straightens a photo and measures height, `preview.mjs` renders one description as a 3D picture without starting the game, `compare.py` puts photo and 3D side by side, `credits.mjs` collects credits
+- `data/facades/alberta-credits.json`: credits for the 75 photos used. The game contains descriptions only, no photo textures.
+
+## Car
+
+A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`, and again with `PLACE=alberta`), lamps, panel gaps and paint in `src/scene.wgsl` (material 13), size and handling in `src/car.ts`.
+
+## Small map
+
+The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/*.map.json`) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
+
+## Picture quality
+
+Press `Q` in the game to switch. The choice is remembered in the browser.
+
+| Setting | Finished picture | Drawn each frame |
+|---|---|---|
+| **Automatic** (start value) | up to 1.5 pixels per page pixel | 0.8 to 1.5, adapts to the speed |
+| **Sharp** | every screen pixel, up to 2 per page pixel | 1 to 2, adapts to the speed |
+| **Fast** | 1 | 0.8 |
+
+When fewer pixels are drawn than shown, the `grow` step in `src/post.wgsl` collects the missing ones from earlier frames.
+
+## Finding what is slow
+
+In the browser console:
+
+- `game.R.prof` gives milliseconds per drawing step. Steps overlap on Apple chips, so do not add them up.
+- `game.R.count` gives triangles per step.
+- `game.R.skip = new Set(['refl'])` leaves a step or a model out. The time saved is its real cost. Steps: `pre` (needs `main` off too), `main`, `refl`, `shadow`, `ao`, `aoBlur`, `bounce`, `bounceSoft`, `bloom`, `final`.
+
+A Mac in Low Power Mode draws several times slower. Compare old and new versions back to back.
+
+## Public site
+
+https://riga-drive.netlify.app (Netlify site `riga-drive`). To update it after `npm run build`:
+
+    npx netlify-cli deploy --prod --no-build --dir dist --site c3028076-82a2-4072-889e-dbbf9b3d845a
+
+The speedometer sits above the corner because Netlify's free plan shows a badge there.
