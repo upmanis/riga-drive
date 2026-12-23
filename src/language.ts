@@ -1,0 +1,45 @@
+/** Interface languages. English is the source text and also the key; add a language by adding a table with the same keys. Signs in the city are not translated. */
+const LV = {
+  'Space': 'Atstarpe', 'Drive': 'Braukt', 'Handbrake': 'Rokas bremze', 'Camera': 'Kamera', 'Time of day': 'Diennakts laiks', 'Time of day (hold)': 'Mainīt diennakts laiku (turēt)', 'Next weather and light': 'Mainīt laikapstākļus', 'Headlights': 'Lukturi', 'Back to the road': 'Atpakaļ uz ceļa', 'Big map': 'Lielā karte', 'Sound': 'Skaņa', 'Language': 'Valoda', 'Picture quality:': 'Attēla kvalitāte:', 'Performance details': 'Veiktspējas dati',
+  'Automatic': 'Automātiska', 'Sharp': 'Asa', 'Fast': 'Ātra',
+  'After the rain': 'Pēc lietus', 'Overcast': 'Apmācies', 'Dusk': 'Krēsla', 'Night': 'Nakts', 'Sunny day': 'Saulaina diena', 'Bright cloud': 'Gaiši mākoņi', 'Clear': 'Skaidrs',
+  'Map data ©': 'Kartes dati ©', 'OpenStreetMap contributors': 'OpenStreetMap līdzautori', 'You can drive inside this line': 'Braukt var šīs līnijas iekšpusē', 'Close (M)': 'Aizvērt (M)', 'N': 'Z',
+  'Driving view of central Riga': 'Brauciena skats Rīgas centrā', 'Map of the streets around the car. Click for the big map.': 'Apkārtējo ielu karte. Noklikšķiniet, lai atvērtu lielo karti.', 'Open the big map (M)': 'Atvērt lielo karti (M)', 'Map of the whole area': 'Visas teritorijas karte', 'Language (G)': 'Valoda (G)',
+  'fps': 'kadri/s', 'n/a': 'nav datu', 'M triangles': ' milj. trijstūru', 'draws': 'zīmēšanas izsaukumi',
+  'Starting…': 'Notiek palaišana…', 'Loading the city…': 'Ielādē pilsētu…', 'Preparing surfaces and light…': 'Sagatavo virsmas un gaismu…',
+  'This browser does not support WebGPU. Try a current version of Chrome, Edge or Safari on a computer.': 'Šī pārlūkprogramma neatbalsta WebGPU. Izmēģiniet jaunāko Chrome, Edge vai Safari versiju datorā.',
+  'No suitable graphics card was found for WebGPU.': 'Netika atrasta WebGPU piemērota grafikas karte.', 'The graphics device stopped. Reload the page to continue.': 'Grafikas karte pārstāja darboties. Lai turpinātu, pārlādējiet lapu.',
+  'Something went wrong while starting:': 'Palaišanas laikā radās kļūda:', 'Could not load the city': 'Neizdevās ielādēt pilsētu', 'City file is not valid': 'Pilsētas fails nav derīgs',
+};
+export type Text = keyof typeof LV; export type Language = 'en' | 'lv';
+const TABLES: Record<Language, Record<string, string> | null> = { en: null, lv: LV }, listeners: (() => void)[] = [];
+let current: Language = 'en'; try { if (localStorage.getItem('language') === 'lv') current = 'lv'; } catch { /* private window */ }
+const look = (s: string) => TABLES[current]?.[s] ?? s;
+export const t = (s: Text) => look(s);
+/** Error texts: the known ones are translated, with a status number such as "(404)" kept at the end. */
+export const tError = (s: string) => { const n = s.match(/ \(\d+\)$/)?.[0] ?? ''; return look(s.slice(0, s.length - n.length)) + n; };
+export const language = () => current;
+/** Runs now and again after every change of language. */
+export const onLanguage = (f: () => void) => { listeners.push(f); f(); };
+export function setLanguage(l: Language) { current = l; try { localStorage.setItem('language', l); } catch { /* private window */ } for (const f of listeners) f(); }
+
+// fixed texts in index.html: remember the English once, then fill in the chosen language; texts that main.ts writes are left alone
+const fixed: ((put: (s: string) => string) => void)[] = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+  const raw = n.nodeValue!, s = raw.trim(), node = n; if (!s || s === 'W A S D' || s === '[ ]' || s.length === 1 || n.parentElement!.closest('script,style,h1,#dash,#status,#quality,#lang')) continue; // letters are keys
+  if (!(s in LV)) { if (import.meta.env.DEV) console.warn('No translation for:', s); continue; } fixed.push(put => { node.nodeValue = raw.replace(s, () => put(s)); });
+}
+for (const e of document.querySelectorAll('[aria-label],[title]')) for (const a of ['aria-label', 'title']) { const s = e.getAttribute(a); if (s) fixed.push(put => e.setAttribute(a, put(s))); }
+
+// the menu: works from the loading screen on, by mouse or keyboard (G)
+const box = document.getElementById('lang')!, button = document.getElementById('langbutton')!, menu = document.getElementById('langmenu')!, items = [...menu.querySelectorAll<HTMLElement>('[data-lang]')];
+const open = (on: boolean) => { menu.hidden = !on; button.setAttribute('aria-expanded', String(on)); if (on) (items.find(i => i.dataset.lang === current) ?? items[0]).focus(); else if (box.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); }; // give the keys back to the car
+button.addEventListener('click', () => open(!!menu.hidden)); for (const i of items) i.addEventListener('click', () => { setLanguage(i.dataset.lang as Language); open(false); });
+box.addEventListener('keydown', e => {
+  if (menu.hidden) { if (e.code === 'Enter' || e.code === 'Space') e.stopPropagation(); return; } // these press the button, everything else still drives
+  if (e.metaKey || e.ctrlKey) return; e.stopPropagation(); const at = items.indexOf(document.activeElement as HTMLElement), step = e.code === 'ArrowDown' ? 1 : e.code === 'ArrowUp' ? -1 : 0;
+  if (step) { e.preventDefault(); items[(at + step + items.length) % items.length].focus(); } else if (e.code === 'Escape' || e.code === 'Tab' || e.code === 'KeyG' && !e.repeat) { e.preventDefault(); open(false); }
+});
+addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !e.metaKey && !e.ctrlKey && document.getElementById('atlas')!.hidden) open(!!menu.hidden); });
+addEventListener('pointerdown', e => { if (!menu.hidden && !box.contains(e.target as Node)) open(false); });
+onLanguage(() => { document.documentElement.lang = current; for (const f of fixed) f(look); for (const i of items) { const on = i.dataset.lang === current; i.setAttribute('aria-checked', String(on)); if (on) document.getElementById('langname')!.textContent = i.textContent; } });

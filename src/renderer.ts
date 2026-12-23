@@ -1,6 +1,7 @@
+import type { Text } from './language';
 import common from './common.wgsl?raw'; import sceneSrc from './scene.wgsl?raw'; import skySrc from './sky.wgsl?raw'; import texSrc from './texgen.wgsl?raw'; import postSrc from './post.wgsl?raw'; import bounceSrc from './bounce.wgsl?raw';
 import type { World } from './world'; import { paintSigns } from './signs'; import { boxVisible, invert, lookAt, mul, norm, ortho, persp, planes, type M4, type V3 } from './math';
-export interface Mood { name: string; sun: V3; sunI: number; sunCol: V3; shadow: number; zenith: V3; cloud: number; horizon: V3; haze: number; glow: V3; stars: number; wet: number; lamps: number; lit: number; exposure: number; contrast?: number; colour?: number }
+export interface Mood { name: Text; sun: V3; sunI: number; sunCol: V3; shadow: number; zenith: V3; cloud: number; horizon: V3; haze: number; glow: V3; stars: number; wet: number; lamps: number; lit: number; exposure: number; contrast?: number; colour?: number }
 export interface View { eye: V3; at: V3; fov: number; roll?: number }
 export interface CarState { mats: M4[]; pos: V3; yaw: number; lights: number; brake: number; reverse: number; time: number }
 const HDR: GPUTextureFormat = 'rgba16float', D: GPUTextureFormat = 'depth32float', SH = 2048, FU = 16 * 4 * 13 + 16 * 13, INST = 64;

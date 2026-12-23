@@ -57,6 +57,10 @@ The round map in the bottom left corner turns with the car; N marks north, and t
 
 Key `M`, or a click on the round map, opens the whole area with street names and the line the car cannot cross. The game waits while it is open.
 
+## Language
+
+The menu in the top right corner, or key `G`, switches the interface between English (start value) and Latvian (Latviski), also while driving. The choice is remembered in the browser. All texts are in `src/language.ts`, with the English text as the key. Signs and street names in the city stay as they are.
+
 ## Sound
 
 Everything is calculated while you play; there are no recordings. Key `N` switches it off.
