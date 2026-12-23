@@ -14,7 +14,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/build-city.mjs` | Turns `data/osm.json` into `public/city.pack`: ground, kerbs, buildings, markings, trees, colliders, lamps |
 | `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
 | `tools/car.mjs` | The car, see below |
-| `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, planters |
+| `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, bus stop signs, planters |
 | `tools/monument.mjs` | The Freedom Monument: 12 figures and groups and 4 reliefs sculpted in code after photographs, three levels of detail |
 | `tools/mcdonalds.mjs` | The house at Meierovica bulvāris 18 with McDonald's. The names and arches are trademarks of McDonald's Corporation, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without them |
 | `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
