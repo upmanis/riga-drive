@@ -2,6 +2,7 @@ node_modules
 dist
 # built by `npm run cities`
 public/*.pack
+public/world/
 .DS_Store
 .env*
 .netlify

@@ -13,6 +13,7 @@ struct Frame {
   out: vec4f,      // finished picture w, h, and this frame's sub-pixel shift in drawn pixels
   traffic: array<vec4f, 16>, // the other cars nearest to the camera, two rows each: x, y, z, yaw; half width, front, rear, braking (width 0 = none)
   lights: array<vec4f, 2>, // traffic lights: lit lamps of each phase, 1 green, 2 amber, 4 red
+  mirror: vec4f,   // plane of the mirror image, laid along the road in front of the camera: normal, minus its distance from the origin
 };
 const PI = 3.14159265;
 fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }

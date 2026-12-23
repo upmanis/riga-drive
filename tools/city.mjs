@@ -1,4 +1,4 @@
-// Builds public/city.pack. The map is cut into 256 m tiles, built side by side in workers and kept in node_modules/.cache/tiles under a hash of everything
+// Builds the city in public/world/. The map is cut into 256 m tiles, built side by side in workers and kept in node_modules/.cache/tiles under a hash of everything
 // that goes into them, so only tiles that changed are built again. Usage: node tools/city.mjs [preview.ppm]   FRESH=1 ignores the cache.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, utimesSync } from 'node:fs'; import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto'; import { availableParallelism } from 'node:os'; import { fileURLToPath } from 'node:url'; import { Worker } from 'node:worker_threads';
