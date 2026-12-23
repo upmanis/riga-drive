@@ -20,6 +20,8 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/mcdonalds.mjs` | The house at Meierovica bulvāris 18 with McDonald's. The names and arches are trademarks of McDonald's Corporation, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without them |
 | `tools/apsara.mjs` | The Apsara tea house (now Tējo) by the canal, Krišjāņa Barona iela 2A: glass octagon, timber frame, slatted pagoda roof, as in photographs from about 2013. `BRANDS=0 npm run cities` builds it without the signs |
 | `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
+| `tools/opera.mjs` | The National Opera: columned portico, old house, stage house and the new hall of 2001 |
+| `tools/opera-figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre |
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
