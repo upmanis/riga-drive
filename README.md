@@ -27,6 +27,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
 | `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure in the two bright moods and whenever the clock is used, temporal anti-aliasing |
 | `src/car.ts` | Tyre physics, suspension, collisions |
+| `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/main.ts` | Controls, cameras, times of day and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
@@ -62,6 +63,14 @@ The plates follow the drawings of [Riga council regulation RD-24-289-sn](https:/
 ## Car
 
 A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`), lamps, panel gaps and paint in `src/scene.wgsl` (material 13), size and handling in `src/car.ts`.
+
+## Other cars
+
+Five cars of today drive around: a Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without badges. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you: a car that is far away and out of sight is moved to a street close by. `?traffic=0` empties the streets. They do not obey the traffic lights, which are scenery, and make no engine sound.
+
+- `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds
+- `tools/traffic/roads.mjs`: the lanes, from the map. Dead ends, narrow two-way streets and lanes that touch a wall are left out
+- `src/traffic.ts`: driving, giving way and collisions
 
 ## Time of day
 

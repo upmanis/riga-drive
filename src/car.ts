@@ -3,6 +3,7 @@ import type { Hit } from './impact';
 import { clamp, cross, norm, type M4, type V3 } from './math';
 export interface Input { throttle: number; brake: number; steer: number; hand: boolean }
 const MASS = 1450, IZ = 2300, A = 1.35, B = 1.35, HL = 2.217, HW = .85, ZC = -.127 /* the body reaches further behind the axles than in front */, TR = .712, G = 9.81, WR = .316, CG = .5;
+/** the car as others meet it */ export const BODY = { hw: HW, hl: HL, zc: ZC, mass: MASS, iz: IZ };
 /** Planar rigid body with slip-angle tyres and load transfer, plus sprung ride height, pitch and roll. */
 export const EDGE = 5; // the car is stopped this many metres inside the end of the map
 export class Car {
