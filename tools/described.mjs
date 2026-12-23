@@ -12,7 +12,7 @@ const CORNICE = { string: [[.03, -.16], [.13, -.08], [.14, .02], [0, .06]], band
 const cuts = (w, L) => { const s = w.reduce((a, b) => a + b, 0) || 1, o = [0]; for (const x of w) o.push(o.at(-1) + x * L / s); return o; };
 const uniq = a => a.sort((x, y) => x - y).filter((v, i, s) => !i || v - s[i - 1] > .004), span = (s, L) => { const a = clamp(num(s?.[0], 0), 0, L), b = clamp(num(s?.[1], L), 0, L); return a < b ? [a, b] : [b, a]; };
 /** Puts a carving on the wall. With f.put it is drawn as a shared model; without (preview, checks) it is baked into the wall. */
-function carve(f, name, c, y, w, h, z, dep, col, slope, onRoof, turn = 0) {
+export function carve(f, name, c, y, w, h, z, dep, col, slope, onRoof, turn = 0) {
   const q = fit(name, c, y, w, h, dep, onRoof), l = Math.hypot(1, slope), n = [0, 2].map(k => (f.n[k] - slope * f.ux[k]) / l), p = f.P(q.u, q.v, z + q.z + (q.u - c) * slope), yaw = Math.atan2(n[0], n[1]) + turn * Math.PI / 180; if (f.put) return f.put('sc_' + name, ...p, yaw, q.s, col, (Math.abs(c * 3.7 + y * 1.9)) % 1);
   const m = carving(name)[1], C = Math.cos(yaw), S = Math.sin(yaw), s0 = f.m.n, [a, b, d] = q.s; for (let i = 0; i < m.v.length; i += 14) { const [x, t, r, nx, ny, nz] = m.v.slice(i, i + 6), N = [nx / a, ny / b, nz / d], k = Math.hypot(...N), X = N[0] / k, Z = N[2] / k; f.m.vert([p[0] + C * x * a + S * r * d, p[1] + t * b, p[2] - S * x * a + C * r * d], [C * X + S * Z, N[1] / k, C * Z - S * X], [x * a, t * b], col.map(v => v * (.35 + .65 * m.v[i + 13])), M.STONE); } for (let i = 0; i < m.i.length; i += 3) f.m.tri(s0 + m.i[i], s0 + m.i[i + 1], s0 + m.i[i + 2]);
 }

@@ -22,6 +22,8 @@ function shape(g: OffscreenCanvasRenderingContext2D, k: string, w: number, h: nu
   else if (k === 'priority') { box(0, 0, 1, 1, '#f3f3f0'); box(.12, .12, .76, .76, '#f2b90f'); }
   else if (k === 'lv') { box(0, 0, .1, 1, '#1b3f94'); g.fillStyle = '#fff'; g.font = '700 34px Arial'; g.textAlign = 'center'; g.fillText('LV', w * .05, h * .74); g.strokeStyle = '#111'; g.lineWidth = 5; g.strokeRect(2, 2, w - 4, h - 4); }
   else if (k === 'swoosh') { g.strokeStyle = '#f3e8d6'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(w * .22, h * .74); g.quadraticCurveTo(w * .52, h * .95, w * .78, h * .7); g.stroke(); g.lineCap = 'butt'; }
+  else if (k === 'arches') { // golden arches, see tools/mcdonalds.mjs
+    g.fillStyle = '#ffc20e'; for (const s of [-1, 1]) { const c = m + s * w * .17, y0 = h * .74, H = h * .5; g.beginPath(); g.moveTo(c - w * .2, y0); g.bezierCurveTo(c - w * .17, y0 - H * 1.33, c + w * .17, y0 - H * 1.33, c + w * .2, y0); g.lineTo(c + w * .14, y0); g.bezierCurveTo(c + w * .1, y0 - H * 1.2, c - w * .1, y0 - H * 1.2, c - w * .14, y0); g.fill(); } }
   else if (k === 'dial') { // Laima clock: figures at the quarters, strokes between them
     g.save(); g.translate(m, m); g.strokeStyle = g.fillStyle = '#1a1a1f'; g.lineWidth = m * .022; g.font = `400 ${m * .24}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`; g.textAlign = 'center';
     for (let i = 1; i <= 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), y = -Math.cos(a); if (i % 3) { g.beginPath(); g.moveTo(x * m * .74, y * m * .74); g.lineTo(x * m * .9, y * m * .9); g.stroke(); } else g.fillText(String(i), x * m * .78, y * m * .78 + m * .015); } g.restore(); }
