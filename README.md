@@ -103,7 +103,7 @@ Key `M`, or a click on the round map, opens the whole area with street names and
 About 150 people at a time walk the real footpaths, pavements, squares and crossings within 115 m of the car, fewer at night and in rain (then some carry umbrellas). All of them are adults, in six builds of clothing with random colours.
 
 - `npm run walk` rebuilds the network they walk on (`public/walk.json`) from the saved OpenStreetMap extract and the built city; `npm run cities` does it too.
-- They wait at the kerb for a car that is coming, and run when it comes at them. They can still be hit.
+- They wait at the kerb for a car that is coming, and run when it comes at them, but late and not very fast, so they are easy to hit (`NOTICE`, `DASH` and `nerve` in `src/crowd.ts`).
 - The 13 joints that make them walk are the same ones that fall: from the moment of the blow a person is a set of weighted points held together by bones, with limits for knees, elbows, hips and neck, stepped 120 times a second (`fall` in `src/crowd.ts`). The bodywork, walls, posts and ground push them, and the push goes back into the car. Wheels go over people who lie on the road, which bumps the car.
 - Below roughly 22 km/h most people get up again and limp away; harder blows kill.
 - Blood: flying drops, marks on clothes and on the car, smears, pools and tyre tracks. What is on the ground is painted into a picture of 2048 x 2048 that travels with the car (`src/blood.ts`), so it is gone once the car is about 50 m away.
