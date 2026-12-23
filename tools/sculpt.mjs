@@ -2,7 +2,7 @@
 // mesh() walks a grid over it and returns triangles with exact normals and baked cavity shade.
 import { Mesh } from './geom.mjs';
 export const CARVED = 33; // material id, see scene.wgsl
-const { min, max, abs, hypot, sqrt, sin, cos, PI } = Math;
+const { min, max, abs, sqrt, sin, cos, PI } = Math, hypot = (a, b, c = 0) => sqrt(a * a + b * b + c * c); // Math.hypot is many times slower
 export const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => max(a, min(b, v));
 export const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; }, smax = (a, b, k) => -smin(-a, -b, k);
 
@@ -26,12 +26,16 @@ export const fan = (x, y, a0, a1, n, len, w, h, z0 = 0, prof = t => 1) => Array.
 export const flower = (x, y, z, R, n = 6, h = R * .4) => [...Array.from({ length: n }, (_, i) => leaf(x + cos(i / n * 2 * PI) * R * .15, y + sin(i / n * 2 * PI) * R * .15, i / n * 2 * PI, R * .85, R * 1.7 / n, h, z)), ball(x, y, z + h * .35, R * .26)];
 
 /** joins parts; k softens the seams, m mirrors left and right */
-export const U = (parts, k = .015, m = false) => { const P = [parts].flat(9); return (x, y, z) => { if (m) x = abs(x); let d = 1e3; for (const p of P) { const s = p.s, b = hypot(x - s[0], y - s[1], z - s[2]) - s[3]; if (b > d + k) continue; d = smin(d, p.d(x, y, z), k); } return d; }; };
+export const U = (parts, k = .015, m = false) => { const P = [parts].flat(9), f = (x, y, z) => { if (m) x = abs(x); let d = 1e3; for (const p of P) { const s = p.s, b = hypot(x - s[0], y - s[1], z - s[2]) - s[3]; if (b > d + k) continue; d = smin(d, p.d(x, y, z), k); } return d; }; f.b = reach(P.map(p => p.s), m); return f; };
+/** the box [x0, y0, z0, x1, y1, z1] round some spheres */
+const reach = (S, m) => { const b = [9, 9, 9, -9, -9, -9]; for (const s of S) for (let i = 0; i < 3; i++) { b[i] = min(b[i], s[i] - s[3]); b[i + 3] = max(b[i + 3], s[i] + s[3]); } if (m) { b[3] = max(b[3], -b[0]); b[0] = -b[3]; } return b; };
+/** joins whole shapes like both(), but skips those whose box is further away than what has been found */
+export const join = (k, ...F) => { const G = F.map(f => typeof f === 'function' ? f : Object.assign(f.d, { b: reach([f.s]) })), f = (x, y, z) => { let d = 1e3; for (const g of G) { const b = g.b; if (b) { const p = max(b[0] - x, x - b[3], 0), q = max(b[1] - y, y - b[4], 0), r = max(b[2] - z, z - b[5], 0), l = d + k; if (l > 0 ? p * p + q * q + r * r > l * l : p + q + r > 0) continue; } d = smin(d, g(x, y, z), k); } return d; }; if (G.every(g => g.b)) f.b = [0, 1, 2, 3, 4, 5].map(i => (i < 3 ? min : max)(...G.map(g => g.b[i]))); return f; };
 export const move = (f, x, y, z, s = 1, yaw = 0, roll = 0, nod = 0) => { const C = cos(yaw), S = sin(yaw), c = cos(roll), q = sin(roll), N = cos(nod), M = sin(nod); return (a, b, d) => { a = (a - x) / s; b = (b - y) / s; d = (d - z) / s; [a, d] = [a * C - d * S, d * C + a * S]; [a, b] = [a * c + b * q, b * c - a * q]; [b, d] = [b * N + d * M, d * N - b * M]; return f(a, b, d) * s; }; };
 export const both = (k, ...f) => (x, y, z) => { let d = f[0](x, y, z); for (let i = 1; i < f.length; i++) d = smin(d, f[i](x, y, z), k); return d; };
 
-/** size: [x0, x1, y0, y1, z0, z1]; the grid is open at z0, so carvings that sit on a wall have no hidden back */
-export function mesh(f, size, cell, eps = .006) {
+/** size: [x0, x1, y0, y1, z0, z1]; the grid is open at z0, so carvings that sit on a wall have no hidden back. thin(points, corners) may return a lighter surface; shade: the shape that casts the baked shade, if there is more of it than f */
+export function mesh(f, size, cell, eps = .006, thin, shade = f) {
   const [x0, x1, y0, y1, z0, z1] = size, nx = Math.ceil((x1 - x0) / cell) + 1, ny = Math.ceil((y1 - y0) / cell) + 1, nz = Math.ceil((z1 - z0) / cell) + 1, G = new Float32Array(nx * ny * nz), at = (i, j, k) => (k * ny + j) * nx + i;
   // coarse pass first: a block whose centre is far from the surface needs no fine samples
   const B = 4, half = cell * B * .87 + cell; for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) { const c = f(x0 + (i + B / 2 - .5) * cell, y0 + (j + B / 2 - .5) * cell, z0 + (k + B / 2 - .5) * cell), far = abs(c) > half * 1.7; for (let r = k; r < min(nz, k + B); r++) for (let q = j; q < min(ny, j + B); q++) for (let p = i; p < min(nx, i + B); p++) G[at(p, q, r)] = far ? c : f(x0 + p * cell, y0 + q * cell, z0 + r * cell); }
@@ -40,8 +44,9 @@ export function mesh(f, size, cell, eps = .006) {
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const v = []; let neg = 0; for (let c = 0; c < 8; c++) { const g = G[at(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2))]; v.push(g); if (g < 0) neg++; } if (!neg || neg === 8) continue; let X = 0, Y = 0, Z = 0, n = 0; for (const [a, b] of E) if (v[a] < 0 !== v[b] < 0) { const t = v[a] / (v[a] - v[b]); X += mix(a & 1, b & 1, t); Y += mix(a >> 1 & 1, b >> 1 & 1, t); Z += mix(a >> 2, b >> 2, t); n++; }
     let p = [x0 + (i + X / n) * cell, y0 + (j + Y / n) * cell, z0 + (k + Z / n) * cell]; for (let s = 0; s < 2; s++) { const g = grad(...p, cell * .3), d = clamp(f(...p), -cell * .35, cell * .35); p = p.map((q, a) => q - g[a] * d * .8); } id[at(i, j, k)] = V.length; V.push(p); }
   const m = new Mesh(), S = max(x1 - x0, y1 - y0) * .5;
-  for (const p of V) { const n = grad(...p, eps); let o = 0; for (const [h, w] of [[.03, .3], [.075, .3], .16 > S ? [.1, .2] : [.16, .25], [.3, .15]]) { const q = h * min(1, S * 1.2); o += w * clamp(1 - f(p[0] + n[0] * q, p[1] + n[1] * q, p[2] + n[2] * q) / q, 0, 1); } m.vert(p, n, [p[0], p[1]], [1, 1, 1], CARVED, [1, clamp(1 - o * 1.05, .06, 1)]); }
   const quad = (a, b, c, d, flip) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; flip ? (m.tri(a, c, b), m.tri(a, d, c)) : (m.tri(a, b, c), m.tri(a, c, d)); };
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const s = G[at(i, j, k)] < 0; if (j && k && s !== G[at(i + 1, j, k)] < 0) quad(id[at(i, j - 1, k - 1)], id[at(i, j, k - 1)], id[at(i, j, k)], id[at(i, j - 1, k)], !s); if (i && k && s !== G[at(i, j + 1, k)] < 0) quad(id[at(i - 1, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], id[at(i, j, k - 1)], !s); if (i && j && s !== G[at(i, j, k + 1)] < 0) quad(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i, j, k)], id[at(i - 1, j, k)], !s); }
+  let P = V; if (thin) [P, m.i] = thin(V, m.i);
+  for (const p of P) { const n = grad(...p, eps); let o = 0; for (const [h, w] of [[.03, .3], [.075, .3], .16 > S ? [.1, .2] : [.16, .25], [.3, .15]]) { const q = h * min(1, S * 1.2); o += w * clamp(1 - shade(p[0] + n[0] * q, p[1] + n[1] * q, p[2] + n[2] * q) / q, 0, 1); } m.vert(p, n, [p[0], p[1]], [1, 1, 1], CARVED, [1, clamp(1 - o * 1.05, .06, 1)]); }
   return m;
 }
