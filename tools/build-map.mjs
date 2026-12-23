@@ -1,6 +1,7 @@
-// Writes the small map shown in the corner of the screen: public/city.map.json, straight from the OpenStreetMap extract.
+// Writes the small map shown in the corner of the screen, straight from the OpenStreetMap extract: public/world/map/I_J.json, one file per 512 m square, and
+// overview.json with the streets, parks and water of the whole city for the big map.
 // Usage: node tools/build-map.mjs. Coordinates are decimetres in the game's own axes (x east, z south); classes match tools/build-city.mjs.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { PLACE as P } from './places.mjs';
 const CAR = new Set(['trunk', 'trunk_link', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'unclassified', 'living_street', 'busway']);
 const roadW = t => { if (+t.width) return Math.min(24, +t.width); const l = +t.lanes, h = t.highway; if (h === 'service') return l ? l * 3 : 3.6; if (h === 'living_street') return 5; if (h === 'residential') return l ? Math.max(5.5, l * 3) : 6.5; return (l || 2) * 3.15 + .7; };
@@ -25,6 +26,10 @@ const roadW = t => { if (+t.width) return Math.min(24, +t.width); const l = +t.l
   for (const w of W.values()) { const t = w.tags, l = line(w.nodes); if (!t.highway || l.length < 2 || t.tunnel || !seen(l)) continue;
     if (CAR.has(t.highway) && t.area !== 'yes') { let n = -1; if (t.name) { n = out.names.indexOf(t.name); if (n < 0) n = out.names.push(t.name) - 1; } out.road.push([Math.round(roadW(t) * 10), n, ...flat(l)]); }
     else if (/footway|path|pedestrian|cycleway|steps/.test(t.highway) && !closed(w) && t.footway !== 'crossing') out.foot.push(flat(l)); }
-  const file = P.out.replace('.pack', '.map.json'), s = JSON.stringify(out); writeFileSync(new URL('../public/' + file, import.meta.url), s);
-  console.log(file, (s.length / 1024).toFixed(0) + ' kB', 'roads', out.road.length, 'buildings', out.building.length, 'names', out.names.join(', '));
+  const S = 512, dir = new URL('../public/world/map/', import.meta.url), flatBox = (l, from = 0) => { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = from; i < l.length; i += 2) { b[0] = Math.min(b[0], l[i]); b[1] = Math.min(b[1], l[i + 1]); b[2] = Math.max(b[2], l[i]); b[3] = Math.max(b[3], l[i + 1]); } return b; }; mkdirSync(dir, { recursive: true });
+  const areas = ['grass', 'water', 'building', 'square'], boxes = Object.fromEntries([...areas.map(k => [k, out[k].map(a => flatBox(a[0]))]), ['foot', out.foot.map(l => flatBox(l))], ['road', out.road.map(l => flatBox(l, 2))]]), kb = o => { const s = JSON.stringify(o); return [s, s.length / 1024]; }; let sum = 0;
+  // everything that reaches into a square, with some room to spare: a street that ends just outside is still drawn with its full width
+  for (let j = 0; j * S < P.h; j++) for (let i = 0; i * S < P.w; i++) { const x = P.x0 + i * S, z = P.z0 + j * S, hit = b => b[2] / 10 > x - 25 && b[0] / 10 < x + S + 25 && b[3] / 10 > z - 25 && b[1] / 10 < z + S + 25, c = Object.fromEntries(Object.entries(boxes).map(([k, l]) => [k, out[k].filter((_, n) => hit(l[n]))])); const names = []; c.road = c.road.map(l => { if (l[1] < 0) return l; let n = names.indexOf(out.names[l[1]]); if (n < 0) n = names.push(out.names[l[1]]) - 1; return [l[0], n, ...l.slice(2)]; }); const [s, k] = kb({ x, z, w: Math.min(S, P.x0 + P.w - x), h: Math.min(S, P.z0 + P.h - z), names, ...c }); sum += k; writeFileSync(new URL(`${i}_${j}.json`, dir), s); }
+  const thin = l => { const o = l.slice(0, 2); for (let i = 2; i < l.length; i += 2) if (i === l.length - 2 || Math.hypot(l[i] - o.at(-2), l[i + 1] - o.at(-1)) > 40) o.push(l[i], l[i + 1]); return o; }, large = l => l.filter(a => { const b = flatBox(a[0]); return (b[2] - b[0]) * (b[3] - b[1]) > 4e5; }).map(a => a.map(thin)), [s, k] = kb({ x: P.x0, z: P.z0, w: P.w, h: P.h, cell: S, names: out.names, grass: large(out.grass), water: large(out.water), building: [], square: [], foot: [], road: out.road.filter(l => l[1] >= 0).map(l => [l[0], l[1], ...thin(l.slice(2))]) }); writeFileSync(new URL('overview.json', dir), s);
+  console.log('small map', sum.toFixed(0) + ' kB in squares, overview', k.toFixed(0) + ' kB', 'roads', out.road.length, 'buildings', out.building.length, 'names', out.names.join(', '));
 }
