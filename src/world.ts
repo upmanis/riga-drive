@@ -1,4 +1,4 @@
-import { clamp } from './math'; import type { TrafficData } from './traffic';
+import { clamp } from './math'; import type { TrafficData } from './traffic'; import type { Loose } from './loose';
 export interface MeshRef { v: number; nv: number; i: number; ni: number }
 interface Head {
   origin: [number, number]; size: [number, number]; field: [number, number]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; hill: number[]; monument: [number, number]; fields: number;
@@ -34,6 +34,9 @@ export class World {
     const hill = Math.exp(-(((x - H[0]) ** 2 + (z - H[1]) ** 2) / H[2] ** 2)) * H[3] * (1 - ss(-3.9, -1, w)) * (1 - ss(-3.9, -1, r));
     return hill - ss(-2.6, .8, w) * 2.4 + this.head.kerb * (1 - ss(-.12, .12, r));
   }
+  /** signs and benches that can be knocked over */ loose?: Loose;
+  /** Takes away a post that no longer stands. */
+  drop(i: number) { const C = this.circles, o = i * 3; for (let a = Math.floor((C[o] - C[o + 2]) / CELL); a <= Math.floor((C[o] + C[o + 2]) / CELL); a++) for (let b = Math.floor((C[o + 1] - C[o + 2]) / CELL); b <= Math.floor((C[o + 1] + C[o + 2]) / CELL); b++) { const l = this.cirGrid.get(a * 4096 + b), k = l?.indexOf(i) ?? -1; if (k >= 0) l!.splice(k, 1); } }
   near(g: Map<number, number[]>, x: number, z: number, rad: number, out: Set<number>) { for (let a = Math.floor((x - rad) / CELL); a <= Math.floor((x + rad) / CELL); a++) for (let b = Math.floor((z - rad) / CELL); b <= Math.floor((z + rad) / CELL); b++) g.get(a * 4096 + b)?.forEach(i => out.add(i)); return out; }
   /** Whether a car fits here: on the road over its whole length and clear of walls and posts. */
   fits(x: number, z: number, yaw: number) {
