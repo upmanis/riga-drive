@@ -1,9 +1,9 @@
-import { clamp } from './math'; import { openPack, type Unpacked } from './tile-worker'; import type { Tile } from './stream';
+import { clamp } from './math'; import { openPack, type Unpacked } from './tile-worker'; import type { Tile } from './stream'; import type { Look } from './citysigns';
 export interface MeshRef { v: number; nv: number; i: number; ni: number; d?: number }
 interface Head {
   origin: [number, number]; size: [number, number]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; hill: number[]; monument: [number, number];
   /** metres per tile, tiles per side of a distant region, and the files there are, each with its version */ tile: number; region: number; tiles: Record<string, string>; far: Record<string, string>; rim: string; /** the most that one tile holds */ max: { inst: number; cells: number; segs: number; circles: number; lights: number; rim: number };
-  names: string[]; meshes: Record<string, MeshRef[]>;
+  names: string[]; meshes: Record<string, MeshRef[]>; signs?: Look;
   /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean; trim?: boolean }>;
 }
 const CELL = 8;

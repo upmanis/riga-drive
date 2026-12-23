@@ -49,7 +49,8 @@ The game never holds the whole city. `base.pack` has the shared models and the l
 - The game starts once the tiles within 230 m are there. If the ground under the car is missing, the car waits for it.
 - Each loaded tile has its own fixed place in the ground texture, the lamp grid, the list of models and the colliders (`slot` in `src/stream.ts`), so nothing is moved when tiles come and go.
 - `?repeat=11x10` sets the city down 110 times (173 km²) from the same files, to test a large map. `window.game.stream` shows what is loaded.
-- Not ready for a really larger map: signs are placed for the whole map in one step and painted into one picture (`tools/signage.mjs`, `src/citysigns.ts`). That has to be done per area first.
+- Signs belong to their tile: the tile loader paints them in the background, and `src/signstore.ts` finds each design a place in one shared picture. A design shown in several tiles is kept once; its place is free again when the last of these tiles is dropped. The build makes the picture as high as the busiest 6 x 6 tiles need.
+- Not ready for a really larger map: the build still places all signs in one step (`tools/signage.mjs`), and the list of tiles in `base.pack` is loaded whole.
 
 ## Tiles
 
@@ -79,9 +80,9 @@ Street name plates, house numbers, business signs, poster columns and boards are
 - `tools/fetch-signs.mjs` downloads shops, offices, hotels, advertising and address points into `data/osm-signs.json`. Names of notaries and lawyers are not kept: they are private people, and their signs only say what they do.
 - `tools/signage.mjs` finds the street each wall faces and a free, flat spot on the wall, and places the signs. `OWN_SIGNS` lists buildings that bring their own.
 - `tools/signtext.mjs` holds the Latvian words, colours, poster titles and plate sizes.
-- `src/citysigns.ts` paints everything into a second atlas (4096 px wide) at start-up. `src/signs.json` stays for hand-made signs.
+- `src/citysigns.ts` paints the signs of a tile when it is loaded, see [Streaming](#streaming). `src/signs.json` stays for hand-made signs.
 - To change a building, edit its record in `data/buildings/` (format: `docs/building-format.md`); `node tools/list-buildings.mjs` lists the buildings and `node tools/check-buildings.mjs` checks every record.
-- `node tools/check-signs.mjs` checks the last build: street names, house numbers, text sizes, overlaps, posters off the road.
+- `node tools/check-signs.mjs` (Node 23.6 or newer) checks the last build: street names, house numbers, text sizes, overlaps, posters off the road, and on a long simulated drive that the shared picture never runs out of room.
 
 The plates follow the drawings of [Riga council regulation RD-24-289-sn](https://likumi.lv/ta/id/353464) (blue RAL 5013, white border, street name and number on one plate, 2.5 m above ground, near the right corner), enlarged 1.4 times so they can be read from the car. Business names and types are real map data in our own lettering, not the companies' logos. A business without a name on the map shows its kind only, and an empty shopfront keeps a plain board. The twelve poster designs are our own and show real places, without events or dates.
 

@@ -1,10 +1,10 @@
 // Writes the finished city as separate files, so that the game loads only what is around the car:
-//   public/world/base.pack    models, signs, spawn points and the list of tiles
-//   public/world/t_I_J.pack   one 256 m tile: geometry, placed models, colliders, lamps, ground
+//   public/world/base.pack    models, colours of the signs, spawn points and the list of tiles
+//   public/world/t_I_J.pack   one 256 m tile: geometry, placed models, colliders, lamps, ground, and the list of its signs
 //   public/world/f_I_J.pack   simple versions of 4 x 4 tiles for the distance
 //   public/world/rim.pack     invented houses around the map
 // Every file: magic, length of the JSON, JSON, then plain arrays, all gzipped. Positions are metres from the tile's own corner, so a tile can be put anywhere.
-import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { promisify } from 'node:util'; import { gzip, gunzipSync } from 'node:zlib';
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { promisify } from 'node:util'; import { gzip, gunzipSync } from 'node:zlib'; import { M } from './geom.mjs';
 export const DIR = new URL('../public/world/', import.meta.url), TILE = 256, CELLS = 6, REGION = 4;
 const zip = promisify(gzip), level = process.env.RELEASE ? 9 : 4;
 export class Pack {
@@ -16,6 +16,18 @@ export class Pack {
 export const readPack = name => { const raw = gunzipSync(readFileSync(new URL(name, DIR))), n = raw.readUInt32LE(4); return { head: JSON.parse(raw.subarray(8, 8 + n)), data: raw.subarray(8 + n) }; };
 const steps = I => { for (let k = I.length - 1; k > 2; k--) I[k] -= I[k - 3]; return I; }; // indices as differences pack better
 const f1 = v => +v.toFixed(1);
+/** Shelf packing into a picture W wide, returns its height; every tile keeps a border of its own colour so that small mipmaps do not mix neighbours. */
+export function shelve(tiles, W = 1024, pad = 4) { let x = 0, y = 0, h = 0; for (const t of [...tiles].sort((a, b) => b.h - a.h || b.w - a.w)) { if (x + t.w + 2 * pad > W) { x = 0; y += h; h = 0; } t.x = x + pad; t.y = y + pad; x += t.w + 2 * pad; h = Math.max(h, t.h + 2 * pad); } return y + h; }
+/** The signs of one tile: the designs with their places in the tile's own picture, and for each corner of the sign mesh, which starts at corner v0, the number of its design (65535: none), so that the game can move it to where it paints that design. */
+function signList(P, { mesh, w, h, list }, v0) {
+  const f = new Float32Array(mesh.v.buffer, mesh.v.byteOffset, mesh.nv * 8), of = new Uint16Array(mesh.nv).fill(65535); for (let k = 0; k < mesh.nv; k++) { if (mesh.v[k * 32 + 27] !== M.SIGNTEX || mesh.v[k * 32 + 28] < 128) continue; const x = f[k * 8 + 4] * 256, y = f[k * 8 + 5] * 256, n = list.findIndex(({ r }) => x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]); if (n < 0) throw new Error('A sign has no design'); of[k] = n; }
+  return { w, h, list, v0, n: mesh.nv, of: P.add(of) };
+}
+/** Height of the shared picture, 4096 wide: room for the designs of any 6 x 6 tiles, the most that are loaded at once, and a fifth more because space is taken and given back in pieces. */
+function signRoom(tiles, NX, NZ) {
+  const by = new Map(tiles.filter(t => t.signs).map(t => [t.i + ',' + t.j, t.signs.list])); let most = 0; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const l = new Map(); for (let b = 0; b < 6; b++) for (let a = 0; a < 6; a++) for (const { r, ...o } of by.get((i + a) % NX + ',' + (j + b) % NZ) || []) l.set(JSON.stringify(o), { w: r[2], h: r[3] }); most = Math.max(most, shelve([...l.values()], 4096)); }
+  return Math.min(8192, Math.ceil(most * 1.2 / 256) * 256);
+}
 
 /** g: everything joinCity has put together. meshes: finished pieces of geometry of one tile, from packWorld. */
 export async function writeWorld({ head, base, tiles, rim, insts, names, isKit, segs, circles, segK, cirK, lights, dense, FW, FH }) {
@@ -39,13 +51,14 @@ export async function writeWorld({ head, base, tiles, rim, insts, names, isKit, 
   const jobs = [], sizes = {}, put = (group, key, name, P, h) => jobs.push(P.write(name, h).then(r => { sizes[group] = (sizes[group] || 0) + r.size; if (key === null) head[group] = r.v; else (head[group] ||= {})[key] = r.v; }));
   { const P = new Pack(), g = cut(P, rim, B.get('rim')?.insts || [], X0, Z0, 1024); max.rim = g.cells.length; max.inst = g.n; put('rim', null, 'rim.pack', P, g); }
   const R = new Map();
-  for (const { i, j, meshes, far, fields, w, h } of tiles) {
+  if (head.signs) head.signs.h = signRoom(tiles, NX, NZ);
+  for (const { i, j, meshes, signs, far, fields, w, h } of tiles) {
     const P = new Pack(), ox = X0 + i * TILE, oz = Z0 + j * TILE, b = B.get(i + ',' + j) || bucket(), g = cut(P, meshes, b.insts, ox, oz, S);
     const G = new Int8Array(TILE * TILE * 16), D = new Uint8Array(TILE * TILE / 4); for (let y = 0, o = 0; y < TILE * 2; y++) for (let x = 0; x < TILE * 2; x++, o += 4) { const s = (Math.min(y, h * 2 - 1) * w * 2 + Math.min(x, w * 2 - 1)) * 5; for (let k = 0; k < 4; k++) G[o + k] = fields[s + k]; } // the last tiles of the map are narrower: their edge is repeated
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) D[y * 128 + x] = dense[Math.min(FH / 4 - 1, j * 128 + y) * (FW / 4) + Math.min(FW / 4 - 1, i * 128 + x)];
     // the up to 8 strongest lamps of each 8 m square, also those standing in the next tile
     const ids = new Map(), L = [], grid = new Uint16Array(32 * 32 * 8), close = lights.filter(([x, , z]) => x > ox - 32 && x < ox + TILE + 32 && z > oz - 32 && z < oz + TILE + 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) close.map(l => { const r = l[3] > .7 ? 26 : 15, q = Math.hypot(ox + x * 8 + 4 - l[0], oz + y * 8 + 4 - l[2]); return [q + (r < 20 ? 5 : 0), l, q < r + 5]; }).filter(e => e[2]).sort((a, b) => a[0] - b[0]).slice(0, 8).forEach(([, l], k) => { let id = ids.get(l); if (!id) { ids.set(l, id = ids.size + 1); L.push(l[0] - ox, l[1], l[2] - oz, l[3]); } grid[(y * 32 + x) * 8 + k] = id; });
-    const local = (l, n) => new Float32Array(l.map((v, k) => k % n === 2 && n === 3 ? v : v - (k % n % 2 ? oz : ox))), t = { ...g, fields: P.add(G), dense: P.add(D), grid: P.add(grid), lights: P.add(new Float32Array(L)), nl: ids.size, segs: P.add(local(b.segs, 4)), ns: b.segs.length / 4, segK: b.segK.join(''), circles: P.add(local(b.circles, 3)), nc: b.circles.length / 3, cirK: b.cirK.join('') };
+    const local = (l, n) => new Float32Array(l.map((v, k) => k % n === 2 && n === 3 ? v : v - (k % n % 2 ? oz : ox))), t = { ...g, fields: P.add(G), dense: P.add(D), grid: P.add(grid), lights: P.add(new Float32Array(L)), nl: ids.size, segs: P.add(local(b.segs, 4)), ns: b.segs.length / 4, segK: b.segK.join(''), circles: P.add(local(b.circles, 3)), nc: b.circles.length / 3, cirK: b.cirK.join(''), ...(signs ? { signs: signList(P, signs, meshes[0].nv) } : {}) };
     for (const [k, v] of [['inst', g.n], ['cells', g.cells.length], ['segs', t.ns], ['circles', t.nc], ['lights', t.nl]]) max[k] = Math.max(max[k], v); put('tiles', i + ',' + j, `t_${i}_${j}.pack`, P, t);
     const k = Math.floor(i / REGION) + ',' + Math.floor(j / REGION); let r = R.get(k); if (!r) R.set(k, r = []); r.push({ i, j, far });
   }
@@ -59,3 +72,5 @@ export function readWorld() {
   const { head } = readPack('base.pack'), [X0, Z0] = head.origin, tiles = new Map(Object.keys(head.tiles).map(k => { const p = readPack(`t_${k.replace(',', '_')}.pack`), [i, j] = k.split(',').map(Number); return [k, { ...p, ox: X0 + i * TILE, oz: Z0 + j * TILE }]; })), all = (at, n, w) => [...tiles.values()].flatMap(t => Array.from({ length: t.head[n] }, (_, k) => Array.from({ length: w }, (_, q) => t.data.readFloatLE(t.head[at] + (k * w + q) * 4) + (w === 3 && q === 2 ? 0 : q % 2 ? t.oz : t.ox))));
   return { head, segs: all('segs', 'ns', 4), circles: all('circles', 'nc', 3), field: (c, x, z) => { const t = tiles.get(Math.floor((x - X0) / TILE) + ',' + Math.floor((z - Z0) / TILE)); return t ? t.data.readInt8(t.head.fields + (Math.floor((z - t.oz) * 2) * 512 + Math.floor((x - t.ox) * 2)) * 4 + c) * 4 / 127 : -4; } };
 }
+/** For checks: the list of signs of one tile, and which of its designs the mesh really shows. */
+export function signsIn(k) { const { head: h, data } = readPack(`t_${k.replace(',', '_')}.pack`), s = h.signs; return s && { ...s, seen: new Set(Array.from({ length: s.n }, (_, i) => data.readUInt16LE(s.of + i * 2))) }; }

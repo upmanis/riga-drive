@@ -1,14 +1,14 @@
-import type { World } from './world'; import type { Renderer } from './renderer'; import type { Unpacked } from './tile-worker';
+import type { World } from './world'; import type { Geometry, Renderer } from './renderer'; import type { Unpacked } from './tile-worker';
 /** metres from the car to the nearest edge of a tile: loaded within NEAR, dropped beyond DROP, shown in its simple version up to FAR. DROP leaves at most 6 tiles in a row, which is what the ground texture has room for. */
 export const NEAR = 520, DROP = 630, FAR = 4000;
 /** a tile in the world: [column, row], its place among the 36 loaded ones, its corner in metres and the file it comes from */
 export interface Tile { key: string; i: number; j: number; slot: number; ox: number; oz: number; src: string }
-export interface Region { u?: Unpacked; gpu?: { v: GPUBuffer; i: GPUBuffer }; used: number }
+export interface Region { u?: Unpacked; gpu?: Geometry; used: number }
 /** Keeps the tiles around the car loaded. */
 export class Stream {
-  loaded = new Map<string, Tile>(); /** for the statistics */ busy = 0; waits = 0; worst = 0; private regions = new Map<string, Region>(); private ready_: { t: Tile; u: Unpacked }[] = []; private asked = new Set<string>(); private failed = new Map<string, number>(); private jobs = new Map<number, (u?: Unpacked, error?: string) => void>(); private n = 0; private next = 0; private at = [1e9, 1e9]; private farAt = ''; private dirty = true; /** a change among the loaded tiles or regions, and where the distance was last worked out */ private farDirty = true; private farFrom = [1e9, 1e9]; private half?: { t: Tile; u: Unpacked; gpu: { v: GPUBuffer; i: GPUBuffer } };
+  loaded = new Map<string, Tile>(); /** for the statistics */ busy = 0; waits = 0; worst = 0; private regions = new Map<string, Region>(); private ready_: { t: Tile; u: Unpacked }[] = []; private asked = new Set<string>(); private failed = new Map<string, number>(); private jobs = new Map<number, (u?: Unpacked, error?: string) => void>(); private n = 0; private next = 0; private at = [1e9, 1e9]; private farAt = ''; private dirty = true; /** a change among the loaded tiles or regions, and where the distance was last worked out */ private farDirty = true; private farFrom = [1e9, 1e9]; private half?: { t: Tile; u: Unpacked; gpu: Geometry };
   private pool = [0, 1].map(() => { const w = new Worker(new URL('./tile-worker.ts', import.meta.url), { type: 'module' }); w.onmessage = e => { const f = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); f?.(e.data.u, e.data.error); }; w.onerror = e => { for (const [id, f] of [...this.jobs]) { this.jobs.delete(id); f(undefined, e.message || 'The tile loader stopped'); } }; return w; });
-  constructor(private W: World, private R: Renderer) { for (const w of this.pool) w.postMessage({ reach: R.reach }); }
+  constructor(private W: World, private R: Renderer) { for (const w of this.pool) w.postMessage({ reach: R.reach, look: W.head.signs }); }
   private fetch(url: string, ox: number, oz: number) { return new Promise<Unpacked>((ok, no) => { const id = this.n++; this.jobs.set(id, (u, e) => u ? ok(u) : no(new Error(e))); this.pool[this.next++ % this.pool.length].postMessage({ id, url: new URL(url, document.baseURI).href, ox, oz }); }); }
   private away(i: number, j: number, x: number, z: number) { const T = this.W.T, ox = this.W.head.origin[0] + i * T, oz = this.W.head.origin[1] + j * T; return Math.hypot(Math.max(ox - x, 0, x - ox - T), Math.max(oz - z, 0, z - oz - T)); }
   /** tiles whose nearest edge is within r metres, nearest first */
@@ -16,10 +16,10 @@ export class Stream {
   /** whether the ground under and around the car is there */
   ready(x: number, z: number) { const { T, head: { origin: [X, Z] } } = this.W; for (const a of [-9, 9]) for (const b of [-9, 9]) { const i = Math.floor((x + a - X) / T), j = Math.floor((z + b - Z) / T); if (this.W.source(i, j) && !this.loaded.has(i + ',' + j)) return false; } return true; }
   private drop(t: Tile) { this.loaded.delete(t.key); this.W.dropTile(t); this.R.dropTile(t); this.dirty = this.farDirty = true; }
-  /** Called every frame. Hands at most half a finished tile to the graphics card, first its geometry and then the rest, so that no frame has much to do. */
+  /** Called every frame. Hands at most half a finished tile to the graphics card, first its geometry and signs and then the rest, so that no frame has much to do. */
   update(x: number, z: number) {
     const t0 = performance.now(), q = this.half, near = (t: Tile) => this.away(t.i, t.j, x, z) < DROP && !this.loaded.has(t.key);
-    if (q) { this.half = undefined; this.asked.delete(q.t.key); if (near(q.t)) { for (const o of [...this.loaded.values()]) if (o.slot === q.t.slot) this.drop(o); this.W.addTile(q.t, q.u); this.R.addTile(q.t, q.u, q.gpu); this.loaded.set(q.t.key, q.t); this.dirty = this.farDirty = true; } else { q.gpu.v.destroy(); q.gpu.i.destroy(); } }
+    if (q) { this.half = undefined; this.asked.delete(q.t.key); if (near(q.t)) { for (const o of [...this.loaded.values()]) if (o.slot === q.t.slot) this.drop(o); this.W.addTile(q.t, q.u); this.R.addTile(q.t, q.u, q.gpu); this.loaded.set(q.t.key, q.t); this.dirty = this.farDirty = true; } else this.R.free(q.gpu); }
     else { const n = this.ready_.shift(); if (n && near(n.t)) this.half = { ...n, gpu: this.R.geometry(n.u) }; else if (n) this.asked.delete(n.t.key); }
     if (Math.hypot(x - this.at[0], z - this.at[1]) > 12 || this.dirty || this.failed.size) { this.at = [x, z]; for (const t of [...this.loaded.values()]) if (this.away(t.i, t.j, x, z) > DROP) this.drop(t);
       for (const { key, i, j, src } of this.around(x, z, NEAR)) { if (this.busy > 3) break; if (this.loaded.has(key) || this.asked.has(key) || (this.failed.get(key) ?? 0) > t0) continue; this.failed.delete(key); this.asked.add(key); this.busy++; const { T, head: H } = this.W, t: Tile = { key, i, j, slot: j % 6 * 6 + i % 6, ox: H.origin[0] + i * T, oz: H.origin[1] + j * T, src };
@@ -30,7 +30,7 @@ export class Stream {
   /** simple versions of everything that is not loaded in full */
   private distant(x: number, z: number) {
     const now = performance.now(), l: { key: string; ox: number; oz: number; r: Region; m: number[] }[] = [], { T, head: H } = this.W; for (const { key, i, j, src } of this.around(x, z, FAR)) { const [a, b] = src.split(',').map(q => Math.floor(+q / H.region)), k = a + ',' + b; let r = this.regions.get(k); if (!r) { this.regions.set(k, r = { used: now }); const q = r; this.busy++; this.fetch(`world/f_${a}_${b}.pack?v=${H.far[k]}`, 0, 0).then(u => { q.u = u; q.gpu = this.R.geometry(u); this.farDirty = true; }, e => { this.regions.delete(k); console.warn(`Distance ${k}: ${e.message}`); }).finally(() => { this.busy--; this.dirty = true; }); } r.used = now; if (r.gpu && !this.loaded.has(key)) l.push({ key, ox: H.origin[0] + i * T, oz: H.origin[1] + j * T, r, m: r.u!.head.tiles![src] }); }
-    for (const [k, r] of this.regions) if (r.gpu && now - r.used > 1) { r.gpu.v.destroy(); r.gpu.i.destroy(); this.regions.delete(k); }
+    for (const [k, r] of this.regions) if (r.gpu && now - r.used > 1) { this.R.free(r.gpu); this.regions.delete(k); }
     const now_ = l.map(q => q.key).join(' '); if (now_ !== this.farAt) { this.farAt = now_; this.R.setFar(l.map(({ key, ox, oz, r, m }) => ({ key, ox, oz, gpu: r.gpu!, m }))); }
   }
   /** Loads what is needed to begin: the tiles next to the car and the distance. The rest follows while driving. */

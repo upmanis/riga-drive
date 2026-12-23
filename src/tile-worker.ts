@@ -1,14 +1,15 @@
-// Fetches and unpacks tiles away from the main thread, so that driving never waits for them. Answers with arrays that only have to be copied to the graphics card.
+// Fetches and unpacks tiles away from the main thread, so that driving never waits for them. Also paints the signs of each tile. Answers with arrays that only have to be copied to the graphics card.
+import { paintCitySigns, type Design, type Look } from './citysigns';
 export interface Cell { a: number[]; b: number[]; runs: number[][]; mesh?: number[] }
-export interface TileFile { nv: number; v: number; ni: number; i: number; n: number; f: number; c: number; cells: { m?: number[]; r: number[] }[]; fields: number; dense: number; grid: number; lights: number; nl: number; segs: number; ns: number; segK: string; circles: number; nc: number; cirK: string; tiles?: Record<string, number[]> }
-export interface Unpacked { head: TileFile; buf: ArrayBuffer; base: number; placed: Float32Array; spots: Float32Array; cells: Cell[]; water: number[][] }
+export interface TileFile { nv: number; v: number; ni: number; i: number; n: number; f: number; c: number; cells: { m?: number[]; r: number[] }[]; fields: number; dense: number; grid: number; lights: number; nl: number; segs: number; ns: number; segK: string; circles: number; nc: number; cirK: string; tiles?: Record<string, number[]>; /** the designs on its signs, and from corner v0 on the number of the design at each of n corners (65535: none) */ signs?: { w: number; h: number; list: Design[]; v0: number; n: number; of: number } }
+export interface Unpacked { head: TileFile; buf: ArrayBuffer; base: number; placed: Float32Array; spots: Float32Array; cells: Cell[]; water: number[][]; /** its painted signs */ art?: ImageBitmap }
 /** some hosts gunzip for us, some do not */
 export async function openPack(buf: ArrayBuffer): Promise<{ head: unknown; buf: ArrayBuffer; base: number }> {
   if (new Uint8Array(buf, 0, 2).join() === '31,139') buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const d = new DataView(buf); if (d.getUint32(0, true) !== 0x41474952) throw new Error('City file is not valid'); const n = d.getUint32(4, true); return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))), buf, base: 8 + n };
 }
 /** per kind of model: half width, lowest, highest, half depth, and whether it lies flat on a wall */
-let reach: number[][] = [];
+let reach: number[][] = [], look: Look | undefined;
 const same = (n: number) => { const o = []; for (let k = 0; k < n; k++) o.push(k); return o; };
 async function unpack(url: string, ox: number, oz: number): Promise<Unpacked> {
   const r = await fetch(url); if (!r.ok) throw new Error(`Could not load the city (${r.status})`); const p = await openPack(await r.arrayBuffer()), head = p.head as TileFile, { buf, base } = p;
@@ -21,6 +22,7 @@ async function unpack(url: string, ox: number, oz: number): Promise<Unpacked> {
           const cy = y + (R[1] + R[2]) / 2 * f[s + 5], rad = Math.hypot(R[0] * f[s + 4], (R[2] - R[1]) / 2 * f[s + 5], R[3] * f[s + 6]) + .1; P.set([x, cy, z, rad, R[4] ? D : 0, R[4] ? C : 0], i * 6); [x, cy, z].forEach((v, j) => { cell.a[j] = Math.min(cell.a[j], v - rad); cell.b[j] = Math.max(cell.b[j], v + rad); }); } } } }
   if (head.fields !== undefined) { const G = new Int8Array(buf, base + head.fields, 512 * 512 * 4), S = same(64); // boxes around open water, 32 m wide
     for (let z = 0; z < 512; z += 64) for (let x = 0; x < 512; x += 64) if (S.some(j => S.some(i => G[((z + j) * 512 + x + i) * 4 + 2] > 0))) water.push([ox + x / 2, -3, oz + z / 2, ox + x / 2 + 32, 0, oz + z / 2 + 32]); }
-  return { head, buf, base, placed: F, spots: P, cells, water };
+  const s = head.signs, art = s && look ? paintCitySigns(look, s.w, s.h, s.list).transferToImageBitmap() : undefined;
+  return { head, buf, base, placed: F, spots: P, cells, water, art };
 }
-if (typeof document === 'undefined') self.onmessage = async (e: MessageEvent) => { const m = e.data; if (m.reach) { reach = m.reach; return; } try { const u = await unpack(m.url, m.ox, m.oz); (self as unknown as Worker).postMessage({ id: m.id, u }, [u.buf, u.placed.buffer as ArrayBuffer, u.spots.buffer as ArrayBuffer]); } catch (q) { (self as unknown as Worker).postMessage({ id: m.id, error: q instanceof Error ? q.message : String(q) }); } };
+if (typeof document === 'undefined') self.onmessage = async (e: MessageEvent) => { const m = e.data; if (m.reach) { reach = m.reach; look = m.look; return; } try { const u = await unpack(m.url, m.ox, m.oz); (self as unknown as Worker).postMessage({ id: m.id, u }, [u.buf, u.placed.buffer as ArrayBuffer, u.spots.buffer as ArrayBuffer, ...(u.art ? [u.art] : [])]); } catch (q) { (self as unknown as Worker).postMessage({ id: m.id, error: q instanceof Error ? q.message : String(q) }); } };

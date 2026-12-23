@@ -1,6 +1,6 @@
 import type { Text } from './language';
 import common from './common.wgsl?raw'; import sceneSrc from './scene.wgsl?raw'; import skySrc from './sky.wgsl?raw'; import texSrc from './texgen.wgsl?raw'; import postSrc from './post.wgsl?raw'; import bounceSrc from './bounce.wgsl?raw';
-import { FIELD, type World } from './world'; import type { Tile } from './stream'; import type { Unpacked } from './tile-worker'; import { paintSigns } from './signs'; import { citySigns, paintCitySigns } from './citysigns'; import { boxVisible, invert, lookAt, mul, norm, ortho, persp, planes, type M4, type V3 } from './math';
+import { FIELD, type World } from './world'; import type { Tile } from './stream'; import type { Unpacked } from './tile-worker'; import { paintSigns } from './signs'; import { SignStore, type Spot } from './signstore'; import { boxVisible, invert, lookAt, mul, norm, ortho, persp, planes, type M4, type V3 } from './math';
 export interface Mood { name: Text; sun: V3; sunI: number; sunCol: V3; shadow: number; zenith: V3; cloud: number; horizon: V3; haze: number; glow: V3; stars: number; wet: number; lamps: number; lit: number; exposure: number; contrast?: number; colour?: number }
 export interface View { eye: V3; at: V3; fov: number; roll?: number }
 export interface CarState { mats: M4[]; pos: V3; yaw: number; lights: number; brake: number; reverse: number; time: number }
@@ -14,7 +14,9 @@ interface Lod { i0: number; v0: number; n: number; wood: number }
 /** a model and how it is drawn: full detail up to `far` metres, middle up to `mid`, simplest up to `max`; `facing` models lie flat on a wall and cannot be seen from behind it */
 interface Kind { name: string; lods: Lod[]; far: number; mid: number; max: number; mask: boolean; tree: boolean; shadow: boolean; trim?: boolean; facing: boolean; pipe: string; pick: Uint32Array[]; got: number[]; /** how many are loaded */ n: number }
 /** geometry of one tile, or of a region of simple tiles, and the number under which its position is stored */
-interface Part { v: GPUBuffer; i: GPUBuffer; at: number }
+interface Part extends Geometry { at: number }
+/** signs: the designs it shows */
+export interface Geometry { v: GPUBuffer; i: GPUBuffer; signs: string[] }
 /** a 43 m square of the city: its piece of the city mesh, the models standing in it as [kind, first, number], and whether buildings in front hid all of it when last asked */
 interface Cell { a: number[]; b: number[]; runs: number[][]; mesh?: number[]; hidden: boolean; part: Part; /** its number among the boxes that are asked for */ id: number }
 /** the first numbers in the list of placed models: 0 stands still at the origin, 1 to 6 are the car, then the 36 loaded tiles and the rim, then tiles in the distance */
@@ -48,7 +50,7 @@ export class Renderer {
     // procedural surface textures
     this.T.A = this.tex(1024, 1024, 'rgba8unorm', 11, 10); this.T.B = this.tex(1024, 1024, 'rgba8unorm', 11, 10); { const p = d.createRenderPipeline({ layout: 'auto', vertex: { module: texM, entryPoint: 'vs' }, fragment: { module: texM, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }, { format: 'rgba8unorm' }] } }); for (let l = 0; l < 10; l++) { const b = d.createBuffer({ size: 16, usage: 72 }), a = new ArrayBuffer(16); new Uint32Array(a)[0] = l; new Float32Array(a)[1] = 1 / 1024; d.queue.writeBuffer(b, 0, a); const e = d.createCommandEncoder(), v = (t: GPUTexture) => t.createView({ dimension: '2d', baseArrayLayer: l, arrayLayerCount: 1, mipLevelCount: 1 }); this.quad(e, p, d.createBindGroup({ layout: p.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: b } }] }), [v(this.T.A), v(this.T.B)]); d.queue.submit([e.finish()]); } this.mips(this.T.A, 10); this.mips(this.T.B, 10); }
     this.T.sign = this.tex(2048, 4096, 'rgba8unorm', 9, 1, 0x16); d.queue.copyExternalImageToTexture({ source: paintSigns() }, { texture: this.T.sign }, [2048, 4096]); this.mips(this.T.sign);
-    { const S = citySigns(W); this.T.city = this.tex(S?.w ?? 1, S?.h ?? 1, 'rgba8unorm', S ? 6 : 1, 1, 0x16); if (S) { d.queue.copyExternalImageToTexture({ source: paintCitySigns(S) }, { texture: this.T.city }, [S.w, S.h]); this.mips(this.T.city); } } // street plates, house numbers, businesses, posters
+    { const h = H.signs?.h ?? 8; this.T.city = this.tex(4096, h, 'rgba8unorm', H.signs ? 6 : 1, 1, 0x16); this.store = new SignStore(4096, h); this.store.take(8, 8); } // street plates, house numbers, businesses, posters: painted tile by tile. The first corner stays dark, for signs without a place
     this.twigs(); this.T.sky = this.tex(2048, 1024, HDR, 10); this.T.shadow = this.tex(SH, SH, D, 1, 3);
     this.W = W; this.T.field = this.tex(FIELD, FIELD, 'rgba8snorm', 1, 1, 6); this.T.dense = this.tex(FIELD / 4, FIELD / 4, 'r8unorm', 1, 1, 6); // both are filled tile by tile
     const gridB = this.gridB = d.createBuffer({ size: 36 * 1024 * 16, usage: 136 }), lightB = this.lightB = d.createBuffer({ size: 36 * Math.max(1, H.max.lights) * 16, usage: 136 }); // up to 8 strongest lamps per 8 m cell
@@ -93,8 +95,22 @@ export class Renderer {
   private stand(at: number, x: number, z: number) { this.d.queue.writeBuffer(this.placed, at * INST, new Float32Array([1, 0, 0, x, 0, 1, 0, 0, 0, 0, 1, z, 0, 0, 0, 0])); }
   private bound({ a, b, mesh: t, id }: Cell) { const B = this.boxes, o = id * 6; for (let j = 0; j < 3; j++) { const m = j === 1 ? 1 : 5; /* a margin, because the answer comes a few frames late */ B[o + j] = Math.min(a[j], t ? t[2 + j] : 1e9) - m; B[o + 3 + j] = Math.max(b[j], t ? t[5 + j] : -1e9) + m; } }
   private refresh() { this.cells = [...[...this.parts.values()].flatMap(p => p.cells), ...this.fars.values()]; this.water = [...this.parts.values()].flatMap(p => p.water); }
-  /** the geometry of a tile, on its way to the graphics card one frame before the rest of it */
-  geometry(u: Unpacked) { const h = u.head; return { v: this.buf(new Uint8Array(u.buf, u.base + h.v, h.nv * 32), 32), i: this.buf(new Uint8Array(u.buf, u.base + h.i, h.ni * 4), 16) }; }
+  /** the geometry and signs of a tile, on their way to the graphics card one frame before the rest of it */
+  geometry(u: Unpacked): Geometry { const h = u.head, signs = this.hang(u); return { signs, v: this.buf(new Uint8Array(u.buf, u.base + h.v, h.nv * 32), 32), i: this.buf(new Uint8Array(u.buf, u.base + h.i, h.ni * 4), 16) }; }
+  /** gives back what geometry() made */
+  free(g: Geometry) { g.v.destroy(); g.i.destroy(); for (const k of g.signs) { const s = this.signs.get(k); if (s && !--s.used) { this.signs.delete(k); this.store.give(s.at); } } }
+  /** the signs of all loaded tiles, each design once, and their places in one picture */ private signs = new Map<string, { at: Spot; used: number }>(); private store!: SignStore;
+  /** Finds a place for each design of a tile, copies the new ones there and points the tile's corners at them. */
+  private hang(u: Unpacked) {
+    const S = u.head.signs, d = this.d; if (!S || !u.art) return []; const keys: string[] = [], fresh: { r: number[]; at: Spot }[] = [], E = 4; /* border of the sign's own colour */ let lost = 0;
+    const to = S.list.map(({ r, ...o }) => { const k = JSON.stringify(o) + r[2] + 'x' + r[3]; let s = this.signs.get(k); if (!s) { const at = this.store.take(r[2] + 2 * E, r[3] + 2 * E); if (!at) { lost++; return null; } this.signs.set(k, s = { at, used: 0 }); fresh.push({ r, at }); } s.used++; keys.push(k); return [(s.at.x + E - r[0]) / 256, (s.at.y + E - r[1]) / 256]; }); if (lost) console.warn(`No room for ${lost} signs`);
+    const V = new Float32Array(u.buf, u.base + u.head.v + S.v0 * 32, S.n * 8), of = new Uint16Array(u.buf, u.base + S.of, S.n); for (let i = 0; i < S.n; i++) { if (of[i] === 65535) continue; const q = to[of[i]], o = i * 8 + 4; if (q) { V[o] += q[0]; V[o + 1] += q[1]; } else V[o] = V[o + 1] = 4 / 256; }
+    if (fresh.length) { const T = this.T.city, from = this.tex(S.w, S.h, 'rgba8unorm', 1, 1, 0x13); d.queue.copyExternalImageToTexture({ source: u.art }, { texture: from }, [S.w, S.h]); const e = d.createCommandEncoder(); for (const { r, at } of fresh) e.copyTextureToTexture({ texture: from, origin: [r[0] - E, r[1] - E] }, { texture: T, origin: [at.x, at.y] }, [at.w, at.h]);
+      const p = this.fsq('down', T.format); for (let m = 1; m < T.mipLevelCount; m++) { const lev = (k: number) => T.createView({ baseMipLevel: k, mipLevelCount: 1 }), W = T.width >> m, H = T.height >> m, q = e.beginRenderPass({ colorAttachments: [{ view: lev(m), loadOp: 'load', storeOp: 'store' }] }); q.setPipeline(p); q.setBindGroup(0, d.createBindGroup({ layout: this.L.post, entries: this.pe(lev(m - 1)) })); // the smaller copies, only where something new is
+        for (const { at } of fresh) { const x = at.x >> m, y = at.y >> m; q.setScissorRect(x, y, Math.min(W, Math.ceil((at.x + at.w) / 2 ** m)) - x, Math.min(H, Math.ceil((at.y + at.h) / 2 ** m)) - y); q.draw(3); } q.end(); }
+      d.queue.submit([e.finish()]); from.destroy(); }
+    u.art.close(); return keys;
+  }
   addTile(t: Tile, u: Unpacked, gpu = this.geometry(u)) {
     const q = this.d.queue, H = this.W.head, h = u.head, M = H.max, bytes = (o: number, n: number) => new Uint8Array(u.buf, u.base + o, n), part: Part = { ...gpu, at: TILES + t.slot }, from = MODELS + t.slot * M.inst, id = t.slot * M.cells; this.stand(part.at, t.ox, t.oz);
     if (h.n) { q.writeBuffer(this.placed, from * INST, u.placed as Float32Array<ArrayBuffer>); this.spots.set(u.spots, from * 6); }
@@ -104,9 +120,9 @@ export class Renderer {
       const L = new Float32Array(u.buf, u.base + h.lights, h.nl * 4), g = new Uint16Array(u.buf, u.base + h.grid, 8192), l0 = t.slot * M.lights; for (let k = 0; k < L.length; k += 4) { L[k] += t.ox; L[k + 2] += t.oz; } for (let k = 0; k < g.length; k++) if (g[k]) g[k] += l0; if (h.nl) q.writeBuffer(this.lightB, l0 * 16, L); q.writeBuffer(this.gridB, t.slot * 16384, g); }
     this.parts.set(t.key, { part, cells, runs, water: u.water }); this.refresh();
   }
-  dropTile(t: Tile) { const p = this.parts.get(t.key); if (!p) return; p.part.v.destroy(); p.part.i.destroy(); for (const [n, , count] of p.runs) this.kinds[n].n -= count; this.parts.delete(t.key); const q = this.d.queue; q.writeBuffer(this.gridB, t.slot * 16384, new Uint8Array(16384)); q.writeTexture({ texture: this.T.dense, origin: [t.slot % 6 * 128, Math.floor(t.slot / 6) * 128] }, new Uint8Array(16384), { bytesPerRow: 128 }, [128, 128]); this.refresh(); }
+  dropTile(t: Tile) { const p = this.parts.get(t.key); if (!p) return; this.free(p.part); for (const [n, , count] of p.runs) this.kinds[n].n -= count; this.parts.delete(t.key); const q = this.d.queue; q.writeBuffer(this.gridB, t.slot * 16384, new Uint8Array(16384)); q.writeTexture({ texture: this.T.dense, origin: [t.slot % 6 * 128, Math.floor(t.slot / 6) * 128] }, new Uint8Array(16384), { bytesPerRow: 128 }, [128, 128]); this.refresh(); }
   /** Shows exactly these tiles in their simple version. m: first index, number of indices, bounds from the tile's corner. */
-  setFar(l: { key: string; ox: number; oz: number; gpu: { v: GPUBuffer; i: GPUBuffer }; m: number[] }[]) {
+  setFar(l: { key: string; ox: number; oz: number; gpu: Geometry; m: number[] }[]) {
     const id0 = this.asks - FARS, want = new Set(l.map(q => q.key)); for (const [k, c] of this.fars) if (!want.has(k)) { this.farFree.push(c.id - id0); this.fars.delete(k); }
     for (const { key, ox, oz, gpu, m } of l) { const old = this.fars.get(key); if (old && old.part.v === gpu.v) continue; const n = old ? old.id - id0 : this.farFree.pop(); if (n === undefined) break; const at = DIST + n, cell: Cell = { a: [1e9, 1e9, 1e9], b: [-1e9, -1e9, -1e9], runs: [], mesh: m.map((v, k) => k === 2 || k === 5 ? v + ox : k === 4 || k === 7 ? v + oz : v), hidden: false, part: { ...gpu, at }, id: id0 + n }; this.stand(at, ox, oz); this.bound(cell); this.d.queue.writeBuffer(this.ask.box, cell.id * 24, this.boxes, cell.id * 6, 6); this.fars.set(key, cell); }
     this.refresh();
