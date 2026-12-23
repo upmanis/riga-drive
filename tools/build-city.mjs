@@ -3,9 +3,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { Mesh, M, area, inPoly, inset, rng, hex, mul, norm } from './geom.mjs';
 import * as P from './props.mjs';
-import { carBody, wheelMesh } from './car.mjs'; import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { laimaClock } from './laima.mjs';
+import { carBody, wheelMesh } from './car.mjs'; import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { laimaClock } from './laima.mjs'; import { mcdonalds } from './mcdonalds.mjs'; import { monument, prepareMonument } from './monument.mjs';
 import * as BR from './brivibas.mjs'; import { PLACE as PL, AREAS, areaAt, toMap } from './places.mjs'; import { loadFacades } from './described.mjs'; import { carving, prepare } from './carvings.mjs';
-const HERO = { ...BR.HERO }; for (const [k, a] of Object.entries(AREAS)) Object.assign(HERO, loadFacades(k, (...q) => put(...q), toMap(a)));
+const HERO = { ...BR.HERO, ...mcdonalds((...a) => put(...a)) }; for (const [k, a] of Object.entries(AREAS)) Object.assign(HERO, loadFacades(k, (...q) => put(...q), toMap(a)));
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a);
 const osm = JSON.parse(readFileSync(new URL('../data/' + PL.osm, import.meta.url))).elements;
 const LAT = PL.lat, LON = PL.lon, KX = 111320 * Math.cos(LAT * Math.PI / 180), KZ = 111132;
@@ -58,7 +58,7 @@ for (const w of roads) { const t = w.tags, l = pts(w); if (l.length < 2 || t.tun
   if (CAR.has(t.highway)) { if (t.highway === 'living_street' || t.highway === 'service' && isSett(t)) { stroke(mSett, l, roadW(t)); stroke(mFoot, l, roadW(t)); } else { stroke(mRoad, l, roadW(t)); if (isSett(t)) stroke(mSett, l, roadW(t)); } if (t.bridge) stroke(mBridge, l, roadW(t) + 6, 1, false); }
   else if (/footway|path|pedestrian|cycleway|steps/.test(t.highway || '')) { const W = +t.width || (t.highway === 'pedestrian' ? 5 : t.footway === 'crossing' ? 0 : 2.6); if (W) stroke(mFoot, l, W); if (t.bridge) stroke(mBridge, l, W + 1, 1, false); if (isSett(t) && W) stroke(mSett, l, W); }
 }
-const MON = PL.monument; fill(mFoot, [Array.from({ length: 40 }, (_, k) => [MON[0] + Math.cos(k / 40 * 6.283) * 17, MON[1] + Math.sin(k / 40 * 6.283) * 17])]);
+const MON = PL.monument; for (const [x, z, r] of [[0, 0, 17], [6.1, -7.1, 17]]) fill(mFoot, [Array.from({ length: 40 }, (_, k) => [MON[0] + x + Math.cos(k / 40 * 6.283) * r, MON[1] + z + Math.sin(k / 40 * 6.283) * r])]);
 for (let i = 0; i < GW * GH; i++) { if (mWater[i] && (mBridge[i] || mBld[i])) mWater[i] = 0; if (mRoad[i]) { mWater[i] = 0; if (Z0 + i / GW / RES > -460) mSett[i] = 0; /* the boulevards are asphalt */ } if (mBld[i]) mRoad[i] = 0; if (mRoad[i] || mFoot[i] || mBld[i] || mWater[i]) mGrass[i] = 0; }
 log('masks');
 function edt(src, inv) { // squared distance transform (Felzenszwalb)
@@ -228,7 +228,9 @@ function wallPiece(w, a, b) { { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); 
   log('signal nodes', ns);
 }
 const clock = [...N.values()].find(n => n.tags.name === 'Laimas pulkstenis'); if (clock) { put('laima', clock.p[0], groundH(...clock.p), clock.p[1], .75); circles.push(clock.p[0], clock.p[1], .65); }
-put('monument', MON[0], KERB, MON[1], .72 + Math.PI); circles.push(MON[0], MON[1], 13.6); kind(circles, 0);
+{ // the monument looks south-west, towards the Old Town; colliders follow its terrace: round behind, square in front (see tools/monument.mjs)
+  const yaw = -.711, C = Math.cos(yaw), Q = Math.sin(yaw), W = (x, z) => [MON[0] + C * x + Q * z, MON[1] - Q * x + C * z]; put('monument', MON[0], KERB, MON[1], yaw); circles.push(...W(0, -9.4), 14.4); kind(circles, 0);
+  for (const [a, b] of [[W(-7.5, 2.6), W(-7.5, 10.4)], [W(-7.5, 10.4), W(7.5, 10.4)], [W(7.5, 10.4), W(7.5, 2.6)]]) { addSeg(a, b); kind(segs, 0); } }
 log('trees', trees, 'lamps', lampP.length, 'colliders', segs.length / 4, circles.length / 3);
 
 // ---------- spawn: Brīvības bulvāris / Raiņa bulvāris, facing the monument ----------
@@ -247,13 +249,13 @@ const head = { origin: [X0, Z0], size: [WX, WZ], field: [FW, FH], spawn, spawns,
   const r = mesh.v; for (let k = 0; k < r.length; k += 14) { for (let j = 0; j < 3; j++) r[k + j] = Math.round(r[k + j] * 1024) / 1024; for (const j of [6, 7]) r[k + j] = Math.round(r[k + j] * 4096) / 4096; }
   head.world = { v: add(packV(mesh)), nv: mesh.n, i: add(idx.map((q, k) => q - (k > 2 ? idx[k - 3] : 0))), ni: idx.length, d: 1, tiles: out }; }
 const rail = new Mesh(); { const D = [.05, .055, .055]; rail.box([-.5, .95, -.04], [1, .07, .08], D, M.METAL); rail.box([-.5, .12, -.03], [1, .05, .06], D, M.METAL); for (let k = 0; k < 6; k++) rail.box([-.46 + k / 6, .12, -.012], [.025, .85, .025], D, M.METAL); }
-const kinds = { winPlain: [P.windowMesh('plain'), P.windowMesh('plain', 1)], winPediment: [P.windowMesh('pediment'), P.windowMesh('plain', 1)], winLintel: [P.windowMesh('lintel'), P.windowMesh('plain', 1)], winModern: [P.windowMesh('modern'), P.windowMesh('modern', 1)], shop: [P.shopMesh(), P.shopMesh(1)], door: [P.doorMesh()], lampMast: [P.lampMesh('mast')], lampHeritage: [P.lampMesh('heritage')], bench: [P.benchMesh()], rail: [rail], laima: [laimaClock(), laimaClock(1)], monument: [P.monument()], carBody: [carBody()], wheel: [wheelMesh()], signalG: [U.signalMesh('g')], signalR: [U.signalMesh('r')], sgNoEntry: [U.signMesh([['rs_noentry', true]])], sgNoStop: [U.signMesh([['rs_nostop', true]])], sgOneway: [U.signMesh([['rs_oneway', false], ['rs_nostop', true]])], sgCross: [U.signMesh([['rs_crossing', false]])], planter: [U.planterMesh()] };
+await prepareMonument(); const kinds = { winPlain: [P.windowMesh('plain'), P.windowMesh('plain', 1)], winPediment: [P.windowMesh('pediment'), P.windowMesh('plain', 1)], winLintel: [P.windowMesh('lintel'), P.windowMesh('plain', 1)], winModern: [P.windowMesh('modern'), P.windowMesh('modern', 1)], shop: [P.shopMesh(), P.shopMesh(1)], door: [P.doorMesh()], lampMast: [P.lampMesh('mast')], lampHeritage: [P.lampMesh('heritage')], bench: [P.benchMesh()], rail: [rail], laima: [laimaClock(), laimaClock(1)], monument: [0, 1, 2].map(monument), carBody: [carBody()], wheel: [wheelMesh()], signalG: [U.signalMesh('g')], signalR: [U.signalMesh('r')], sgNoEntry: [U.signMesh([['rs_noentry', true]])], sgNoStop: [U.signMesh([['rs_nostop', true]])], sgOneway: [U.signMesh([['rs_oneway', false], ['rs_nostop', true]])], sgCross: [U.signMesh([['rs_crossing', false]])], planter: [U.planterMesh()] };
 for (const k of Object.keys(insts)) if (k.startsWith('sgBus')) kinds[k] = [U.busStopMesh(k.slice(6))];
 for (let k = 0; k < 3; k++) kinds['treeLime' + k] = [U.limeMesh(k), U.limeMesh(k, 1)];
 for (let k = 0; k < 4; k++) kinds['tree' + k] = [P.treeMesh(k), P.treeMesh(k, 1)];
 { const n = Object.keys(insts).filter(k => k.startsWith('sc_')).sort(); await prepare(n.map(k => k.slice(3))); for (const k of n) kinds[k] = carving(k.slice(3)); }
 // carvings (sc_) store indices as differences, which pack far better
-for (const [k, l] of Object.entries(kinds)) { const sc = k.startsWith('sc_'), step = a => a.map((v, i) => v - (i > 2 ? a[i - 3] : 0)); head.meshes[k] = l.map(m => ({ v: add(packV(sc ? { n: m.n, v: m.v.map((v, i) => i % 14 === 6 || i % 14 === 7 ? 0 : v) } : m)), nv: m.n, i: add(sc ? new Int32Array(step(m.i)) : new Uint32Array(m.i)), ni: m.i.length, ...(sc ? { d: 1 } : {}) })); }
+for (const [k, l] of Object.entries(kinds)) { const sc = k.startsWith('sc_'), df = sc || k === 'monument', step = a => a.map((v, i) => v - (i > 2 ? a[i - 3] : 0)); head.meshes[k] = l.map(m => ({ v: add(packV(sc ? { n: m.n, v: m.v.map((v, i) => i % 14 === 6 || i % 14 === 7 ? 0 : v) } : m)), nv: m.n, i: add(df ? new Int32Array(step(m.i)) : new Uint32Array(m.i)), ni: m.i.length, ...(df ? { d: 1 } : {}) })); }
 for (const [k, l] of Object.entries(insts)) { const T = k.startsWith('sc_') ? 11 : 66; l.forEach(q => q.key = Math.floor(q.x / T) * 1000 + Math.floor(q.z / T)); l.sort((a, b) => a.key - b.key); const f = new Float32Array(l.length * 7), c = new Uint8Array(l.length * 4), tiles = []; l.forEach((q, i) => { f.set([q.x, q.y, q.z, q.yaw, ...q.s], i * 7); c.set([...q.tint.map(v => Math.round(Math.min(1, v) * 255)), Math.floor(q.seed * 255)], i * 4); let t = tiles.at(-1); if (!t || t.key !== q.key) tiles.push(t = { key: q.key, o: i, n: 0, a: [1e9, 1e9, 1e9], b: [-1e9, -1e9, -1e9] }); t.n++; [q.x, q.y, q.z].forEach((v, j) => { t.a[j] = Math.min(t.a[j], v); t.b[j] = Math.max(t.b[j], v); }); }); head.instances[k] = { f: add(f), c: add(c), n: l.length, tiles: tiles.map(t => [t.o, t.n, ...t.a.map(v => +v.toFixed(1)), ...t.b.map(v => +v.toFixed(1))]) }; }
 const fld = new Int8Array(FW * FH * 4), q8 = v => Math.max(-127, Math.min(127, Math.round(v * 127 / 4))); for (let i = 0; i < FW * FH; i++) { fld[i * 4] = q8(sRoad[i]); fld[i * 4 + 1] = q8(sGrass[i]); fld[i * 4 + 2] = q8(sWater[i]); fld[i * 4 + 3] = q8(sSett[i]); }
 head.fields = add(fld);

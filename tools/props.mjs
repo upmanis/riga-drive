@@ -80,23 +80,3 @@ export function benchMesh() {
   for (const x of [-.75, .7]) { m.box([x, 0, -.22], [.05, .43, .05], D, M.METAL); m.box([x, 0, .2], [.05, .43, .05], D, M.METAL); m.box([x, .4, -.3], [.05, .5, .04], D, M.METAL); } return m;
 }
 export function bollardMesh() { const m = new Mesh(); m.lathe([0, 0, 0], [[.08, 0], [.07, .75], [.09, .8], [.05, .9], [0, .93]], 8, [.05, .05, .055], M.METAL); return m; }
-export function monument() { // Freedom Monument, 42.7 m. Faces +z here (south-west side is rotated on placement).
-  const m = new Mesh(), G = [.23, .155, .13], T = hex('#b9b3a6'), C = [.33, .5, .42];
-  for (let k = 0; k < 4; k++) m.lathe([0, 0, 0], [[13.5 - k * .5, k * .17], [13.5 - k * .5, (k + 1) * .17], [k === 3 ? 0 : 13 - k * .5, (k + 1) * .17]], 48, [.27, .2, .175], M.GRANITE);
-  const y0 = .68, blk = (w, h, d, y, col = G, mat = M.GRANITE) => { m.box([-w / 2, y, -d / 2], [w, h, d], col, mat); };
-  blk(11, 1, 11, y0); blk(9.6, 3.2, 9.6, y0 + 1); blk(10, .35, 10, y0 + 4.2);
-  // four corner groups, abstracted as stepped granite figures
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const x = sx * 3.9, z = sz * 3.9, y = y0 + 4.55; m.box([x - 1.1, y, z - 1.1], [2.2, 1.2, 2.2], G, M.GRANITE);
-    for (const [dx, dz, h] of [[-.5, -.4, 2.7], [.5, -.35, 2.3], [0, .5, 3.1]]) { m.lathe([x + dx, y + 1.2, z + dz], [[.52, 0], [.48, h * .35], [.55, h * .62], [.42, h * .76], [.16, h * .8], [.24, h * .86], [.24, h * .95], [0, h]], 10, G, M.GRANITE); } }
-  blk(6, 5.4, 6, y0 + 4.55, T, M.STONE); blk(6.5, .4, 6.5, y0 + 9.95, T, M.STONE); blk(4.6, 2.2, 4.6, y0 + 10.35, T, M.STONE); blk(4.9, .3, 4.9, y0 + 12.55, T, M.STONE);
-  for (const [n, u] of [[[0, 0, 1], [1, 0, 0]], [[0, 0, -1], [-1, 0, 0]], [[1, 0, 0], [0, 0, -1]], [[-1, 0, 0], [0, 0, 1]]]) for (let k = 0; k < 5; k++) { const c = add(mul(n, 3.1), mul(u, -2 + k)); m.lathe([c[0], y0 + 5.6, c[2]], [[.36, 0], [.32, 1], [.4, 1.9], [.3, 2.4], [.13, 2.5], [.19, 2.7], [.19, 2.95], [0, 3.1]], 8, T, M.STONE); }
-  const b = y0 + 12.85, t = b + 18.6, wa = 1.35, wb = .95; // tapered obelisk
-  for (const [n, u] of [[[0, 0, 1], [1, 0, 0]], [[0, 0, -1], [-1, 0, 0]], [[1, 0, 0], [0, 0, -1]], [[-1, 0, 0], [0, 0, 1]]]) { const P = (w, s, y) => add(add(mul(n, w), mul(u, s * w)), [0, y, 0]); m.quad(P(wa, -1, b), P(wa, 1, b), P(wb, 1, t), P(wb, -1, t), [[0, 0], [2.7, 0], [2.4, 18.6], [.4, 18.6]], T, M.STONE); m.quad(P(wa + .07, -.22, b), P(wa + .07, .22, b), P(wb + .07, .22, t), P(wb + .07, -.22, t), [[0, 0], [.5, 0], [.5, 18], [0, 18]], mul(T, .82), M.STONE); }
-  m.box([-1.2, t, -1.2], [2.4, .5, 2.4], T, M.STONE); m.lathe([0, t + .5, 0], [[.95, 0], [.8, .25]], 16, C, M.COPPER);
-  const f = t + .75; m.lathe([0, f, 0], [[.92, 0], [.8, .8], [.62, 2.4], [.5, 3.6], [.6, 4.4], [.62, 4.9], [.42, 5.3], [.17, 5.45], [.17, 5.6]], 18, C, M.COPPER, [0, 0, 0, 0], 1, .72); m.lathe([0, f + 5.55, 0], [[.08, 0], [.27, .16], [.31, .38], [.25, .62], [0, .76]], 12, C, M.COPPER);
-  for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283; m.tube([Math.cos(a) * .86, f, Math.sin(a) * .62], [Math.cos(a) * .5, f + 3.5, Math.sin(a) * .36], .09, .05, 5, C, M.COPPER); }
-  for (const s of [-1, 1]) { m.tube([s * .5, f + 4.95, 0], [s * .72, f + 6.2, .05], .16, .12, 8, C, M.COPPER); m.tube([s * .72, f + 6.2, .05], [s * .3, f + 7.55, .05], .12, .08, 8, C, M.COPPER); }
-  for (const [x, y] of [[-.42, 8], [0, 8.25], [.42, 8]]) for (const s of [-1, 1]) { const c = [x, f + y, .05 + s * .07]; for (let k = 0; k < 5; k++) { const A = q => { const R = q % 2 ? .13 : .33, a = Math.PI / 2 + q * Math.PI / 5; return [x + Math.cos(a) * R, f + y + Math.sin(a) * R, .05]; }; const p0 = A(k * 2 - 1), p1 = A(k * 2), p2 = A(k * 2 + 1); s > 0 ? m.quad(c, p0, p1, p1, null, [1, .72, .25], M.GOLD) : m.quad(c, p1, p0, p0, null, [1, .72, .25], M.GOLD); s > 0 ? m.quad(c, p1, p2, p2, null, [1, .72, .25], M.GOLD) : m.quad(c, p2, p1, p1, null, [1, .72, .25], M.GOLD); } }
-  // fix normals of the star facets (degenerate quads)
-  return m;
-}
