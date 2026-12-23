@@ -5,19 +5,24 @@ struct View { m: mat4x4f };
 @group(0) @binding(7) var tSky: texture_2d<f32>; @group(0) @binding(8) var tField: texture_2d<f32>; @group(0) @binding(9) var tAO: texture_2d<f32>; @group(0) @binding(10) var tRefl: texture_2d<f32>;
 @group(0) @binding(11) var<storage, read> grid: array<vec4u>; @group(0) @binding(12) var<storage, read> lights: array<vec4f>; @group(0) @binding(13) var tDense: texture_2d<f32>; @group(0) @binding(14) var tTwig: texture_2d<f32>; @group(0) @binding(15) var tSign: texture_2d<f32>; @group(0) @binding(16) var tBounce: texture_2d<f32>; @group(0) @binding(17) var tCity: texture_2d<f32>;
 @group(1) @binding(0) var<uniform> V: View;
+// every placed model of the city: three rows of its matrix, colour, a random number, and 1 + its number if it moves
+struct Placed { r0: vec4f, r1: vec4f, r2: vec4f, tint: u32, seed: f32, moving: f32, spare: f32 };
+@group(1) @binding(1) var<storage, read> placed: array<Placed>;
 override REFL: bool = false;
 // each pipeline is built only for the materials its models use: ONLY = the single material (99 = several), CAR = contains car paint or car glass
 override ONLY: u32 = 99u; override CAR: bool = true;
-struct VI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) uv: vec2f, @location(3) c: vec4f, @location(4) e: vec4f, @location(5) r0: vec4f, @location(6) r1: vec4f, @location(7) r2: vec4f, @location(8) tint: vec4f, @location(9) misc: vec4f };
+struct VI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) uv: vec2f, @location(3) c: vec4f, @location(4) e: vec4f, @location(5) at: u32 };
 struct VO { @builtin(position) @invariant pos: vec4f, @location(0) w: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) c: vec3f, @location(4) @interpolate(flat) mat: u32, @location(5) e: vec2f, @location(6) @interpolate(flat) seed: f32, @location(7) cur: vec3f, @location(8) prev: vec3f, @location(9) l: vec3f, @location(10) @interpolate(flat) xn: vec2f, @location(11) @interpolate(flat) scl: vec2f };
 @vertex fn vs(i: VI) -> VO {
-  var o: VO; let p = vec4f(i.p, 1.); let w = vec3f(dot(i.r0, p), dot(i.r1, p), dot(i.r2, p)); o.pos = V.m * vec4f(w, 1.); o.w = w;
-  let q2 = i.r0.xyz * i.r0.xyz + i.r1.xyz * i.r1.xyz + i.r2.xyz * i.r2.xyz; let ln = i.n.xyz / q2; o.n = normalize(vec3f(dot(i.r0.xyz, ln), dot(i.r1.xyz, ln), dot(i.r2.xyz, ln))); // dividing by the squared scale keeps normals right on stretched models
-  o.uv = i.uv; o.c = mix(i.c.rgb, i.c.rgb * i.tint.rgb, i.e.x); o.mat = u32(i.c.a * 255. + .5); o.e = i.e.xy; o.seed = i.misc.x; o.l = i.p;
-  o.xn = vec2f(i.r0.x, i.r2.x); o.scl = vec2f(length(vec3f(i.r0.x, i.r1.x, i.r2.x)), length(vec3f(i.r0.y, i.r1.y, i.r2.y)));
-  let c = F.vpNJ * vec4f(w, 1.); var wp = vec4f(w, 1.); if (i.misc.y > .5) { wp = F.dynPrev[u32(i.misc.y - .5)] * p; } let q = F.prevVP * wp; o.cur = c.xyw; o.prev = q.xyw; return o; }
+  var o: VO; let s = placed[i.at]; let p = vec4f(i.p, 1.); let w = vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)); o.pos = V.m * vec4f(w, 1.); o.w = w;
+  let q2 = s.r0.xyz * s.r0.xyz + s.r1.xyz * s.r1.xyz + s.r2.xyz * s.r2.xyz; let ln = i.n.xyz / q2; o.n = normalize(vec3f(dot(s.r0.xyz, ln), dot(s.r1.xyz, ln), dot(s.r2.xyz, ln))); // dividing by the squared scale keeps normals right on stretched models
+  o.uv = i.uv; o.c = mix(i.c.rgb, i.c.rgb * unpack4x8unorm(s.tint).rgb, i.e.x); o.mat = u32(i.c.a * 255. + .5); o.e = i.e.xy; o.seed = s.seed; o.l = i.p;
+  o.xn = vec2f(s.r0.x, s.r2.x); o.scl = vec2f(length(vec3f(s.r0.x, s.r1.x, s.r2.x)), length(vec3f(s.r0.y, s.r1.y, s.r2.y)));
+  let c = F.vpNJ * vec4f(w, 1.); var wp = vec4f(w, 1.); if (s.moving > .5) { wp = F.dynPrev[u32(s.moving - .5)] * p; } let q = F.prevVP * wp; o.cur = c.xyw; o.prev = q.xyw; return o; }
 // depth and shadow passes need far less per corner
-fn place(i: VI) -> vec4f { let p = vec4f(i.p, 1.); let w = vec3f(dot(i.r0, p), dot(i.r1, p), dot(i.r2, p)); return V.m * vec4f(w, 1.); }
+fn place(i: VI) -> vec4f { let s = placed[i.at]; let p = vec4f(i.p, 1.); let w = vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)); return V.m * vec4f(w, 1.); }
+// box around one square of the city, to ask whether anything of it can be seen
+@vertex fn vsBox(@builtin(vertex_index) k: u32, @location(0) a: vec3f, @location(1) b: vec3f) -> @builtin(position) vec4f { return V.m * vec4f(select(a, b, ((vec3u(0x287au, 0x02afu, 0x31e3u) >> vec3u(k)) & vec3u(1u)) == vec3u(1u)), 1.); }
 @vertex fn vsDepth(i: VI) -> @builtin(position) @invariant vec4f { return place(i); }
 struct MO { @builtin(position) @invariant pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) mat: u32, @location(2) e: f32, @location(3) l: vec3f };
 @vertex fn vsMask(i: VI) -> MO { return MO(place(i), i.uv, u32(i.c.a * 255. + .5), i.e.x, i.p); }
