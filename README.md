@@ -12,7 +12,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | Path | What it does |
 |---|---|
 | `tools/city.mjs` | Builds the city in `public/world/`: cuts the map into 256 m tiles and builds the changed ones side by side, see below |
-| `tools/build-city.mjs` | The two halves of that work. `buildTile` turns map data into ground, kerbs, buildings, markings and colliders; `joinCity` does what needs the whole map at once: lamps, trees and signs |
+| `tools/build-city.mjs` | The two halves of that work. `buildTile` turns map data into ground, kerbs, buildings, markings and colliders; `joinCity` does what needs the whole map at once: lamps, trees, signs, traffic lights, lanes and footpaths |
 | `tools/world-files.mjs` | Writes the files in `public/world/`, one per tile, and reads them back for checks |
 | `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
@@ -58,7 +58,7 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 - The list of files comes in blocks of 16 x 16 tiles (`l_I_J.json`, 4 x 4 km), loaded when the car is within 4 km. `base.pack` only names the blocks. Where the list is not there yet, the car waits as it does for a tile. `LIST=4 npm run city` makes small blocks, to test this.
 - Signs belong to their tile: the tile loader paints them in the background, and `src/signstore.ts` finds each design a place in one shared picture. A design shown in several tiles is kept once; its place is free again when the last of these tiles is dropped. The build makes the picture as high as the busiest 6 x 6 tiles need.
 - Lanes for traffic and paths for people belong to the tile they begin in (`tools/streets.mjs`), and `src/streets.ts` joins them to those of the tiles around. Cars and people are only ever on loaded tiles; after a jump the streets fill up once everything within 115 m is there. `node tools/check-streets.mjs` checks the joints.
-- Not ready for a really larger map: the build still works out all signs, lanes and footpaths in one step (`joinCity`).
+- The build is not ready for a much larger map. The ground, houses and colliders are built tile by tile, but `joinCity` then loads all finished tiles into memory and works out lamps, trees, signs, traffic lights, lanes and footpaths for the whole map in one step, on every build. Only the results are cut into tiles.
 
 ## Tiles
 
