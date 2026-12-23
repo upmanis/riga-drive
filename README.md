@@ -13,6 +13,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 |---|---|
 | `tools/build-city.mjs` | Turns `data/osm.json` into `public/city.pack`: ground, kerbs, buildings, markings, trees, colliders, lamps |
 | `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
+| `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
 | `tools/car.mjs` | The car, see below |
 | `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, bus stop signs, planters |
 | `tools/monument.mjs` | The Freedom Monument: 12 figures and groups and 4 reliefs sculpted in code after photographs, three levels of detail |
@@ -32,7 +33,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 
 `groundH` in `src/world.ts` must stay in step with `smoothH` in `tools/build-city.mjs`.
 
-Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; facades, shops and colours are mostly invented outside the five buildings above. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
+Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; every building has a record in `data/buildings/` that says where its look comes from: about 470 of 1,272 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
 
 ## Alberta iela
 
@@ -44,6 +45,19 @@ Part of the same map, 900 m north of the monument; `?place=alberta` starts there
 - `tools/street-walls.mjs`: finds the walls facing a street, from the map
 - `tools/photo/`: `straighten.py` straightens a photo and measures height, `preview.mjs` renders one description as a 3D picture without starting the game, `compare.py` puts photo and 3D side by side, `credits.mjs` collects credits
 - `data/facades/alberta-credits.json`: credits for the 75 photos used. The game contains descriptions only, no photo textures.
+
+## Street signs and posters
+
+Street name plates, house numbers, business signs, poster columns and boards are placed when the city is built, from OpenStreetMap.
+
+- `tools/fetch-signs.mjs` downloads shops, offices, hotels, advertising and address points into `data/osm-signs.json`. Names of notaries and lawyers are not kept: they are private people, and their signs only say what they do.
+- `tools/signage.mjs` finds the street each wall faces and a free, flat spot on the wall, and places the signs. `OWN_SIGNS` lists buildings that bring their own.
+- `tools/signtext.mjs` holds the Latvian words, colours, poster titles and plate sizes.
+- `src/citysigns.ts` paints everything into a second atlas (4096 px wide) at start-up. `src/signs.json` stays for hand-made signs.
+- To change a building, edit its record in `data/buildings/` (format: `docs/building-format.md`); `node tools/list-buildings.mjs` lists the buildings and `node tools/check-buildings.mjs` checks every record.
+- `node tools/check-signs.mjs` checks the last build: street names, house numbers, text sizes, overlaps, posters off the road.
+
+The plates follow the drawings of [Riga council regulation RD-24-289-sn](https://likumi.lv/ta/id/353464) (blue RAL 5013, white border, street name and number on one plate, 2.5 m above ground, near the right corner), enlarged 1.4 times so they can be read from the car. Business names and types are real map data in our own lettering, not the companies' logos. A business without a name on the map shows its kind only, and an empty shopfront keeps a plain board. The twelve poster designs are our own and show real places, without events or dates.
 
 ## Car
 
@@ -59,7 +73,7 @@ The sun follows its real path over Riga in late April, on a dry day (`src/daytim
 
 The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/city.map.json`) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
 
-Key `M`, or a click on the round map, opens the whole area with street names and the line the car cannot cross. The game waits while it is open.
+Key `M`, or a click on the round map, opens the whole area with street names and the line the car cannot cross. The game waits while it is open. Click a place on it to jump there: after the question "Teleport?" the car stands on the nearest street.
 
 ## Language
 
@@ -91,7 +105,8 @@ In the browser console:
 
 - `game.R.prof` gives milliseconds per drawing step. Steps overlap on Apple chips, so do not add them up.
 - `game.R.count` gives triangles per step.
-- `game.R.skip = new Set(['refl'])` leaves a step or a model out. The time saved is its real cost. Steps: `pre` (needs `main` off too), `main`, `refl`, `shadow`, `ao`, `aoBlur`, `bounce`, `bounceSoft`, `bloom`, `final`.
+- `game.R.skip = new Set(['refl'])` leaves a step or a model out. The time saved is its real cost. Steps: `pre` (needs `main` off too), `main`, `refl`, `shadow`, `ao`, `aoBlur`, `bounce`, `bounceSoft`, `bloom`, `final`, `hidden` (then everything behind buildings is drawn too).
+- Models are picked one by one each frame (`choose` in `src/renderer.ts`), one draw call per model and detail level. Squares of 44 m that stand fully behind buildings are left out; the answer comes a few frames late, so they have a margin of 5 m.
 
 A Mac in Low Power Mode draws several times slower. Compare old and new versions back to back.
 

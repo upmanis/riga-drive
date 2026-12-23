@@ -2,8 +2,8 @@ import { clamp } from './math';
 export interface MeshRef { v: number; nv: number; i: number; ni: number }
 interface Head {
   origin: [number, number]; size: [number, number]; field: [number, number]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; hill: number[]; monument: [number, number]; fields: number;
-  world: MeshRef & { d?: number; tiles: number[][] }; meshes: Record<string, MeshRef[]>; instances: Record<string, { f: number; c: number; n: number; tiles: number[][] }>;
-  kinds?: { segs: string; circles: string }; segs: { o: number; n: number }; circles: { o: number; n: number }; lights: { o: number; n: number }; dense: { o: number; w: number; h: number };
+  world: MeshRef & { d?: number; tiles: number[][] }; meshes: Record<string, MeshRef[]>; instances: Record<string, { f: number; c: number; n: number }>;
+  /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean; trim?: boolean }>; kinds?: { segs: string; circles: string }; segs: { o: number; n: number }; circles: { o: number; n: number }; lights: { o: number; n: number }; dense: { o: number; w: number; h: number };
 }
 const CELL = 8;
 /** City data plus the ground and collision queries the car needs. */
@@ -35,6 +35,14 @@ export class World {
     return hill - ss(-2.6, .8, w) * 2.4 + this.head.kerb * (1 - ss(-.12, .12, r));
   }
   near(g: Map<number, number[]>, x: number, z: number, rad: number, out: Set<number>) { for (let a = Math.floor((x - rad) / CELL); a <= Math.floor((x + rad) / CELL); a++) for (let b = Math.floor((z - rad) / CELL); b <= Math.floor((z + rad) / CELL); b++) g.get(a * 4096 + b)?.forEach(i => out.add(i)); return out; }
+  /** Whether a car fits here: on the road over its whole length and clear of walls and posts. */
+  fits(x: number, z: number, yaw: number) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), S = this.segs, C = this.circles, clear = 1.2;
+    for (const l of [-2, -1, 0, 1, 2]) { const px = x + fx * l, pz = z + fz * l; if (this.field(0, px, pz) < 1 || this.field(2, px, pz) > -.5) return false;
+      for (const i of this.near(this.segGrid, px, pz, clear, new Set())) { const o = i * 4, ex = S[o + 2] - S[o], ez = S[o + 3] - S[o + 1], t = clamp(((px - S[o]) * ex + (pz - S[o + 1]) * ez) / (ex * ex + ez * ez || 1), 0, 1); if (Math.hypot(px - S[o] - ex * t, pz - S[o + 1] - ez * t) < clear) return false; }
+      for (const i of this.near(this.cirGrid, px, pz, clear, new Set())) { const o = i * 3; if (Math.hypot(px - C[o], pz - C[o + 1]) < clear + C[o + 2]) return false; } }
+    return true;
+  }
   /** Distance along a 2D ray to the first wall, or max. */
   ray(x: number, z: number, dx: number, dz: number, max: number) {
     const set = new Set<number>(); for (let t = 0; t <= max; t += 4) this.near(this.segGrid, x + dx * t, z + dz * t, 4, set); let best = max; const s = this.segs;
