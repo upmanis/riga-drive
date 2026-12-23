@@ -5,13 +5,18 @@ import { writeFileSync } from 'node:fs';
 import { Mesh, M, area, inPoly, inset, rng, hex, mul, norm } from './geom.mjs';
 import * as P from './props.mjs';
 import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { mcdonalds } from './mcdonalds.mjs'; import { APSARA, teaHouse, teaHouseWalls } from './apsara.mjs';
-import * as BR from './brivibas.mjs'; import { PLACE as PL, AREAS, areaAt, toMap } from './places.mjs'; import { loadFacades } from './described.mjs'; import { carving, prepare } from './carvings.mjs';
+import * as BR from './brivibas.mjs'; import { PLACE as PL, AREAS, areaAt, scale, toMap } from './places.mjs'; import { loadFacades } from './described.mjs'; import { carving, prepare } from './carvings.mjs';
+import { loadBuildings } from './buildings.mjs'; import { Kit } from './detail.mjs';
 import { readOsm, CAR, cen, isBuilding, isBarrier } from './osm.mjs'; import { deflateParts } from './gzip.mjs';
 const X0 = PL.x0, Z0 = PL.z0, WX = PL.w, WZ = PL.h; // world window in metres; x east, z south
 export const TILE = 256, RES = 4; // metres per tile, raster cells per metre
 const KERB = .12, HILL = PL.hill, MON = PL.monument;
 /** The tile that owns a point. Everything is built by exactly one tile; what lies outside the map belongs to the nearest one. */
 export const ownerOf = (x, z) => [Math.floor((Math.min(X0 + WX - .01, Math.max(X0, x)) - X0) / TILE), Math.floor((Math.min(Z0 + WZ - .01, Math.max(Z0, z)) - Z0) / TILE)];
+
+const clean = r => { let o = r.filter((p, i) => { const q = r[(i + 1) % r.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > .15; }); return area(o) < 0 ? o.reverse() : o; };
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const heights = samp => { const smoothH = (sW, sR) => (x, z) => { const w = samp(sW, x, z), r = samp(sR, x, z); const h = Math.exp(-(((x - HILL[0]) ** 2 + (z - HILL[1]) ** 2) / (HILL[2] ** 2))) * HILL[3] * (1 - ss(-3.9, -1, w)) * (1 - ss(-3.9, -1, r)); return h - ss(-2.6, .8, w) * 2.4; }; return smoothH; }; // must match groundH in src/world.ts
 
 /** job: { tile: [i, j] or null for the rim around the map, win: raster window [x, z, w, h] in cells, core: [x, z, w, h] in metres, osm, run }.
  *  It may use only the job and the code and files hashed in city.mjs, or the cache would go stale. */
@@ -68,8 +73,7 @@ const sRoad = sdf(mRoad), sGrass = sdf(mGrass), sWater = sdf(mWater), sSett = sd
 const samp = (f, x, z) => { const u = Math.min(WX * 2 - 1.001, Math.max(0, (x - X0) * 2 - .5)), v = Math.min(WZ * 2 - 1.001, Math.max(0, (z - Z0) * 2 - .5)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = Math.min(FH - 2, Math.max(0, j - IZ / 2)) * FW + Math.min(FW - 2, Math.max(0, i - IX / 2)); // outside the raster window the answer means nothing: only ask near what the tile owns
   return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + FW] * (1 - a) + f[k + FW + 1] * a) * b; };
 const maskAt = (m, x, z) => { const i = (gx(x) | 0) - IX, j = (gz(z) | 0) - IZ; return i >= 0 && j >= 0 && i < GW && j < GH ? m[j * GW + i] : 0; };
-const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const smoothH = (x, z) => { const w = samp(sWater, x, z), r = samp(sRoad, x, z); const h = Math.exp(-(((x - HILL[0]) ** 2 + (z - HILL[1]) ** 2) / (HILL[2] ** 2))) * HILL[3] * (1 - ss(-3.9, -1, w)) * (1 - ss(-3.9, -1, r)); return h - ss(-2.6, .8, w) * 2.4; }; // must match groundH in src/world.ts
+const smoothH = heights(samp)(sWater, sRoad);
 const groundH = (x, z) => smoothH(x, z) + (samp(sRoad, x, z) > 0 ? 0 : KERB);
 
 // ---------- output containers ----------
@@ -103,69 +107,17 @@ const addSeg = (a, b) => segs.push(a[0], a[1], b[0], b[1]);
 }
 
 // ---------- buildings ----------
-const PALETTE = ['#d8c9a3', '#cdbb93', '#c9c3b4', '#b9b7ad', '#d3b48c', '#c7a98d', '#b8c0b0', '#c4b7a6', '#dcd2bd', '#bfa58a', '#a9aca6', '#cf9f7e', '#c8c9c4', '#b7a48f', '#d9c08f'].map(hex);
-const ROOFS = ['#4a4d50', '#5a3a30', '#3d4245', '#62463a', '#54585a', '#44403c'].map(hex);
-const allBlds = areas.filter(a => isBuilding(a) && inside(cen(a.rings[0]), -20)), blds = allBlds.filter(a => own(cen(a.rings[0])));
+const allBlds = areas.filter(a => isBuilding(a) && inside(cen(a.rings[0]), -20)), ownBld = b => own(cen(b.rings[0]));
 const partsAll = areas.filter(a => a.tags['building:part'] && a.tags['building:part'] !== 'no');
-const clean = r => { let o = r.filter((p, i) => { const q = r[(i + 1) % r.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > .15; }); return area(o) < 0 ? o.reverse() : o; };
 const num = v => { const n = parseFloat(v); return isFinite(n) ? n : undefined; };
-let nWin = 0;
-function facade(r, base, eave, st, R, collide, windows, hero) {
-  const levels = Math.max(1, Math.round((eave - 1) / st.fh)), gf = Math.min(eave, st.gf);
-  let per = 0; const n = r.length;
-  for (let i = 0; i < n; i++) { const p = r[i], q = r[(i + 1) % n], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz); if (L < .05) continue; if (hero && BR.onHero(hero, p, q, HERO)) { addSeg(p, q); per += L; continue; } const nx = dz / L, nz = -dx / L; const nr = [nx, 0, nz];
-    const w = (y0, y1, off, col, mat, e) => { const o = v => [v[0] + nx * off, v[1] + nz * off], P0 = o(p), Q0 = o(q); mesh.quad([Q0[0], y0, Q0[1]], [P0[0], y0, P0[1]], [P0[0], y1, P0[1]], [Q0[0], y1, Q0[1]], [[per + L, y0], [per, y0], [per, y1], [per + L, y1]], col, mat, e, nr); };
-    if (st.modern) w(base, eave, 0, st.col, st.wallMat); else { if (base < gf) w(base, gf, 0, st.gcol, st.gmat); if (eave > gf) w(Math.max(base, gf), eave, 0, st.col, st.wallMat); }
-    if (collide) addSeg(p, q);
-    const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; const open = !maskAt(mBld, mid[0] + nx * 1.2, mid[1] + nz * 1.2) || base > 6;
-    const band = (y, h, d) => { if (L < 1 || !open) return; const s = [q[0] - dx / L * -d, 0, q[1] - dz / L * -d], e = [p[0] - dx / L * d, 0, p[1] - dz / L * d]; const a = [s[0], y, s[2]], b = [e[0], y, e[2]], O = v => [v[0] + nx * d, v[1], v[2] + nz * d], U = v => [v[0], v[1] + h, v[2]]; const c = st.trim;
-      mesh.quad(O(a), O(b), U(O(b)), U(O(a)), [[per + L, y], [per, y], [per, y + h], [per + L, y + h]], c, M.STONE, undefined, nr); mesh.quad(U(O(a)), U(O(b)), U(b), U(a), null, c, M.STONE, undefined, [0, 1, 0]); mesh.quad(a, b, O(b), O(a), null, c, M.STONE, undefined, [0, -1, 0]); };
-    if (windows && !st.modern) { band(gf - .1, .28, .14); band(eave - .55, .2, .16); band(eave - .35, .18, .34); band(eave - .17, .2, .52); if (levels > 3 && st.k > .5) band(gf + st.fh * (levels - 2) - .1, .16, .1); } else if (windows) band(eave - .2, .3, .08);
-    if (windows && open && L > 2.2) { // window grid
-      const pitch = st.pitch, cnt = Math.max(1, Math.floor((L - .8) / pitch)), step = L / cnt, yaw = Math.atan2(nx, nz); const street = maskAt(mRoad, mid[0] + nx * 9, mid[1] + nz * 9) || maskAt(mFoot, mid[0] + nx * 4, mid[1] + nz * 4);
-      const door = street && L > 9 ? (cnt >> 1) : -1;
-      for (let k = 0; k < cnt; k++) { const t = (k + .5) * step, x = p[0] + dx / L * t, z = p[1] + dz / L * t; if (maskAt(mBld, x + nx * 1, z + nz * 1) && base < 6) continue; const gy = Math.max(base, groundH(x + nx, z + nz));
-        if (base < 1) { if (k === door) put('door', x, gy, z, yaw, [1, Math.min(1, (gf - .35) / 3.25), 1], st.trim, R()); else if (street && st.shop && step > 2.3) put('shop', x, gy, z, yaw, [Math.min(1.25, step * .86 / 2.6), Math.min(1.1, (gf - .35) / 3.05), 1], st.trim, R()); else put('winPlain', x, gy + 1, z, yaw, [st.ww, Math.max(.4, (gf - 1.75) / 2.3), 1], st.trim, R()); nWin++; }
-        for (let f = base < 1 ? 1 : 0; f < 40; f++) { const y = base < 1 ? gf + (f - 1) * st.fh + .75 : base + f * st.fh + .8; const H = Math.min(st.wh, 1); if (y + 2.0 * H + .75 > eave) break; const kind = st.modern ? 'winModern' : f === 1 && st.k > .35 ? 'winPediment' : f <= 3 && st.k > .6 ? 'winLintel' : 'winPlain'; put(kind, x, y, z, yaw, [st.ww * (st.modern ? step * .72 / 1.15 / st.ww : 1), H, 1], st.trim, R()); nWin++; } }
-    }
-    per += L; }
-}
-function roofOf(r, holes, y, h, shape, col, mat, st, R) {
-  const cap = (rr, yy, c = col, mm = mat) => mesh.polygon([rr, ...holes], yy, c, mm, undefined);
-  const slope = (o, i, y0, y1) => { let per = 0; for (let k = 0; k < o.length; k++) { const j = (k + 1) % o.length, L = Math.hypot(o[j][0] - o[k][0], o[j][1] - o[k][1]); const H = Math.hypot(y1 - y0, Math.hypot(i[k][0] - o[k][0], i[k][1] - o[k][1])); mesh.quad([o[j][0], y0, o[j][1]], [o[k][0], y0, o[k][1]], [i[k][0], y1, i[k][1]], [i[j][0], y1, i[j][1]], [[per + L, 0], [per, 0], [per, H], [per + L, H]], col, mat); per += L; } };
-  const c = cen(r);
-  if (/pyramid|cone/.test(shape)) { for (let k = 0; k < r.length; k++) { const j = (k + 1) % r.length; const a = [r[j][0], y, r[j][1]], b = [r[k][0], y, r[k][1]], t = [c[0], y + h, c[1]], n = norm([b[2] - a[2], 0, a[0] - b[0]]); const s = mesh.n, L = Math.hypot(a[0] - b[0], a[2] - b[2]); const q = Math.hypot(h, L); let nn = norm([(r[k][0] + r[j][0]) / 2 - c[0], Math.hypot((r[k][0] + r[j][0]) / 2 - c[0], (r[k][1] + r[j][1]) / 2 - c[1]) ** 2 / Math.max(h, .1), (r[k][1] + r[j][1]) / 2 - c[1]]); mesh.vert(a, nn, [L, 0], col, mat); mesh.vert(b, nn, [0, 0], col, mat); mesh.vert(t, nn, [L / 2, q], col, mat); mesh.tri(s, s + 1, s + 2); } return; }
-  if (/dome|onion|round/.test(shape)) { let prev = r, py = y; const S = 7; for (let k = 1; k <= S; k++) { const a = k / S * Math.PI / 2, f = Math.max(.02, Math.cos(a)), cur = r.map(p => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f]), cy = y + Math.sin(a) * h; slope(prev, cur, py, cy); prev = cur; py = cy; } return; }
-  if (shape === 'flat' || holes.length) { cap(r, y, [.16, .16, .165], M.ROOF_FLAT); return; }
-  if (r.length === 4) { // true gable or hip along the long axis
-    const l = k => Math.hypot(r[(k + 1) % 4][0] - r[k][0], r[(k + 1) % 4][1] - r[k][1]); const q = l(0) + l(2) >= l(1) + l(3) ? r : [r[1], r[2], r[3], r[0]]; const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let e1 = mid(q[1], q[2]), e0 = mid(q[3], q[0]); const Wd = (Math.hypot(q[1][0] - q[2][0], q[1][1] - q[2][1])) / 2, Ln = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
-    const hip = shape === 'hipped' || shape === 'pyramidal' || !shape && R() > .5; if (hip) { const k = Math.min(.49, Wd / Ln); const a = e0, b = e1; e0 = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; e1 = [b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * k]; }
-    const V = (p, yy) => [p[0], yy, p[1]], S = Math.hypot(Wd, h); mesh.quad(V(q[1], y), V(q[0], y), V(e0, y + h), V(e1, y + h), [[Ln, 0], [0, 0], [0, S], [Ln, S]], col, mat); mesh.quad(V(q[3], y), V(q[2], y), V(e1, y + h), V(e0, y + h), [[Ln, 0], [0, 0], [0, S], [Ln, S]], col, mat);
-    const end = (a, b, t) => { const s = mesh.n, A = V(a, y), B = V(b, y), T2 = V(t, y + h); const u = [B[0] - A[0], 0, B[2] - A[2]], v = [T2[0] - A[0], h, T2[2] - A[2]]; const n = norm([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]); [[A, 0, 0], [B, 2 * Wd, 0], [T2, Wd, S]].forEach(([p, a1, b1]) => mesh.vert(p, n, [a1, b1 + y], hip ? col : st.col, hip ? mat : st.wallMat)); mesh.tri(s, s + 1, s + 2); }; end(q[2], q[1], e1); end(q[0], q[3], e0); return; }
-  for (const d of [5, 3.5, 2.2, 1.2]) { const i = inset(r, d); if (i && area(i) > 4) { const hh = Math.min(h, d * .8); slope(r, i, y, y + hh); mesh.polygon([i], y + hh, mul(col, .8), M.ROOF_FLAT); if (R() > .3) for (let k = 0; k < Math.min(4, 1 + area(i) / 90); k++) { const p = i[(R() * i.length) | 0], x = p[0] + (c[0] - p[0]) * .35, z = p[1] + (c[1] - p[1]) * .35; if (inPoly(i, x, z)) mesh.box([x - .45, y + hh - .3, z - .3], [.9, 1.7, .6], [.25, .11, .07], M.BRICK); } return; } }
-  cap(r, y, [.2, .2, .205], M.ROOF_FLAT); // awkward outline: flat with a parapet
-}
-const hOf = (t, a) => { const h = num(t.height), l = num(t['building:levels']); return h ?? (l !== undefined ? l * 3.55 + 1 : undefined); };
-let withParts = 0;
-for (const b of blds) {
-  const t = b.tags, r = clean(b.rings[0]), holes = b.rings.slice(1).map(h => { h = clean(h); return h.reverse(); }); if (r.length < 3) continue; const A = Math.abs(area(r)); if (A < 3) continue;
-  const R = rng(b.id % 2147483647), c = cen(r); const parts = t.building === 'roof' ? [] : partsAll.filter(p => { const q = cen(p.rings[0]); return inPoly(r, q[0], q[1]) || inPoly(r, p.rings[0][0][0] * .98 + q[0] * .02, p.rings[0][0][1] * .98 + q[1] * .02); });
-  const civic = /cathedral|church|school|university|public|theatre/.test(t.building + (t.amenity || '')); let H = hOf(t); const isM = !civic && (/office|commercial|retail|hotel/.test(t.building) && R() > .55 || (num(t['building:levels']) || 0) > 7);
-  if (H === undefined) H = A < 40 ? 3.4 : A < 120 ? 7.5 : [11.6, 15.2, 18.7, 18.7][(R() * 4) | 0];
-  const k = R(), brick = /brick/.test(t['building:material'] || '') || !civic && R() < .12; const col = /^#/.test(t['building:colour'] || '') ? hex(t['building:colour']) : t['building:colour'] === 'white' ? [.7, .68, .63] : isM ? [.24, .25, .26] : brick ? [.27, .1, .06] : PALETTE[(R() * PALETTE.length) | 0];
-  const st = { k, col, wallMat: isM ? M.MODERN : brick ? M.BRICK : M.PLASTER, trim: brick ? [.5, .43, .34] : col.map(v => Math.min(.78, v * .75 + .2)), gcol: mul(col, brick ? 1 : .72), gmat: brick ? M.BRICK : M.STONE, fh: 3.55, gf: H < 5 ? H - .2 : 4.4, pitch: isM ? 3 : 2.5 + R() * .9, ww: .92 + R() * .22, wh: .9 + R() * .1, shop: R() > .4 && !civic, modern: isM };
-  const rc = /^#/.test(t['roof:colour'] || '') ? hex(t['roof:colour']) : ROOFS[(R() * ROOFS.length) | 0], rm = rc[0] > rc[2] * 1.25 ? M.ROOF_TILE : M.ROOF_METAL;
-  if (t.building === 'roof') { mesh.polygon([r], (H = Math.min(H, 4.2)), [.2, .2, .2], M.ROOF_FLAT); facade(r, H - .3, H, { ...st, modern: true, wallMat: M.METAL, col: [.2, .2, .2] }, R, false, false); continue; }
-  if (H < 5) st.gf = H;
-  if (b.id === APSARA.id) { const x = c[0] + APSARA.off[0], z = c[1] + APSARA.off[1]; put('apsara', x, groundH(x, z), z, 0); for (const [p, q] of teaHouseWalls()) { addSeg([x + p[0], z + p[1]], [x + q[0], z + q[1]]); kind(segs, 2); } continue; }
-  if (HERO[b.id]) { const h = HERO[b.id]; Object.assign(st, { col: h.col, wallMat: M.PLASTER, gmat: M.PLASTER, gcol: h.col, trim: mul(h.col, 1.05), shop: false, modern: false }); facade(r, 0, h.h, st, R, true, true, b.id); for (const q of holes) facade(q, 0, h.h, { ...st, k: 0 }, R, false, true); BR.buildHero(mesh, b.id, KERB, HERO); roofOf(r, holes, h.h, 2.6, 'hipped', [.2, .21, .22], M.ROOF_METAL, st, R); continue; }
-  if (parts.length > 1) { withParts++; if (!parts.some(p => !num(p.tags.min_height) && !num(p.tags['building:min_level']) && Math.abs(area(p.rings[0])) > A * .4)) { facade(r, 0, H, st, R, true, true); roofOf(r, holes, H, 3, 'flat', rc, rm, st, R); } else for (let i = 0; i < r.length; i++) addSeg(r[i], r[(i + 1) % r.length]);
-    for (const p of parts) { const pt = p.tags, pr = clean(p.rings[0]); if (pr.length < 3) continue; const rh = num(pt['roof:height']) ?? (pt['roof:levels'] ? num(pt['roof:levels']) * 3 : /flat/.test(pt['roof:shape'] || 'flat') ? 0 : Math.min(6, Math.sqrt(Math.abs(area(pr))) * .5)); let ph = hOf(pt) ?? H; if (num(pt.height) !== undefined) ph -= rh; const mn = num(pt.min_height) ?? (num(pt['building:min_level']) || 0) * 3.55; if (ph <= mn) ph = mn + .3; const pc = /^#/.test(pt['building:colour'] || '') ? hex(pt['building:colour']) : col, prc = pt['roof:colour'] === 'gold' ? [1, .72, .25] : /^#/.test(pt['roof:colour'] || '') ? hex(pt['roof:colour']) : rc; const s2 = { ...st, col: pc, gcol: mul(pc, .8) }; const big = Math.abs(area(pr)) > 45; facade(pr, mn, ph, s2, R, false, big && ph - mn > 3); roofOf(pr, [], ph, Math.max(rh, .1), pt['roof:shape'] || 'flat', prc, pt['roof:colour'] === 'gold' ? M.GOLD : prc[1] > prc[0] ? M.COPPER : rm, s2, R); } continue; }
-  facade(r, 0, H, st, R, true, true); for (const h of holes) facade(h, 0, H, { ...st, shop: false, k: 0 }, R, false, true);
-  roofOf(r, holes, H, r.length === 4 ? Math.min(5, Math.sqrt(A) * .32) : 3.2, A < 40 || isM ? 'flat' : t['roof:shape'], rc, rm, st, R);
-}
-if (!job.tile) { // simple silhouettes beyond the map edge
-  const R = rng(7); for (let k = 0; k < 560; k++) { const a = R() * 6.283, d = 40 + R() * R() * 420, side = (R() * 4) | 0; const x = side < 2 ? (side ? X0 + WX + d : X0 - d) : X0 - 200 + R() * (WX + 400), z = side < 2 ? Z0 - 200 + R() * (WZ + 400) : side === 2 ? Z0 - d : Z0 + WZ + d; const w = 14 + R() * 26, dd = 12 + R() * 16, h = 10 + R() * 12, c = PALETTE[(R() * PALETTE.length) | 0]; if (allBlds.some(b => Math.hypot(b.rings[0][0][0] - x - w / 2, b.rings[0][0][1] - z - dd / 2) < 40)) continue; mesh.box([x, 0, z], [w, h, dd], c, M.MODERN, undefined, 'xXzZ'); const y = h, q = [[x, z], [x + w, z], [x + w, z + dd], [x, z + dd]]; roofOf(q, [], y, 4, 'gabled', ROOFS[k % 6], M.ROOF_METAL, { col: c, wallMat: M.PLASTER }, R); } }
+const DETAIL = loadBuildings(); // one record per building, docs/building-format.md
+/** Where signs can go. walls: every street wall at ground level; anchors: each shopfront and door. p and q run right to left as seen from the street, n points to the street. */
+const walls = [], anchors = [];
+const KIT = new Kit({ mesh, put, addSeg, groundH, walls, anchors, box: [X0 + IX / RES, Z0 + IZ / RES, GW / RES, GH / RES], isStreet: (x, z, nx, nz) => maskAt(mRoad, x + nx * 9, z + nz * 9) || maskAt(mFoot, x + nx * 4, z + nz * 4) || maskAt(mRoad, x + nx * 5, z + nz * 5) }); // all house building is in detail.mjs
+const teaHouseAt = allBlds.find(b => b.id === APSARA.id), houses = allBlds.filter(b => b !== teaHouseAt); // modelled by hand with its own signs
+if (teaHouseAt && ownBld(teaHouseAt)) { const c = cen(clean(teaHouseAt.rings[0])), x = c[0] + APSARA.off[0], z = c[1] + APSARA.off[1]; put('apsara', x, groundH(x, z), z, 0); for (const [p, q] of teaHouseWalls()) { addSeg([x + p[0], z + p[1]], [x + q[0], z + q[1]]); kind(segs, 2); } }
+if (job.tile) KIT.city(houses, partsAll, { DETAIL, HERO, BR, KERB, clean, own: ownBld }); // the neighbours are looked at, only its own houses are built
+else KIT.horizon([X0, Z0, WX, WZ], allBlds);
 
 // ---------- road markings, rails, wires ----------
 const flatY = (x, z, o) => groundH(x, z) + o;
@@ -222,26 +174,31 @@ if (own(MON)) { // the monument looks south-west, towards the Old Town; collider
 const spawnAt = []; for (const w of roads) if (w.tags.name === 'Raiņa bulvāris' || w.tags.name === 'Brīvības bulvāris') { const l = pts(w); for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 8) continue; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = Math.hypot(m[0] - MON[0], m[1] - MON[1]), to = ((MON[0] - m[0]) * (b[0] - a[0]) + (MON[1] - m[1]) * (b[1] - a[1])) / L / d; const sc = Math.abs(d - 130) - to * 60; if (own(m) && samp(sRoad, ...m) > 2) spawnAt.push({ at: [0, w.id, i], sc, x: m[0], z: m[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), street: w.tags.name }); } }
 
 // ---------- the finished tile ----------
-const fields = new Int8Array(job.core[2] * job.core[3] * 4 * 5), q8 = v => Math.max(-127, Math.min(127, Math.round(v * 127 / 4))); // road, grass, water, cobbles in 4 m steps, and whether there is a building
-{ const [cx, cz, cw, ch] = job.core, ox = (cx - X0) * 2 - IX / 2, oz = (cz - Z0) * 2 - IZ / 2; for (let y = 0, o = 0; y < ch * 2; y++) for (let x = 0; x < cw * 2; x++, o += 5) { const i = (oz + y) * FW + ox + x; fields[o] = q8(sRoad[i]); fields[o + 1] = q8(sGrass[i]); fields[o + 2] = q8(sWater[i]); fields[o + 3] = q8(sSett[i]); fields[o + 4] = sBld[i] > 0 ? 1 : 0; } }
-return { core: job.core, fields, world: packWorld(mesh), insts, segs: new Float32Array(segs), circles: new Float32Array(circles), segK: Array.from({ length: segs.length / 4 }, (_, i) => segK[i] ?? 0), cirK: Array.from({ length: circles.length / 3 }, (_, i) => cirK[i] ?? 1), lamps, trees, benches, spawnAt, warn, stats: { buildings: blds.length, detailed: withParts, windows: nWin, crossings: zebras } };
+const fields = new Int8Array(job.core[2] * job.core[3] * 4 * 5), q8 = v => Math.max(-127, Math.min(127, Math.round(v * 127 / 4))); // distance to road, grass, water, cobbles and buildings, up to 4 m
+{ const [cx, cz, cw, ch] = job.core, ox = (cx - X0) * 2 - IX / 2, oz = (cz - Z0) * 2 - IZ / 2; for (let y = 0, o = 0; y < ch * 2; y++) for (let x = 0; x < cw * 2; x++, o += 5) { const i = (oz + y) * FW + ox + x; fields[o] = q8(sRoad[i]); fields[o + 1] = q8(sGrass[i]); fields[o + 2] = q8(sWater[i]); fields[o + 3] = q8(sSett[i]); fields[o + 4] = q8(sBld[i]); } }
+const bld = new Uint8Array(job.core[2] * job.core[3] * RES * RES); { const [cx, cz, cw, ch] = job.core, w = cw * RES; for (let y = 0; y < ch * RES; y++) { const at = ((cz - Z0) * RES - IZ + y) * GW + (cx - X0) * RES - IX; bld.set(mBld.subarray(at, at + w), y * w); } } // where houses stand, for the signs
+const plain = l => l.map(w => ({ ...w, b: w.b.id }));
+return { core: job.core, fields, bld, walls: plain(walls), anchors: plain(anchors), world: packWorld(mesh), insts, segs: new Float32Array(segs), circles: new Float32Array(circles), segK: Array.from({ length: segs.length / 4 }, (_, i) => segK[i] ?? 0), cirK: Array.from({ length: circles.length / 3 }, (_, i) => cirK[i] ?? 1), lamps, trees, benches, spawnAt, warn, stats: { buildings: KIT.n.houses, windows: KIT.n.windows, crossings: zebras } };
 }
 
 const packV = m => { const n = m.n, ab = new ArrayBuffer(n * 32), f = new Float32Array(ab), i8 = new Int8Array(ab), u8 = new Uint8Array(ab), c = v => Math.max(0, Math.min(255, Math.round(v * 255))); for (let k = 0; k < n; k++) { const s = k * 14, v = m.v, o = k * 8, b = k * 32; f[o] = v[s]; f[o + 1] = v[s + 1]; f[o + 2] = v[s + 2]; for (let j = 0; j < 3; j++) i8[b + 12 + j] = Math.round(Math.max(-1, Math.min(1, v[s + 3 + j])) * 127); f[o + 4] = v[s + 6]; f[o + 5] = v[s + 7]; for (let j = 0; j < 3; j++) u8[b + 24 + j] = c(v[s + 8 + j]); u8[b + 27] = v[s + 11]; u8[b + 28] = c(v[s + 12]); u8[b + 29] = c(v[s + 13]); } return new Uint8Array(ab); };
-/** Groups triangles by 88 m cell, the unit the game draws or skips, and packs the vertices. */
+/** Groups triangles by 44 m cell, the unit the game draws or skips, and packs the vertices. */
 function packWorld(mesh) {
-  const T = 88, tiles = new Map(), v = mesh.v; for (let k = 0; k < mesh.i.length; k += 3) { const a = mesh.i[k] * 14, b = mesh.i[k + 1] * 14, c = mesh.i[k + 2] * 14; const x = (v[a] + v[b] + v[c]) / 3, z = (v[a + 2] + v[b + 2] + v[c + 2]) / 3, key = Math.floor(x / T) + ',' + Math.floor(z / T); let t = tiles.get(key); if (!t) tiles.set(key, t = []); t.push(mesh.i[k], mesh.i[k + 1], mesh.i[k + 2]); }
+  const T = 44, tiles = new Map(), v = mesh.v; for (let k = 0; k < mesh.i.length; k += 3) { const a = mesh.i[k] * 14, b = mesh.i[k + 1] * 14, c = mesh.i[k + 2] * 14; const x = (v[a] + v[b] + v[c]) / 3, z = (v[a + 2] + v[b + 2] + v[c + 2]) / 3, key = Math.floor(x / T) + ',' + Math.floor(z / T); let t = tiles.get(key); if (!t) tiles.set(key, t = []); t.push(mesh.i[k], mesh.i[k + 1], mesh.i[k + 2]); }
   const idx = new Uint32Array(mesh.i.length), out = []; let o = 0; for (const [key, t] of tiles) { let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const i of t) for (let j = 0; j < 3; j++) { mn[j] = Math.min(mn[j], v[i * 14 + j]); mx[j] = Math.max(mx[j], v[i * 14 + j]); } idx.set(t, o); out.push({ key, o, n: t.length, mn, mx }); o += t.length; }
   // positions to a millimetre: much smaller once packed
-  const r = mesh.v; for (let k = 0; k < r.length; k += 14) { for (let j = 0; j < 3; j++) r[k + j] = Math.round(r[k + j] * 1024) / 1024; for (const j of [6, 7]) r[k + j] = Math.round(r[k + j] * 4096) / 4096; }
+  const r = mesh.v; for (let k = 0; k < r.length; k += 14) { for (let j = 0; j < 3; j++) r[k + j] = Math.round(r[k + j] * 1024) / 1024; const q = r[k + 11] === M.SIGNTEX ? 4096 : 256; for (const j of [6, 7]) r[k + j] = Math.round(r[k + j] * q) / q; }
   return { v: packV(mesh), nv: mesh.n, i: idx, cells: out };
 }
+
+/** All finished tiles as one mesh in the form of geom.mjs, with only what the signs read: positions and materials. */
+function unpack(parts) { let nv = 0, ni = 0; for (const { world: w } of parts) { nv += w.nv; ni += w.i.length; } const v = new Float32Array(nv * 14), i = new Uint32Array(ni); let a = 0, o = 0; for (const { world: w } of parts) { const f = new Float32Array(w.v.slice().buffer); for (let k = 0; k < w.nv; k++) { const s = (a + k) * 14; v[s] = f[k * 8]; v[s + 1] = f[k * 8 + 1]; v[s + 2] = f[k * 8 + 2]; v[s + 11] = w.v[k * 32 + 27]; } for (let k = 0; k < w.i.length; k++) i[o++] = w.i[k] + a; a += w.nv; } return { v, i }; }
 
 /** parts: every finished tile. map: the whole map from readOsm. */
 export async function joinCity(parts, map, log) {
 const { N, Wy, roads, pts } = map, FW = WX * 2, FH = WZ * 2;
 // models that only the join needs are loaded here, so that changing one does not rebuild the tiles
-const [{ carBody, wheelMesh }, { laimaClock }, { monument, prepareMonument }] = await Promise.all([import('./car.mjs'), import('./laima.mjs'), import('./monument.mjs')]);
+const [{ carBody, wheelMesh }, { laimaClock }, { monument, prepareMonument }, { placeSigns }, { isKit, kitCfg, kitModel }] = await Promise.all([import('./car.mjs'), import('./laima.mjs'), import('./monument.mjs'), import('./signage.mjs'), import('./kit-models.mjs')]);
 const insts = {}, segs = [], circles = [], segK = [], cirK = [], lights = [], lampP = [], R = rng(99); const put = (kind, x, y, z, yaw, s = [1, 1, 1], tint = [1, 1, 1], seed = 0) => (insts[kind] ||= []).push({ x, y, z, yaw, s, tint, seed });
 for (const p of parts) { for (const [k, l] of Object.entries(p.insts)) { const to = insts[k] ||= []; for (const q of l) to.push(q); } for (const [from, to] of [[p.segs, segs], [p.circles, circles], [p.segK, segK], [p.cirK, cirK]]) for (const v of from) to.push(v); }
 const circle = (x, z, r, k = 1) => { circles.push(x, z, r); cirK.push(k); };
@@ -257,13 +214,24 @@ let spawn = null; for (const { at, ...q } of inOrder('spawnAt', [])) if (!spawn 
 const spawns = {}; for (const [k, A] of Object.entries(AREAS)) { const w = roads.filter(w => w.tags.name === A.street).sort((a, b) => b.nodes.length - a.nodes.length)[0], l = pts(w).filter(p => areaAt(...p) === A), a = l[0], b = l.at(-1), L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = 26 / L; spawns[k] = { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), street: A.street }; }
 log('spawn', spawn.street, Object.keys(spawns).join(' '));
 
+// ---------- the ground of the whole map ----------
+const GW = WX * RES, GH = WZ * RES, all = new Int8Array(FW * FH * 5), fld = new Int8Array(FW * FH * 4), bld = new Uint8Array(FW * FH), mBld = new Uint8Array(GW * GH);
+for (const { core: [cx, cz, cw, ch], fields: f, bld: b } of parts) { for (let y = 0, o = 0; y < ch * 2; y++) for (let x = 0, i = ((cz - Z0) * 2 + y) * FW + (cx - X0) * 2; x < cw * 2; x++, i++, o += 5) { for (let k = 0; k < 5; k++) all[i * 5 + k] = f[o + k]; for (let k = 0; k < 4; k++) fld[i * 4 + k] = f[o + k]; bld[i] = f[o + 4] > 0 ? 1 : 0; } for (let y = 0, w = cw * RES; y < ch * RES; y++) mBld.set(b.subarray(y * w, y * w + w), ((cz - Z0) * RES + y) * GW + (cx - X0) * RES); }
+const samp = (f, x, z) => { const u = Math.min(FW - 1.001, Math.max(0, (x - X0) * 2 - .5)), v = Math.min(FH - 1.001, Math.max(0, (z - Z0) * 2 - .5)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = (j * FW + i) * 5 + f; return ((all[k] * (1 - a) + all[k + 5] * a) * (1 - b) + (all[k + FW * 5] * (1 - a) + all[k + FW * 5 + 5] * a) * b) * 4 / 127; };
+const smoothH = heights(samp)(2, 0), groundH = (x, z) => smoothH(x, z) + (samp(0, x, z) > 0 ? 0 : KERB), inside = (p, m = 0) => p[0] > X0 + m && p[0] < X0 + WX - m && p[1] > Z0 + m && p[1] < Z0 + WZ - m;
+
 // ---------- pack ----------
 const bufs = []; let off = 0; const add = (ta) => { const b = Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength), at = off; bufs.push(b); off += b.length; const pad = (4 - off % 4) % 4; if (pad) { bufs.push(Buffer.alloc(pad)); off += pad; } return at; };
 const head = { origin: [X0, Z0], size: [WX, WZ], field: [FW, FH], spawn, spawns, meshes: {}, instances: {} };
-{ // the world mesh, one 88 m cell after another; indices as differences pack better
+{ // signs look at walls, streets and each other across the whole map; everything they need is put together again here
+  const HERO = { ...BR.HERO, ...mcdonalds(put) }; for (const [k, a] of Object.entries(AREAS)) Object.assign(HERO, loadFacades(k, put, toMap(a)));
+  const signs = new Mesh(), blds = map.areas.filter(a => isBuilding(a) && a.id !== APSARA.id && inside(cen(a.rings[0]), -20)), byId = new Map(blds.map(b => [b.id, b])), again = l => l.map(w => ({ ...w, b: byId.get(w.b) })).filter(w => w.b), rails = [...Wy.values()].filter(w => w.tags.railway === 'tram').flatMap(w => { const l = pts(w); return l.slice(1).map((p, i) => [l[i], p]); });
+  head.signs = placeSigns({ areas: map.areas, mesh: signs, built: unpack(parts), insts, walls: again(parts.flatMap(p => p.walls)), anchors: again(parts.flatMap(p => p.anchors)), blds, roads, N, pts, clean, samp, sRoad: 0, sWater: 2, sBld: 4, maskAt: (_, x, z) => { const i = Math.floor((x - X0) * RES), j = Math.floor((z - Z0) * RES); return i >= 0 && j >= 0 && i < GW && j < GH ? mBld[j * GW + i] : 0; }, groundH, inside, HERO, rails, circles, place: PL, scale, log, addSeg: (a, b) => { segs.push(a[0], a[1], b[0], b[1]); segK.push(1); }, addCircle: (x, z, r) => circle(x, z, r, 1) });
+  parts = [...parts, { world: packWorld(signs) }]; }
+{ // the world mesh, one 44 m cell after another; indices as differences pack better
   const cells = new Map(); let nv = 0, ni = 0; for (const { world: w } of parts) { for (const c of w.cells) { let l = cells.get(c.key); if (!l) cells.set(c.key, l = []); l.push({ ...c, w, base: nv }); } nv += w.nv; ni += w.i.length; }
   const V = new Uint8Array(nv * 32), I = new Uint32Array(ni), out = []; let at = 0, o = 0; for (const { world: w } of parts) { V.set(w.v, at); at += w.v.length; }
-  for (const l of cells.values()) { const mn = [0, 1, 2].map(j => Math.min(...l.map(c => c.mn[j]))), mx = [0, 1, 2].map(j => Math.max(...l.map(c => c.mx[j]))), o0 = o; for (const c of l) for (let k = 0; k < c.n; k++) I[o++] = c.w.i[c.o + k] + c.base; out.push([o0, o - o0, ...mn.map(q => +q.toFixed(1)), ...mx.map(q => +q.toFixed(1))]); }
+  for (const [key, l] of cells) { const mn = [0, 1, 2].map(j => Math.min(...l.map(c => c.mn[j]))), mx = [0, 1, 2].map(j => Math.max(...l.map(c => c.mx[j]))), o0 = o; for (const c of l) for (let k = 0; k < c.n; k++) I[o++] = c.w.i[c.o + k] + c.base; out.push([o0, o - o0, ...mn.map(q => +q.toFixed(1)), ...mx.map(q => +q.toFixed(1)), ...key.split(',').map(Number)]); }
   for (let k = ni - 1; k > 2; k--) I[k] -= I[k - 3];
   head.world = { v: add(V), nv, i: add(I), ni, d: 1, tiles: out }; }
 const rail = new Mesh(); { const D = [.05, .055, .055]; rail.box([-.5, .95, -.04], [1, .07, .08], D, M.METAL); rail.box([-.5, .12, -.03], [1, .05, .06], D, M.METAL); for (let k = 0; k < 6; k++) rail.box([-.46 + k / 6, .12, -.012], [.025, .85, .025], D, M.METAL); }
@@ -271,11 +239,11 @@ await prepareMonument(); const kinds = { winPlain: [P.windowMesh('plain'), P.win
 for (const k of Object.keys(insts)) if (k.startsWith('sgBus')) kinds[k] = [U.busStopMesh(k.slice(6))];
 for (let k = 0; k < 3; k++) kinds['treeLime' + k] = [U.limeMesh(k), U.limeMesh(k, 1)];
 for (let k = 0; k < 4; k++) kinds['tree' + k] = [P.treeMesh(k), P.treeMesh(k, 1)];
+for (const k of Object.keys(insts)) if (isKit(k)) { kinds[k] = kitModel(k); (head.cfg ||= {})[k] = kitCfg(k); } else if (k.startsWith('sc_')) (head.cfg ||= {})[k] = { max: 240 }; // a carving further away is a pixel or two
 { const n = Object.keys(insts).filter(k => k.startsWith('sc_')).sort(); await prepare(n.map(k => k.slice(3))); for (const k of n) kinds[k] = carving(k.slice(3)); }
 // carvings (sc_) store indices as differences, which pack far better
 for (const [k, l] of Object.entries(kinds)) { const sc = k.startsWith('sc_'), df = sc || k === 'monument', step = a => a.map((v, i) => v - (i > 2 ? a[i - 3] : 0)); head.meshes[k] = l.map(m => ({ v: add(packV(sc ? { n: m.n, v: m.v.map((v, i) => i % 14 === 6 || i % 14 === 7 ? 0 : v) } : m)), nv: m.n, i: add(df ? new Int32Array(step(m.i)) : new Uint32Array(m.i)), ni: m.i.length, ...(df ? { d: 1 } : {}) })); }
-for (const [k, l] of Object.entries(insts)) { const T = k.startsWith('sc_') ? 11 : 66; l.forEach(q => q.key = Math.floor(q.x / T) * 1000 + Math.floor(q.z / T)); l.sort((a, b) => a.key - b.key); const f = new Float32Array(l.length * 7), c = new Uint8Array(l.length * 4), tiles = []; l.forEach((q, i) => { f.set([q.x, q.y, q.z, q.yaw, ...q.s], i * 7); c.set([...q.tint.map(v => Math.round(Math.min(1, v) * 255)), Math.floor(q.seed * 255)], i * 4); let t = tiles.at(-1); if (!t || t.key !== q.key) tiles.push(t = { key: q.key, o: i, n: 0, a: [1e9, 1e9, 1e9], b: [-1e9, -1e9, -1e9] }); t.n++; [q.x, q.y, q.z].forEach((v, j) => { t.a[j] = Math.min(t.a[j], v); t.b[j] = Math.max(t.b[j], v); }); }); head.instances[k] = { f: add(f), c: add(c), n: l.length, tiles: tiles.map(t => [t.o, t.n, ...t.a.map(v => +v.toFixed(1)), ...t.b.map(v => +v.toFixed(1))]) }; }
-const fld = new Int8Array(FW * FH * 4), bld = new Uint8Array(FW * FH); for (const { core: [cx, cz, cw, ch], fields: f } of parts) for (let y = 0, o = 0; y < ch * 2; y++) for (let x = 0, i = ((cz - Z0) * 2 + y) * FW + (cx - X0) * 2; x < cw * 2; x++, i++, o += 5) { for (let k = 0; k < 4; k++) fld[i * 4 + k] = f[o + k]; bld[i] = f[o + 4]; }
+for (const [k, l] of Object.entries(insts)) { const T = 88; /* neighbours together pack better */ l.forEach(q => q.key = Math.floor(q.x / T) * 1000 + Math.floor(q.z / T)); l.sort((a, b) => a.key - b.key); const f = new Float32Array(l.length * 7), c = new Uint8Array(l.length * 4); l.forEach((q, i) => { f.set(isKit(k) ? [q.x, q.y, q.z, q.yaw * 8, ...q.s].map((v, j) => Math.round(v * 256) / 256 / (j === 3 ? 8 : 1)) : [q.x, q.y, q.z, q.yaw, ...q.s], i * 7); /* rounded numbers pack better */ c.set([...q.tint.map(v => Math.round(Math.min(1, v) * 255)), Math.floor(q.seed * 255)], i * 4); }); head.instances[k] = { f: add(f), c: add(c), n: l.length }; }
 head.fields = add(fld);
 { const w = FW / 4, h = FH / 4; let a = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a[y * w + x] = bld[(y * 4 + 2) * FW + x * 4 + 2]; const box = (src, st, n, m, sm) => { const o = new Float32Array(src.length), r = 5; for (let j = 0; j < m; j++) { let s = 0; const at = i => src[j * sm + Math.min(n - 1, Math.max(0, i)) * st]; for (let i = -r; i <= r; i++) s += at(i); for (let i = 0; i < n; i++) { o[j * sm + i * st] = s / (2 * r + 1); s += at(i + r + 1) - at(i - r); } } return o; }; for (let k = 0; k < 2; k++) a = box(box(a, 1, w, h, w), w, h, w, 1); const o = new Uint8Array(w * h); a.forEach((v, i) => o[i] = v * 255); head.dense = { o: add(o), w, h }; } head.kinds = { segs: Array.from({ length: segs.length / 4 }, (_, i) => segK[i] ?? 0).join(''), circles: Array.from({ length: circles.length / 3 }, (_, i) => cirK[i] ?? 1).join('') }; head.segs = { o: add(new Float32Array(segs)), n: segs.length / 4 }; head.circles = { o: add(new Float32Array(circles)), n: circles.length / 3 }; head.lights = { o: add(new Float32Array(lights.flat())), n: lights.length }; head.hill = HILL; head.kerb = KERB; head.monument = MON;
 const hj = Buffer.from(JSON.stringify(head)), pre = Buffer.alloc(8); pre.writeUInt32LE(0x41474952, 0); const padH = (4 - hj.length % 4) % 4; pre.writeUInt32LE(hj.length + padH, 4);

@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, utimesSync } from 'node:fs'; import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto'; import { availableParallelism } from 'node:os'; import { fileURLToPath } from 'node:url'; import { Worker } from 'node:worker_threads';
 import { deserialize } from 'node:v8'; import { promisify } from 'node:util'; import { inflateRaw } from 'node:zlib';
-import { joinCity, ownerOf, RES, TILE } from './build-city.mjs'; import { cen, isBarrier, isBuilding, mergeOsm, readOsm } from './osm.mjs'; import { PLACE as PL } from './places.mjs';
+import { joinCity, ownerOf, RES, TILE } from './build-city.mjs'; import { cen, isBarrier, isBuilding, mergeOsm, readOsm } from './osm.mjs'; import { PLACE as PL } from './places.mjs'; import { loadBuildings } from './buildings.mjs';
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a), inflate = promisify(inflateRaw);
 const sha = (...a) => { const h = createHash('sha1'); a.forEach(q => h.update(q).update('\0')); return h.digest('hex'); };
 const DIR = fileURLToPath(new URL('../node_modules/.cache/tiles/', import.meta.url)), KEEP = 1e9; mkdirSync(DIR, { recursive: true });
@@ -16,6 +16,8 @@ follow(new URL('./build-city.mjs', import.meta.url));
 const CODE = sha(...[...files].sort().map(f => readFileSync(new URL(f))), readFileSync(new URL('../node_modules/earcut/package.json', import.meta.url)), process.env.BRANDS ?? '', process.version);
 /** hand-described house fronts: a file only concerns the tile with its building */
 const facades = new Map(), FD = new URL('../data/facades/', import.meta.url); for (const d of readdirSync(FD, { withFileTypes: true })) if (d.isDirectory()) for (const n of readdirSync(new URL(d.name + '/', FD)).sort()) if (n.endsWith('.json')) { const s = readFileSync(new URL(d.name + '/' + n, FD), 'utf8'), id = JSON.parse(s).building; facades.set(id, (facades.get(id) || '') + n + s); }
+
+for (const [id, r] of Object.entries(loadBuildings())) facades.set(+id, (facades.get(+id) || '') + JSON.stringify(r)); // records of the building kit; a neighbour's height matters too, and it is in the job's map
 
 // ---------- the map, and the piece of it each tile needs ----------
 const osm = mergeOsm(JSON.parse(readFileSync(new URL('../data/' + PL.osm, import.meta.url))).elements), map = readOsm(osm), { N, Wy, Rel, areas, roads, pts } = map;
