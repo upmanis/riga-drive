@@ -4,7 +4,7 @@ const LV = {
   'Steer left': 'Pa kreisi', 'Steer right': 'Pa labi', 'Accelerate': 'Gāze', 'Brake and reverse': 'Bremze un atpakaļgaita',
   'Automatic': 'Automātiska', 'Sharp': 'Asa', 'Fast': 'Ātra',
   'After the rain': 'Pēc lietus', 'Overcast': 'Apmācies', 'Dusk': 'Krēsla', 'Night': 'Nakts', 'Sunny day': 'Saulaina diena', 'Bright cloud': 'Gaiši mākoņi', 'Clear': 'Skaidrs',
-  'Map data ©': 'Kartes dati ©', 'OpenStreetMap contributors': 'OpenStreetMap līdzautori', 'You can drive inside this line': 'Braukt var šīs līnijas iekšpusē', 'Close (M)': 'Aizvērt (M)', 'N': 'Z',
+  'Map data ©': 'Kartes dati ©', 'OpenStreetMap contributors': 'OpenStreetMap līdzautori', 'You can drive inside this line': 'Braukt var šīs līnijas iekšpusē', 'Close (M)': 'Aizvērt (M)', 'Click on the map to teleport': 'Noklikšķiniet kartē, lai teleportētos', 'Teleport?': 'Teleportēties?', 'Teleport': 'Teleportēties', 'Cancel': 'Atcelt', 'N': 'Z',
   'Driving view of central Riga': 'Brauciena skats Rīgas centrā', 'Map of the streets around the car. Click for the big map.': 'Apkārtējo ielu karte. Noklikšķiniet, lai atvērtu lielo karti.', 'Open the big map (M)': 'Atvērt lielo karti (M)', 'Map of the whole area': 'Visas teritorijas karte', 'Language (G)': 'Valoda (G)',
   'fps': 'kadri/s', 'n/a': 'nav datu', 'M triangles': ' milj. trijstūru', 'draws': 'zīmēšanas izsaukumi',
   'Starting…': 'Notiek palaišana…', 'Loading the city…': 'Ielādē pilsētu…', 'Preparing surfaces and light…': 'Sagatavo virsmas un gaismu…',

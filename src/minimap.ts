@@ -1,6 +1,7 @@
 import { clamp, mix } from './math'; import { t as tr } from './language';
 interface MapData { x: number; z: number; w: number; h: number; names: string[]; grass: number[][][]; water: number[][][]; building: number[][][]; square: number[][][]; foot: number[][]; road: number[][] }
 export interface Pose { x: number; z: number; yaw: number; speed: number }
+export interface Place { x: number; z: number; yaw: number; street: string }
 const PX = 2; // pixels per metre of the map drawn once at start-up
 /** Round map that turns with the car. The streets are drawn once; every frame only places that picture under the arrow. */
 export class Minimap {
@@ -24,9 +25,21 @@ export class Minimap {
     return name;
   }
   private big: { px: number; sheet: HTMLCanvasElement } | null = null;
+  private frame = { k: 1, pad: 0 }; // how the big map was last drawn
+  /** Point in the city under a point of the big map (CSS pixels from its corner); null beyond the line. */
+  at(px: number, py: number, edge: number): [number, number] | null { const d = this.d, { k, pad } = this.frame, x = (px - pad) / k, z = (py - pad) / k; return x < edge || z < edge || x > d.w - edge || z > d.h - edge ? null : [d.x + x, d.z + z]; }
+  /** The other way round: where a point in the city lies on the big map. */
+  spot(x: number, z: number): [number, number] { const { k, pad } = this.frame; return [pad + (x - this.d.x) * k, pad + (z - this.d.z) * k]; }
+  /** Nearest place on a street where the car fits, pointing along the street, whichever way needs the smaller turn from `yaw`. */
+  nearest(x: number, z: number, yaw: number, edge: number, fits: (x: number, z: number, yaw: number) => boolean): Place | null {
+    const d = this.d, m = edge + 3, all: [number, number, number, number, number][] = [];
+    for (const l of d.road) for (let i = 2; i + 3 < l.length; i += 2) { const ax = l[i] / 10, az = l[i + 1] / 10, ex = l[i + 2] / 10 - ax, ez = l[i + 3] / 10 - az, L = Math.hypot(ex, ez); if (!L) continue; const near = clamp(((x - ax) * ex + (z - az) * ez) / (L * L), 0, 1), n = Math.ceil(L / 2);
+      for (let s = -1; s <= n; s++) { const t = s < 0 ? near : s / n, px = ax + ex * t, pz = az + ez * t; if (px > d.x + m && px < d.x + d.w - m && pz > d.z + m && pz < d.z + d.h - m) all.push([Math.hypot(px - x, pz - z), px, pz, Math.atan2(ex, ez), l[1]]); } }
+    all.sort((a, b) => a[0] - b[0]); for (const [, px, pz, a, n] of all) if (fits(px, pz, a)) return { x: px, z: pz, yaw: Math.cos(a - yaw) < 0 ? a + Math.PI : a, street: d.names[n] ?? '' }; return null;
+  }
   /** The whole area, north up, with the line that the car cannot cross (`edge` metres inside the map). */
-  atlas(cv: HTMLCanvasElement, p: Pose, edge: number, room: [number, number]) {
-    const d = this.d, dpr = Math.min(devicePixelRatio || 1, 2), pad = 26, w = Math.min(room[0], (room[1] - 2 * pad) * d.w / d.h + 2 * pad), k = (w - 2 * pad) / d.w, h = d.h * k + 2 * pad, px = Math.min(4, Math.max(1, k * dpr)); if (k <= 0) return;
+  atlas(cv: HTMLCanvasElement, p: Pose, edge: number, room: [number, number], goal: Place | null = null) {
+    const d = this.d, dpr = Math.min(devicePixelRatio || 1, 2), pad = 26, w = Math.min(room[0], (room[1] - 2 * pad) * d.w / d.h + 2 * pad), k = (w - 2 * pad) / d.w, h = d.h * k + 2 * pad, px = Math.min(4, Math.max(1, k * dpr)); if (k <= 0) return; this.frame = { k, pad };
     cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); if (this.big?.px !== px) this.big = { px, sheet: this.paint(px) };
     const c = cv.getContext('2d')!, X = (x: number) => pad + (x - d.x) * k, Z = (z: number) => pad + (z - d.z) * k, font = (s: number) => `600 ${s}px "Avenir Next","Segoe UI",system-ui,sans-serif`; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#14181b'; c.fillRect(0, 0, w, h); c.globalAlpha = .35; c.drawImage(this.big.sheet, pad, pad, d.w * k, d.h * k); c.globalAlpha = 1; c.lineJoin = c.lineCap = 'round';
     const bx = X(d.x + edge), bz = Z(d.z + edge), bw = (d.w - 2 * edge) * k, bh = (d.h - 2 * edge) * k; c.save(); c.beginPath(); c.rect(bx, bz, bw, bh); c.clip(); c.drawImage(this.big.sheet, pad, pad, d.w * k, d.h * k);
@@ -35,6 +48,7 @@ export class Minimap {
     const size = Math.max(10, Math.min(14, w / 75)), used: number[][] = []; c.font = font(size); c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [n, [, mx, mz, a0]] of [...spots].sort((a, b) => b[1][0] - a[1][0])) { const t = d.names[n], half = c.measureText(t).width / 2, a = Math.cos(a0) < 0 ? a0 + Math.PI : a0, x = X(mx), z = Z(mz), dots: number[][] = []; for (let s = -half; s <= half; s += size) dots.push([x + Math.cos(a) * s, z + Math.sin(a) * s]); if (dots.some(q => q[0] < bx + 8 || q[0] > bx + bw - 8 || q[1] < bz + 8 || q[1] > bz + bh - 8 || used.some(o => Math.hypot(q[0] - o[0], q[1] - o[1]) < size * 1.5))) continue; used.push(...dots); c.save(); c.translate(x, z); c.rotate(a); c.lineWidth = 4; c.strokeStyle = '#14181bd0'; c.strokeText(t, 0, 0); c.fillStyle = '#fff'; c.fillText(t, 0, 0); c.restore(); }
     c.restore(); c.setLineDash([10, 7]); c.lineWidth = 2.5; c.strokeStyle = '#f0a92e'; c.strokeRect(bx, bz, bw, bh); c.setLineDash([]);
     c.save(); c.translate(X(p.x), Z(p.z)); c.rotate(Math.PI - p.yaw); c.beginPath(); c.arc(0, 0, 19, 0, 7); c.fillStyle = '#f0a92e40'; c.fill(); c.beginPath(); c.moveTo(0, -13); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.lineWidth = 5; c.strokeStyle = '#14181b'; c.stroke(); c.fillStyle = '#f0a92e'; c.fill(); c.restore();
+    if (goal) { c.beginPath(); c.arc(X(goal.x), Z(goal.z), 8, 0, 7); c.lineWidth = 7; c.strokeStyle = '#14181b'; c.stroke(); c.lineWidth = 3.5; c.strokeStyle = '#fff'; c.stroke(); }
     const bar = d.w > 700 ? 200 : 100; c.fillStyle = '#f3f1ec'; c.fillRect(pad, h - 12, bar * k, 3); c.font = font(12); c.textAlign = 'left'; c.fillText(`${bar} m`, pad + bar * k + 8, h - 10); c.textAlign = 'right'; c.fillText(`${tr('N')} ↑`, w - pad, 14);
   }
   update(p: Pose, dt: number) {
