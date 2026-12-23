@@ -1,6 +1,6 @@
 /** Interface languages. English is the source text and also the key; add a language by adding a table with the same keys. Signs in the city are not translated. */
 const LV = {
-  'Space': 'Atstarpe', 'Drive': 'Braukt', 'Handbrake': 'Rokas bremze', 'Camera': 'Kamera', 'Time of day': 'Diennakts laiks', 'Time of day (hold)': 'Diennakts laiks (turēt)', 'Next weather and light': 'Nākamie laikapstākļi un apgaismojums', 'Headlights': 'Lukturi', 'Back to the road': 'Atpakaļ uz ceļa', 'Big map': 'Lielā karte', 'Sound': 'Skaņa', 'Language': 'Valoda', 'Picture quality:': 'Attēla kvalitāte:', 'Performance details': 'Veiktspējas dati',
+  'Space': 'Atstarpe', 'Drive': 'Braukt', 'Handbrake': 'Rokas bremze', 'Camera': 'Kamera', 'Time of day': 'Diennakts laiks', 'Time of day (hold)': 'Mainīt diennakts laiku (turēt)', 'Next weather and light': 'Mainīt laikapstākļus', 'Headlights': 'Lukturi', 'Back to the road': 'Atpakaļ uz ceļa', 'Big map': 'Lielā karte', 'Sound': 'Skaņa', 'Language': 'Valoda', 'Picture quality:': 'Attēla kvalitāte:', 'Performance details': 'Veiktspējas dati',
   'Automatic': 'Automātiska', 'Sharp': 'Asa', 'Fast': 'Ātra',
   'After the rain': 'Pēc lietus', 'Overcast': 'Apmācies', 'Dusk': 'Krēsla', 'Night': 'Nakts', 'Sunny day': 'Saulaina diena', 'Bright cloud': 'Gaiši mākoņi', 'Clear': 'Skaidrs',
   'Map data ©': 'Kartes dati ©', 'OpenStreetMap contributors': 'OpenStreetMap līdzautori', 'You can drive inside this line': 'Braukt var šīs līnijas iekšpusē', 'Close (M)': 'Aizvērt (M)', 'N': 'Z',
@@ -8,7 +8,7 @@ const LV = {
   'fps': 'kadri/s', 'n/a': 'nav datu', 'M triangles': ' milj. trijstūru', 'draws': 'zīmēšanas izsaukumi',
   'Starting…': 'Notiek palaišana…', 'Loading the city…': 'Ielādē pilsētu…', 'Preparing surfaces and light…': 'Sagatavo virsmas un gaismu…',
   'This browser does not support WebGPU. Try a current version of Chrome, Edge or Safari on a computer.': 'Šī pārlūkprogramma neatbalsta WebGPU. Izmēģiniet jaunāko Chrome, Edge vai Safari versiju datorā.',
-  'No suitable graphics card was found for WebGPU.': 'Netika atrasta WebGPU piemērota grafikas karte.', 'The graphics device stopped. Reload the page to continue.': 'Grafikas ierīce pārstāja darboties. Lai turpinātu, pārlādējiet lapu.',
+  'No suitable graphics card was found for WebGPU.': 'Netika atrasta WebGPU piemērota grafikas karte.', 'The graphics device stopped. Reload the page to continue.': 'Grafikas karte pārstāja darboties. Lai turpinātu, pārlādējiet lapu.',
   'Something went wrong while starting:': 'Palaišanas laikā radās kļūda:', 'Could not load the city': 'Neizdevās ielādēt pilsētu', 'City file is not valid': 'Pilsētas fails nav derīgs',
 };
 export type Text = keyof typeof LV; export type Language = 'en' | 'lv';
