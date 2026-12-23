@@ -82,7 +82,7 @@ The sun follows its real path over Riga in late April, on a dry day (`src/daytim
 
 The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/city.map.json`) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
 
-Key `M`, or a click on the round map, opens the whole area with street names and the line the car cannot cross. The game waits while it is open.
+Key `M`, or a click on the round map, opens the whole area with street names and the line the car cannot cross. The game waits while it is open. Click a place on it to jump there: after the question "Teleport?" the car stands on the nearest street.
 
 ## Language
 
