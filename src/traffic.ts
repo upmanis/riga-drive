@@ -14,7 +14,7 @@ const REACH = 300 /* metres from the player before a car is moved closer */, LOO
 /** Traffic lights: 44 seconds in all. Each group has 16 s green (flashing at the end), 3 s amber, 2 s red for everybody and 1 s red with amber; junctions start at different times. */
 export function lightsAt(time: number, phase: number) { const t = (time + (phase >> 1) * 11 + (phase & 1) * 22) % 44; return t < 13 ? 1 : t < 16 ? +(t % 1 < .5) : t < 19 ? 2 : t < 43 ? 4 : 6; }
 /** The cars on the streets: model and paint. Fifteen is the most the renderer has room for (CARS there). */
-const FLEET: [string, string?][] = [['octavia'], ['corolla'], ['xc60'], ['model3'], ['sprinter'], ['corolla', '#d9dcdd'], ['xc60', '#8f9498'], ['model3', '#eceeee'], ['sprinter', '#f0f1f1'], ['corolla', '#23436e'], ['octavia'], ['xc60', '#17181a'], ['model3', '#7d1218'], ['corolla', '#5d6266'], ['sprinter', '#28405f']];
+const FLEET: [string, string?][] = [['octavia'], ['corolla'], ['xc60'], ['model3'], ['sprinter'], ['corolla', '#d9dcdd'], ['xc60', '#8f9498'], ['model3', '#eceeee'], ['sprinter', '#f0f1f1'], ['corolla', '#23436e'], ['bolt'], ['xc60', '#17181a'], ['model3', '#7d1218'], ['bolt'], ['sprinter', '#28405f']];
 class Vehicle implements Body {
   x = 0; z = 0; yaw = 0; vx = 0; vz = 0; w = 0; hw: number; hl: number; zc: number; mass: number; iz: number;
   y = 0; pitch = 0; roll = 0; v = 0; acc = 0; steer = 0; spin = 0; brake = false; /** seconds left of sliding and standing after a collision */ loose = 0; /** at a red light, or behind somebody who is */ wait = false; dodge = 0; dodgeTo = 0; still = 0; push = 0; back = 0; goal = 0; blink = 0; lost = false;
