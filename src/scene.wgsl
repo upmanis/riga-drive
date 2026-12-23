@@ -147,7 +147,7 @@ fn cabin(o: vec3f, v: vec3f) -> vec3f { // seats, dashboard and the view out thr
     case 15u: { if (CAR) { glass = true; s.a = vec3f(.008); s.r = .05; s.em = cabin(i.l, v); } }
     case 34u: { glass = true; s.a = vec3f(.008); s.r = .05; s.em = F.horizon.rgb * mix(.012, .04, sat(N.y)); } // tinted windows of other cars
     case 35u: { s.r = .08; s.coat = 1.; let k = u32(i.e.y * 10. + .5); let on = u32(i.seed + .5); let night = F.par.y; // lamps of other cars, by kind (tools/traffic/kit.mjs); seed holds which are lit
-      var g = 0.; if (k == 1u) { g = .12 + night * 24.; } else if (k == 2u) { g = 2.2 + night * 5.; } else if (k == 3u) { g = .25 + night * 5. + f32(on & 1u) * 8.; } else if (k == 4u) { g = f32(on & 1u) * 16.; } else if (k == 5u) { g = 14. * f32(select(on >> 2u, on >> 1u, i.l.x > 0.) & 1u); } else if (k == 6u) { g = 5. * f32((on >> 3u) & 1u); } else if (k == 7u) { g = .35 + night * 2.2; } s.em = i.c * g; }
+      var g = 0.; if (k == 1u) { g = .12 + night * 24.; } else if (k == 2u) { g = 2.2 + night * 5.; } else if (k == 3u) { g = .25 + night * 5. + f32(on & 1u) * 8.; } else if (k == 4u) { g = f32(on & 1u) * 16.; } else if (k == 5u) { g = 4.5 * f32(select(on >> 2u, on >> 1u, i.l.x > 0.) & 1u); } else if (k == 6u) { g = 5. * f32((on >> 3u) & 1u); } else if (k == 7u) { g = .35 + night * 2.2; } s.em = i.c * g; }
     case 27u: { s.em = i.c * 3.2; }
     default: {}
   }

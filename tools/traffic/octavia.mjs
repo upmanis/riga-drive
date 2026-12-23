@@ -105,7 +105,7 @@ export function body() {
   for (const w of [AX, -AX]) { const r = .366, P = Array.from({ length: 25 }, (_, k) => { const a = k / 24 * Math.PI; return [w + Math.cos(a) * r, R + Math.sin(a) * r]; }); P.push([w - r, .1], [w + r, .1]); s.sink(zy, P, flank, [-.05, 0, 0], null, PAINT); }
 
   // nose: grille with chrome surround, lower intake, lamps
-  const grille = round([[-.1, .486], [.33, .486], [.385, .515], [.455, .69], [.44, .738], [.32, .76], [-.1, .76]], [0, .03, .04, .03, .03, .05, 0]), gin = inset(grille, .017); gin[0][0] = gin.at(-1)[0] = -.1;
+  const grille = round([[-.1, .562], [.35, .562], [.405, .585], [.457, .69], [.445, .738], [.32, .752], [-.1, .752]], [0, .03, .04, .03, .03, .05, 0]), gin = inset(grille, .017); gin[0][0] = gin.at(-1)[0] = -.1;
   s.paint(nose, grille, isNose, MAT.dark); { const g = inset(grille, .004); g[0][0] = g.at(-1)[0] = -.1; s.paint(nose, g, isNose, MAT.chrome); } s.sink(nose, gin, isNose, [0, 0, -.035], MAT.dark, MAT.dark);
   const intake = round([[-.1, .232], [.57, .232], [.64, .262], [.6, .372], [-.1, .372]], [0, .03, .02, .03, 0]); s.sink(nose, intake, isNose, [0, 0, -.03], MAT.dark, MAT.dark);
   const vent = round([[.69, .25], [.86, .27], [.9, .4], [.845, .43], [.7, .345]], .015); s.sink(nose, vent, isNose, [-.012, 0, -.02], MAT.dark, MAT.dark);
