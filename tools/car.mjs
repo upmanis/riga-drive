@@ -23,17 +23,17 @@ const BELT = curve([[-2.343, .968], [-2.2, .972], [-1.6, .962], [-1.0, .938], [0
 const rib = (x, z) => sat((z - .7) / .4) * (t => t * t * (3 - 2 * t))(sat((1.98 - z) / .6)) * .01 * Math.exp(-(((x - (.335 + .15 * sat((2.05 - z) / 1.2))) / .062) ** 2)); // the two folds running from the grille to the windscreen
 const deck = (x, z) => BELT(z) + (CTR(z) - BELT(z)) * (1 - sat(x / .8) ** 2.6) + rib(x, z); // bonnet and boot as one smooth surface
 const bump = z => z > 0 ? sat((z - 1.6) / .06) : sat((-1.6 - z) / .06), bumpTop = z => z > 0 ? .525 : .55;
-// the tail above the bumper: outline at lamp height and along the edge of the boot; between them the corners slope down like fins
-const TLO = cr([[0, -2.284], [.42, -2.274], [.64, -2.238], [.742, -2.135], [.786, -1.93], [.822, -1.4], [.84, -.6], ...Array(8).fill([.84, 0])], N), TUP = cr([[0, -2.322], [.3, -2.316], [.488, -2.3], [.56, -2.225], [.655, -1.95], [.782, -1.4], [.79, -.6], ...Array(8).fill([.79, 0])], N);
-const LOWY = [.205, .232, .268, .32, .38, .443, .455, .5, .53], LOWIN = [.055, .036, .018, .007, .002, .002, -.006, -.008, -.005]; // rear bumper: valance, body, rubbing strip
+// the tail above the bumper: outline at lamp height and along the edge of the boot; between them the corners sweep in over the lamps and then rise to the boot lid
+const TLO = cr([[0, -2.302], [.42, -2.29], [.675, -2.238], [.754, -2.15], [.786, -1.93], [.822, -1.4], [.84, -.6], ...Array(8).fill([.84, 0])], N), TUP = cr([[0, -2.262], [.3, -2.256], [.522, -2.224], [.556, -2.19], [.65, -1.94], [.782, -1.4], [.79, -.6], ...Array(8).fill([.79, 0])], N);
+const LOW = [[.205, .06], [.225, .036], [.262, .02], [.335, .006], [.43, .001], [.44, .001], [.4435, -.009], [.4925, -.009], [.496, .001], [.516, .003], [.536, .011], [.549, .026]]; // rear bumper [height, inset]: valance, body, slim rubbing strip, painted ledge
 const MIDY = [.56, .585, .604, .622, .636, .644, .652, .69, .73, .775, .79, .797, .805, .82], TOPF = [.1, .22, .34, .46, .58, .69, .79, .88, .95, 1];
 const smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 function tail(i) {
-  const [x, z] = PLAN[i], n = PN[i], lo = TLO[i], up = TUP[i], yb = deck(...up), y0 = .828, L = LOWY.map((y, k) => [Math.max(0, x - n[0] * LOWIN[k]), y, z - n[1] * LOWIN[k]]), o = q => [Math.max(0, x - n[0] * q), z - n[1] * q];
-  for (const [y, q] of [[.542, 0], [.548, .005], [.55, .012]]) { const p = o(q); L.push([p[0], y, p[1]]); } L.push([lo[0], .554, lo[1]]);
-  const dent = (x, y) => .017 * smooth(.348, .318, x - (y - .72) * .1) * smooth(.632, .646, y) * smooth(.803, .793, y); // sunken panel for the number plate
-  for (const y of MIDY) { const e = Math.abs(n[1]); L.push([lo[0], y, lo[1] - .004 * Math.sin(Math.PI * sat((y - .55) / .27)) * e + dent(lo[0], y)]); }
-  for (const f of TOPF) { const s = f ** 1.4; L.push([lo[0] + (up[0] - lo[0]) * s, y0 + (yb - y0) * f, lo[1] + (up[1] - lo[1]) * s]); }
+  const [x, z] = PLAN[i], n = PN[i], e = Math.abs(n[1]), lo = TLO[i], up = TUP[i], yb = deck(...up), y0 = .828, lean = y => .07 * (y - .55) * e; // the boot leans forward, so that it mirrors the sky and not only the road
+  const cut = .04 * smooth(.7, .44, x) * smooth(-2.1, -2.25, z), L = LOW.map(([y, q]) => [Math.max(0, x - n[0] * q), y + cut * sat((.335 - y) / .11), z - n[1] * q]); L.push([lo[0], .554, lo[1]]); // the valance is cut out for the exhaust
+  const dent = (x, y) => .017 * smooth(.302, .278, x) * smooth(.618, .656, y) * smooth(.803, .793, y); // sunken panel for the number plate
+  for (const y of MIDY) L.push([lo[0], y, lo[1] - .004 * Math.sin(Math.PI * sat((y - .55) / .27)) * e + lean(y) + dent(lo[0], y)]);
+  const bend = 1.4 - .8 * smooth(-1.6, -2.15, lo[1]); for (const f of TOPF) L.push([lo[0] + (up[0] - lo[0]) * f ** bend, y0 + (yb - y0) * f, lo[1] + lean(y0) + (up[1] - lo[1] - lean(y0)) * f + .007 * sat((f - .86) / .14) ** 2 * e]);
   return L;
 }
 // the nose above the bumper: outline at the foot of the lamps and along the front edge of the bonnet; the grille panel bulges forward between the lamps
@@ -96,12 +96,14 @@ export function carBody() {
       for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI, b = (k + 1) / 16 * Math.PI, q = (t, x) => [g * x, WHEEL_R - .02 * (Math.sin(t) < .1) + Math.sin(t) * .368, wz + Math.cos(t) * .368]; const F = [q(a, .48), q(b, .48), q(b, .838), q(a, .838)]; m.quad(...(g > 0 ? F : F.reverse()), null, [.012, .012, .012], M.RUBBER); } }
   }
   m.box([-.57, .2, -2.05], [1.14, .3, 3.9], K, M.RUBBER);
-  m.box([.08, .185, -2.2], [.52, .1, .3], [.03, .03, .032], M.METAL); // silencer
-  for (const X of [.4, .463]) { const t = new Mesh(); t.lathe([0, 0, 0], [[.021, 0], [.0265, .003], [.028, .01], [.028, .2]], 20, [.3, .3, .31], M.CHROME); t.lathe([0, 0, 0], [[0, .05], [.0225, .05], [.0225, .003]].reverse(), 20, [.006, .006, .006], M.RUBBER); const b0 = m.n; for (let k = 0; k < t.v.length; k += 14) { const v = t.v.slice(k, k + 14); m.v.push(X + v[0], .19 - v[2] - v[1] * .06, -2.312 + v[1], v[3], -v[5], v[4], ...v.slice(6)); } m.i.push(...t.i.map(i => i + b0)); } // twin exhaust on the left
+  m.box([.06, .2, -2.2], [.54, .1, .3], [.03, .03, .032], M.METAL); for (const X of [.4, .463]) m.tube([X, .235, -2.1], [X, .2215, -2.26], .021, .021, 14, [.05, .05, .052], M.METAL); // silencer and its two pipes
+  for (const X of [.4, .463]) { const t = new Mesh(); t.lathe([0, 0, 0], [[.021, 0], [.0265, .003], [.028, .01], [.028, .2]], 28, [.3, .3, .31], M.CHROME); t.lathe([0, 0, 0], [[0, .07], [.0215, .07], [.0215, .001]], 28, [.006, .006, .006], M.RUBBER); const b0 = m.n; for (let k = 0; k < t.v.length; k += 14) { const v = t.v.slice(k, k + 14); m.v.push(X + v[0], .2165 - v[2] + v[1] * .08, -2.322 + v[1], v[3], -v[5], v[4], ...v.slice(6)); } m.i.push(...t.i.map(i => i + b0)); } // twin exhaust on the left
   const uv = r => { const [x, y, w, h] = r, k = 2048; return [[x / k, (y + h) / k], [(x + w) / k, (y + h) / k], [(x + w) / k, y / k], [x / k, y / k]]; }; // plates with the LV strip
   m.box([-.268, .318, 2.06], [.536, .122, .036], K, M.RUBBER); m.quad([-.26, .323, 2.0975], [.26, .323, 2.0975], [.26, .435, 2.0975], [-.26, .435, 2.0975], uv(S.plate), W, M.SIGNTEX, [0, 0, 0, 0]);
-  m.box([-.265, .662, -2.284], [.53, .12, .03], K, M.RUBBER); m.quad([.26, .666, -2.2855], [-.26, .666, -2.2855], [-.26, .778, -2.2855], [.26, .778, -2.2855], uv(S.plate), W, M.SIGNTEX, [0, .06, 0, 0]);
-  { const S = [[.79, -2.272], [.791, -2.3], [.797, -2.307], [.822, -2.306], [.83, -2.3], [.833, -2.28]], H = .325; for (let k = 0; k + 1 < S.length; k++) { const [a, b] = [S[k], S[k + 1]]; m.quad([H, a[0], a[1]], [-H, a[0], a[1]], [-H, b[0], b[1]], [H, b[0], b[1]], null, K, M.RUBBER); } for (const g of [-1, 1]) m.box([g > 0 ? H : -H - .004, .792, -2.3], [.004, .038, .025], K, M.RUBBER); } // grip and plate lamps on the boot lid
+  const back = y => cx(C[0], y)[2]; { const [a, b] = [back(.666) - .0125, back(.778) - .0125]; for (const [x, w, y, h] of [[-.265, .53, .661, .122]]) { const z = (a + b) / 2; m.box([x, y, z + .003], [w, h, .02], K, M.RUBBER); } m.quad([.26, .666, a - .003], [-.26, .666, a - .003], [-.26, .778, b - .003], [.26, .778, b - .003], uv(S.plate), W, M.SIGNTEX, [0, .06, 0, 0]); }
+  { const g = new Soup(), H = .335, U = 40, prof = [[0, .012], [.0, -.012], [.06, -.021], [.2, -.026], [.7, -.026], [.88, -.022], [1, -.012], [1, .012]], at = (u, k) => { const x = -H + 2 * H * u / U, r = Math.sqrt(1 - sat((Math.abs(x) - (H - .034)) / .034) ** 2), [f, o] = prof[k], y1 = .8 + .034 * r, y0 = .797 - .012 * smooth(H - .05, H - .01, Math.abs(x)), y = y0 + (y1 - y0) * f; return [x, y, back(.83) + (o < 0 ? o * (.45 + .55 * r) : o)]; }; // grip on the boot lid with rounded ends
+    for (let u = 0; u < U; u++) for (let k = 0; k + 1 < prof.length; k++) g.quad(at(u + 1, k), at(u, k), at(u, k + 1), at(u + 1, k + 1), M.RUBBER, K); g.into(m, 40);
+    const l = new Mesh(), z = back(.83) - .0255; l.lathe([0, 0, 0], [[.0135, 0], [.0135, .003], [.0115, .0045], [.0095, .003], [0, .003]], 20, [.42, .43, .45], M.CHROME); const b0 = m.n; for (let k = 0; k < l.v.length; k += 14) { const v = l.v.slice(k, k + 14); m.v.push(v[0], .8165 + v[2], z - v[1], v[3], v[5], -v[4], ...v.slice(6)); } m.i.push(...l.i.map(i => i + b0)); m.box([-.0012, .811, z - .0036], [.0024, .011, .001], [.01, .01, .01], M.RUBBER); } // lock
   // kidney grilles: chrome frames standing on the nose panel, with upright slats inside
   const face = C.slice(9 * N), fz = (x, y) => { for (let i = 0; i + 1 < face.length; i++) { const a = cx(face[i], y), b = cx(face[i + 1], y); if (x >= b[0] && x <= a[0]) return a[2] + (b[2] - a[2]) * (a[0] - x) / ((a[0] - b[0]) || 1); } return cx(face.at(-1), y)[2]; };
   { const c = [.143, .617], h = [.129, .081], r = .036, U = 44, prof = [[0, -.004], [.0005, .009], [.003, .014], [.0075, .0145], [.0105, .011], [.0112, -.006]], k = new Soup();
