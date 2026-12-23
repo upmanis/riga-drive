@@ -1,12 +1,12 @@
-# Riga Drive: Freedom Monument block
+# Riga Drive
 
-A drivable piece of central Riga (about 1.05 × 0.92 km) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library, and no downloaded art. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
+A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the Freedom Monument to Alberta iela) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library, and no downloaded art. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
 
     npm install
-    npm run cities     # first time: build both streets from the map data (a few minutes at most)
+    npm run cities     # first time: build the city and the small map from the map data (about a minute)
     npm run dev        # play locally, needs a browser with WebGPU
     npm run build      # static site in dist/, upload to any host with HTTPS
-    npm run city       # recompile the first street after changing tools/ (RELEASE=1 for smallest file)
+    npm run city       # quick rebuild after changing tools/ (larger file)
     npm run osm        # download fresh map data
 
 | Path | What it does |
@@ -14,27 +14,27 @@ A drivable piece of central Riga (about 1.05 × 0.92 km) that runs in the browse
 | `tools/build-city.mjs` | Turns `data/osm.json` into `public/city.pack`: ground, kerbs, buildings, markings, trees, colliders, lamps |
 | `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
 | `tools/car.mjs` | The car, see below |
-| `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, planters |
-| `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps, monument |
+| `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, bus stop signs, planters |
+| `tools/monument.mjs` | The Freedom Monument: 12 figures and groups and 4 reliefs sculpted in code after photographs, three levels of detail |
+| `tools/mcdonalds.mjs` | The house at Meierovica bulvāris 18 with McDonald's. The names and arches are trademarks of McDonald's Corporation, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without them |
+| `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
+| `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
-| `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure in the two bright moods, temporal anti-aliasing |
+| `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure in the two bright moods and whenever the clock is used, temporal anti-aliasing |
 | `src/car.ts` | Tyre physics, suspension, collisions |
 | `src/main.ts` | Controls, cameras, times of day and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
+| `src/daytime.ts` | The sun and the light at any hour, see below |
 
 `groundH` in `src/world.ts` must stay in step with `smoothH` in `tools/build-city.mjs`.
 
 Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; facades, shops and colours are mostly invented outside the five buildings above. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
 
-## Second street: Alberta iela (photo test)
+## Alberta iela
 
-Open the game with `?place=alberta`. All 14 house fronts come from descriptions in `data/facades/alberta/`, written automatically from open photos and map data. The format is in `docs/facade-format.md`.
+Part of the same map, 900 m north of the monument; `?place=alberta` starts there. All 14 house fronts come from descriptions in `data/facades/alberta/`, written automatically from open photos and map data. The format is in `docs/facade-format.md`.
 
-```bash
-PLACE=alberta node tools/build-city.mjs
-```
-
-- `tools/places.mjs`: the places the compiler can build
+- `tools/places.mjs`: the window of the world that is built, and areas with their own details. Descriptions are in metres from their area's own origin, so an area never has to be measured again when the map grows. To enlarge the map, change the window there and `bbox` in `tools/fetch-osm.mjs`, then `npm run osm` and `npm run cities`
 - `tools/described.mjs`: turns a description into a 3D wall
 - `tools/shapes.mjs`: outlines for windows (oval, horseshoe, T and others) and for gables
 - `tools/street-walls.mjs`: finds the walls facing a street, from the map
@@ -43,20 +43,30 @@ PLACE=alberta node tools/build-city.mjs
 
 ## Car
 
-A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`, and again with `PLACE=alberta`), lamps, panel gaps and paint in `src/scene.wgsl` (material 13), size and handling in `src/car.ts`.
+A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`), lamps, panel gaps and paint in `src/scene.wgsl` (material 13), size and handling in `src/car.ts`.
+
+## Time of day
+
+Drag the slider in the top right corner, or hold `[` or `]`, to set any time from 00:00 to 23:59. Sun, shadows, sky, street lamps, lit windows and headlights follow. `?time=18:30` starts at that time. The clock does not run by itself.
+
+The sun follows its real path over Riga in late April, on a dry day (`src/daytime.ts`). Key `T` still steps through the six ready-made moods, which also change the weather; each puts the clock at a fitting hour, and moving the clock returns to dry weather.
 
 ## Small map
 
-The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/*.map.json`) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
+The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/city.map.json`) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
 
 Key `M`, or a click on the round map, opens the whole area with street names and the line the car cannot cross. The game waits while it is open.
+
+## Language
+
+The menu in the top right corner, or key `G`, switches the interface between English (start value) and Latvian (Latviski), also while driving. The choice is remembered in the browser. All texts are in `src/language.ts`, with the English text as the key. Signs and street names in the city stay as they are.
 
 ## Sound
 
 Everything is calculated while you play; there are no recordings. Key `N` switches it off.
 
 - `src/engine.ts`: a straight-six like the BMW M50. Six cylinders fire in the order 1-5-3-6-2-4 into two exhaust branches, a pipe and a silencer; the intake opens up with the throttle.
-- `src/impact.ts`: collisions, from the speed of the blow and what was hit (stone, metal, wood or hedge), and scraping along walls.
+- `src/impact.ts`: collisions as short bursts of noise (weight, folding metal, plastic, glass) with nothing that rings, from the speed of the blow and what was hit (stone, metal, wood or hedge), and scraping along walls.
 - `src/audio.ts`: revs, gear changes, tyres, wind, volume and direction. What things are made of is stored in the city file (`kinds`).
 
 ## Picture quality
