@@ -50,6 +50,7 @@ Street name plates, house numbers, business signs, poster columns and boards are
 - `tools/signage.mjs` finds the street each wall faces and a free, flat spot on the wall, and places the signs. `OWN_SIGNS` lists buildings that bring their own.
 - `tools/signtext.mjs` holds the Latvian words, colours, poster titles and plate sizes.
 - `src/citysigns.ts` paints everything into a second atlas (4096 px wide) at start-up. `src/signs.json` stays for hand-made signs.
+- To change a building, edit its record in `data/buildings/` (format: `docs/building-format.md`); `node tools/list-buildings.mjs` lists the buildings and `node tools/check-buildings.mjs` checks every record.
 - `node tools/check-signs.mjs` checks the last build: street names, house numbers, text sizes, overlaps, posters off the road.
 
 The plates follow the drawings of [Riga council regulation RD-24-289-sn](https://likumi.lv/ta/id/353464) (blue RAL 5013, white border, street name and number on one plate, 2.5 m above ground, near the right corner), enlarged 1.4 times so they can be read from the car. Business names and types are real map data in our own lettering, not the companies' logos. A business without a name on the map shows its kind only, and an empty shopfront keeps a plain board. The twelve poster designs are our own and show real places, without events or dates.
