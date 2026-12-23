@@ -933,5 +933,145 @@
 "shape": "dial"
 }
 ]
+},
+{
+"id": "mc_white",
+"rect": [
+1700,
+160,
+60,
+60
+],
+"bg": "#f4f2ec",
+"items": []
+},
+{
+"id": "mc_gold",
+"rect": [
+1770,
+160,
+60,
+60
+],
+"bg": "#ffc20e",
+"items": []
+},
+{
+"id": "mc_arches",
+"rect": [
+1800,
+240,
+240,
+240
+],
+"bg": "#c8161d",
+"items": [
+{
+"shape": "arches"
+}
+]
+},
+{
+"id": "mc_cafe",
+"rect": [
+1040,
+1820,
+440,
+120
+],
+"bg": "#3c3c47",
+"items": [
+{
+"t": "McCafé",
+"s": 120,
+"c": "#f4f2ec",
+"x": 0.5,
+"y": 0.5,
+"f": "italic 600 {}px 'Brush Script MT', 'Segoe Script', 'Snell Roundhand', cursive",
+"a": "center",
+"fit": 0.7
+}
+]
+},
+{
+"id": "mc_cafeb",
+"rect": [
+1540,
+260,
+240,
+240
+],
+"bg": "#6e2f12",
+"items": [
+{
+"t": "McCafé",
+"s": 90,
+"c": "#f4f2ec",
+"x": 0.5,
+"y": 0.5,
+"f": "italic 600 {}px 'Brush Script MT', 'Segoe Script', 'Snell Roundhand', cursive",
+"a": "center",
+"fit": 0.82
+}
+]
+},
+{
+"id": "mc_poster",
+"rect": [
+1500,
+1820,
+230,
+220
+],
+"bg": "#c8161d",
+"items": [
+{
+"shape": "arches"
+}
+]
+},
+{
+"id": "n18",
+"rect": [
+1740,
+1830,
+140,
+140
+],
+"bg": "#1c3f7c",
+"items": [
+{
+"t": "18",
+"s": 86,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.5,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "hotel",
+"rect": [
+1040,
+1950,
+440,
+96
+],
+"bg": "#121214",
+"items": [
+{
+"t": "Liberty Hotel",
+"s": 60,
+"c": "#f3f1ec",
+"x": 0.5,
+"y": 0.5,
+"f": "italic 500 {}px 'Trebuchet MS', Verdana, sans-serif",
+"a": "center",
+"fit": 0.86
+}
+]
 }
 ]
