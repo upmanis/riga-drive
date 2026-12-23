@@ -1,5 +1,5 @@
 /** Collision sounds, calculated from the weight of the car, folding sheet metal, snapping plastic and breaking glass. `kind`: what was hit. */
-export const STONE = 0, METAL = 1, WOOD = 2, HEDGE = 3;
+export const STONE = 0, METAL = 1, WOOD = 2, HEDGE = 3, FLESH = 4;
 export type Hit = { v: number; kind: number; side: number };
 type Mode = [freq: number, ring: number, gain: number]; // Hz, seconds to fall by 60 dB, loudness
 /** One collision as mono samples. v = speed into the obstacle in m/s. A car body does not ring: thin sheet folds, plastic snaps and glass breaks, all as short bursts of noise. So nothing here holds a note. */
@@ -7,6 +7,10 @@ export function impact(sr: number, v: number, kind: number, rnd = Math.random): 
   const sev = Math.min(1, v / 12), leaf = kind === HEDGE, body = leaf ? .35 : 1, len = Math.round(sr * (.4 + 1.15 * sev)), out = new Float32Array(len), TAU = 2 * Math.PI, noise = () => rnd() * 2 - 1;
   /** a burst of noise around one pitch, so wide that no tone is heard; q below 1.6 */
   const burst = (at: number, dur: number, f: number, q: number, g: number, soft = .0006) => { const i0 = Math.floor(at * sr), n = Math.min(len - i0, Math.ceil(dur * 5 * sr)), w = TAU * Math.min(f, sr * .4) / sr, al = Math.sin(w) / 2 / q, a0 = 1 + al, b = al / a0, c1 = -2 * Math.cos(w) / a0, c2 = (1 - al) / a0, k = Math.exp(-1 / (dur * sr)), up = 1 / (soft * sr), level = g * Math.sqrt(sr / f) * .3; let x1 = 0, x2 = 0, y1 = 0, y2 = 0, e = 1; for (let i = 0; i < n; i++) { const x = noise() * e * Math.min(1, i * up), y = b * (x - x2) - c1 * y1 - c2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; e *= k; out[i0 + i] += y * level; } };
+  if (kind === FLESH) { // a person: a heavy, dull blow without any ring, the bonnet giving way under it, cloth
+    let ph = 0; for (let i = 0; i < len; i++) { const t = i / sr, e = Math.exp(-t / (.035 + .04 * sev)) * Math.min(1, t / .002); ph += TAU * (48 + 60 * Math.exp(-t / .02)) / sr; out[i] += Math.sin(ph) * e; } burst(0, .022, 190, .7, 1.5, .001); burst(.002, .012, 520, .7, .8, .0006); burst(.004, .02 + .02 * sev, 1100, .5, .22, .002); if (v > 2.4) { burst(.012 + .02 * rnd(), .02, 300, .9, .8 * sev, .001); burst(.03 + .03 * rnd(), .012, 640, .8, .5 * sev, .0008); for (let k = 0; k < 5; k++) burst(.02 + .12 * rnd(), .006, 900 + 900 * rnd(), .8, .16 * sev, .0006); }
+    let top = 1e-6; for (const x of out) top = Math.max(top, Math.abs(x)); return out.map((x, i) => Math.tanh(x / top * 1.7) * Math.min(1, (len - i) / (sr * .06)));
+  }
   // the weight of the car: a dull push that sinks in pitch, with a low rumble around it
   { const d = .05 + .075 * sev, top = 105 - 25 * sev; let ph = 0; for (let i = 0; i < len; i++) { const t = i / sr, e = Math.exp(-t / d) * Math.min(1, t / .003); if (e < 1e-4 && t > .02) break; ph += TAU * (38 + (top - 38) * Math.exp(-t / .045)) / sr; out[i] += Math.sin(ph) * e * (.75 + .5 * sev) * body; } burst(0, d * .9, 120, .7, 1.1 * body, .003); burst(0, .03 + .03 * sev, 330, .7, .9 * body, .0015); }
   // sheet metal folding: a few large folds, each made of many small ones, thinning out

@@ -29,6 +29,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure in the two bright moods and whenever the clock is used, temporal anti-aliasing |
 | `src/car.ts` | Tyre physics, suspension, collisions |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
+| `src/crowd.ts`, `src/body.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
 | `src/main.ts` | Controls, cameras, times of day and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
@@ -75,7 +76,7 @@ A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without b
 
 ## Other cars
 
-Five cars of today drive around: a Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without badges. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you: a car that is far away and out of sight is moved to a street close by. `?traffic=0` empties the streets. Key V hides or shows them. They stop at red lights, and make no engine sound.
+Five cars of today drive around: a Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without badges. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you: a car that is far away and out of sight is moved to a street close by. `?traffic=0` empties the streets. Key V hides or shows them. They stop at red lights and for people on the road, and make no engine sound.
 
 - `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds
 - `tools/traffic/roads.mjs`: the lanes, from the map. Dead ends, narrow two-way streets and lanes that touch a wall are left out
@@ -93,6 +94,16 @@ The sun follows its real path over Riga in late April, on a dry day (`src/daytim
 The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/city.map.json`) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
 
 Key `M`, or a click on the round map, opens the whole area with street names and the line the car cannot cross. The game waits while it is open. Click a place on it to jump there: after the question "Teleport?" the car stands on the nearest street.
+
+## People
+
+About 150 people at a time walk the real footpaths, pavements, squares and crossings within 115 m of the car, fewer at night and in rain (then some carry umbrellas). All of them are adults, in six builds of clothing with random colours.
+
+- `npm run walk` rebuilds the network they walk on (`public/walk.json`) from the saved OpenStreetMap extract and the built city; `npm run cities` does it too.
+- They wait at the kerb for a car that is coming, and run when it comes at them. They can still be hit.
+- The 13 joints that make them walk are the same ones that fall: from the moment of the blow a person is a set of weighted points held together by bones, with limits for knees, elbows, hips and neck, stepped 120 times a second (`fall` in `src/crowd.ts`). The bodywork, walls, posts and ground push them, and the push goes back into the car. Wheels go over people who lie on the road, which bumps the car.
+- Below roughly 22 km/h most people get up again and limp away; harder blows kill.
+- Blood: flying drops, marks on clothes and on the car, smears, pools and tyre tracks. What is on the ground is painted into a picture of 2048 x 2048 that travels with the car (`src/blood.ts`), so it is gone once the car is about 50 m away.
 
 ## Language
 
