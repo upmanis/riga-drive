@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "riga",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "exec npm run dev -- --port ${PORT:-5210} --strictPort"],
+      "port": 5210,
+      "autoPort": true
+    },
+    {
+      "name": "riga-release",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "exec npm run preview -- --port ${PORT:-5230} --strictPort"],
+      "port": 5230,
+      "autoPort": true
+    }
+  ]
+}
