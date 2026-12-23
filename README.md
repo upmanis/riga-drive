@@ -101,7 +101,8 @@ In the browser console:
 
 - `game.R.prof` gives milliseconds per drawing step. Steps overlap on Apple chips, so do not add them up.
 - `game.R.count` gives triangles per step.
-- `game.R.skip = new Set(['refl'])` leaves a step or a model out. The time saved is its real cost. Steps: `pre` (needs `main` off too), `main`, `refl`, `shadow`, `ao`, `aoBlur`, `bounce`, `bounceSoft`, `bloom`, `final`.
+- `game.R.skip = new Set(['refl'])` leaves a step or a model out. The time saved is its real cost. Steps: `pre` (needs `main` off too), `main`, `refl`, `shadow`, `ao`, `aoBlur`, `bounce`, `bounceSoft`, `bloom`, `final`, `hidden` (then everything behind buildings is drawn too).
+- Models are picked one by one each frame (`choose` in `src/renderer.ts`), one draw call per model and detail level. Squares of 44 m that stand fully behind buildings are left out; the answer comes a few frames late, so they have a margin of 5 m.
 
 A Mac in Low Power Mode draws several times slower. Compare old and new versions back to back.
 
