@@ -1,0 +1,927 @@
+{
+ "note": "Photos looked at for data/buildings/north.json. No photo is part of the game.",
+ "photos": [
+  {
+   "title": "File:ABLV Headquarter.jpg",
+   "author": "D.Pono",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:ABLV_Headquarter.jpg",
+   "buildings": [
+    6158061
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+   "title": "File:Antonijas 13 no Antonijas ielas.jpg",
+   "author": "Uldish",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Antonijas_13_no_Antonijas_ielas.jpg",
+   "buildings": [
+    1305700
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Antonijas iela 15-1.jpg",
+   "author": "Olgerts V",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Antonijas_iela_15-1.jpg",
+   "buildings": [
+    100409366
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Antonijas iela 16.jpg",
+   "author": "Olgerts V",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Antonijas_iela_16.jpg",
+   "buildings": [
+    159250301
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Antonijas iela 16А.jpg",
+   "author": "Olgerts V",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Antonijas_iela_16%D0%90.jpg",
+   "buildings": [
+    159250301,
+    633663209
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Antonijas iela 3.jpg",
+   "author": "Olgerts V",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Antonijas_iela_3.jpg",
+   "buildings": [
+    155038977
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Antonijas street 10. 01.jpg",
+   "author": "Kalnroze",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Antonijas_street_10._01.jpg",
+   "buildings": [
+    1561661
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+   "title": "File:Czech Embassy, Riga 114204.jpg",
+   "author": "Niegodzisie",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Czech_Embassy,_Riga_114204.jpg",
+   "buildings": [
+    87971757
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Dzirnavu - Antonijas iela 12.jpg",
+   "author": "Olgerts V",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Dzirnavu_-_Antonijas_iela_12.jpg",
+   "buildings": [
+    110659623
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Dzirnavu iela 5.jpg",
+   "author": "Titāns",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Dzirnavu_iela_5.jpg",
+   "buildings": [
+    255757562
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Elizabetes iela 31a (1).jpg",
+   "author": "Olgerts V",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Elizabetes_iela_31a_(1).jpg",
+   "buildings": [
+    89785611
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Elizabetes ielā 10b 20120728-01.JPG",
+   "author": "Hans A. Rosbach",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Elizabetes_iel%C4%81_10b_20120728-01.JPG",
+   "buildings": [
+    2441671
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+   "title": "File:Elizabetes ielā 23 20120728-1.JPG",
+   "author": "Hans A. Rosbach",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Elizabetes_iel%C4%81_23_20120728-1.JPG",
+   "buildings": [
+    6158061,
+    87971740
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+   "title": "File:Elizabetes ielā 6 20120728-01.JPG",
+   "author": "Hans A. Rosbach",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Elizabetes_iel%C4%81_6_20120728-01.JPG",
+   "buildings": [
+    89887245
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+   "title": "File:Embassy of Russia in Riga-1.jpg",
+   "author": "alinco_fan",
+   "licence": "CC BY 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Embassy_of_Russia_in_Riga-1.jpg",
+   "buildings": [
+    183421863
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by/3.0/"
+  },
+  {
+   "title": "File:Emiļa Melngaiļa iela 2 (1).jpg",
+   "author": "Olgerts V",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Emi%C4%BCa_Melngai%C4%BCa_iela_2_(1).jpg",
+   "buildings": [
+    159250300
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Emiļa Melngaiļa iela 4 (1).jpg",
+   "author": "Olgerts V",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Emi%C4%BCa_Melngai%C4%BCa_iela_4_(1).jpg",
+   "buildings": [
+    114371343
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Emiļa Melngaiļa iela 6.jpg",
+   "author": "Olgerts V",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Emi%C4%BCa_Melngai%C4%BCa_iela_6.jpg",
+   "buildings": [
+    1332736238
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Emiļa Melngaiļa iela 8.jpg",
+   "author": "Olgerts V",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Emi%C4%BCa_Melngai%C4%BCa_iela_8.jpg",
+   "buildings": [
+    114371341
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Krišjāņa Valdemāra iela - Dzirnavu iela, 12-23 10.07.2006 - panoramio.jpg",
+   "author": "Vadim Zhivotovsky",
+   "licence": "CC BY 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Kri%C5%A1j%C4%81%C5%86a_Valdem%C4%81ra_iela_-_Dzirnavu_iela,_12-23_10.07.2006_-_panoramio.jpg",
+   "buildings": [
+    159279388,
+    157859410
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by/3.0/"
+  },
+  {
+   "title": "File:Krišjāņa Valdemāra iela 25.jpg",
+   "author": "Olgerts V",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Kri%C5%A1j%C4%81%C5%86a_Valdem%C4%81ra_iela_25.jpg",
+   "buildings": [
+    159296944
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Krišjāņa Valdemāra iela 27-29, Riga 2022.jpg",
+   "author": "Mateusz Giełczyński",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Kri%C5%A1j%C4%81%C5%86a_Valdem%C4%81ra_iela_27-29,_Riga_2022.jpg",
+   "buildings": [
+    2110942
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Riga, Elizabetes iela 10a M8139 2014-03-12.jpg",
+   "author": "Voll",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Riga,_Elizabetes_iela_10a_M8139_2014-03-12.jpg",
+   "buildings": [
+    183393519
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Riga, Elizabetes iela 10b (1) M8140 2014-03-12.jpg",
+   "author": "Voll",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Riga,_Elizabetes_iela_10b_(1)_M8140_2014-03-12.jpg",
+   "buildings": [
+    2441671
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Riga. Elizabetes street 21. 01.jpg",
+   "author": "Kalnroze",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Riga._Elizabetes_street_21._01.jpg",
+   "buildings": [
+    1340287
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAlunana5.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAlunana5.jpg",
+   "buildings": [
+    87914878
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAlunana7.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAlunana7.jpg",
+   "buildings": [
+    87973537
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAntonijas18.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAntonijas18.jpg",
+   "buildings": [
+    1100721202
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAntonijas20.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAntonijas20.jpg",
+   "buildings": [
+    1100721203
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAntonijas22.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAntonijas22.jpg",
+   "buildings": [
+    1100721204
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAntonijas24.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAntonijas24.jpg",
+   "buildings": [
+    110368318
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAntonijas26.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAntonijas26.jpg",
+   "buildings": [
+    110368319
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAntonijas6a.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAntonijas6a.jpg",
+   "buildings": [
+    183393532
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAntonijasIela10.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAntonijasIela10.jpg",
+   "buildings": [
+    1561661
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAntonijasIela11.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAntonijasIela11.jpg",
+   "buildings": [
+    89887247
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAntonijasIela13.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAntonijasIela13.jpg",
+   "buildings": [
+    1305700
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAntonijasIela8.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAntonijasIela8.jpg",
+   "buildings": [
+    110659618
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaAntonijasIela9.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaAntonijasIela9.jpg",
+   "buildings": [
+    89887252
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaBrieza11.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaBrieza11.jpg",
+   "buildings": [
+    1338744602,
+    91436717
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaBrieza13.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaBrieza13.jpg",
+   "buildings": [
+    91439619
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaBrieza2.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaBrieza2.jpg",
+   "buildings": [
+    89887249,
+    91436694
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaBrieza8.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaBrieza8.jpg",
+   "buildings": [
+    89887249,
+    89785593,
+    91436706
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaDzirnavu31.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaDzirnavu31.jpg",
+   "buildings": [
+    100409335
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaDzirnavu37.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaDzirnavu37.jpg",
+   "buildings": [
+    493390125
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaDzirnavu41.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaDzirnavu41.jpg",
+   "buildings": [
+    2110942
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaDzirnavu45-47.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaDzirnavu45-47.jpg",
+   "buildings": [
+    159291065
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaElizabetes14.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaElizabetes14.jpg",
+   "buildings": [
+    159291085
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaElizabetes41-43.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaElizabetes41-43.jpg",
+   "buildings": [
+    89571570
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaElizabetes45-47.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaElizabetes45-47.jpg",
+   "buildings": [
+    2132814
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaGertrudesIela10-12.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaGertrudesIela10-12.jpg",
+   "buildings": [
+    161991918
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaGertrudesIela4.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaGertrudesIela4.jpg",
+   "buildings": [
+    128359873
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaGertrudesIela9.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaGertrudesIela9.jpg",
+   "buildings": [
+    159185262
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaLacplesa7.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaLacplesa7.jpg",
+   "buildings": [
+    128359893
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolas25.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolas25.jpg",
+   "buildings": [
+    2116657,
+    151633660
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela10.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela10.jpg",
+   "buildings": [
+    129820733
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela11.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela11.jpg",
+   "buildings": [
+    159291043
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela12.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela12.jpg",
+   "buildings": [
+    129820728
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela12a.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela12a.jpg",
+   "buildings": [
+    129820717
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela13.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela13.jpg",
+   "buildings": [
+    159291044
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela14.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela14.jpg",
+   "buildings": [
+    129820715
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela19.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela19.jpg",
+   "buildings": [
+    151635061,
+    151633660
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela20.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela20.jpg",
+   "buildings": [
+    158064979
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela22.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela22.jpg",
+   "buildings": [
+    158064971
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela28.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela28.jpg",
+   "buildings": [
+    159185142
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela30.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela30.jpg",
+   "buildings": [
+    159185256
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaSkolasIela5.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaSkolasIela5.jpg",
+   "buildings": [
+    159279394
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaStabuIela2.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaStabuIela2.jpg",
+   "buildings": [
+    151635072
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaStrelnieku1.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaStrelnieku1.jpg",
+   "buildings": [
+    89785607
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaStrelnieku13.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaStrelnieku13.jpg",
+   "buildings": [
+    112452749
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaStrelnieku17.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaStrelnieku17.jpg",
+   "buildings": [
+    1181302098,
+    105514288
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaStrelniekuIela6.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaStrelniekuIela6.jpg",
+   "buildings": [
+    100409365
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaStrelniekuIela8.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaStrelniekuIela8.jpg",
+   "buildings": [
+    637655988
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara20.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara20.jpg",
+   "buildings": [
+    157859421
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara23.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara23.jpg",
+   "buildings": [
+    159296943
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara24.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara24.jpg",
+   "buildings": [
+    157859438
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara26.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara26.jpg",
+   "buildings": [
+    157859415
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara33.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara33.jpg",
+   "buildings": [
+    493390137
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara34.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara34.jpg",
+   "buildings": [
+    151635066
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara35.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara35.jpg",
+   "buildings": [
+    158064964
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara37.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara37.jpg",
+   "buildings": [
+    157859407
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara38.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara38.jpg",
+   "buildings": [
+    158064995
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara39.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara39.jpg",
+   "buildings": [
+    158064957
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara45.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara45.jpg",
+   "buildings": [
+    114371333,
+    158065002
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara53.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara53.jpg",
+   "buildings": [
+    158064960
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara57-59.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara57-59.jpg",
+   "buildings": [
+    2116656
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:RigaValdemara61.jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:RigaValdemara61.jpg",
+   "buildings": [
+    87672820
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Strelnieku iela 4a.JPG",
+   "author": "Texaner",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Strelnieku_iela_4a.JPG",
+   "buildings": [
+    89785608
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Strēlnieku iela 11 (Rīga) (2).jpg",
+   "author": "Ainars Brūvelis",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Str%C4%93lnieku_iela_11_(R%C4%ABga)_(2).jpg",
+   "buildings": [
+    89785592
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+   "title": "File:Strēlnieku iela 19 (Rīga).jpg",
+   "author": "Laima Gūtmane (simka…",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Str%C4%93lnieku_iela_19_(R%C4%ABga).jpg",
+   "buildings": [
+    105514288
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+   "title": "File:Ukrainas neatkarības iela, Rīga, 2022-03-19 (1).jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Ukrainas_neatkar%C4%ABbas_iela,_R%C4%ABga,_2022-03-19_(1).jpg",
+   "buildings": [
+    155043235,
+    155038977
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "title": "File:Ukrainas neatkarības iela, Rīga, 2022-03-19 (2).jpg",
+   "author": "Egilus",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Ukrainas_neatkar%C4%ABbas_iela,_R%C4%ABga,_2022-03-19_(2).jpg",
+   "buildings": [
+    2441672
+   ],
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  }
+ ]
+}
