@@ -19,9 +19,9 @@ export function readOsm(osm) {
     }
     return out;
   }
-  const areas = []; // {rings:[outer,...inner], tags}
-  for (const w of Wy.values()) if (closed(w) && pts(w).length === w.nodes.length) areas.push({ id: w.id, tags: w.tags, rings: [ring(w)] });
-  for (const r of Rel) { const q = relRings(r); q.outer.forEach(o => areas.push({ id: r.id, tags: r.tags || {}, rings: [o, ...q.inner.filter(h => inPoly(o, h[0][0], h[0][1]))] })); }
+  const areas = []; // {rings:[outer,...inner], tags}; key names one of them, as a relation can have several outlines
+  for (const w of Wy.values()) if (closed(w) && pts(w).length === w.nodes.length) areas.push({ key: 'w' + w.id, id: w.id, tags: w.tags, rings: [ring(w)] });
+  for (const r of Rel) { const q = relRings(r); q.outer.forEach((o, k) => areas.push({ key: 'r' + r.id + '/' + k, id: r.id, tags: r.tags || {}, rings: [o, ...q.inner.filter(h => inPoly(o, h[0][0], h[0][1]))] })); }
   const roads = [...Wy.values()].filter(w => w.tags.highway && !closed(w) || (w.tags.highway && !['pedestrian', 'footway'].includes(w.tags.highway) && w.tags.area !== 'yes'));
   return { N, Wy, Rel, areas, roads, pts };
 }

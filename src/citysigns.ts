@@ -1,0 +1,51 @@
+import type { World } from './world';
+interface Tile { k: string; r: [number, number, number, number]; t?: string; i?: number; px?: number; c?: number; f?: number }
+export interface CitySigns { w: number; h: number; tiles: Tile[]; schemes: [string, string][]; posters: [string, string][] }
+type G = OffscreenCanvasRenderingContext2D;
+const SANS = "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif", SERIF = 'Georgia, serif', BLUE = '#232a68';
+/** Texts that had to be squeezed to stay inside their tile: [text, share of the normal width]. For checking. */
+export const squeezed: [string, number][] = [];
+/** One line of text, never wider than max. */
+function put(g: G, t: string, x: number, y: number, size: number, max: number, o: { squeeze?: number; font?: string; weight?: number; align?: CanvasTextAlign } = {}) {
+  const q = o.squeeze ?? 1; g.font = `${o.weight ?? 700} ${size}px ${o.font ?? SANS}`; g.textAlign = o.align ?? 'center'; const w = g.measureText(t).width * q, k = Math.min(1, max / w); if (k < .97) squeezed.push([t, k]);
+  g.save(); g.translate(x, y); g.scale(q * k, k < .8 ? k / .8 : 1); g.fillText(t, 0, 0); g.restore();
+}
+/** Paints the plates, business names and posters listed in the city file into one atlas, using fonts already on the computer. */
+export function paintCitySigns(S: CitySigns): OffscreenCanvas {
+  const c = new OffscreenCanvas(S.w, S.h), g = c.getContext('2d', { alpha: false })!; g.textBaseline = 'alphabetic'; squeezed.length = 0;
+  for (const t of S.tiles) { const [x, y, w, h] = t.r, bg = t.c === undefined ? BLUE : S.schemes[t.c][0]; g.fillStyle = bg; g.fillRect(x - 4, y - 4, w + 8, h + 8); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.fillStyle = g.strokeStyle = '#fff';
+    if (t.k === 's') { const p = h / 160; frame(g, p, w, h); put(g, t.t!, w / 2, 114 * p, 70 / .716 * p, w - 72 * p, { squeeze: .8 }); } // annex 2: 160 mm high, letters 70 mm
+    else if (t.k === 't') { const p = w / 280; frame(g, p, w, h * 2); put(g, t.t!, w / 2, 90 * p, 40 / .716 * p, w - 52 * p, { squeeze: .8 }); } // annex 9: upper part of a number plate, street name up to 40 mm
+    else if (t.k === 'n') { const p = w / 280; g.save(); g.translate(0, -h); frame(g, p, w, h * 2); g.restore(); number(g, t.t!, w, 130 * p, 130 / .716 * p, w - 56 * p); }
+    else if (t.k === 'f') { g.fillStyle = S.schemes[t.c!][1]; const l = t.t!.split('\n'), font = t.f ? SERIF : SANS; l.forEach((q, i) => put(g, q, w / 2, h * (i + .5) / l.length + t.px! * .33 + (l.length > 1 ? 0 : 1), t.px!, w - 8, { font })); }
+    else poster(g, t.i!, S.posters[t.i!], w, h); g.restore(); }
+  return c;
+}
+const frame = (g: G, p: number, w: number, h: number) => { g.lineWidth = Math.max(1.5, 5 * p); g.beginPath(); g.roundRect(12 * p, 12 * p, w - 24 * p, h - 24 * p, 18 * p); g.stroke(); };
+/** House number: digits large, a trailing letter small and raised, as on the council's sample. */
+function number(g: G, t: string, w: number, y: number, size: number, max: number) {
+  const m = /^(\d+)([A-Z])$/.exec(t), q = .85; if (!m) { put(g, t, w / 2, y, t.length > 3 ? size * .8 : size, max, { squeeze: q }); return; }
+  g.font = `700 ${size}px ${SANS}`; const a = g.measureText(m[1]).width * q, s = size * .54; g.font = `700 ${s}px ${SANS}`; const b = g.measureText(m[2]).width * q, gap = size * .05, k = Math.min(1, max / (a + b + gap)), x = (w - (a + b + gap) * k) / 2;
+  put(g, m[1], x, y, size * k, 1e4, { squeeze: q, align: 'left' }); put(g, m[2], x + (a + gap) * k, y - (size - s) * .716 * k, s * k, 1e4, { squeeze: q, align: 'left' });
+}
+const LOOK: [string, string, string][] = [['#5a1420', '#f1d9a8', '#8c2a35'], ['#13294a', '#f0e8d8', '#d9a441'], ['#e9e2d2', '#2a2a2a', '#b5482f'], ['#f0c33c', '#3a2412', '#c4452a'], ['#1f5a3c', '#f4eed8', '#e2a33a'], ['#d8c7a2', '#3a2a22', '#a3402c'], ['#2f4f4a', '#f2e6c8', '#c9a25a'], ['#191a1f', '#f2f0ea', '#d23b30'], ['#cfe0ea', '#17324d', '#5c8fb3'], ['#7fa66a', '#16301c', '#e9f0d0'], ['#1b3f8f', '#ffffff', '#f2c230'], ['#e6d3b0', '#43301f', '#6f8a4a']];
+/** Own simple designs, one for each place in tools/signtext.mjs. */
+function poster(g: G, i: number, [title, sub]: [string, string], w: number, h: number) {
+  const [bg, ink, hi] = LOOK[i], X = w / 100, box = (x: number, y: number, a: number, b: number, c: string) => { g.fillStyle = c; g.fillRect(x * X, y * X, a * X, b * X); }, path = (p: number[][], c: string) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], k) => k ? g.lineTo(x * X, y * X) : g.moveTo(x * X, y * X)); g.fill(); }, disc = (x: number, y: number, r: number, c: string, a = 0, b = 7) => { g.fillStyle = c; g.beginPath(); g.arc(x * X, y * X, r * X, a, b); g.fill(); }, line = (p: number[][], c: string, s: number) => { g.strokeStyle = c; g.lineWidth = s * X; g.lineJoin = g.lineCap = 'round'; g.beginPath(); p.forEach(([x, y], k) => k ? g.lineTo(x * X, y * X) : g.moveTo(x * X, y * X)); g.stroke(); };
+  g.fillStyle = bg; g.fillRect(-4, -4, w + 8, h + 8); const PI = Math.PI;
+  if (i === 0) { for (let k = 0; k < 6; k++) { box(18 + k * 11.6, 38, 5, 38, ink); } path([[12, 36], [50, 16], [88, 36]], ink); box(12, 78, 76, 4, ink); disc(50, 30, 4, hi); }
+  else if (i === 1) { for (const s of [0, 1]) for (let k = 0; k < 5; k++) { const x = s ? 100 - k * 8 : k * 8; path([[x, 8], [x + (s ? -8 : 8), 8], [x + (s ? -4 : 4) * (1 - k / 6), 88], [x, 88]], k % 2 ? hi : '#b9832c'); } disc(50, 62, 13, ink); box(37, 62, 26, 26, bg); box(20, 84, 60, 3, ink); }
+  else if (i === 2) { box(14, 14, 44, 50, hi); box(42, 34, 44, 50, ink); disc(64, 58, 13, '#d9b24a'); box(20, 20, 16, 38, bg); }
+  else if (i === 3) { for (let k = 0; k < 5; k++) { disc(14 + k * 18, 44, 9, k % 2 ? ink : hi, PI, 0); box(5 + k * 18, 44, 18, 26, k % 2 ? ink : hi); box(11 + k * 18, 54, 6, 16, bg); } box(4, 72, 92, 4, ink); }
+  else if (i === 4) { line([[38, 84], [38, 58], [66, 58], [66, 84]], hi, 7); path([[34, 62], [34, 48], [70, 50], [70, 62]], hi); line([[66, 54], [72, 18]], hi, 7); path([[68, 14], [86, 20], [84, 26], [70, 24]], hi); for (const [x, y] of [[44, 54], [54, 57], [61, 53], [70, 40], [71, 30]]) disc(x, y, 2.4, '#7a4a1c'); disc(76, 19, 1.3, ink); }
+  else if (i === 5) { const roof = (x: number, w2: number, y: number, t: number) => { box(x, y, w2, 84 - y, ink); path([[x - 1, y], [x + w2 / 2, t], [x + w2 + 1, y]], hi); }; roof(8, 14, 54, 40); roof(24, 10, 40, 12); roof(37, 16, 58, 46); roof(56, 9, 34, 8); roof(68, 12, 50, 26); roof(83, 11, 60, 48); }
+  else if (i === 6) { g.strokeStyle = hi; g.lineWidth = 3 * X; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(50 * X, 52 * X, (34 - k * 8) * X, PI, 0); g.lineTo((84 - k * 8) * X, 86 * X); g.moveTo((16 + k * 8) * X, 52 * X); g.lineTo((16 + k * 8) * X, 86 * X); g.stroke(); } disc(50, 52, 5, ink); line([[50, 86], [50, 60], [42, 68], [50, 74], [58, 66]], ink, 2.4); }
+  else if (i === 7) { box(0, 44, 100, 40, hi); path([[50, 6], [18, 84], [82, 84]], ink); disc(50, 74, 6, bg); box(46, 74, 8, 10, bg); }
+  else if (i === 8) { path([[8, 84], [58, 14], [70, 84]], hi); path([[58, 14], [70, 84], [94, 84]], ink); for (let k = 1; k < 6; k++) line([[58 - k * 8.3, 14 + k * 11.7], [58 + k * 2, 14 + k * 11.7]], bg, 1.2); }
+  else if (i === 9) { disc(30, 38, 18, hi); disc(56, 30, 22, ink); disc(74, 46, 16, hi); box(54, 48, 4, 24, '#4a3420'); path([[0, 74], [30, 68], [70, 76], [100, 70], [100, 88], [0, 88]], '#4f86a8'); line([[8, 80], [40, 77], [70, 82], [94, 78]], '#dfeef2', 1.4); }
+  else if (i === 10) { disc(50, 46, 32, '#fff'); disc(50, 29, 5.5, bg); box(45, 39, 10, 27, bg); box(40, 39, 10, 5, bg); box(39, 63, 22, 5, bg); }
+  else { path([[10, 50], [50, 18], [90, 50]], hi); box(20, 50, 60, 34, '#8a6238'); for (let k = 0; k < 6; k++) box(20, 54 + k * 5.4, 60, .9, ink); box(44, 62, 12, 22, ink); line([[8, 52], [54, 14]], ink, 2.4); line([[92, 52], [46, 14]], ink, 2.4); }
+  g.fillStyle = ink; const words = title.split(' '), l: string[] = []; for (const q of words) { const a = l.at(-1); if (a && (a + ' ' + q).length < 14) l[l.length - 1] = a + ' ' + q; else l.push(q); }
+  const s = Math.min(15, 42 / l.length) * X, y0 = 92 * X + s * .85; l.forEach((q, k) => put(g, q, 8 * X, y0 + k * s * 1.05, s, w * .84, { align: 'left' })); box(8, 139, 84, .7, hi); g.fillStyle = ink; put(g, sub, 8 * X, 146 * X, 6 * X, w * .84, { align: 'left', weight: 500 });
+}
+export const citySigns = (W: World) => (W.head as unknown as { signs?: CitySigns }).signs;
