@@ -1,10 +1,10 @@
 /** On-screen keys for touch screens; index.html shows them only where the main pointer is a finger. Each finger holds the key under it, and may slide from one key to the next. */
 export class TouchKeys {
   private fingers = new Map<number, string>(); private buttons: HTMLElement[];
-  constructor(box: HTMLElement, wake: () => void) {
+  constructor(box: HTMLElement, wake: () => void, press: (code: string) => void) {
     this.buttons = [...box.querySelectorAll<HTMLElement>('[data-key]')];
     const at = (e: PointerEvent) => { const b = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-key]'); this.fingers.set(e.pointerId, b?.dataset.key ?? ''); this.show(); };
-    box.addEventListener('pointerdown', e => { e.preventDefault(); box.setPointerCapture(e.pointerId); wake(); at(e); });
+    box.addEventListener('pointerdown', e => { e.preventDefault(); box.setPointerCapture(e.pointerId); wake(); at(e); press(this.fingers.get(e.pointerId)!); }); // once per touch, not when a finger slides onto a key
     box.addEventListener('pointermove', e => { if (this.fingers.has(e.pointerId)) at(e); });
     const up = (e: PointerEvent) => { this.fingers.delete(e.pointerId); this.show(); };
     box.addEventListener('pointerup', e => { wake(); up(e); }); // some browsers allow sound only once the finger lifts
