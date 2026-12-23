@@ -1,24 +1,30 @@
 import type { World } from './world';
 import type { Renderer } from './renderer';
+import type { Tile } from './stream'; import type { TileFile } from './tile-worker';
 import { clamp, cross, dot, type V3 } from './math';
 /** Sign posts and benches: solid until something drives into them, then small rigid bodies that fall, slide and can be pushed again. */
 export interface Pusher { x: number; y: number; z: number; yaw: number; vx: number; vz: number; w: number; hw: number; hl: number; zc: number }
-interface Thing { kind: string; n: number; post: boolean; x: number; y: number; z: number; yaw: number; strain: number }
+/** n: its number among the models of its tile */
+interface Thing { kind: string; tile: string; n: number; post: boolean; x: number; y: number; z: number; yaw: number; strain: number }
 /** `p` is the point it turns about, `c` the same point in the model: the foot while a post still holds in the ground, the centre of mass afterwards. `R` holds the model's axes in the world, one after another. */
 interface Body { t: Thing; held: boolean; im: number; I: V3; c: V3; com: V3; pts: V3[]; p: V3; v: V3; w: V3; R: number[]; still: number; age: number; asleep: boolean; fresh: boolean; reach: number }
-const DT = 1 / 120, G = 9.81, GRIP = .7;
+const /** names of the models that can be knocked over */ LOOSE = /^(sg|bench$)/, DT = 1 / 120, G = 9.81, GRIP = .7;
 const /** how hard a push takes them down, as metres per second into the obstacle, added up while the car keeps pressing */ LIMIT = 1.2;
 const POST = { mass: 22, loss: 420 }, BENCH = { mass: 55, loss: 380, com: [0, .42, -.05] as V3, size: [1.8, .9, .55] };
 const out = (R: number[], a: V3): V3 => [R[0] * a[0] + R[3] * a[1] + R[6] * a[2], R[1] * a[0] + R[4] * a[1] + R[7] * a[2], R[2] * a[0] + R[5] * a[1] + R[8] * a[2]];
 const into = (R: number[], a: V3): V3 => [R[0] * a[0] + R[1] * a[1] + R[2] * a[2], R[3] * a[0] + R[4] * a[1] + R[5] * a[2], R[6] * a[0] + R[7] * a[1] + R[8] * a[2]];
 const sum = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 export class Loose {
-  bodies: Body[] = []; private things = new Map<number, Thing>(); private tops: Record<string, number> = {}; private set = new Set<number>();
-  constructor(private W: World) {
-    const H = W.head, C = W.circles, at = new Map<string, number>(); for (let i = 0; i < H.circles.n; i++) at.set(C[i * 3] + ',' + C[i * 3 + 1], i);
-    for (const [kind, J] of Object.entries(H.instances)) { const post = kind.startsWith('sg'); if (!post && kind !== 'bench') continue; const f = new Float32Array(W.buf, W.base + J.f, J.n * 7), m = H.meshes[kind][0], q = new Float32Array(W.buf.slice(W.base + m.v, W.base + m.v + m.nv * 32)); let top = 0; for (let k = 1; k < q.length; k += 8) top = Math.max(top, q[k]); this.tops[kind] = top;
-      for (let n = 0; n < J.n; n++) { const o = n * 7, i = at.get(f[o] + ',' + f[o + 2]); if (i !== undefined) this.things.set(i, { kind, n, post, x: f[o], y: f[o + 1], z: f[o + 2], yaw: f[o + 3], strain: 0 }); } }
+  /** everything that was knocked over, also in tiles that are not loaded now */ bodies: Body[] = []; /** what still stands in the loaded tiles, by collider */ private things = new Map<number, Thing>(); private tops: Record<string, number> = {}; private set = new Set<number>(); private loaded = new Set<string>();
+  constructor(private W: World) { const H = W.head; for (const kind of H.names) if (LOOSE.test(kind)) { const m = H.meshes[kind][0], q = new Float32Array(W.buf.slice(W.base + m.v, W.base + m.v + m.nv * 32)); let top = 0; for (let k = 1; k < q.length; k += 8) top = Math.max(top, q[k]); this.tops[kind] = top; } }
+  /** The signs and benches of a tile that was just loaded. What was knocked over before stays down. */
+  add(t: Tile, h: TileFile, buf: ArrayBuffer, base: number) {
+    this.loaded.add(t.key); if (!h.n) return; const f = new Float32Array(buf, base + h.f, h.n * 7), C = new Float32Array(buf, base + h.circles, h.nc * 3), c0 = t.slot * this.W.head.max.circles, down = new Map(this.bodies.filter(b => b.t.tile === t.key).map(b => [b.t.n, b]));
+    for (const { r } of h.cells) for (let e = 0; e < r.length; e += 3) { const kind = this.W.head.names[r[e]]; if (!LOOSE.test(kind)) continue;
+      for (let n = r[e + 1]; n < r[e + 1] + r[e + 2]; n++) { const o = n * 7; let i = 0; while (i < h.nc && Math.hypot(C[i * 3] - f[o], C[i * 3 + 1] - f[o + 2]) > .01) i++; if (i === h.nc) continue; // its post; the two are rounded a little differently
+        const b = down.get(n); if (b) { this.W.drop(c0 + i); b.fresh = true; } else this.things.set(c0 + i, { kind, tile: t.key, n, post: kind !== 'bench', x: f[o] + t.ox, y: f[o + 1], z: f[o + 2] + t.oz, yaw: f[o + 3], strain: 0 }); } }
   }
+  remove(tile: string) { this.loaded.delete(tile); for (const [i, t] of this.things) if (t.tile === tile) this.things.delete(i); }
   /** Something moves into collider `i` at `v` m/s in the direction dx, dz. Returns the push (N s) it costs to bring the thing down, or 0 if it is solid or still holds. */
   strike(i: number, v: number, dx: number, dz: number) {
     const t = this.things.get(i); if (!t || v <= 0) return 0; t.strain += v; if (t.strain < LIMIT) return 0; this.things.delete(i); this.W.drop(i);
@@ -41,7 +47,7 @@ export class Loose {
   }
   /** One step of 1/120 s. Returns the push (N s) the first car gets back. */
   step(cars: Pusher[]) { let jx = 0, jz = 0;
-    for (const b of this.bodies) {
+    for (const b of this.bodies) { if (!this.loaded.has(b.t.tile)) continue;
       const close = cars.filter(c => Math.hypot(c.x - b.p[0], c.z - b.p[2]) < b.reach + 3.2); if (b.asleep) { if (!close.some(c => Math.hypot(c.vx, c.vz) > .1 && b.pts.some(q => this.inCar(c, sum(b.p, out(b.R, sum(q, b.c, -1))))))) continue; b.asleep = false; b.still = b.age = 0; }
       b.age += DT; b.fresh = true; if (b.held) { const r = out(b.R, b.com); b.w = sum(b.w, this.turn(b, cross(r, [0, -POST.mass * G * DT, 0]))); const l = Math.hypot(...b.w); if (l > 14) b.w = b.w.map(q => q * 14 / l) as V3; } else b.v[1] -= G * DT;
       const arms = b.pts.map(q => out(b.R, sum(q, b.c, -1))); let down = false;
@@ -62,5 +68,5 @@ export class Loose {
       for (const r of arms) { const far = -(r[0] * nx + r[2] * nz) - d; if (far <= 0) continue; const f = d / (d + far), u = ((r[0] * f - ax) * ex + (r[2] * f - az) * ez) / (L * L); if (u >= 0 && u <= 1) this.touch(b, r, [nx, 0, nz], far, [0, 0, 0], .3); } }
   }
   /** Hands everything that moved to the renderer. */
-  show(R: Renderer) { for (const b of this.bodies) { if (!b.fresh) continue; b.fresh = false; const m = b.R, o = sum(b.p, out(m, b.c), -1), mid = sum(o, out(m, b.com)); R.move(b.t.kind, b.t.n, [m[0], m[3], m[6], o[0], m[1], m[4], m[7], o[1], m[2], m[5], m[8], o[2]], mid, b.reach); } }
+  show(R: Renderer) { for (const b of this.bodies) { if (!b.fresh || !this.loaded.has(b.t.tile)) continue; b.fresh = false; const m = b.R, o = sum(b.p, out(m, b.c), -1), mid = sum(o, out(m, b.com)); R.move(b.t.tile, b.t.n, [m[0], m[3], m[6], o[0], m[1], m[4], m[7], o[1], m[2], m[5], m[8], o[2]], mid, b.reach); } }
 }

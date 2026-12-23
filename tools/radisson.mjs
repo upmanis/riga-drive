@@ -139,5 +139,7 @@ export function radisson(mesh, ground) {
     walls.push([at(s0, -W), at(s0, W)], [at(s0, W), at(end, W)], [at(end, -W), at(s0, -W)], [at(end, W), at(end, -W)]); lights.push([...y(B0 - 1.5, 0, 3.6), .3]); }
   // a row of thujas in front of the hall
   { const f = elizabetes; for (let k = 0; k < 15; k++) { const u = f.L - .6 - k * .82, h = 1.35 + next() * .35, p = f.P(u, 0, .75); mesh.lathe(p, [[.2, .02], [.3, .25], [.27, h * .5], [.15, h * .82], [0, h]], 8, hex('#3d5226'), M.HEDGE); } const a = f.P(f.L - .3, 0, 1.05), b = f.P(f.L - 12.4, 0, 1.05), c = f.P(f.L - .3, 0, 0), d = f.P(f.L - 12.4, 0, 0); for (const [p, q] of [[a, b], [a, c], [b, d]]) walls.push([[p[0], p[2]], [q[0], q[2]], 3]); }
-  return { lights, circles, walls };
+  // the simple version seen from far away: podium, tower and the bar on top
+  const hull = (d, y0, y1, wall) => ({ r: [G(d, d), G(L - d, d), G(L - d, DEPTH - d), G(d, DEPTH - d)], y0, y1, top: y1, wall, roof: ROOF });
+  return { lights, circles, walls, shells: [{ y0: 0, y1: POD, top: POD, wall: PANEL, roof: ROOF }, hull(0, POD, EAVE, mul(PALE, .7)), hull(3, EAVE, BAR, PANEL)] };
 }

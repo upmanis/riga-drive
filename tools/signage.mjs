@@ -3,14 +3,14 @@
 // white border and lettering, 2.5 m above ground, 0.3 to 0.5 m from the corner; the number plate also carries the street name, on the right of the front.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Face } from './face.mjs'; import { M, hex, inPoly } from './geom.mjs'; import { onHero } from './brivibas.mjs';
-import { HOUSE, PLATE, POSTERS, SCHEME, SCHEMES, business, lines, pack, plateText, plateW, width } from './signtext.mjs';
+import { HOUSE, PLATE, POSTERS, SCHEME, SCHEMES, business, lines, plateText, plateW, width } from './signtext.mjs';
 /** Buildings modelled by hand with their own shop signs and house number: only street names are added here. */
 export const OWN_SIGNS = new Set([93867577]);
 const BLUE = hex('#232a68'), H = .05, V0 = 1, V1 = 6.4, WALLISH = new Set([M.PLASTER, M.BRICK, M.STONE, M.GRANITE, M.MODERN, M.RUST]);
 export function placeSigns(C) {
   const { areas, mesh, geo, insts, walls, anchors, blds, roads, N, pts, clean, samp, sRoad, sBld, sWater, maskAt, mBld, groundH, inside, HERO, addCircle, addSeg, place, scale, log } = C;
   const file = new URL('../data/osm-signs.json', import.meta.url), OSM = existsSync(file) ? JSON.parse(readFileSync(file)).elements : [], [KX, KZ] = scale(place), at = e => [(e.lon - place.lon) * KX, -(e.lat - place.lat) * KZ];
-  // ---- tiles of the atlas ----
+  // ---- designs: what is painted on the signs, each only once ----
   const tiles = [], byKey = new Map(), tile = (k, w, h, o) => { const key = k + '|' + JSON.stringify(o); let t = byKey.get(key); if (!t) { byKey.set(key, t = { k, w: Math.ceil(w), h: Math.ceil(h), ...o }); tiles.push(t); } return t; };
   const quads = [], placed = [], stats = {}, count = (k, n = 1) => stats[k] = (stats[k] || 0) + n;
   // ---- streets: which one does a point on a wall look at ----
@@ -103,11 +103,11 @@ export function placeSigns(C) {
       for (let k = 0; k < 4; k++) { const T = PT[pi++ % PT.length]; quads.push({ cyl: [x, y, z], R: R + .012, a0: k * 1.5708 + .04, a1: (k + 1) * 1.5708 - .04, v0: .85, v1: 2.25, t: T, glow: .04 }); } addCircle(x, z, .68); posts.push([x, z]); poster('column', [x, y + 1.6, z], e, 1.36, 3.6, [0, 1], { moved }); continue; }
     if (a === 'tarp' || a === 'yes') { const b = owner(p, 6); let done = false; for (const w of OWN_SIGNS.has(b?.id) ? [] : ofB.get(b) || []) { const o = w.f.P(0, 0, 0), u = (p[0] - o[0]) * w.f.ux[0] + (p[1] - o[2]) * w.f.ux[2], d = Math.abs((p[0] - o[0]) * w.f.n[0] + (p[1] - o[2]) * w.f.n[2]); if (d > 6 || u < -1 || u > w.L + 1 || !w.sm) continue; const g = spot(w, Math.max(.8, Math.min(w.L - .8, u)), 2.6, 1.2, 1.8, { du: 8 }); if (!g) continue; sides(w.f, g.u - .6, g.v - .9, g.u + .6, g.v + .9, g.d - .02, g.d + .05, IRON); front(w.f, g.u - .6, g.v - .9, g.u + .6, g.v + .9, g.d + .05, PT[pi++ % PT.length], undefined, .04); note('wallposter', w, g.u - .6, g.v - .9, g.u + .6, g.v + .9, g.d + .05, { src: 'node ' + e.id }); done = true; break; } if (done) continue; }
     const wide = a === 'billboard' ? stand(p, 1.6) : null, s = wide || stand(p, .75); if (!s) { count('advertising: no room'); continue; } wide ? panel('billboard', e, s, 3, 2.1, 1.1, .12) : panel(a === 'screen' ? 'screen' : 'posterbox', e, s, 1.2, 1.8, .55, a === 'screen' ? .9 : .5); }
-  // ---- write the quads now that every tile has its place ----
-  const h = pack(tiles), uv = (t, r, U, V) => [(t.x + .5 + (t.w - 1) * (r[0] + (r[2] - r[0]) * U)) / 256, (t.y + .5 + (t.h - 1) * (r[1] + (r[3] - r[1]) * (1 - V))) / 256], one = [1, 1, 1], n0 = mesh.n;
-  for (const q of quads) { if (q.cyl) { const S = 8, s = mesh.n, [x, y, z] = q.cyl; for (let i = 0; i <= S; i++) { const a = q.a0 + (q.a1 - q.a0) * i / S, n = [Math.sin(a), 0, Math.cos(a)]; for (const V of [0, 1]) mesh.vert([x + n[0] * q.R, y + (V ? q.v1 : q.v0), z + n[2] * q.R], n, uv(q.t, [0, 0, 1, 1], i / S, V), one, M.SIGNTEX, [1, q.glow, 0, 0]); } for (let i = 0; i < S; i++) { const a = s + i * 2; mesh.i.push(a, a + 2, a + 3, a, a + 3, a + 1); } continue; }
-    const [u0, v0, u1, v1, d] = q.q; q.f.quad([u0, v0, d], [u1, v0, d], [u1, v1, d], [u0, v1, d], [uv(q.t, q.r, 0, 0), uv(q.t, q.r, 1, 0), uv(q.t, q.r, 1, 1), uv(q.t, q.r, 0, 1)], one, M.SIGNTEX, [1, q.glow, 0, 0]); }
-  const dir = new URL('../node_modules/.cache/', import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('riga-signs.json', dir), JSON.stringify({ placed, tiles, h })); // for tools/check-signs.mjs
-  log('signs', JSON.stringify(stats), 'tiles', tiles.length, 'atlas', 4096, 'x', h, 'painted verts', mesh.n - n0);
-  return { w: 4096, h, tiles: tiles.map(({ k, x, y, w, h: a, t, i, px, c, f }) => ({ k, r: [x, y, w, a], t, i, px, c, f })), schemes: Object.values(SCHEME), posters: POSTERS };
+  // ---- write the quads; texture coordinates count from the corner of their design, which gets its place in build-city.mjs ----
+  const uv = (t, r, U, V) => [(.5 + (t.w - 1) * (r[0] + (r[2] - r[0]) * U)) / 256, (.5 + (t.h - 1) * (r[1] + (r[3] - r[1]) * (1 - V))) / 256], one = [1, 1, 1], n0 = mesh.n, shown = new Set(quads.map(q => q.t)), designs = tiles.filter(t => shown.has(t)) /* a business without a free wall leaves its design unused */, nth = new Map(designs.map((t, i) => [t, i])), design = [], mark = t => { while (design.length < mesh.n) design.push(undefined); return () => { while (design.length < mesh.n) design.push(nth.get(t)); }; };
+  for (const q of quads) { const done = mark(q.t); if (q.cyl) { const S = 8, s = mesh.n, [x, y, z] = q.cyl; for (let i = 0; i <= S; i++) { const a = q.a0 + (q.a1 - q.a0) * i / S, n = [Math.sin(a), 0, Math.cos(a)]; for (const V of [0, 1]) mesh.vert([x + n[0] * q.R, y + (V ? q.v1 : q.v0), z + n[2] * q.R], n, uv(q.t, [0, 0, 1, 1], i / S, V), one, M.SIGNTEX, [1, q.glow, 0, 0]); } for (let i = 0; i < S; i++) { const a = s + i * 2; mesh.i.push(a, a + 2, a + 3, a, a + 3, a + 1); } done(); continue; }
+    const [u0, v0, u1, v1, d] = q.q; q.f.quad([u0, v0, d], [u1, v0, d], [u1, v1, d], [u0, v1, d], [uv(q.t, q.r, 0, 0), uv(q.t, q.r, 1, 0), uv(q.t, q.r, 1, 1), uv(q.t, q.r, 0, 1)], one, M.SIGNTEX, [1, q.glow, 0, 0]); done(); }
+  const dir = new URL('../node_modules/.cache/', import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('riga-signs.json', dir), JSON.stringify({ placed, tiles: designs })); // for tools/check-signs.mjs
+  log('signs', JSON.stringify(stats), 'designs', designs.length, 'painted verts', mesh.n - n0);
+  return { tiles: designs, /* for each corner of the mesh the number of its design, if it has one */ design, schemes: Object.values(SCHEME), posters: POSTERS };
 }
