@@ -2,9 +2,9 @@
 // The body is a net of feature lines running from the middle of the tail to the middle of the nose. Everything drawn on it (arches, lamps, windows, gaps)
 // is cut out of that one surface with exact edges, so nothing lies on top of anything else and nothing can flicker.
 import { MAT, Mesh, add, box, cr, cross, curve, hex, mir, mix, mixv, norm, plate, sat, smooth, sub, wheelFrom } from './kit.mjs';
-const AXLE = 1.4375, FRONT = 2.2785, REAR = 2.4155, R = .335, ARCH = .366;
+const AXLE = 1.4375, FRONT = 2.2785, REAR = 2.4155, R = .335, ARCH = .384;
 export const SPEC = { id: 'model3', name: 'Model 3', length: 4.694, width: 1.849, height: 1.443, front: FRONT, rear: REAR, axle: AXLE, track: 1.58, wheelR: R, mass: 1750 };
-const PAINT = MAT.paint(hex('#4b4f55')), REDGLASS = [MAT.tail[0], [.1, .006, .007], [0, 0]], DARKLENS = [MAT.lens[0], [.045, .048, .053], [0, 0]];
+const PAINT = MAT.paint(hex('#565b65')), REDGLASS = [MAT.tail[0], [.1, .006, .007], [0, 0]], DARKLENS = [MAT.lens[0], [.012, .013, .015], [0, 0]], SMOKE = [MAT.lens[0], [.06, .045, .047], [0, 0]];
 
 // ---- cutting surfaces ----
 // A corner is { p: place, n: normal, a: [extra numbers that are interpolated along] }. A region is { f: [functions, all < 0 inside], m: material, null = leave open, in: regions inside it }.
@@ -25,18 +25,18 @@ const line = (g, w = .003) => [c => g(c) - w, c => -w - g(c)]; // a gap of width
 
 // ---- lower body ----
 const ZS = [-1.82, -1.4375, -.95, -.3, .4, .95, 1.4375, 1.72];
-const BELT = curve([[-2.375, 1.09], [-2.28, 1.068], [-2.14, 1.046], [-1.98, 1.03], [-1.44, 1.0], [-.95, .967], [-.3, .938], [.4, .915], [.95, .895], [1.44, .878], [1.72, .845], [1.86, .818], [1.965, .793], [2.065, .766], [2.165, .738]]);
-const CTR = curve([[-2.375, 1.09], [-2.27, 1.09], [-2.12, 1.098], [-1.9, 1.115], [-1.4, 1.12], [.8, 1.0], [1.08, .967], [1.2, .952], [1.5, .91], [1.8, .855], [2.05, .787], [2.165, .738]]);
+const BELT = curve([[-2.363, 1.05], [-2.35, 1.046], [-2.264, 1.024], [-2.13, 1.013], [-1.98, 1.012], [-1.44, 1.0], [-.95, .967], [-.3, .938], [.4, .915], [.95, .9], [1.3, .887], [1.44, .876], [1.607, .848], [1.72, .823], [1.86, .785], [1.965, .75], [2.065, .712], [2.144, .676], [2.165, .665]]);
+const CTR = curve([[-2.351, 1.0463], [-2.27, 1.07], [-2.16, 1.092], [-2.03, 1.113], [-1.9, 1.118], [-1.4, 1.12], [.8, 1.0], [1.08, .945], [1.2, .924], [1.44, .88], [1.7, .828], [1.95, .757], [2.08, .707], [2.165, .665]]);
 // one feature line: rear end [x, y, z] x 5, flank [x, y] at ZS, front end x 5
 const feat = (rear, side, front) => cr([...rear, ...side.map(([x, y], i) => [x, y, ZS[i]]), ...front], 1);
 const ROWS = [
-  [[[0, .2, -2.27], [.38, .2, -2.26], [.62, .195, -2.21], [.755, .19, -2.13], [.80, .185, -2.0]], [[.82, .18], [.83, .175], [.82, .17], [.815, .17], [.815, .17], [.82, .17], [.83, .17], [.82, .175]], [[.785, .18, 1.94], [.72, .18, 2.05], [.6, .175, 2.125], [.36, .17, 2.172], [0, .17, 2.185]]],
-  [[[0, .32, -2.385], [.4, .32, -2.374], [.67, .315, -2.312], [.81, .305, -2.2], [.866, .295, -2.04]], [[.89, .285], [.9, .27], [.872, .25], [.866, .245], [.868, .245], [.876, .25], [.9, .265], [.885, .275]], [[.852, .28, 1.96], [.785, .28, 2.09], [.645, .275, 2.185], [.38, .27, 2.24], [0, .27, 2.255]]],
-  [[[0, .5, -2.4155], [.4, .5, -2.403], [.68, .495, -2.336], [.822, .485, -2.215], [.88, .47, -2.05]], [[.908, .46], [.921, .44], [.892, .41], [.886, .4], [.888, .4], [.897, .41], [.921, .44], [.905, .45]], [[.868, .46, 1.955], [.803, .46, 2.09], [.655, .455, 2.2], [.38, .45, 2.262], [0, .45, 2.2785]]],
-  [[[0, .67, -2.402], [.4, .67, -2.388], [.675, .665, -2.318], [.815, .655, -2.195], [.878, .645, -2.03]], [[.91, .635], [.9245, .62], [.908, .6], [.904, .59], [.905, .59], [.91, .595], [.9245, .605], [.902, .6]], [[.86, .59, 1.935], [.79, .58, 2.065], [.64, .57, 2.18], [.37, .565, 2.25], [0, .56, 2.268]]],
-  [[[0, .81, -2.374], [.4, .81, -2.36], [.665, .805, -2.286], [.796, .8, -2.158], [.86, .795, -2.0]], [[.897, .785], [.914, .77], [.912, .75], [.91, .735], [.91, .73], [.911, .725], [.913, .72], [.885, .7]], [[.838, .68, 1.915], [.765, .66, 2.035], [.622, .643, 2.146], [.36, .633, 2.22], [0, .628, 2.24]]],
-  [[[0, .95, -2.362], [.39, .95, -2.348], [.635, .943, -2.268], [.758, .935, -2.144], [.822, .925, -1.985]], [[.863, .91], [.884, .89], [.888, .87], [.889, .85], [.889, .84], [.887, .83], [.876, .805], [.848, .765]], [[.803, .755, 1.892], [.735, .733, 2.004], [.6, .713, 2.114], [.35, .698, 2.192], [0, .692, 2.213]]],
-  [[[0, 0, -2.375], [.38, 0, -2.36], [.6, 0, -2.276], [.7, 0, -2.14], [.752, 0, -1.985]], [[.79, 0], [.815, 0], [.823, 0], [.825, 0], [.825, 0], [.818, 0], [.795, 0], [.772, 0]], [[.745, 0, 1.86], [.68, 0, 1.965], [.57, 0, 2.065], [.34, 0, 2.144], [0, 0, 2.165]]],
+  [[[0, .2, -2.29], [.38, .2, -2.28], [.62, .195, -2.225], [.755, .19, -2.13], [.80, .185, -2.0]], [[.82, .18], [.83, .175], [.82, .17], [.815, .17], [.815, .17], [.82, .17], [.83, .165], [.82, .16]], [[.785, .15, 1.94], [.72, .145, 2.06], [.6, .14, 2.15], [.36, .137, 2.21], [0, .135, 2.228]]],
+  [[[0, .31, -2.362], [.4, .31, -2.351], [.67, .31, -2.292], [.81, .3, -2.185], [.866, .295, -2.03]], [[.89, .285], [.9, .27], [.872, .25], [.866, .245], [.868, .245], [.876, .25], [.9, .26], [.885, .25]], [[.852, .24, 1.96], [.785, .235, 2.09], [.645, .23, 2.185], [.38, .225, 2.248], [0, .225, 2.267]]],
+  [[[0, .43, -2.4], [.4, .43, -2.388], [.68, .43, -2.323], [.822, .43, -2.206], [.88, .43, -2.045]], [[.908, .43], [.921, .43], [.892, .41], [.886, .4], [.888, .4], [.897, .41], [.921, .43], [.905, .43]], [[.868, .42, 1.955], [.803, .41, 2.09], [.655, .405, 2.196], [.38, .4, 2.255], [0, .4, 2.27]]],
+  [[[0, .56, -2.4155], [.4, .56, -2.403], [.68, .56, -2.336], [.822, .565, -2.215], [.882, .575, -2.05]], [[.912, .59], [.9245, .6], [.908, .59], [.904, .585], [.905, .585], [.91, .59], [.9245, .6], [.902, .585]], [[.862, .57, 1.945], [.795, .56, 2.08], [.648, .553, 2.198], [.375, .55, 2.263], [0, .55, 2.2785]]],
+  [[[0, .69, -2.38], [.4, .69, -2.366], [.665, .695, -2.296], [.8, .705, -2.17], [.864, .72, -2.01]], [[.9, .74], [.915, .75], [.912, .745], [.91, .735], [.91, .73], [.911, .725], [.912, .715], [.882, .68]], [[.834, .65, 1.92], [.765, .635, 2.045], [.625, .615, 2.16], [.365, .605, 2.24], [0, .603, 2.258]]],
+  [[[0, .83, -2.346], [.39, .83, -2.333], [.645, .835, -2.262], [.772, .84, -2.14], [.836, .85, -1.985]], [[.876, .865], [.89, .87], [.888, .865], [.889, .85], [.889, .84], [.887, .83], [.875, .8], [.846, .75]], [[.802, .715, 1.892], [.735, .685, 2.008], [.6, .655, 2.115], [.35, .637, 2.198], [0, .635, 2.217]]],
+  [[[0, 0, -2.363], [.38, 0, -2.35], [.6, 0, -2.264], [.7, 0, -2.13], [.752, 0, -1.98]], [[.79, 0], [.815, 0], [.823, 0], [.825, 0], [.825, 0], [.818, 0], [.795, 0], [.77, 0]], [[.74, 0, 1.86], [.68, 0, 1.965], [.565, 0, 2.065], [.335, 0, 2.144], [0, 0, 2.165]]],
 ].map(r => feat(...r)); { const e = ROWS[6]; e.forEach(p => { p[1] = BELT(p[2]); if (p[2] < -1.9) p[2] += .012 * sat((-1.9 - p[2]) / .3); });
   ROWS.splice(6, 0, e.map((p, i) => { const f = ROWS[5][i], h = p[1] - .021; return [mix(p[0], f[0], .42), h, p[2] < -1.9 ? p[2] - .013 * sat((-1.9 - p[2]) / .3) : mix(p[2], f[2], .42)]; })); }
 const STEP = [3, 4, 5, 5, 4, 4, 5, 5, 4, 4, 5, 5, 4, 4, 5, 5, 4, 3], fine = (p, n) => { const s = 60, q = cr(p, s), o = []; for (let i = 0; i + 1 < p.length; i++) for (let k = 0; k < n[i]; k++) o.push(q[Math.round((i + k / n[i]) * s)]); o.push(q.at(-1)); return o; };
@@ -45,66 +45,73 @@ const deck = (x, z, xe) => BELT(z) + (CTR(z) - BELT(z)) * (1 - sat(x / xe) ** 2.
 const sideAt = (z, y) => { let best = 0; for (let i = 0; i + 1 < C.length; i++) for (let j = 0; j + 1 < C[i].length; j++) for (const [a, b, c] of [[C[i][j], C[i][j + 1], C[i + 1][j + 1]], [C[i][j], C[i + 1][j + 1], C[i + 1][j]]]) { const d = (b[2] - a[2]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[2] - a[2]); if (Math.abs(d) < 1e-9) continue; const u = ((z - a[2]) * (c[1] - a[1]) - (y - a[1]) * (c[2] - a[2])) / d, v = ((b[2] - a[2]) * (y - a[1]) - (b[1] - a[1]) * (z - a[2])) / d; if (u > -1e-6 && v > -1e-6 && u + v < 1.000001) best = Math.max(best, a[0] + u * (b[0] - a[0]) + v * (c[0] - a[0])); } return best; };
 
 // ---- cabin ----
-const FOOT = cr([[0, -1.985], [.33, -1.97], [.53, -1.925], [.635, -1.82], [.705, -1.6], [.762, -1.3], [.795, -.9], [.808, -.3], [.806, .3], [.792, .62], [.742, .86], [.6, .985], [.35, 1.075], [0, 1.11]], 5);
+const FOOT = cr([[0, -2.03], [.33, -2.015], [.54, -1.97], [.655, -1.86], [.715, -1.63], [.764, -1.3], [.795, -.9], [.808, -.3], [.806, .3], [.792, .62], [.742, .86], [.6, .985], [.35, 1.08], [0, 1.125]], 5);
 const footX = z => { for (let i = 0; i + 1 < FOOT.length; i++) if (z >= FOOT[i][1] && z <= FOOT[i + 1][1]) return mix(FOOT[i][0], FOOT[i + 1][0], (z - FOOT[i][1]) / (FOOT[i + 1][1] - FOOT[i][1])); return 0; };
 const edgeX = z => { const l = C.map(c => c.at(-1)); for (let i = 0; i + 1 < l.length; i++) if (z >= l[i][2] && z <= l[i + 1][2]) return mix(l[i][0], l[i + 1][0], (z - l[i][2]) / (l[i + 1][2] - l[i][2])); return .5; };
-const RX = curve([[-1.93, .535], [-1.75, .553], [-1.4, .567], [-1, .58], [-.5, .59], [-.1, .592], [.2, .604], [.45, .642], [.65, .686], [.86, .742]]), RY = curve([[-1.93, 1.045], [-1.7, 1.128], [-1.4, 1.218], [-1.0, 1.312], [-.6, 1.372], [-.25, 1.39], [0, 1.379], [.2, 1.335], [.45, 1.217], [.65, 1.085], [.86, .915]]);
-const TOP = curve([[-1.985, 1.098], [-1.6, 1.215], [-1.3, 1.297], [-.9, 1.383], [-.5, 1.433], [-.2, 1.443], [.02, 1.43], [.25, 1.378], [.5, 1.287], [.8, 1.142], [1.11, .966]]);
+const RX = curve([[-1.96, .56], [-1.75, .565], [-1.4, .572], [-1, .58], [-.5, .59], [-.1, .598], [.2, .624], [.45, .662], [.65, .7], [.86, .742]]), RY = curve([[-1.96, 1.068], [-1.7, 1.17], [-1.5, 1.243], [-1.32, 1.3], [-1.125, 1.343], [-.88, 1.374], [-.64, 1.388], [-.4, 1.386], [-.2, 1.374], [0, 1.346], [.18, 1.286], [.42, 1.186], [.66, 1.063], [.86, .925]]);
+const TOP = curve([[-2.03, 1.115], [-1.9, 1.176], [-1.71, 1.246], [-1.43, 1.332], [-1.18, 1.382], [-.93, 1.416], [-.68, 1.436], [-.42, 1.443], [-.2, 1.43], [-.05, 1.405], [.18, 1.338], [.43, 1.256], [.68, 1.16], [.936, 1.034], [1.125, .936]]);
 
 export function body() {
   const m = new Mesh(), s = new Skin(), v = (p, a) => ({ p, a });
   const front = c => 1 - Z(c), rear = c => Z(c) + 1; // half spaces: z > 1, z < -1
   const arch = c => { const d = Math.abs(Math.abs(Z(c)) - AXLE); return (Y(c) > R ? Math.hypot(d, Y(c) - R) : d) - ARCH; };
   // lamps: w runs round the corner, from the inner end
-  const hw = c => X(c) - .48 + 2.175 - Z(c), hTop = curve([[0, .678], [.2, .732], [.42, .784], [.62, .823], [.8, .852]]), hBot = curve([[0, .652], [.07, .626], [.22, .61], [.42, .632], [.6, .7], [.72, .78], [.8, .846]]);
-  const ball = (w, y, r) => c => Math.hypot((hw(c) - w) * .8, Y(c) - y) - r;
-  const tw = c => X(c) - .37 + Z(c) + 2.345, tTop = curve([[0, .925], [.3, .958], [.6, .974], [.8, .978], [.96, .965]]), tBot = curve([[0, .885], [.12, .83], [.4, .797], [.66, .8], [.8, .845], [.96, .955]]);
-  const doorBack = curve([[.2, -.98], [.45, -1.0], [.6, -1.045], [.75, -1.12], [.9, -1.2], [1, -1.24]]), doorFront = curve([[.2, .9], [.5, .93], [.75, .925], [.95, .87]]);
-  const slot = (g, h) => [c => g(c) - h, c => -h - g(c)], handle = (z, y) => ({ f: [...slot(c => Z(c) - z, .108), ...slot(c => Y(c) - y, .0115), c => .7 - X(c)], m: MAT.black, in: [{ f: [...slot(c => Z(c) - z, .104), ...slot(c => Y(c) - y, .0082)], m: MAT.grey }] });
+  const hw = c => X(c) - .48 + 2.175 - Z(c), hTop = curve([[.17, .628], [.27, .68], [.4, .737], [.55, .784], [.72, .822], [.86, .846]]), hBot = curve([[.17, .622], [.24, .606], [.36, .603], [.5, .618], [.62, .662], [.75, .748], [.86, .842]]);
+  const tw = c => X(c) - .37 + Z(c) + 2.345, tTop = curve([[0, .848], [.05, .89], [.12, .927], [.22, .954], [.4, .968], [.9, .97]]), tBot = curve([[0, .838], [.1, .832], [.22, .82], [.5, .815], [.62, .824], [.76, .89], [.9, .966]]);
+  const doorBack = curve([[.29, -.78], [.32, -.81], [.384, -.908], [.585, -1.098], [.845, -1.287], [.97, -1.35], [1.03, -1.32]]), doorFront = curve([[.2, .875], [.5, .89], [.78, .897], [.95, .84]]);
+  const slot = (g, h) => [c => g(c) - h, c => -h - g(c)], handle = (z, y) => ({ f: [...slot(c => Z(c) - z, .108), ...slot(c => Y(c) - y, .0115), c => .7 - X(c)], m: MAT.black, in: [{ f: [...slot(c => Z(c) - z, .104), ...slot(c => Y(c) - y, .0082)], m: MAT.alloy }] });
   const flank = [
     { f: [arch, c => .6 - X(c)], m: null },
-    { f: [front, c => -hw(c), c => hw(c) - .8, c => Y(c) - hTop(hw(c)), c => hBot(hw(c)) - Y(c)], m: DARKLENS, in: [
-      { f: [c => hBot(hw(c)) + .013 - Y(c) > 0 ? -1 : 1, c => .06 - hw(c)], m: MAT.drl },
-      { f: [ball(.235, .666, .028)], m: MAT.head }, { f: [ball(.38, .7, .032)], m: MAT.head }, { f: [c => .5 - hw(c), c => hw(c) - .72, c => Y(c) - hBot(hw(c)) - .036], m: MAT.amber }] },
-    { f: [rear, c => -tw(c), c => tw(c) - .96, c => Y(c) - tTop(tw(c)), c => tBot(tw(c)) - Y(c)], m: MAT.tail, in: [
-      { f: line(c => X(c) - .575 + 10 * (Z(c) > -2.1), .004), m: MAT.dark },
-      { f: [c => tw(c) - .13], m: REDGLASS },
-      { f: [c => Y(c) - tTop(tw(c)) + .026, c => tBot(tw(c)) + .026 - Y(c), c => tw(c) - .74], m: REDGLASS, in: [{ f: [c => .6 - tw(c)], m: MAT.brake }, { f: [c => tw(c) - .205, c => Y(c) - .886], m: MAT.reverse }, { f: [c => .235 - tw(c), c => tw(c) - .4, c => .875 - Y(c), c => Y(c) - .9], m: MAT.amber }] }] },
-    // front: slim intake below, dark pockets with the fog lamps at the corners
-    { f: [front, c => Y(c) - .292, c => .2 - Y(c), c => X(c) - .56 - (Y(c) - .2) * .6], m: MAT.dark },
-    { f: [front, c => .635 - X(c), c => .335 - Y(c), c => Y(c) - .335 - (X(c) - .625) * .75, c => 1.99 - Z(c)], m: MAT.dark, in: [{ f: [c => .69 - X(c), c => X(c) - .775, c => .35 - Y(c), c => Y(c) - .366], m: MAT.drl }] },
-    { f: [c => Y(c) - .2], m: MAT.black },
-    { f: [rear, c => Z(c) + 1.9, c => Y(c) - .31 - .03 * sat((X(c) - .5) / .3)], m: MAT.black },
-    { f: [rear, c => .6 - X(c), c => X(c) - .76, ...slot(c => Y(c) - .43, .012), c => Z(c) + 2], m: REDGLASS },
-    handle(-.075, .79), handle(-.985, .812),
-    { f: [...line(c => Z(c) - doorFront(Y(c))), c => .235 - Y(c), c => .5 - X(c)], m: MAT.dark },
-    { f: [...line(c => Z(c) + .235), c => .235 - Y(c), c => .5 - X(c)], m: MAT.dark },
-    { f: [...line(c => Z(c) - doorBack(Y(c))), c => .235 - Y(c), c => .5 - X(c)], m: MAT.dark },
-    { f: [...line(c => Y(c) - .235), c => Z(c) - .9, c => -.98 - Z(c)], m: MAT.dark },
-    { f: [...line(c => Y(c) - .66 - (Z(c) + 1.8) * .1), rear, c => Z(c) + 1.72, c => .574 - X(c)], m: MAT.dark }, // rear bumper to wing
-    { f: [...line(c => Y(c) - .655), rear, c => Z(c) + 2, c => X(c) - .578], m: MAT.dark }, // foot of the boot lid
-    { f: [...line(c => X(c) - .575), c => Z(c) + 2.1, c => .655 - Y(c)], m: MAT.dark },
-    { f: [...line(c => Y(c) - .71 + (1.92 - Z(c)) * .3), front, c => 1.68 - Z(c), c => .7 - X(c), c => Z(c) - 1.95], m: MAT.dark },
+    { f: [front, c => .17 - hw(c), c => hw(c) - .86, c => Y(c) - hTop(hw(c)), c => hBot(hw(c)) - Y(c)], m: MAT.dark, in: [{ f: [c => Y(c) - hTop(hw(c)) + .005, c => hBot(hw(c)) + .005 - Y(c)], m: DARKLENS, in: [
+      { f: [c => hBot(hw(c)) + .012 - Y(c), c => Y(c) - hBot(hw(c)) - .03, c => .21 - hw(c), c => hw(c) - .6], m: MAT.drl },
+      { f: [c => hTop(hw(c)) - .058 * smooth(.28, .5, hw(c)) - Y(c), c => Y(c) - hTop(hw(c)) + .013, c => .32 - hw(c), c => hw(c) - .78], m: MAT.head },
+      { f: [c => hBot(hw(c)) + .036 - Y(c), c => Y(c) - hBot(hw(c)) - .05, c => .42 - hw(c), c => hw(c) - .6], m: MAT.amber }] }] },
+    // tail lamp: a C of light, open towards the middle; dark glass inside it and round the corner
+    { f: [rear, c => -tw(c), c => tw(c) - .9, c => Y(c) - tTop(tw(c)), c => tBot(tw(c)) - Y(c)], m: MAT.dark, in: [
+      { f: line(c => X(c) - .585 + 10 * (Z(c) > -2.1), .003), m: MAT.dark },
+      { f: [c => tw(c) - .64, c => Y(c) - tTop(tw(c)) + .006, c => tBot(tw(c)) + .006 - Y(c)], m: MAT.tail, in: [
+        { f: [c => tw(c) - .57, c => Y(c) - tTop(tw(c)) + .034, c => tBot(tw(c)) + .036 * (X(c) > .585) - Y(c)], m: SMOKE, in: [
+          { f: [c => .3 - tw(c), c => tw(c) - .54, ...slot(c => Y(c) - .893, .017)], m: MAT.brake },
+          { f: [c => .13 - tw(c), c => X(c) - .57, ...slot(c => Y(c) - .905, .009)], m: MAT.amber },
+          { f: [c => .13 - tw(c), c => X(c) - .57, ...slot(c => Y(c) - .872, .014)], m: MAT.reverse }] }] },
+      { f: [c => .68 - tw(c), c => tw(c) - .83, c => Y(c) - .952, c => tBot(tw(c)) + .022 - Y(c)], m: REDGLASS }] },
+    // front: slim pointed intake above the lip, fog lamps with a dark air slot at the corners
+    { f: [front, c => Math.abs(Y(c) - .245) - .043 * (1 - sat(X(c) / .62) ** 3.5), c => X(c) - .62], m: MAT.dark },
+    { f: [front, c => .655 - X(c), c => 1.945 - Z(c), c => Y(c) - .412 - (X(c) - .655) * .16, c => .398 + (X(c) - .655) * .02 - Y(c)], m: MAT.dark, in: [{ f: [c => .668 - X(c), c => Y(c) - .405 - (X(c) - .655) * .15, c => .403 + (X(c) - .655) * .02 - Y(c)], m: MAT.lens }] },
+    { f: [front, c => .805 - X(c) + (.4 - Y(c)) * .15, c => 1.965 - Z(c), c => Y(c) - .402, c => .27 - Y(c)], m: MAT.dark },
+    { f: [c => Y(c) - (Z(c) > 1.8 ? .15 : .19)], m: MAT.black },
+    { f: [rear, c => Z(c) + 2, c => X(c) - .7, c => Y(c) - .305 + .06 * sat((X(c) - .6) / .1)], m: MAT.black },
+    { f: [rear, c => .45 - X(c), c => X(c) - .7, c => Y(c) - .422 , c => .422 - .026 * sat((X(c) - .45) / .1) - Y(c), c => Z(c) + 2], m: MAT.dark, in: [{ f: [c => Y(c) - .419, c => .456 - X(c), c => X(c) - .694], m: [MAT.tail[0], [.25, .012, .01], [0, 0]] }] },
+    handle(-.085, .85), handle(-1.094, .89),
+    { f: [front, c => Z(c) - 1.11, c => .95 - Z(c), c => Y(c) - .748, c => .69 + Math.max(0, (Z(c) - 1.0) * .45) + Math.max(0, (1.0 - Z(c)) * .95) - Y(c)], m: MAT.dark, in: [{ f: [c => .736 - Y(c)], m: MAT.alloy }] }, // side camera
+    { f: [...line(c => Z(c) - doorFront(Y(c))), c => .265 - Y(c), c => .5 - X(c)], m: MAT.dark },
+    { f: [...line(c => Z(c) + .257 + (Y(c) - .288) * .047), c => .28 - Y(c), c => .5 - X(c)], m: MAT.dark },
+    { f: [...line(c => (Z(c) - doorBack(Y(c))) * .8), c => .29 - Y(c), c => .5 - X(c)], m: MAT.dark },
+    { f: [...line(c => Y(c) - .28 + .012 * smooth(-.2, .8, Z(c))), c => Z(c) - .877, c => -.79 - Z(c)], m: MAT.dark },
+    { f: [...line(c => Y(c) - .6 + (Z(c) + 1.78) * .15), rear, c => Z(c) + 1.75, c => -2.075 - Z(c), c => .574 - X(c)], m: MAT.dark }, // rear bumper to wing
+    { f: [...line(c => Z(c) + 2.075), c => .644 - Y(c), c => Y(c) - .85], m: MAT.dark },
+    { f: [...line(c => ((X(c) / .585) ** 5 + (Math.max(0, .9 - Y(c)) / .28) ** 5) ** .2 * .4 - .4), rear, c => Z(c) + 2.1, c => Y(c) - .85], m: MAT.dark }, // boot lid
+    { f: [...line(c => Y(c) - .665), front, c => 1.68 - Z(c), c => .7 - X(c), c => Z(c) - 1.9], m: MAT.dark },
   ];
   const J = C[0].length;
   for (let i = 0; i + 1 < C.length; i++) for (let j = 0; j + 1 < J; j++) s.quad(v(C[i][j]), v(C[i][j + 1]), v(C[i + 1][j + 1]), v(C[i + 1][j]), flank, PAINT);
   // bonnet and boot; left out below the cabin
-  const T = 8, top = (i, k) => { const e = C[i].at(-1), x = e[0] * (1 - (k / T) ** 1.3); return v([x, deck(x, e[2], e[0] || 1), e[2]]); };
-  const back = new Skin(); for (let i = 0; i + 1 < C.length; i++) { const e = i => C[i].at(-1), q = i => { const p = e(i); return v([Math.max(0, p[0] - .04), p[1] - mix(.002, .034, smooth(-1.6, -2.0, p[2])), p[2] - .03 * Math.sign(p[2]) * smooth(1.8, 2.1, Math.abs(p[2]))]); }, o = i => { const p = e(i); return v([p[0], p[1] - .001, p[2]]); }; back.quad(o(i), q(i), q(i + 1), o(i + 1), [], PAINT); } back.into(m, 50); // backs up the seam between flank and top
-  const bonnet = c => (((X(c) + 1e-4) / .76) ** 2.6 + (Math.max(0, Z(c) - 1) / 1.14) ** 2.6) ** (1 / 2.6) * .9 - .9;
-  const lid = [{ f: [c => X(c) - footX(Z(c)) + .05], m: null }, flank[1], { f: [...line(bonnet), c => .9 - Z(c)], m: MAT.dark }, { f: [...line(c => X(c) - .575 - .14 * (Z(c) + 2.36)), c => Z(c) + 1.9], m: MAT.dark }];
+  const T = 8, top = (i, k) => { const e = C[i].at(-1), x = e[0] * (1 - (k / T) ** 1.3); return v([x, deck(x, e[2], e[0] || 1) + e[1] - BELT(e[2]), e[2]]); };
+  const back = new Skin(); for (let i = 0; i + 1 < C.length; i++) { const e = i => C[i].at(-1), q = i => { const p = e(i); return v([Math.max(0, p[0] - .04), p[1] - mix(.006, .036, smooth(-1.6, -2.0, p[2])), p[2] - .03 * Math.sign(p[2]) * smooth(1.8, 2.1, Math.abs(p[2]))]); }, o = i => { const p = e(i); return v([p[0], p[1] - .004, p[2]]); }; back.quad(o(i), q(i), q(i + 1), o(i + 1), [], PAINT); } back.into(m, 50); // backs up the seam between flank and top
+  const bonnet = c => (((X(c) + 1e-4) / .66) ** 4 + (Math.max(0, Z(c) - 1) / 1.13) ** 4) ** .25 * .9 - .9;
+  const lid = [{ f: [c => X(c) - footX(Z(c)) + .07], m: null }, flank[1], { f: [...line(bonnet), c => .9 - Z(c)], m: MAT.dark }, { f: [...line(c => X(c) - .575 - .14 * (Z(c) + 2.36)), c => Z(c) + 1.9], m: MAT.dark }];
   for (let i = 0; i + 1 < C.length; i++) for (let k = 0; k < T; k++) s.quad(top(i, k), top(i, k + 1), top(i + 1, k + 1), top(i + 1, k), lid, PAINT);
   s.into(m, 50);
 
   // cabin: sections across the car from the shoulder over the roof rail to the middle. a[0] = 0..1 up the side, 1..2 across the roof
   const g = new Skin(), SV = [0, .06, .16, .3, .45, .6, .75, .87, .95, 1], TV = [.03, .07, .13, .22, .34, .5, .66, .83, 1];
-  const G = FOOT.map(([x, z]) => { const y0 = deck(x, z, edgeX(z)) - .012, w = Math.max(+(z > .861), smooth(-1.86, -1.95, z)), rx = mix(RX(z), x, w), ry = mix(RY(z), y0, z > 0 ? smooth(.76, .86, z) : w), c = Math.max(TOP(z), y0), h = sat((ry - y0) / .3);
+  const G = FOOT.map(([x, z]) => { const y0 = deck(x, z, edgeX(z)) - .012, w = Math.max(+(z > .861), smooth(-1.86, -1.99, z)), rx = mix(RX(z), x, w), ry = mix(RY(z), y0, z > 0 ? smooth(.76, .86, z) : w), c = Math.max(TOP(z), y0), h = sat((ry - y0) / .3);
     return [...SV.map(t => v([mix(x, rx, t) + .03 * h * Math.sin(Math.PI * t ** .9), mix(y0, ry, t), z], [t, rx])), ...TV.map(t => v([rx * (1 - t), ry + (c - ry) * (1 - (1 - t) ** 2.2), z], [1 + t, rx]))]; });
-  const wLow = curve([[-1.5, 1.045], [-1.2, 1.018], [-.9, .998], [-.3, .966], [.4, .944], [.85, .925]]), wTop = curve([[-1.47, 1.062], [-1.4, 1.108], [-1.25, 1.175], [-1.0, 1.258], [-.6, 1.332], [-.25, 1.352], [0, 1.34], [.2, 1.294], [.45, 1.18], [.7, 1.032], [.84, .94]]);
-  const win = o => [c => c.a[0] - 1, c => Y(c) - wTop(Z(c)) - o, c => wLow(Z(c)) - o - Y(c), c => -1.455 - o - Z(c), c => Z(c) - .84 - o];
-  const inner = c => X(c) - c.a[1] + .045 + .012 * smooth(-.9, -1.6, Z(c)) - .02 * smooth(.6, .86, Z(c));
-  const side = [{ f: win(.014), m: MAT.black, in: [{ f: [...win(0), c => Z(c) + .27], m: MAT.glass, in: [{ f: line(c => Z(c) + 1.09 - (Y(c) - 1) * .12, .012), m: MAT.black }] }, { f: [...win(0), c => -.19 - Z(c)], m: MAT.glass, in: [{ f: line(c => Z(c) - .6, .011), m: MAT.black }] }] }];
-  const over = [{ f: [c => inner(c) - .008], m: MAT.black, in: [{ f: [inner, c => Z(c) - (1.085 - .36 * X(c) ** 2)], m: MAT.glass, in: [{ f: line(c => Z(c) - .29 + .22 * X(c) ** 2, .006), m: MAT.dark }, { f: line(c => Z(c) + .47, .006), m: MAT.dark }] }] }];
+  const wLow = curve([[-1.64, 1.2], [-1.585, 1.169], [-1.48, 1.118], [-1.38, 1.075], [-1.3, 1.052], [-1.15, 1.034], [-.875, 1.012], [-.395, .98], [-.066, .96], [.41, .932], [.82, .915]]), wTop = curve([[-1.64, 1.143], [-1.585, 1.171], [-1.49, 1.212], [-1.32, 1.268], [-1.125, 1.31], [-.88, 1.339], [-.64, 1.352], [-.4, 1.35], [-.2, 1.339], [0, 1.312], [.176, 1.25], [.42, 1.148], [.66, 1.026], [.82, .922]]);
+  const win = o => [c => c.a[0] - 1, c => Y(c) - wTop(Z(c)) - o, c => wLow(Z(c)) - o - Y(c), c => -1.64 - Z(c), c => Z(c) - .82 - o];
+  const inner = c => X(c) - c.a[1] + .045 + .012 * smooth(-.9, -1.6, Z(c)) - .02 * smooth(.6, .86, Z(c)), backlight = c => -1.96 - Z(c) + .5 * X(c) ** 2 + 2.6 * X(c) ** 5;
+  const side = [{ f: win(.019), m: MAT.alloy, in: [{ f: win(.007), m: MAT.black, in: [{ f: [...win(0), c => Z(c) + .392 + (Y(c) - .98) * .19], m: MAT.glass, in: [{ f: line(c => Z(c) + 1.215 + (Y(c) - 1.03) * .13, .012), m: MAT.black }] }, { f: [...win(0), c => -.25 - (Y(c) - .98) * .32 - Z(c)], m: MAT.glass }] }] }];
+  const over = [{ f: [c => inner(c) - .008, c => backlight(c) - .008], m: MAT.black, in: [{ f: [inner, backlight, c => Z(c) - (1.095 - .36 * X(c) ** 2)], m: MAT.glass, in: [{ f: line(c => Z(c) - .2 + .22 * X(c) ** 2, .006), m: MAT.dark }, { f: line(c => Z(c) + .52, .006), m: MAT.dark }] }] }];
   for (let i = 0; i + 1 < G.length; i++) for (let k = 0; k + 1 < G[i].length; k++) g.quad(G[i][k], G[i][k + 1], G[i + 1][k + 1], G[i + 1][k], k < SV.length - 1 ? side : over, PAINT);
   g.into(m, 60);
 
@@ -126,19 +133,23 @@ export function body() {
   for (let i = 0; i + 1 < C.length; i++) { const p = C[i][0], q = C[i + 1][0], f = (o, k) => v([o[0] * k, o[1], o[2]], []); for (const [k, l] of [[0, .6], [.6, 1]]) a.quad(f(p, k), f(p, l), f(q, l), f(q, k), [{ f: [arch, c => .5 - X(c)], m: null }], MAT.dark); }
   a.into(m, 45);
   box(m, [-.64, .1685, -2.1], [1.28, .2, 4.17], MAT.dark);
-  plate(m, 'model3', [0, .425, FRONT + .004], 1, .002); plate(m, 'model3', [0, .765, -2.4], -1, .02);
+  plate(m, 'model3', [0, .415, FRONT + .005], 1); plate(m, 'model3', [0, .765, -2.38], -1, .03);
   // wipers in the gutter below the windscreen
-  for (const [x0, x1] of [[.05, .6], [-.52, .03]]) { const on = x => { const z = 1.075 - .33 * x * x, x9 = Math.abs(x), rx = footX(z); return [x, mix(deck(rx, z, edgeX(z)), TOP(z), 1 - sat(x9 / rx) ** 2.2) + .012, z]; }; for (let k = 0; k < 6; k++) m.tube(on(mix(x0, x1, k / 6)), on(mix(x0, x1, (k + 1) / 6)), k ? .006 : 0, k < 5 ? .006 : 0, 5, MAT.black[1], MAT.black[0], [0, 0]); }
+  for (const [x0, x1] of [[.05, .6], [-.52, .03]]) { const on = x => { const z = 1.09 - .33 * x * x, x9 = Math.abs(x), rx = footX(z); return [x, mix(deck(rx, z, edgeX(z)), TOP(z), 1 - sat(x9 / rx) ** 2.2) + .012, z]; }; for (let k = 0; k < 6; k++) m.tube(on(mix(x0, x1, k / 6)), on(mix(x0, x1, (k + 1) / 6)), k ? .006 : 0, k < 5 ? .006 : 0, 5, MAT.black[1], MAT.black[0], [0, 0]); }
   return m;
 }
 
-export function wheel() { // 235/45 R18 under a flat dark cover with ten slots at its edge
+export function wheel() { // 235/45 R18 under a flat dark cover with five slots
   const t = new Mesh(), rim = .232, L = (p, n, [mat, col, e]) => t.lathe([0, 0, 0], p, n, col, mat, e);
   L([[.2, -.1], [.27, -.1175], [.305, -.112], [.326, -.1], [R, -.08], [R, -.04], [R - .006, -.037], [R - .006, -.031], [R, -.028], [R, .028], [R - .006, .031], [R - .006, .037], [R, .04], [R, .08], [.326, .1], [.305, .112], [.27, .1175], [.243, .112], [rim, .1]], 44, MAT.tyre);
   L([[rim, .1], [rim - .002, .106], [rim - .009, .107], [.2185, .092]], 60, MAT.alloy); L([[.2185, .092], [.2185, .02]], 60, MAT.dark); L([[rim, .02], [0, .02]], 30, MAT.dark);
-  const s = new Skin(), P = 60, rs = [0, .03, .036, .06, .1, .14, .175, .2, .2185], hy = r => .101 + .012 * (1 - (r / .22) ** 2) - .01 * smooth(.2, .2185, r), at = (i, k) => { const q = i / P * 2 * Math.PI, r = rs[k], f = Math.cos(q * 5) * .5 + .5; return { p: [Math.cos(q) * r, hy(r) - .012 * f * smooth(.05, .16, r), -Math.sin(q) * r], a: [] }; };
-  const COVER = [MAT.grey[0], [.085, .088, .094], [0, 0]], ang = c => Math.atan2(-c.p[2], c.p[0]), rad = c => Math.hypot(c.p[0], c.p[2]), slot = c => { const q = ang(c), w = 2 * Math.PI / 10, d = q - Math.round(q / w) * w; return d; };
-  const reg = [{ f: [c => .128 - rad(c), c => rad(c) - .207, c => Math.abs(slot(c)) * rad(c) - .006 - .17 * (rad(c) - .128)], m: null }];
+  // the cover: five broad blades, each with a curved slot beside it and a sunk darker flank
+  const s = new Skin(), P = 80, rs = [0, .03, .034, .06, .09, .12, .15, .18, .205, .2185], W = 2 * Math.PI / 5;
+  const ph = (q, r) => { const d = q + 2.6 * (r - .13) + .31; return d - Math.round(d / W) * W; }; // angle from the slot, which leans with the radius
+  const sunk = (d, r) => .016 * smooth(.034, .1, r) * (1 - smooth(.17, .212, r)) * (d < 0 ? 1 - smooth(.1, .42, -d) : 1 - smooth(.12, .2, d));
+  const at = (i, k) => { const r = rs[k], q = i / P * 2 * Math.PI - 2.6 * (r - .13); return { p: [Math.cos(q) * r, .103 + .012 * (1 - (r / .22) ** 2) - .008 * smooth(.2, .2185, r) - sunk(ph(q, r), r), -Math.sin(q) * r], a: [] }; };
+  const COVER = [MAT.grey[0], [.1, .103, .11], [0, 0]], FLANK = [MAT.grey[0], [.035, .036, .039], [0, 0]], ang = c => Math.atan2(-c.p[2], c.p[0]), rad = c => Math.hypot(c.p[0], c.p[2]), off = c => ph(ang(c), rad(c));
+  const reg = [{ f: [c => .034 - rad(c), c => Math.abs(rad(c) - .034) - .0012], m: MAT.dark }, { f: [c => .078 - rad(c), c => rad(c) - .198, c => Math.abs(off(c)) * rad(c) - .025 * Math.sin(Math.PI * sat((rad(c) - .078) / .12) ** 1.3) ** .7], m: null }, { f: [c => .045 - rad(c), c => rad(c) - .204, off, c => -off(c) * rad(c) - .034 * Math.sin(Math.PI * sat((rad(c) - .045) / .159)) ** .6], m: FLANK }];
   for (let i = 0; i < P; i++) for (let k = 0; k + 1 < rs.length; k++) s.quad(at(i, k), at(i, k + 1), at(i + 1, k + 1), at(i + 1, k), reg, COVER);
   s.into(t, 40, false);
   L([[0, -.1], [.2, -.1]], 44, MAT.dark);

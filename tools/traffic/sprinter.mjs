@@ -19,23 +19,23 @@ const ring = (y, w, wa, za, zr, rc) => { const o = [];
   for (let i = 0; i < NC; i++) { const a = i / NC * Math.PI / 2; o.push([w - rc + Math.sin(a) * rc, y, zr + .012 + rc * (1 - Math.cos(a))]); }
   const z0 = zr + .012 + rc; for (let i = 0; i <= NS; i++) { const t = i / NS, z = mix(z0, za, t); o.push([mix(w, wa, sat((z - za + 1.0) / 1.0) ** 2.2), y, z]); } return o; };
 const front = (y, wa, za, zf, sq = 1) => cr([[wa, za], [wa * .9, mix(za, zf, .42 * sq)], [wa * .7, mix(za, zf, .74)], [wa * .36, mix(za, zf, .945)], [0, zf]], NF / 4).slice(1).map(([x, z]) => [Math.max(0, x), y, z]);
-const ZA = 1.74, BT = .655; // foot of the pillar; top of the front bumper
-const NOSEY = [.24, .3, .4, .5, .58, .635, BT, BT + .001, .74, .83, .91, .97, 1.01, 1.04, 1.065, 1.08], upTo = (y, top) => y <= BT + .001 ? y : mix(BT, top, (y - BT) / (NOSEY.at(-1) - BT)); // levels of the nose on the centre line; its last row is PU
-const LOWY = NOSEY.filter(y => y !== BT + .001).map(y => upTo(y, YB)); // the side has the same levels, so that both meet without a gap
+const ZA = 1.74, BT = .655; // foot of the pillar; height from which the nose leans back
+const NOSEY = [.24, .3, .38, .43, .47, .53, .59, .625, BT, .74, .83, .91, .97, 1.02, 1.055, 1.08], upTo = (y, top) => y <= BT ? y : mix(BT, top, (y - BT) / (NOSEY.at(-1) - BT)); // levels of the nose on the centre line; its last row is PU
+const LOWY = NOSEY.map(y => upTo(y, YB)); // the side has the same levels, so that both meet without a gap
 const low = LOWY.map(y => ring(y, LW(y), WA(y), ZA, REAR(y), .1));
-const cowl = cr([[WA(YB), YB, ZA], [.845, 1.272, 1.885], [.655, 1.298, 2.0], [.34, 1.322, 2.07], [0, 1.33, 2.09]], NF / 4).slice(1);
+const cowl = cr([[WA(YB), YB, ZA], [.845, 1.288, 1.86], [.655, 1.322, 1.955], [.34, 1.348, 2.015], [0, 1.356, 2.035]], NF / 4).slice(1);
 const belt = [...low.at(-1), ...cowl], header = [...ring(2.12, .942, .8, 1.02, -3.02, .1), ...front(2.12, .8, 1.02, 1.3)];
 const UPT = [0, .14, .3, .48, .66, .84, 1];
 const up = UPT.map(t => belt.map((p, i) => { const q = mixv(p, header[i], t), b = Math.sin(Math.PI * t); q[0] += .012 * b * sat(q[0] / .5); if (i > A) { q[2] += .022 * b; q[1] += .014 * b; } return q; }));
 //            y     half    pillar x  z     front z  rear z  corner
-const ROOF = [[2.22, .93, .775, .93, 1.185, -3.015, .1], [2.32, .912, .735, .82, 1.055, -3.008, .105], [2.41, .885, .69, .68, .9, -2.995, .12], [2.48, .845, .64, .53, .735, -2.968, .14], [2.53, .79, .58, .36, .55, -2.92, .15], [2.565, .715, .51, .16, .33, -2.84, .15], [2.592, .59, .4, -.1, .05, -2.7, .14], [2.61, .38, .24, -.45, -.35, -2.45, .1], [2.62, .0, .0, -.9, -.9, -2.0, 0]];
+const ROOF = [[2.22, .93, .79, .98, 1.215, -3.016, .1], [2.32, .912, .77, .93, 1.13, -3.01, .105], [2.41, .888, .745, .86, 1.035, -3.002, .11], [2.48, .855, .705, .76, .93, -2.99, .12], [2.53, .81, .655, .64, .81, -2.97, .13], [2.565, .745, .59, .48, .65, -2.94, .13], [2.592, .64, .49, .25, .42, -2.88, .12], [2.61, .43, .3, -.15, -.02, -2.72, .1], [2.62, .0, .0, -.8, -.8, -2.3, 0]];
 for (const [y, w, wa, za, zf, zr, rc] of ROOF) up.push([...ring(y, w, wa, za, zr, rc), ...front(y, wa, za, zf)]);
 // nose: outline at bumper height and along the front edge of bonnet and wings
 const NLO = cr([[1, ZA], [.998, 2.02], [.982, 2.3], [.9, 2.545], [.7, 2.71], [.37, 2.797], [0, 2.8325]].map(([x, z], i) => [x, z]), 1), NLOW = cr(NLO, 1);
 const plan = (c, n) => { const f = cr(c, 24), L = [0]; for (let i = 1; i < f.length; i++) L.push(L[i - 1] + Math.hypot(...f[i].map((v, j) => v - f[i - 1][j]))); const T = L.at(-1); return Array.from({ length: n + 1 }, (_, k) => { const d = T * k / n; let i = 0; while (i + 2 < L.length && L[i + 1] < d) i++; return mixv(f[i], f[i + 1], sat((d - L[i]) / (L[i + 1] - L[i] || 1))); }); };
-const PL = plan(NLOW, NF), PU = plan([[1, ZA, YB], [.975, 2.02, 1.205], [.925, 2.27, 1.145], [.8, 2.465, 1.105], [.58, 2.585, 1.09], [.29, 2.645, 1.092], [0, 2.66, 1.095]], NF);
+const PL = plan(NLOW, NF), PU = plan([[1, ZA, YB], [.985, 2.04, 1.215], [.945, 2.31, 1.175], [.835, 2.52, 1.14], [.61, 2.655, 1.112], [.3, 2.725, 1.103], [0, 2.742, 1.102]], NF);
 const nose = NOSEY.map((y, j) => PL.map((l, i) => { const u = PU[i], e = i / NF, yy = upTo(y, u[2]), t = sat((y - BT) / (NOSEY.at(-1) - BT)), s = .25 * t + .75 * t ** 3.2;
-  const inn = y <= BT ? .05 * sat((.4 - y) / .16) ** 1.6 + .01 * sat((y - .6) / .055) ** 2 : .02 * smooth(0, .25, e); // chin and rounded top edge; the painted part stands back a little
+  const inn = .05 * sat((.4 - y) / .16) ** 1.6 + .05 * smooth(.43, .47, y) * (1 - smooth(.59, .625, y)) * smooth(.42, .56, e) + (y > BT ? .012 * smooth(0, .25, e) * t : 0); // chin, hollow above the bumper lip
   const wa = WA(Math.min(yy, YB)), nz = smooth(.2, .75, e), x = l[0] * mix(wa, .988, sat(e * 3)), xu = u[0] * mix(WA(YB), .95, sat(e * 3)); return [i ? Math.max(0, mix(mix(x, xu, s), WA(Math.min(yy, YB)), i === 1 ? .5 : 0) - inn * (1 - nz) * sat(e * 5)) : WA(Math.min(yy, YB)), yy, mix(l[1], u[1], s) - inn * nz]; }));
 nose.at(-1)[0] = [...belt[A]];
 
@@ -49,7 +49,7 @@ const mk = () => { const T = [];
   grid('rear', cl.slice(0, CN + 1), rx(cl), PAINT); grid('side', cl.slice(CN), (i, j) => zy(cl)(i + CN, j), PAINT);
   grid('rear', cu.slice(0, CN + 1), rx(cu), PAINT); grid('side', cu.slice(CN, A + 1), (i, j) => zy(cu)(i + CN, j), PAINT);
   const cs = cu.slice(A), H = UPT.length - 1; grid('screen', cs, (i, j) => [i / NF * .9, j <= H ? UPT[j] : 1 + (j - H) * .2], PAINT);
-  const cn = col(nose, 0, NF), nb = NOSEY.indexOf(BT); grid('nose', cn, (i, j) => [arc[i], cn[i][j][1]], (i, j) => j <= nb ? PLASTIC : PAINT);
+  const cn = col(nose, 0, NF); grid('nose', cn, (i, j) => [arc[i], cn[i][j][1]], PAINT);
   const B = 7, cb = PU.map((_, i) => Array.from({ length: B + 1 }, (_, k) => { const t = k / B, p = mixv(cn[i].at(-1), i ? cowl[i - 1] : belt[A], t); p[1] += .035 * Math.sin(Math.PI * t) * smooth(0, .35, i / NF) * (1 - .3 * t); return p; })); grid('bonnet', cb, (i, j) => [cb[i][j][0], cb[i][j][2]], PAINT);
   // smooth normals, except across sharp folds; on the centre line the normal has no sideways part
   const key = p => p.map(v => Math.round(v * 5e3)).join(), map = new Map(), lim = Math.cos(36 * Math.PI / 180); for (const t of T) { t.u = norm(t.f); for (const v of t.v) { const k = key(v.p); map.has(k) ? map.get(k).push(t) : map.set(k, [t]); } }
@@ -106,43 +106,48 @@ export function body() {
   const off = (g, u, v, d) => { const o = on(g, u, v); return add(o.p, mul(o.n, d)); };
 
   /* front: shared by both halves */
-  const lamp = round([[.545, .835], [.79, .80], [1.0, .86], [1.235, 1.075], [1.225, 1.125], [.98, 1.085], [.565, 1.015]], [.04, .08, .1, .03, .03, .2, .04]);
+  // unpainted bumper: reaches up around the grille to the bonnet, along the foot of the lamps and down to the wheel opening
+  cut(T, 'nose', round([[-.1, .1], [2, .1], [2, .755], [1.36, .755], [1.2, .80], [1.08, .885], [.97, .95], [.60, 1.04], [.565, 1.3], [-.1, 1.3]], [0, 0, 0, .1, .1, .06, 0, 0, 0, 0]), PLASTIC);
+  const lamp = round([[.60, .885], [.94, .878], [1.09, .918], [1.255, 1.145], [1.215, 1.15], [.92, 1.095], [.588, 1.038]], [.03, .1, .08, .02, .03, .2, .03]);
   cut(T, 'nose', grow(lamp, .007), SEAM); cut(T, 'nose', lamp, MAT.lens);
-  const inL = grow(lamp, -.016); cut(T, 'nose', inL, [MAT.lens[0], [.035, .037, .042], [0, 0]]);
-  cut(T, 'nose', disc(.655, .92, .07), MAT.chrome); cut(T, 'nose', disc(.655, .92, .059), MAT.head); cut(T, 'nose', disc(.83, .94, .07), MAT.chrome); cut(T, 'nose', disc(.83, .94, .059), MAT.lens);
-  cut(T, 'nose', round([[.94, .915], [1.0, .925], [1.17, 1.075], [1.12, 1.078], [.95, .965]], .015), MAT.amber); cut(T, 'nose', [[.575, .848], [.79, .817], [.985, .872], [1.10, .975], [1.075, .975], [.975, .889], [.79, .834], [.575, .865]], MAT.drl);
-  const grille = round([[-.1, .672], [.385, .672], [.485, .84], [.505, .955], [.47, 1.028], [-.1, 1.045]], [0, .05, .08, .05, .04, 0]);
-  cut(T, 'nose', grow(grille, .016), MAT.grey); const hole = cut(T, 'nose', grille, null);
-  for (const t of hole) T.push({ ...t, g: 'back', mat: DARK, v: t.v.map(v => ({ ...v, p: [v.p[0], v.p[1], v.p[2] - .045] })) });
-  for (let i = 0; i < grille.length; i++) { const a = grille[i], b = grille[(i + 1) % grille.length]; if (Math.max(a[0], b[0]) <= 0) continue; const A1 = a[0] < 0 ? mixv(a, b, a[0] / (a[0] - b[0])) : a, B1 = b[0] < 0 ? mixv(a, b, a[0] / (a[0] - b[0])) : b, P = on('nose', ...A1).p, Q = on('nose', ...B1).p, z = p => [p[0], p[1], p[2] - .046]; s.both(P, Q, z(Q), z(P), BLACK); }
-  // openings in the bumper: wide lower intake and the pockets beside it
-  cut(T, 'nose', rect(-.1, .52, .29, .385, .03), DARK); cut(T, 'nose', round([[.62, .33], [.86, .33], [.92, .47], [.66, .47]], .03), DARK); cut(T, 'nose', disc(.77, .4, .045, 16), MAT.lens);
-  seam(T, 'nose', [[-.1, .575], [.55, .575], [.72, .60], [1.3, .60]], .006);
+  cut(T, 'nose', grow(lamp, -.02), [MAT.lens[0], [.11, .115, .125], [0, 0]]);
+  for (const [x, y, r, mat] of [[.72, .968, .060, MAT.head], [.895, .985, .060, MAT.lens]]) { cut(T, 'nose', disc(x, y, r + .012, 20, r + .006), MAT.chrome); cut(T, 'nose', disc(x, y, r, 20, r - .006), mat); }
+  cut(T, 'nose', round([[1.03, .945], [1.08, .95], [1.21, 1.122], [1.165, 1.118], [1.05, .99]], .015), MAT.amber); cut(T, 'nose', [[.612, .896], [.94, .890], [1.07, .927], [1.06, .941], [.935, .905], [.612, .911]], MAT.drl);
+  const grille = round([[-.1, .64], [.36, .655], [.455, .76], [.53, 1.045], [.50, 1.068], [-.1, 1.082]], [0, .09, .09, .03, .03, 0]);
+  cut(T, 'nose', grow(grille, .035), BLACK);
+  const hole = cut(T, 'nose', grille, null);
+  for (const t of hole) T.push({ ...t, g: 'back', mat: DARK, v: t.v.map(v => ({ ...v, p: [v.p[0], v.p[1], v.p[2] - .03] })) });
+  for (let i = 0; i < grille.length; i++) { const a = grille[i], b = grille[(i + 1) % grille.length]; if (Math.max(a[0], b[0]) <= 0) continue; const A1 = a[0] < 0 ? mixv(a, b, a[0] / (a[0] - b[0])) : a, B1 = b[0] < 0 ? mixv(a, b, a[0] / (a[0] - b[0])) : b, n = Math.max(1, Math.ceil(Math.hypot(B1[0] - A1[0], B1[1] - A1[1]) / .025)), f = (t, o) => { const p = on('nose', ...mixv(A1, B1, t)).p; return [p[0], p[1], p[2] + o]; }; for (let k = 0; k < n; k++) s.both(f(k / n, 0), f((k + 1) / n, 0), f((k + 1) / n, -.031), f(k / n, -.031), BLACK); }
+  // openings in the bumper: lower intake, fog lamps, edge of the lip
+  cut(T, 'nose', rect(-.1, .37, .478, .588, .02), DARK); cut(T, 'nose', disc(.87, .54, .05, 16, .04), DARK); cut(T, 'nose', disc(.87, .54, .036, 16, .028), [MAT.lens[0], [.1, .105, .115], [0, 0]]);
+  seam(T, 'nose', [[-.1, .437], [.9, .437], [1.1, .47], [1.4, .50]], .007);
+  seam(T, 'nose', cr([[.42, .612], [.75, .625], [.98, .605], [1.03, .55], [.99, .49], [.90, .455]], 3), .007);
   // bonnet: seam to the wings, and the dark tray in front of the windscreen
-  seam(T, 'bonnet', cr([[.80, 2.44], [.835, 2.27], [.825, 2.06], [.77, 1.965]], 4), .007);
+  seam(T, 'bonnet', cr([[.89, 2.43], [.905, 2.25], [.885, 2.03], [.83, 1.885]], 4), .008);
+  { const v = round([[.30, 2.075], [.70, 1.985], [.74, 2.05], [.33, 2.15]], .015); cut(T, 'bonnet', v, BLACK); for (const t of [.25, .5, .75]) seam(T, 'bonnet', [[.33, mix(2.075, 2.14, t)], [.705, mix(1.99, 2.05, t)]], .006, DARK); } // air vents in front of the windscreen
   cut(T, 'screen', rect(.055, .95, -.05, .97, .05), BLACK); cut(T, 'screen', rect(.075, .95, .035, .925, .05), MAT.glass);
 
   /* rear: doors, lamps, seams */
-  const lampR = rect(.862, .99, .86, 1.46, .025);
-  cut(T, 'rear', [[-.1, .1], [1.3, .1], [1.3, .6], [-.1, .6]], PLASTIC);
-  seam(T, 'rear', [[0, .62], [0, 2.40]], .014); seam(T, 'rear', round([[-.05, .625], [.835, .625], [.815, 2.40], [-.05, 2.42]], [0, .03, .06, 0]), .009);
-  cut(T, 'rear', grow(lampR, .006), SEAM); cut(T, 'rear', lampR, MAT.tail); cut(T, 'rear', rect(.872, .98, 1.27, 1.45, .015), MAT.brake); cut(T, 'rear', rect(.872, .98, 1.10, 1.255, .015), MAT.amber); cut(T, 'rear', rect(.872, .98, .985, 1.085, .015), MAT.reverse);
-  cut(T, 'rear', rect(-.1, .16, 2.455, 2.485, .01), MAT.brake);
-  stamp(T, 'rear', rect(.10, .735, 1.30, 2.26, .07), .024, .012, 2); stamp(T, 'rear', rect(.10, .75, .74, 1.17, .05), .024, .010, 2);
+  const lampR = [[.862, .80], [1.2, .80], [1.2, 1.42], [.875, 1.42]], doorPanel = round([[-.05, 1.37], [.52, 1.37], [.735, 1.55], [.715, 2.14], [-.05, 2.14]], [0, .12, .1, .06, 0]);
+  cut(T, 'rear', [[-.1, .1], [1.3, .1], [1.3, .47], [-.1, .47]], PLASTIC);
+  seam(T, 'rear', [[0, .475], [0, 2.55]], .014); seam(T, 'rear', round([[-.05, .475], [.845, .475], [.845, 1.42], [.80, 2.05], [.735, 2.42], [.655, 2.53], [-.05, 2.55]], [0, .05, 0, .2, .1, .06, 0]), .010);
+  cut(T, 'rear', grow(lampR, .006), SEAM); cut(T, 'rear', lampR, MAT.tail); cut(T, 'rear', rect(.955, 1.2, 1.12, 1.40, .01), MAT.brake); cut(T, 'rear', rect(.876, .94, 1.20, 1.395, .015), MAT.amber); cut(T, 'rear', rect(.872, .94, .98, 1.185, .015), MAT.reverse);
+  stamp(T, 'rear', doorPanel, .026, .014, 2); seam(T, 'rear', [[.04, 2.33], [.70, 2.33]], .004); seam(T, 'rear', [[.04, .855], [.80, .855]], .004);
 
   /* wheel openings */
-  const AR = .432, AY = .372, arch = z => [[z + AR, .1], ...Array.from({ length: 25 }, (_, k) => [z + Math.cos(k / 24 * Math.PI) * AR, AY + Math.sin(k / 24 * Math.PI) * AR]), [z - AR, .1]];
+  const AR = .432, AY = .372, arch = z => [[z + AR, .1], [z + AR, .27], [z + AR, .30], [z + AR, .34], ...Array.from({ length: 25 }, (_, k) => [z + Math.cos(k / 24 * Math.PI) * AR, AY + Math.sin(k / 24 * Math.PI) * AR]), [z - AR, .1]];
   /* sides */
   for (const g of [1, -1]) {
-    const S = T.map(t => ({ ...t })), W = round([[1.515, 1.345], [1.40, 1.20], [.93, 1.195], [.80, 1.285], [.38, 1.295], [.385, 2.045], [.965, 2.045]].reverse(), [.03, .06, .07, .07, .06, .07, .03].slice().reverse());
-    cut(S, 'side', grow(W, .018), BLACK); cut(S, 'side', W, MAT.glass); seam(S, 'side', [[1.13, 1.225], [1.13, 1.80]], .03, BLACK);
-    const door = round([[1.40, .36], [.335, .36], [.335, 2.11], [.92, 2.11], [1.565, 1.34], [1.53, 1.0], [1.40, .80]], [0, .04, .06, .08, .12, .1, .1]); seam(S, 'side', [...door, door[0]], .007);
-    const zd = -.985; if (g < 0) seam(S, 'side', [...round([[.285, .36], [.285, 2.20], [zd, 2.20], [zd, .36]], [0, .05, .05, 0]), [.285, .36]], .007); else seam(S, 'side', [[.285, .36], [.285, 2.2]], .004);
-    stamp(S, 'side', rect(-.93, .215, 1.33, 2.13, .08), .026, .013, 0); stamp(S, 'side', rect(-.93, g < 0 ? 0 : .215, .80, 1.17, .06), .026, .011, 0);
-    stamp(S, 'side', rect(-2.76, -1.05, 1.33, 2.13, .08), .026, .013, 0); stamp(S, 'side', rect(-2.76, -1.05, .88, 1.17, .06), .026, .011, 0);
-    if (g < 0) cut(S, 'side', rect(-2.62, zd - .004, 1.232, 1.268, .008), DARK); 
+    const S = T.map(t => ({ ...t })), W = round([[1.60, 1.29], [1.42, 1.262], [.66, 1.345], [.41, 1.475], [.40, 2.045], [.95, 2.045]].reverse(), [.02, .02, .14, .10, .07, .05].reverse());
+    cut(S, 'side', grow(W, .018), BLACK); cut(S, 'side', W, MAT.glass); seam(S, 'side', [[1.09, 1.31], [1.09, 1.91]], .035, BLACK); cut(S, 'side', [[1.30, 1.275], [1.42, 1.262], [1.60, 1.29], [1.30, 1.70]], BLACK); // foot of the mirror
+    const door = round([[1.27, .34], [.345, .34], [.345, 2.11], [.92, 2.11], [1.585, 1.36], [1.565, .98], [1.40, .76]], [0, .04, .06, .08, .12, .1, .1]); seam(S, 'side', [...door, door[0]], .007);
+    const zd = -.985; if (g < 0) seam(S, 'side', [...round([[.285, .34], [.285, 2.20], [zd, 2.20], [zd, .34]], [0, .05, .05, 0]), [.285, .34]], .007); else for (const z of [.285, zd]) seam(S, 'side', [[z, .34], [z, 2.2]], .005);
+    stamp(S, 'side', rect(-.93, .215, 1.31, 2.13, .09), .026, .015, 0);
+    stamp(S, 'side', rect(-2.80, -1.05, 1.43, 2.13, .09), .026, .015, 0);
+    if (g < 0) cut(S, 'side', rect(-2.68, zd - .004, 1.345, 1.385, .008), DARK); 
     seam(S, 'side', [[-2.93, 2.235], [.9, 2.235]], .008); // roof joint
-    cut(S, 'side', [[-3, .1], [-AX, .1], [-AX, .6], [-3, .6]], PLASTIC); cut(S, 'side', [[-AX, .1], [ZA + .1, .1], [ZA + .1, .33], [-AX, .33]], BLACK);
+    cut(S, 'side', [[-3, .57], [ZA + .1, .57], [ZA + .1, .79], [-3, .79]], PLASTIC); cut(S, 'side', [[-3, .1], [ZA + .1, .1], [ZA + .1, .30], [-3, .30]], BLACK); // broad unpainted band, and the edge of the sill
+    cut(S, 'side', [[-3.1, .79], [-2.87, .79], [-2.87, 1.427], [-3.1, 1.427]], SEAM); cut(S, 'side', [[-3.1, .80], [-2.877, .80], [-2.877, 1.42], [-3.1, 1.42]], MAT.tail); cut(S, 'side', [[-3.1, 1.12], [-2.895, 1.12], [-2.895, 1.40], [-3.1, 1.40]], MAT.brake);
     for (const z of [AX, -AX]) cut(S, 'side', arch(z), null);
     // the front opening runs across the fold between door side and nose: the same circle in coordinates of the nose
     { const sw = S.map(t => t.g === 'nose' ? { ...t, v: t.v.map(v => ({ ...v, a: [v.p[2], v.p[1], 0, v.a[0], v.a[1]] })) } : t); S.length = 0; for (const t of sw) S.push(t); cut(S, 'nose', arch(AX), null); }
@@ -152,39 +157,43 @@ export function body() {
   const zs = z => z > ZA ? null : z, skin = (z, y) => { if (zs(z) !== null) return on('side', z, y).p[0]; let b = 0; for (const t of byG.nose) { const p = t.v[0].p, q = t.v[1].p, r = t.v[2].p, d = (q[2] - p[2]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[2] - p[2]); if (Math.abs(d) < 1e-9) continue; const k1 = ((z - p[2]) * (r[1] - p[1]) - (y - p[1]) * (r[2] - p[2])) / d, k2 = ((q[2] - p[2]) * (y - p[1]) - (q[1] - p[1]) * (z - p[2])) / d; if (k1 > -1e-4 && k2 > -1e-4 && k1 + k2 < 1.0001) b = Math.max(b, p[0] + (q[0] - p[0]) * k1 + (r[0] - p[0]) * k2); } return b; };
   for (const z of [AX, -AX]) { const pts = arch(z).map(([zz, y]) => [zz, Math.max(.245, y)]).map(([zz, y]) => [zz, y, skin(zz, y)]), n = pts.length - 1, P = k => pts[k]; // the same points as the cut
     for (let k = 0; k < n; k++) { const [a, b] = [P(k), P(k + 1)], q = (p, x, r = 0) => { const dy = p[1] - AY, dz = p[0] - z, l = Math.hypot(dy, dz); return [x, p[1] - dy / l * r, p[0] - dz / l * r]; };
-      s.both(q(b, b[2]), q(a, a[2]), q(a, a[2] - .03, .012), q(b, b[2] - .03, .012), Math.min(a[1], b[1]) < .3 && Math.abs(a[0]) < AX ? BLACK : a[0] > AX && Math.min(a[1], b[1]) < BT - .01 || a[0] < -AX && a[1] < .6 ? PLASTIC : PAINT); s.both(q(b, b[2] - .03, .012), q(a, a[2] - .03, .012), q(a, .52, .012), q(b, .52, .012), DARK);
+      const lip = ((y, z) => y < .30 ? BLACK : z > AX ? y < .75 ? PLASTIC : PAINT : y > .57 && y < .79 ? PLASTIC : PAINT)((a[1] + b[1]) / 2, a[0]), L = [q(b, b[2]), q(a, a[2]), q(a, a[2] - .03, .012), q(b, b[2] - .03, .012)]; s.both(...L, lip); s.both(q(b, b[2] - .03, .012), q(a, a[2] - .03, .012), q(a, .52, .012), q(b, .52, .012), DARK);
       s.both([.521, b[1], b[0]], [.521, a[1], a[0]], [.521, .24, a[0]], [.521, .24, b[0]], DARK); } }
   // paint behind the stamped panels, so that no hairline opens at their edges
-  for (const [g, x0, x1, y0, y1] of [['rear', .10, .735, 1.30, 2.26], ['rear', .10, .75, .74, 1.17], ['side', -.93, .215, 1.33, 2.13], ['side', -.93, .215, .80, 1.17], ['side', -2.76, -1.05, 1.33, 2.13], ['side', -2.76, -1.05, .88, 1.17]]) { const n = 5, q = (i, j) => off(g, mix(x0 - .012, x1 + .012, i / 3), mix(y0 - .012, y1 + .012, j / n), -.016); for (let i = 0; i < 3; i++) for (let j = 0; j < n; j++) s.both(q(i, j), q(i, j + 1), q(i + 1, j + 1), q(i + 1, j), PAINT); }
+  for (const [g, x0, x1, y0, y1] of [['rear', .012, .735, 1.37, 2.14], ['side', -.93, .215, 1.31, 2.13], ['side', -2.80, -1.05, 1.43, 2.13]]) { const n = 5, q = (i, j) => off(g, mix(x0 - .06, x1 + .06, i / 3), mix(y0 - .06, y1 + .06, j / n), -.017); for (let i = 0; i < 3; i++) for (let j = 0; j < n; j++) s.both(q(i, j), q(i, j + 1), q(i + 1, j + 1), q(i + 1, j), PAINT); }
   /* parts fixed to the skin */
   const strip = (z0, z1, y, h, d, mat, gs = [1, -1]) => { const n = Math.max(1, Math.ceil((z1 - z0) / .12)), S = [[-h, -.004], [-h, d * .7], [-h * .7, d], [h * .7, d], [h, d * .7], [h, -.004]], at = (k, j) => { const z = mix(z0, z1, k / n), [dy, o] = S[j]; return [skin(z, y + dy) + o, y + dy, z]; };
     for (const g of gs) { const q = (a, b, c, e) => g > 0 ? s.quad(a, b, c, e, mat) : s.quad(mir(b), mir(a), mir(e), mir(c), mat); for (let k = 0; k < n; k++) for (let j = 0; j + 1 < S.length; j++) q(at(k, j), at(k, j + 1), at(k + 1, j + 1), at(k + 1, j)); q(at(0, 1), at(0, 0), at(0, 5), at(0, 4)); q(at(0, 1), at(0, 4), at(0, 3), at(0, 2)); q(at(n, 0), at(n, 1), at(n, 4), at(n, 5)); q(at(n, 1), at(n, 2), at(n, 3), at(n, 4)); } };
-  strip(.345, 1.385, .665, .052, .012, BLACK); strip(-.97, .272, .665, .052, .012, BLACK); strip(-1.385, -.998, .665, .052, .012, BLACK); strip(-2.93, -2.285, .665, .052, .012, BLACK); // rubbing strips
-  strip(-1.385, 1.385, .285, .05, .010, BLACK); // sill
-  for (const z of [.46, .125]) { const gs = z > .3 ? [1, -1] : [-1]; strip(z - .1, z + .1, 1.075, .024, .008, DARK, gs); strip(z - .088, z + .088, 1.082, .013, .034, BLACK, gs); } // door handles
-  strip(-2.62, -1.0, 1.25, .007, .008, BLACK, [-1]); // rail of the sliding door
-  strip(1.60, 1.66, .93, .014, .008, MAT.amber); for (const z of [-.35, -2.55]) strip(z - .035, z + .035, .555, .014, .008, MAT.amber); // side repeater and marker lamps
-  // rear bumper: from the wheel opening round the corner, with a step on top
-  { const ys = [[.27, .02], [.30, .75], [.36, 1], [.455, 1], [.46, .86], [.47, .86], [.475, 1], [.575, 1], [.597, .9], [.603, .6], [.604, -.15]], lp = ring(.5, LW(.5), WA(.5), ZA, REAR(.5), .1), z1 = -AX - AR - .012, P = [...lp.filter(p => p[2] < z1 - .05), [LW(.5), .5, z1]], N2 = P.map((_, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], d = [b[0] - a[0], b[2] - a[2]], l = Math.hypot(...d); return i ? [d[1] / l, -d[0] / l] : [0, -1]; });
-    const at = (i, j) => { const [y, k] = ys[j], n = N2[i], o = k * mix(.0125, 3.0995 + REAR(.5), n[1] ** 2); return [P[i][0] + n[0] * o, y, P[i][2] + n[1] * o]; }; for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j + 1 < ys.length; j++) s.both(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), PLASTIC);
-    const e = P.length - 1, lo = y => [P[e][0] - .02, y, z1]; for (let j = 0; j + 1 < ys.length; j++) s.both(at(e, j), at(e, j + 1), lo(ys[j + 1][0]), lo(ys[j][0]), PLASTIC); }
-  // grille: four bars with a bright edge
+  strip(-1.385, 1.385, .272, .03, .008, BLACK); // sill
+  for (const z of [.46, .125]) { const gs = z > .3 ? [1, -1] : [-1]; strip(z - .1, z + .1, 1.165, .03, .006, DARK, gs); strip(z - .092, z + .092, 1.172, .015, .036, BLACK, gs); } // door handles
+  strip(-2.68, -1.0, 1.365, .008, .010, MAT.grey, [-1]); // rail of the sliding door
+  for (const z of [.31, -1.10, -2.66]) strip(z - .035, z + .035, .685, .02, .010, MAT.amber); // side repeater and marker lamps
+  // rear bumper: low under the doors, high at the corners and round them to the side
+  { const lp = ring(.5, LW(.5), WA(.5), ZA, REAR(.5), .1), xe = .855, zc = x => REAR(.5) + .012 * (x / LW(.5)) ** 2, run = (P, top, step) => { const N2 = P.map((_, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], d = [b[0] - a[0], b[2] - a[2]], l = Math.hypot(...d); return P[i][0] ? [d[1] / l, -d[0] / l] : [0, -1]; });
+      const ys = [[.27, .02], [.30, .8], [.345, 1], [top - .02, step], [top - .004, step * .8], [top, -.3]], at = (i, j) => { const [y, k] = ys[j], n = N2[i], o = k * mix(.012, 3.0995 + REAR(.5), n[1] ** 2); return [P[i][0] + n[0] * o, y, P[i][2] + n[1] * o]; }; for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j + 1 < ys.length; j++) s.both(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), PLASTIC);
+      const cap = (i, d, f) => { const lo = y => [P[i][0] + d[0], y, P[i][2] + d[1]]; for (let j = 0; j + 1 < ys.length; j++) { const q = [at(i, j), at(i, j + 1), lo(ys[j + 1][0]), lo(ys[j][0])]; s.both(...(f ? q : q.reverse()), PLASTIC); } }; cap(P.length - 1, [-.02, 0], true); if (P[0][0]) cap(0, [0, .02], false); };
+    run([0, .3, .6, xe + .02].map(x => [x, .5, zc(x)]), .468, 1); run([[xe, .5, zc(xe)], ...lp.filter(p => p[0] > xe && p[2] < -2.9), [LW(.5), .5, -2.86]], .797, .35); }
+  // grille: broad dark louvres
   { const half = y => { let b = 0; grille.forEach((p, i) => { const q = grille[(i + 1) % grille.length]; if ((p[1] - y) * (q[1] - y) <= 0 && p[1] !== q[1]) b = Math.max(b, mix(p[0], q[0], (y - p[1]) / (q[1] - p[1]))); }); return b; };
     const bar = (y, h, d, mat, back, trim) => { const w = Math.min(half(y - h), half(y + h)) - trim, n = 10, at = (k, dy, o) => { const u = w * (1 - k / n), p = on('nose', u, y).p; return [p[0], y + dy, p[2] + o]; }; for (let k = 0; k < n; k++) { const S = [[-h, -back], [-h, d - .004], [-h * .5, d], [h * .5, d], [h, d - .004], [h, -back]]; for (let j = 0; j + 1 < S.length; j++) s.both(at(k, ...S[j]), at(k, ...S[j + 1]), at(k + 1, ...S[j + 1]), at(k + 1, ...S[j]), mat); } };
-    for (const y of [.735, .82, .905, .985]) { bar(y, .021, -.004, MAT.grey, .044, .001); bar(y + .006, .0065, .001, MAT.alloy, .012, .012); } }
-  for (const y of [.318, .35]) for (let k = 0; k < 8; k++) { const q = (i, dy) => { const u = .5 * (1 - i / 8), p = off('nose', u, y + dy, .005); return p; }; s.both(q(k, -.006), q(k, .006), q(k + 1, .006), q(k + 1, -.006), BLACK); }
+    for (const y of [.715, .81, .905, 1.0]) { bar(y, .031, -.006, [MAT.black[0], [.05, .051, .054], [0, 0]], .029, .002); bar(y + .024, .006, .002, MAT.grey, .012, .008); } }
+  for (const y of [.505, .533, .561]) for (let k = 0; k < 8; k++) { const q = (i, dy) => { const u = .35 * (1 - i / 8), p = off('nose', u, y + dy, .005); return p; }; s.both(q(k, -.006), q(k, .006), q(k + 1, .006), q(k + 1, -.006), BLACK); }
   s.into(m, 40);
   // rear doors: hinges, handle, lock rods
-  for (const g of [1, -1]) for (const y of [.80, 1.28, 2.18]) { const p = on('rear', .82, y).p; box(m, [g * p[0] - .025, y - .035, p[2] - .012], [.05, .07, .02], PAINT); box(m, [g * (p[0] + .012) - .008, y - .045, p[2] - .022], [.016, .09, .024], PLASTIC); }
-  { const z = on('rear', .1, 1.235).p[2]; box(m, [-.13, 1.195, z - .007], [.115, .085, .012], DARK); box(m, [-.12, 1.222, z - .03], [.09, .03, .012], BLACK); box(m, [-.045, 1.222, z - .03], [.015, .03, .028], BLACK); }
+  for (const g of [1, -1]) for (const y of [.835, 1.80]) { const x = y > 1 ? .835 : .845, p = on('rear', x, y).p; box(m, [g * p[0] - .055, y - .032, p[2] - .026], [.11, .064, .036], PAINT); box(m, [g * (p[0] + .01) - .006, y - .034, p[2] - .029], [.012, .068, .01], SEAM); }
+  { const z = on('rear', .18, 1.13).p[2]; box(m, [-.28, 1.095, z - .006], [.2, .06, .012], DARK); box(m, [-.27, 1.112, z - .034], [.18, .028, .014], BLACK); for (const x of [-.27, -.115]) box(m, [x, 1.112, z - .034], [.025, .028, .032], BLACK); }
+  // third brake lamp above the doors, handle strip over the number plate, aerial
+  box(m, [-.13, 2.562, -3.0], [.26, .024, .07], MAT.brake);
+  { const z = on('rear', .4, .8).p[2]; box(m, [.12, .785, z - .03], [.56, .04, .036], PLASTIC); }
+  tube(m, [0, 2.45, .93], [0, 2.49, .925], .022, BLACK); tube(m, [0, 2.48, .935], [0, 2.80, .86], .004, BLACK, 5);
   // mirrors: upright housings on two arms, glass facing back
   { const c = [1.095, 1.475, 1.40], h = [.092, .185, .075], U = 16, V = 10, pw = (v, q) => Math.sign(v) * Math.abs(v) ** q, sm = new Soup(), pt = (i, j) => { const a = i / U * 2 * Math.PI, b = (j / V - .5) * Math.PI, cb = pw(Math.cos(b), .4), y = pw(Math.sin(b), .55); return [c[0] + h[0] * cb * pw(Math.cos(a), .5) * (1 + .06 * y), c[1] + h[1] * y, c[2] + Math.max(-.035, h[2] * cb * pw(Math.sin(a), .7)) - .02 * y]; };
     for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) sm.both(pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), PLASTIC);
     const gl = (a, y0, y1) => { const q = (x, y) => [c[0] + x, c[1] + y, c[2] - .0375 - .02 * y / h[1]]; sm.both(q(a, y0), q(-a, y0), q(-a, y1), q(a, y1), [MAT.chrome[0], [.5, .52, .55], [0, 0]]); }; gl(.07, -.06, .135); gl(.07, -.135, -.075); sm.into(m, 50);
-    for (const g of [1, -1]) { for (const y of [1.36, 1.56]) tube(m, [g * (skin(1.30, y) - .02), y - .02, 1.31], [g * 1.05, y, 1.40], .02, PLASTIC); box(m, [g * 1.115 - .055, 1.40, 1.4715], [.11, .02, .006], MAT.amber); } }
+    for (const g of [1, -1]) { for (const y of [1.36, 1.41]) tube(m, [g * (skin(1.40, y) - .03), y - .02, 1.42], [g * 1.05, y, 1.42], .034, PLASTIC); box(m, [g * 1.115 - .055, 1.375, 1.4715], [.11, .02, .006], MAT.amber); } }
   // wipers
   for (const [u0, u1] of [[.10, .72], [-.52, .06]]) { const P = (t, o, l) => { const u = mix(u0, u1, t), p = off('screen', .9 - Math.abs(u) * 1.0, l + .05 * t, o); return [Math.sign(u) * p[0], p[1], p[2]]; }; for (let k = 0; k < 8; k++) { const e = k === 0 ? [.0005, .007] : k === 7 ? [.007, .0005] : [.007, .007]; for (const [d, o, l] of [[8, .009, .055], [14, .022, .03]]) m.tube(P(k / d, o, l), P((k + 1) / d, o, l), ...e, 5, BLACK[1], BLACK[0], BLACK[2]); } }
-  plate(m, 'sprinter', [0, .475, 2.8395], 1); box(m, [-.274, .409, 2.79], [.548, .132, .0455], BLACK); plate(m, 'sprinter', [0, .395, -3.0995 + .0], -1);
+  plate(m, 'sprinter', [0, .35, 2.8395], 1); box(m, [-.274, .284, 2.79], [.548, .132, .0455], BLACK); plate(m, 'sprinter', [.40, .70, on('rear', .40, .70).p[2] - .014], -1);
   box(m, [-.9, .22, -1.39], [1.8, .12, 2.78], DARK); box(m, [-.53, .2, -2.95], [1.06, .3, 5.6], DARK); box(m, [-.9, .24, -2.95], [1.8, .1, .66], DARK); box(m, [-.8, .24, 2.28], [1.6, .1, .25], DARK);
   return m;
 }
@@ -193,9 +202,9 @@ export function wheel() {
   L([[.2, -.11], [.29, -.118], [.335, -.105], [R, -.08], [R, -.045], [R - .007, -.041], [R - .007, -.033], [R, -.029], [R, -.004], [R - .007, 0], [R - .007, .008], [R, .012], [R, .036], [R - .007, .04], [R - .007, .048], [R, .052], [R, .08], [.335, .105], [.29, .1175], [.235, .113], [.215, .102]], 48, MAT.tyre);
   L([[.215, .102], [.211, .109], [.203, .107], [.197, .09], [.19, .045], [.178, .03]], 48, ST); // rim
   L([[.178, .03], [.165, .042], [.125, .062], [.105, .064], [.092, .058], [.085, .056]], 48, ST); // dished disc
-  L([[.085, .056], [.083, .085], [.074, .098], [.05, .104], [0, .106]], 32, ST); // hub cover
+  L([[.09, .056], [.088, .078], [.078, .09], [.05, .094], [0, .095]], 32, [PLASTIC[0], [.045, .046, .049], [0, 0]]); // dark hub cover
   L([[.0, -.1], [.2, -.11]].reverse(), 32, DARK);
-  const N = 10; for (let k = 0; k < N; k++) { const b = (k + .5) / N * 6.2832, d = [Math.cos(b), Math.sin(b)], q = a => { const r = .147 + Math.cos(a) * .0135, w = Math.sin(a) * .021, y = r > .125 ? mix(.062, .042, (r - .125) / .04) : .063; return [d[0] * r - d[1] * w, y + .0022, d[1] * r + d[0] * w]; };
-    const c = [d[0] * .147, .0535, d[1] * .147], n = 12, i0 = t.vert(c, [0, 1, 0], [0, 0], DARK[1], DARK[0], DARK[2]); for (let j = 0; j < n; j++) t.vert(q(j / n * 6.2832), [0, 1, 0], [0, 0], DARK[1], DARK[0], DARK[2]); for (let j = 0; j < n; j++) t.tri(i0, i0 + 1 + (j + 1) % n, i0 + 1 + j); }
+  const N = 16; for (let k = 0; k < N; k++) { const b = (k + .5) / N * 6.2832, d = [Math.cos(b), Math.sin(b)], q = a => { const r = .15 + Math.cos(a) * .016, w = Math.sin(a) * .0155, y = r > .125 ? mix(.062, .042, (r - .125) / .04) : .063; return [d[0] * r - d[1] * w, y + .0022, d[1] * r + d[0] * w]; };
+    const c = [d[0] * .147, .0535, d[1] * .147], n = 10, i0 = t.vert(c, [0, 1, 0], [0, 0], DARK[1], DARK[0], DARK[2]); for (let j = 0; j < n; j++) t.vert(q(j / n * 6.2832), [0, 1, 0], [0, 0], DARK[1], DARK[0], DARK[2]); for (let j = 0; j < n; j++) t.tri(i0, i0 + 1 + (j + 1) % n, i0 + 1 + j); }
   return wheelFrom(t);
 }

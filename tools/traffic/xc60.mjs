@@ -2,7 +2,7 @@
 // then cut and coloured by outlines drawn on it: windows, lamps, gaps and arches are parts of the same surface, so nothing can flicker or float.
 import { Mesh, Soup, MAT, box, cr, cross, curve, hex, mir, mix, mixv, norm, plate, sat, smooth, sub, wheelFrom } from './kit.mjs';
 export const SPEC = { id: 'xc60', name: 'XC60', length: 4.688, width: 1.902, height: 1.658, front: 2.3025, rear: 2.3855, axle: 1.4325, track: 1.63, wheelR: .37, mass: 1900 };
-const AX = SPEC.axle, WR = SPEC.wheelR, BLUE = MAT.paint(hex('#1c3a5e')), CLAD = [MAT.black[0], [.03, .031, .033], [0, 0]], GAP = MAT.dark, N = 5, ARCH = .408, LIP = .458;
+const AX = SPEC.axle, WR = SPEC.wheelR, BLUE = MAT.paint(hex('#1c3a5e')), CLAD = [MAT.black[0], [.03, .031, .033], [0, 0]], GAP = MAT.dark, N = 5, ARCH = .408, LIP = .505;
 
 // ---- lines ----
 // outermost outline from above, rear centre to front centre; the roof loop has a point for each of the first ten, up to the foot of the windscreen pillar
@@ -11,16 +11,16 @@ const ROOF = cr([[0, -1.9], [.33, -1.89], [.5, -1.86], [.57, -1.79], [.605, -1.6
 const SCR = cr([[.84, .72], [.7, .855], [.4, .95], [0, .985]], 4), SCRT = cr([[.61, -.01], [.5, .045], [.28, .085], [0, .095]], 4);
 const PN = PLAN.map((_, i) => { const a = PLAN[Math.max(0, i - 1)], b = PLAN[Math.min(PLAN.length - 1, i + 1)], d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...d); return i === 0 ? [0, -1] : i === PLAN.length - 1 ? [0, 1] : [d[1] / l, -d[0] / l]; });
 const ARC = [0]; for (let i = 1; i < PLAN.length; i++) ARC.push(ARC[i - 1] + Math.hypot(PLAN[i][0] - PLAN[i - 1][0], PLAN[i][1] - PLAN[i - 1][1])); const LEN = ARC.at(-1);
-const EDGE = curve([[-2.3, 1.09], [-1.9, 1.115], [-1.3, 1.115], [-.6, 1.095], [.2, 1.076], [.8, 1.06], [1.3, 1.038], [1.7, 1.014], [2, .988], [2.2, .965]]), MID = curve([[-2.3, 1.095], [0, 1.135], [.9, 1.135], [1.3, 1.118], [1.7, 1.088], [2, 1.044], [2.12, 1.012], [2.2, .975]]);
+const EDGE = curve([[-2.3, 1.09], [-1.9, 1.115], [-1.3, 1.115], [-.6, 1.095], [.2, 1.076], [.8, 1.062], [1.3, 1.04], [1.7, 1.005], [2, .968], [2.2, .945]]), MID = curve([[-2.3, 1.095], [0, 1.135], [.9, 1.165], [1.3, 1.135], [1.7, 1.083], [2, 1.022], [2.12, .988], [2.2, .955]]);
 const deck = (x, z) => mix(EDGE(z), MID(z), 1 - sat(x / .86) ** 2.8) + .012 * smooth(.7, 1.1, z) * smooth(2.15, 1.7, z) * smooth(.36, .5, x) * smooth(.86, .6, x); // shoulder and bonnet, with the two raised flanks of the bonnet
-const roofY = (x, z) => curve([[-1.9, 1.562], [-1.5, 1.604], [-.9, 1.633], [-.4, 1.640], [-.05, 1.622], [.1, 1.598]])(z) - .045 * sat(x / .65) ** 2.3;
-const FRONT = curve([[.2, .13], [.26, .07], [.33, .03], [.42, .006], [.5, 0], [.6, 0], [.72, .01], [.84, .02], [.93, .034], [.965, .056], [.985, .095]]), REAR = curve([[.2, .14], [.27, .07], [.36, .025], [.46, .004], [.56, 0], [.68, .001], [.705, .006], [.722, .03], [.74, .046], [.86, .05], [.96, .06], [1.04, .074], [1.09, .092]]);
+const roofY = (x, z) => curve([[-1.9, 1.548], [-1.5, 1.6], [-.9, 1.633], [-.4, 1.640], [-.05, 1.622], [.1, 1.598]])(z) - .036 * sat(x / .65) ** 2.3;
+const FRONT = curve([[.2, .13], [.26, .07], [.33, .03], [.42, .006], [.5, 0], [.6, 0], [.72, .01], [.84, .02], [.93, .034], [.965, .056], [.985, .095]]), REAR = curve([[.2, .14], [.27, .07], [.36, .025], [.46, .004], [.52, 0], [.61, .001], [.632, .006], [.648, .03], [.666, .046], [.8, .05], [.92, .052], [1.04, .066], [1.09, .084]]);
 const near = z => Math.max(Math.exp(-(((z - AX) / .5) ** 4)), Math.exp(-(((z + AX) / .5) ** 4)));
 function flank(y, z, yb) { // how far the side lies inside the outline: rounded shoulder, a soft hollow under it, scooped lower doors, sill
-  const d = yb - y, door = 1 - near(z), fold = .60 + .05 * sat((.9 - z) / 1.9);
-  return (d < .13 ? .078 * ((.13 - d) / .13) ** 1.9 : 0) + .012 * Math.exp(-(((d - .27) / .09) ** 2)) * (.4 + .6 * door) + door * .05 * smooth(fold + .008, fold - .05, y) * smooth(.34, .47, y) + .045 * sat((.27 - y) / .07) ** 1.6 + .004;
+  const d = yb - y, door = Math.abs(z) < AX ? 1 - near(z) : 0, fold = .515 + .05 * sat((.9 - z) / 1.9);
+  return (d < .13 ? .078 * ((.13 - d) / .13) ** 1.9 : 0) + .012 * Math.exp(-(((d - .27) / .09) ** 2)) * (.4 + .6 * door) + door * .05 * smooth(fold + .008, fold - .05, y) * smooth(.29, .40, y) + .045 * sat((.27 - y) / .07) ** 1.6 + .004;
 }
-const LOW = [.2, .222, .25, .285, .32, .36, .41, .46, .505, .545, .58, .615, .65, .685, .705, .722, .74, .77, .8], HIGH = [.2, .4, .56, .68, .77, .85, .91, .96, 1];
+const LOW = [.2, .222, .25, .285, .32, .36, .41, .46, .505, .545, .58, .61, .632, .648, .666, .69, .73, .77, .8], HIGH = [.2, .4, .56, .68, .77, .85, .91, .96, 1];
 function column(i) {
   const [x, z] = PLAN[i], n = PN[i], end = n[1] > 0 ? FRONT : REAR, wf = smooth(.12, .8, Math.abs(n[1])), topY = n[1] > 0 ? .985 : 1.095;
   const at = (y, yb) => { const k = y > .8 ? .8 + (y - .8) / (yb - .8) * (topY - .8) : y, q = mix(flank(y, z, yb), end(k), wf); return [Math.max(0, x - n[0] * q), y, z - n[1] * q]; };
@@ -82,85 +82,92 @@ export function body() {
   const low = t => t.part === 'low', cab = t => t.part === 'cab', cabSide = t => cab(t) && t.i > 3 * N, side = t => low(t) && t.i > 3 * N && t.i < 14 * N, rear = t => t.part !== 'roof' && t.i < 8 * N, nose = t => low(t) && t.i > 10 * N, deckT = t => t.part === 'deck';
 
   // plastic along the sills and under the bumpers
-  k.fill('side', Z([[1.2, .1], [1.2, .335], [-1.2, .335], [-1.2, .1]]), CLAD, side);
-  k.fill('nose', [[0, .1], [1.15, .1], [1.15, .33], [.62, .30], [0, .30]], CLAD, nose); k.fill('back', [[0, .1], [1.3, .1], [1.3, .335], [1.05, .43], [0, .43]], CLAD, t => low(t) && t.i < 7 * N);
+  k.fill('side', Z([[1.2, .1], [1.2, .335], [-1.2, .335], [-1.2, .1]].map(([z, y]) => [z, y > .3 ? .272 : y])), CLAD, side);
+  k.fill('nose', [[0, .1], [1.15, .1], [1.15, .27], [.62, .245], [0, .245]], CLAD, nose); k.fill('back', [[0, .1], [1.3, .1], [1.3, .27], [1.04, .27], [.86, .42], [.74, .478], [0, .478]], CLAD, t => low(t) && t.i < 7 * N);
 
   // side windows: glass with a chrome line under it, dark door posts
-  const bottom = [[.655, 1.098], [.3, 1.106], [-.3, 1.120], [-.85, 1.136], [-1.05, 1.145], [-1.17, 1.180], [-1.42, 1.290], [-1.73, 1.402]], top = [[-1.755, 1.422], [-1.5, 1.462], [-1.2, 1.502], [-.8, 1.527], [-.4, 1.53], [-.16, 1.512], [.05, 1.443], [.3, 1.33], [.52, 1.205]];
+  const bottom = [[.70, 1.086], [.3, 1.102], [-.3, 1.134], [-.85, 1.168], [-1.2, 1.206], [-1.5, 1.262], [-1.70, 1.308]], top = [[-1.742, 1.336], [-1.718, 1.38], [-1.64, 1.456], [-1.53, 1.52], [-1.25, 1.546], [-.8, 1.558], [-.4, 1.553], [-.14, 1.528], [.05, 1.455], [.3, 1.337], [.54, 1.205]];
   const DLO = [...cr(bottom, 2), ...cr(top, 2)]; k.fill('side', Z(DLO), MAT.glass, cabSide);
-  for (const [a, b, w] of [[[-.235, 1.08], [-.31, 1.56], .085], [[-1.17, 1.1], [-1.235, 1.53], .05], [[.49, 1.06], [.40, 1.30], .03]]) { const post = [[a[0] - w / 2, a[1]], [a[0] + w / 2, a[1]], [b[0] + w / 2, b[1]], [b[0] - w / 2, b[1]]]; k.fill('side', Z(post), GAP, t => cabSide(t) && t.mat === MAT.glass); }
-  k.line('side', Z([...cr(bottom, 2)]), .017, MAT.chrome, cabSide); k.line('side', Z([...cr(top, 2), [.655, 1.098]]), .014, GAP, cabSide);
+  for (const [a, b, w] of [[[-.285, 1.08], [-.36, 1.58], .11], [[-1.215, 1.14], [-1.065, 1.58], .075], [[.49, 1.06], [.40, 1.30], .03]]) { const post = [[a[0] - w / 2, a[1]], [a[0] + w / 2, a[1]], [b[0] + w / 2, b[1]], [b[0] - w / 2, b[1]]]; k.fill('side', Z(post), GAP, t => cabSide(t) && t.mat === MAT.glass); }
+  k.line('side', Z([...cr(bottom, 2), ...cr(top, 2), [.70, 1.086]]), .015, MAT.chrome, cabSide);
   // windscreen and rear window
-  k.fill('front', [[0, 1.0], [.86, 1.0], [.80, 1.10], [.56, 1.538], [.3, 1.562], [0, 1.568]], GAP, t => t.part === 'screen'); k.fill('front', [[0, 1.152], [.5, 1.142], [.735, 1.138], [.543, 1.522], [.3, 1.545], [0, 1.55]], MAT.glass, t => t.part === 'screen');
-  k.fill('back', round([[0, 1.112], [.60, 1.122, .03], [.655, 1.40, .04], [.60, 1.52, .03], [0, 1.545]], 0), GAP, cab); k.fill('back', round([[0, 1.125], [.585, 1.135, .03], [.638, 1.40, .04], [.585, 1.505, .03], [0, 1.53]], 0), MAT.glass, cab);
+  k.fill('front', [[0, 1.0], [.86, 1.0], [.80, 1.10], [.56, 1.538], [.3, 1.562], [0, 1.568]], GAP, t => t.part === 'screen'); k.fill('front', [[0, 1.18], [.5, 1.165], [.735, 1.14], [.543, 1.522], [.3, 1.545], [0, 1.55]], MAT.glass, t => t.part === 'screen');
+  k.fill('back', [[0, 1.105], [.70, 1.098], [.75, 1.25], [.772, 1.52], [0, 1.545]], GAP, cab); k.fill('back', round([[0, 1.122], [.675, 1.118, .03], [.725, 1.25, .04], [.735, 1.50, .03], [0, 1.53]], 0), MAT.glass, cab);
 
   // tail lamps: up the pillar beside the window, round the corner, and a step inwards under the window
-  const T0 = [[.405, .945], [.70, .925], [.90, .905], [1.06, .945], [1.14, 1.015], [1.06, 1.075], [.97, 1.12], [.905, 1.25], [.875, 1.44], [.78, 1.445], [.752, 1.25], [.70, 1.085], [.655, 1.035], [.42, 1.025]];
-  k.fill('back', round(T0, .02, 2), GAP, rear);
-  k.fill('back', round([[.417, .956], [.70, .937], [.90, .918], [1.05, .957], [1.115, 1.014], [1.05, 1.064], [.957, 1.112], [.892, 1.25], [.864, 1.43], [.791, 1.435], [.765, 1.25], [.712, 1.078], [.665, 1.024], [.43, 1.013]], .015, 2), MAT.tail, rear);
-  k.fill('back', [[.80, 1.10], [.90, 1.10], [.862, 1.25], [.845, 1.40], [.81, 1.40], [.795, 1.25]], MAT.brake, rear); k.fill('back', [[.73, .955], [.90, .938], [.93, 1.0], [.78, 1.005]], MAT.amber, rear); k.fill('back', [[.46, .968], [.66, .958], [.66, .985], [.46, .985]], MAT.reverse, rear);
+  const T0 = [[.385, .935], [.42, .885], [1.08, .885], [1.0, .985], [.905, 1.10], [.862, 1.2], [.85, 1.35], [.835, 1.52], [.765, 1.52], [.748, 1.25], [.70, 1.10], [.685, 1.045], [.688, .966], [.40, .952]];
+  k.fill('back', T0, GAP, rear);
+  k.fill('back', [[.405, .937], [.432, .894], [.683, .894], [.683, .957], [.415, .944]], MAT.tail, rear);
+  k.fill('back', [[.693, .894], [1.062, .894], [.99, .981], [.896, 1.096], [.853, 1.2], [.841, 1.35], [.826, 1.52], [.775, 1.52], [.757, 1.25], [.709, 1.098], [.694, 1.045]], MAT.tail, rear);
+  k.fill('back', [[.71, .91], [.92, .91], [.90, .965], [.71, .965]], MAT.brake, rear); k.fill('back', [[.78, 1.09], [.87, 1.09], [.835, 1.22], [.822, 1.42], [.798, 1.42], [.79, 1.22]], MAT.brake, rear);
+  k.fill('back', [[.77, .984], [.955, .984], [.94, 1.004], [.77, 1.004]], MAT.amber, rear); k.fill('back', [[.70, .984], [.762, .984], [.762, 1.004], [.70, 1.004]], MAT.reverse, rear);
   // tailgate, bumper
-  k.line('back', [[0, .715], [.62, .715], [.71, .75], [.725, .925]], .007, GAP, low);
-  k.fill('back', round([[0, .755], [.31, .755], [.345, .90], [0, .90]], .015), GAP, low); k.fill('back', [[0, .905], [.345, .905], [.345, .918], [0, .918]], MAT.chrome, low);
-  k.fill('back', [[.68, .51], [.90, .52], [.90, .536], [.68, .526]], MAT.tail, low); k.line('back', [[.0, .43], [1.05, .43]], .008, GAP, low);
-  k.fill('back', round([[.42, .315], [.66, .325], [.68, .385], [.42, .375]], .015), MAT.chrome, low); k.fill('back', round([[.432, .325], [.65, .334], [.668, .376], [.432, .366]], .012), GAP, low);
+  k.line('back', [[0, .652], [.60, .652], [.665, .68], [.688, .74], [.688, .885]], .008, GAP, low);
+  k.fill('back', round([[0, .76], [.28, .76], [.30, .905], [0, .905]], .015), GAP, low);
+  k.fill('back', [[.60, .545], [.98, .553], [.98, .575], [.64, .575]], MAT.tail, low);
+  for (const g of [-1, 1]) { const c = [g * .60, .315, -2.315], q = (a, r, z) => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, c[2] + z]; for (let i = 0; i < 14; i++) { const a = -i / 7 * Math.PI, b = -(i + 1) / 7 * Math.PI; s.quad(q(b, .046, 0), q(a, .046, 0), q(a, .046, .2), q(b, .046, .2), MAT.chrome); s.quad(q(b, .037, 0), q(a, .037, 0), q(a, .046, 0), q(b, .046, 0), MAT.chrome); s.tri(q(0, 0, .012), q(a, .038, .001), q(b, .038, .001), GAP); } }
 
   // headlamps with the sideways T
-  const lift = p => p.map(([a, b, ...c]) => [a, b + .022, ...c]), H = lift([[.445, .795], [.70, .775], [.90, .80], [1.12, .865], [1.10, .905], [.92, .918], [.445, .91]]);
-  k.fill('nose', round(H, .012, 2), GAP, nose); k.fill('nose', round(lift([[.455, .806], [.70, .787], [.895, .812], [1.095, .872], [1.08, .895], [.915, .907], [.455, .90]]), .01, 2), [MAT.lens[0], [.06, .064, .07], [0, 0]], nose);
-  k.fill('nose', round(lift([[.795, .82], [.885, .832], [.885, .888], [.795, .888]]), .01, 2), MAT.head, nose);
-  k.fill('nose', lift([[.905, .834], [1.04, .87], [1.03, .888], [.905, .893]]), MAT.amber, nose);
-  k.fill('nose', lift([[.445, .843], [.735, .843], [.735, .862], [.445, .862]]), MAT.drl, nose); k.fill('nose', lift([[.735, .797], [.76, .80], [.76, .897], [.735, .897]]), MAT.drl, nose);
-  // front bumper: low intake, corner intakes with their blades
-  k.fill('nose', round([[0, .315], [.50, .315], [.57, .405], [0, .405]], .02), GAP, nose); k.fill('nose', round([[.66, .345], [.90, .36], [.93, .60], [.86, .60], [.80, .43], [.66, .415]], .02), GAP, nose);
-  k.line('nose', [[.60, .435], [.80, .445], [.875, .62]], .014, MAT.chrome, nose); k.fill('nose', [[0, .245], [.42, .245], [.47, .285], [0, .285]], MAT.alloy, nose);
-  k.fill('nose', [[.70, .368], [.83, .374], [.835, .392], [.70, .387]], MAT.head, nose);
+  const H = [[.50, .852], [.60, .846], [.665, .80], [.73, .778], [.985, .785], [1.06, .81], [1.14, .925], [1.10, .944], [.93, .932], [.72, .898], [.60, .880], [.50, .878]];
+  k.fill('nose', H, GAP, nose); k.fill('nose', [[.60, .879], [.72, .889], [.93, .923], [1.09, .934], [1.075, .885], [.60, .868]], [MAT.lens[0], [.16, .17, .18], [0, 0]], nose);
+  for (const x of [.755, .865]) k.fill('nose', round([[x, .795], [x + .085, .797], [x + .085, .842], [x, .84]], .01, 2), MAT.head, nose);
+  k.fill('nose', [[.86, .899], [1.055, .912], [1.055, .919], [.86, .906]], MAT.amber, nose);
+  k.fill('nose', [[.50, .855], [1.03, .855], [1.04, .881], [.50, .875]], MAT.drl, nose); k.fill('nose', [[.985, .792], [1.045, .812], [1.13, .925], [1.09, .936]], MAT.drl, nose);
+  // front bumper: wide low intake behind the plate, corner pockets, painted lip with slim fog lamps
+  k.fill('nose', [[0, .355], [.60, .355], [.47, .515], [0, .515]], GAP, nose); for (const y of [.40, .455]) k.line('nose', [[0, y], [.60 - (y - .355) * .81, y]], .014, CLAD, nose);
+  k.fill('nose', round([[.67, .42], [.98, .405], [.955, .555], [.86, .55], [.61, .495]], .012), GAP, nose); k.fill('nose', round([[.69, .428], [.94, .418], [.93, .475], [.65, .475]], .01), CLAD, nose);
+  k.line('nose', [[.60, .352], [1.12, .362]], .007, GAP, nose);
+  k.fill('nose', [[.74, .285], [.98, .295], [.96, .33], [.78, .325]], GAP, nose); k.fill('nose', [[.80, .292], [.955, .299], [.943, .323], [.81, .319]], MAT.head, nose);
   // gaps of doors, bonnet and wings
   const gap = (v, p, w) => k.line(v, p, .0065, GAP, w);
-  gap('side', Z(cr([[.775, .335], [.80, .6], [.785, .9], [.72, 1.06]], 3)), side); gap('side', Z([[-.215, .335], [-.215, .8], [-.235, 1.10]]), t => side(t) || cab(t)); gap('side', Z(cr([[-.93, .335], [-.965, .55], [-1.075, .73], [-1.17, .88], [-1.195, 1.03], [-1.18, 1.17]], 3)), t => side(t) || cabSide(t));
-  gap('top', [[.79, .74], [.785, 1.3], [.765, 1.75], [.735, 1.93], [.70, 2.2]], deckT); gap('nose', [[0, .957], [.66, .955], [.755, .966], [.785, .985], [.79, 1.03]], nose);
+  gap('side', Z(cr([[.80, .272], [.845, .55], [.845, .9], [.775, 1.06]], 3)), side); gap('side', Z([[-.28, .272], [-.285, .8], [-.29, 1.13]]), t => side(t) || cab(t)); gap('side', Z(cr([[-1.33, .82], [-1.325, .98], [-1.29, 1.1], [-1.235, 1.20]], 3)), t => side(t) || cabSide(t));
+  gap('top', [[.79, .74], [.785, 1.3], [.765, 1.75], [.735, 1.93], [.70, 2.2]], deckT); gap('nose', [[0, .951], [.56, .941], [.70, .934], [.765, .95], [.785, .975], [.79, 1.03]], nose);
 
   // wheel arches
-  for (const z of [AX, -AX]) k.fill('side', Z(Array.from({ length: 24 }, (_, i) => [z + Math.cos(i / 24 * 6.2832) * (ARCH + .02), WR + Math.sin(i / 24 * 6.2832) * (ARCH + .02)])), null, side);
+  for (const z of [AX, -AX]) k.fill('side', Z([...Array.from({ length: 17 }, (_, i) => [z + Math.cos(i / 16 * Math.PI) * (ARCH + .02), WR + Math.sin(i / 16 * Math.PI) * (ARCH + .02)]), [z - ARCH - .02, .1], [z + ARCH + .02, .1]]), null, side);
+  const cos = a => Math.sin(a) < 0 ? Math.sign(Math.cos(a)) : Math.cos(a); // the edges of an arch run straight down below the axle
   const sx = (z, y) => k.at('side', -z, y, side).p[0];
-  for (const w of [AX, -AX]) { const n = 22, a0 = Math.asin((.205 - WR) / LIP), a1 = Math.PI - a0, P = [[LIP, -.003], [LIP - .001, .008], [LIP - .008, .0115], [ARCH + .012, .0115], [ARCH + .002, .008], [ARCH, -.02], [ARCH + .004, -.06]], ring = i => { const a = mix(a0, a1, i / n); return P.map(([r, o]) => { const y = Math.max(.203, WR + Math.sin(a) * r), z = w + Math.cos(a) * r, x = sx(w + Math.cos(a) * Math.max(r, ARCH + .015), Math.max(.203, WR + Math.sin(a) * Math.max(r, ARCH + .015))); return [Math.min(x + o, .951), y, z]; }); };
-    const R = Array.from({ length: n + 1 }, (_, i) => ring(i)); for (let i = 0; i < n; i++) for (let j = 0; j + 1 < P.length; j++) s.both(R[i][j], R[i][j + 1], R[i + 1][j + 1], R[i + 1][j], CLAD);
-    for (let i = 0; i < n; i++) { const q = (j, x) => { const a = mix(a0, a1, j / n); return [x, Math.max(.203, WR + Math.sin(a) * (ARCH + .004)), w + Math.cos(a) * (ARCH + .004)]; }, x0 = R[i].at(-1)[0], x1 = R[i + 1].at(-1)[0]; s.both(q(i, x0), q(i, .5), q(i + 1, .5), q(i + 1, x1), GAP); s.both([.5, .203, w], q(i + 1, .5), q(i, .5), [.5, .203, w], GAP); } }
-  box(m, [-.51, .212, -2.08], [1.02, .28, 4.08], GAP); for (const g of [-1, 1]) box(m, [g > 0 ? .5 : -.9, .206, -.96], [.4, .1, 1.92], GAP);
+  for (const w of [AX, -AX]) { const n = 22, low = (a, r) => Math.sin(a) < 0 ? ARCH : r, a0 = Math.asin((.2 - WR) / ARCH), a1 = Math.PI - a0, P = [[LIP, -.03], [LIP - .012, .009], [LIP - .05, .0125], [ARCH + .012, .0115], [ARCH + .002, .008], [ARCH, -.02], [ARCH + .004, -.06]], ring = i => { const a = mix(a0, a1, i / n); return P.map(([r, o]) => { const y = Math.max(.2, WR + Math.sin(a) * low(a, r)), z = w + cos(a) * r, x = sx(w + cos(a) * Math.max(r, ARCH + .015), Math.max(.2, WR + Math.sin(a) * low(a, Math.max(r, ARCH + .015)))); return [Math.min(x + o, .951), y, z]; }); };
+    const R = Array.from({ length: n + 1 }, (_, i) => ring(i)); for (let i = 0; i < n; i++) for (let j = 0; j + 1 < P.length; j++) s.both(R[i][j], R[i][j + 1], R[i + 1][j + 1], R[i + 1][j], j > 3 ? GAP : (R[i][j][1] + R[i + 1][j][1]) / 2 < .275 ? CLAD : BLUE);
+    for (let i = 0; i < n; i++) { const q = (j, x) => { const a = mix(a0, a1, j / n); return [x, Math.max(.2, WR + Math.sin(a) * (ARCH + .004)), w + cos(a) * (ARCH + .004)]; }, x0 = R[i].at(-1)[0], x1 = R[i + 1].at(-1)[0]; s.both(q(i, x0), q(i, .5), q(i + 1, .5), q(i + 1, x1), GAP); s.both([.5, .2, w], q(i + 1, .5), q(i, .5), [.5, .2, w], GAP); } }
+  box(m, [-.51, .212, -2.08], [1.02, .28, 4.08], GAP); for (const g of [-1, 1]) box(m, [g > 0 ? .5 : -.9, .2, -1.015], [.4, .106, 2.03], GAP); box(m, [-.02, .45, -.9], [.04, 1.05, .9], GAP); // the last one is inside, behind the seam in the middle
 
-  // grille: cut out, chrome frame, upright bars bending inwards
-  const GR = round([[-.38, .932, .03], [.38, .932, .03], [.39, .82, .06], [.315, .632, .04], [-.315, .632, .04], [-.39, .82, .06]].reverse(), .03, 4);
+  // grille: cut out, chrome frame, dark upright bars bending inwards, the bright diagonal
+  const BARS = [MAT.chrome[0], [.075, .078, .082], [0, 0]];
+  const GR = round([[-.485, .915, .05], [0, .932, .5], [.485, .915, .05], [.488, .79, .1], [.40, .655, .08], [.0001, .632, .5], [-.40, .655, .08], [-.488, .79, .1]].reverse(), .03, 4);
   k.fill('front', GR, null, nose); const fz = (x, y) => k.at('front', Math.abs(x), y, t => nose(t) || deckT(t)).p[2], gc = [0, .78];
-  { const P = [[1.03, -.004], [1.026, .010], [1.005, .014], [.975, .010], [.962, -.004], [.955, -.11]], pt = (p, [f, o]) => { const x = gc[0] + (p[0] - gc[0]) * (1 + (f - 1) * .8), y = gc[1] + (p[1] - gc[1]) * (1 + (f - 1) * 2.2); return [x, y, fz(x, y) + o]; }; const F = GR.flatMap((a, i) => { const b = GR[(i + 1) % GR.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .1); return Array.from({ length: n }, (_, k) => mixv(a, b, k / n)); }); // the long edges follow the curved nose
+  { const P = [[1.03, -.004], [1.026, .010], [1.005, .014], [.975, .010], [.962, -.004], [.955, -.11]], pt = (p, [f, o]) => { const x = gc[0] + (p[0] - gc[0]) * (1 + (f - 1) * .65), y = gc[1] + (p[1] - gc[1]) * (1 + (f - 1) * 2.2); return [x, y, fz(x, y) + o]; }; const F = GR.flatMap((a, i) => { const b = GR[(i + 1) % GR.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .1); return Array.from({ length: n }, (_, k) => mixv(a, b, k / n)); }); // the long edges follow the curved nose
     for (let i = 0; i < F.length; i++) { const a = F[i], b = F[(i + 1) % F.length]; for (let j = 0; j + 1 < P.length; j++) s.quad(pt(a, P[j]), pt(b, P[j]), pt(b, P[j + 1]), pt(a, P[j + 1]), j === P.length - 2 ? GAP : MAT.chrome); }
     const span = x => { let lo = 1, hi = 0; for (let i = 0; i < GR.length; i++) { const a = GR[i], b = GR[(i + 1) % GR.length]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) { const y = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); lo = Math.min(lo, y); hi = Math.max(hi, y); } } return [lo, hi]; };
-    const deep = (x, y) => 2.262 - .022 - .035 * (1 - (x / .39) ** 2) * Math.sin(Math.PI * sat((y - .6) / .33)) - .1 * x * x - .1 * (y - .62), U = 12, V = 5; for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) { const q = (a, b) => { const x = -.386 + .772 * a / U, y = .62 + .325 * b / V; return [x, y, deep(x, y) - .022]; }; s.quad(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1), GAP); }
-    for (let i = -11; i <= 11; i++) { const x = i * .0345, [y0, y1] = span(x), V = 3, w = .0065; for (let j = 0; j < V; j++) { const q = (dx, f, o) => { const y = mix(y0 - .004, y1 + .004, f / V); return [x + dx, y, deep(x, y) + o]; }; s.quad(q(-w, j, .004), q(w, j, .004), q(w, j + 1, .004), q(-w, j + 1, .004), MAT.chrome); s.quad(q(w, j, .004), q(w, j, -.022), q(w, j + 1, -.022), q(w, j + 1, .004), MAT.grey); s.quad(q(-w, j, -.022), q(-w, j, .004), q(-w, j + 1, .004), q(-w, j + 1, -.022), MAT.grey); } } }
+    const deep = (x, y) => 2.262 - .022 - .03 * (1 - (x / .5) ** 2) * Math.sin(Math.PI * sat((y - .6) / .33)) - .16 * x * x - .1 * (y - .62), U = 14, V = 4; for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) { const q = (a, b) => { const x = -.482 + .964 * a / U, y = mix(.632, .655, (x / .4) ** 2 > 1 ? 1 : (x / .4) ** 2) - .012 + .30 * b / V; return [x, y, deep(x, y) - .022]; }; s.quad(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1), GAP); }
+    for (let i = -12; i <= 12; i++) { const x = i * .0375, [y0, y1] = span(x), V = 3, w = .0065; for (let j = 0; j < V; j++) { const q = (dx, f, o) => { const y = mix(y0 - .004, y1 + .004, f / V); return [x + dx, y, deep(x, y) + o]; }; s.quad(q(-w, j, .004), q(w, j, .004), q(w, j + 1, .004), q(-w, j + 1, .004), BARS); s.quad(q(w, j, .004), q(w, j, -.022), q(w, j + 1, -.022), q(w, j + 1, .004), MAT.grey); s.quad(q(-w, j, -.022), q(-w, j, .004), q(-w, j + 1, .004), q(-w, j + 1, -.022), MAT.grey); } } }
+
+  { const A = [-.255, .655], B = [.285, .912], n = 8, w = .011, q = (i, d, o) => { const x = mix(A[0], B[0], i / n) - d * .43, y = mix(A[1], B[1], i / n) + d * .9; return [x, y, mix(fz(...A), fz(...B), i / n) - .012 - .02 * Math.sin(Math.PI * i / n) + o]; }; for (let i = 0; i < n; i++) { s.quad(q(i, -w, 0), q(i + 1, -w, 0), q(i + 1, 0, .009), q(i, 0, .009), MAT.chrome); s.quad(q(i, 0, .009), q(i + 1, 0, .009), q(i + 1, w, 0), q(i, w, 0), MAT.chrome); } }
 
   // handles, mirrors
   const bar = (z0, z1, y, h, d, mat) => { const n = 5, S = [[-h, -.003], [-h * .7, d * .8], [0, d], [h * .7, d * .8], [h, -.003]], q = (i, j) => { const z = mix(z0, z1, i / n), [dy, o] = S[j]; return [sx(z, y + dy) + (i === 0 || i === n ? Math.min(o, .002) : o), y + dy, z]; }; for (let i = 0; i < n; i++) for (let j = 0; j + 1 < S.length; j++) s.both(q(i, j), q(i, j + 1), q(i + 1, j + 1), q(i + 1, j), mat); for (const j of [1, 3]) { s.both(q(0, j + 1), q(0, j), q(0, j - 1), q(0, j === 1 ? 4 : 2), mat); s.both(q(n, j - 1), q(n, j), q(n, j + 1), q(n, j === 1 ? 4 : 2), mat); } };
-  for (const z of [-.18, -1.12]) { bar(z, z + .22, .925, .017, .03, BLUE); bar(z + .03, z + .19, .9, .006, .004, GAP); }
-  { const c = [1.0, 1.15, .56], z = [.112, .078, .08], U = 16, V = 8, pw = (v, q) => Math.sign(v) * Math.abs(v) ** q, pt = (i, j) => { const a = i / U * 2 * Math.PI, b = (j / V - .5) * Math.PI, cb = pw(Math.cos(b), .5), X = z[0] * cb * pw(Math.cos(a), .5); return [c[0] + X, c[1] + z[1] * pw(Math.sin(b), .5) * (1 + .15 * X / z[0]), c[2] - X * .18 + Math.max(-.03, z[2] * cb * pw(Math.sin(a), .75))]; };
-    for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) s.both(pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), j < 3 ? CLAD : BLUE); const g = (a, b) => [c[0] + a * .09, c[1] + b * .056, c[2] - a * .09 * .18 - .032]; s.both(g(1, -1), g(-1, -1), g(-1, 1), g(1, 1), [MAT.chrome[0], [.3, .32, .35], [0, 0]]);
+  for (const [z, y] of [[-.21, .965], [-1.2, .99]]) { bar(z, z + .23, y, .017, .03, BLUE); bar(z + .03, z + .19, y - .025, .006, .004, GAP); }
+  { const c = [.965, 1.145, .56], z = [.1, .074, .08], U = 16, V = 8, pw = (v, q) => Math.sign(v) * Math.abs(v) ** q, pt = (i, j) => { const a = i / U * 2 * Math.PI, b = (j / V - .5) * Math.PI, cb = pw(Math.cos(b), .5), X = z[0] * cb * pw(Math.cos(a), .5); return [c[0] + X, c[1] + z[1] * pw(Math.sin(b), .5) * (1 + .15 * X / z[0]), c[2] - X * .18 + Math.max(-.03, z[2] * cb * pw(Math.sin(a), .75))]; };
+    for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) s.both(pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), j < 3 ? CLAD : BLUE); const g = (a, b) => [c[0] + a * .082, c[1] + b * .054, c[2] - a * .082 * .18 - .032]; s.both(g(1, -1), g(-1, -1), g(-1, 1), g(1, 1), [MAT.chrome[0], [.3, .32, .35], [0, 0]]);
     for (const g of [-1, 1]) { const x = g > 0 ? .845 : -.945; box(m, [x, 1.045, .535], [.1, .05, .06], CLAD); } }
   // roof rails, spoiler with the high brake lamp, aerial
-  { const n = 14, S = [[-.018, -.022], [-.013, .023], [.004, .026], [.017, .016], [.022, -.022]], q = (i, j) => { const t = i / n, z = mix(-1.52, -.13, t), x = curve([[-1.52, .59], [-.8, .612], [-.13, .59]])(z), [dx, o] = S[j], e = smooth(0, .09, t) * smooth(1, .91, t); return [x + dx, roofY(x + dx, z) - .003 + (o + .018) * e, z]; }; for (let i = 0; i < n; i++) for (let j = 0; j + 1 < S.length; j++) s.both(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1), MAT.alloy); }
+  { const n = 14, S = [[-.018, -.022], [-.013, .023], [.004, .026], [.017, .016], [.022, -.022]], q = (i, j) => { const t = i / n, z = mix(-1.62, -.03, t), x = curve([[-1.62, .585], [-.8, .612], [-.03, .585]])(z), [dx, o] = S[j], e = smooth(0, .09, t) * smooth(1, .91, t); return [x + dx, roofY(x + dx, z) - .003 + (o + .018) * e, z]; }; for (let i = 0; i < n; i++) for (let j = 0; j + 1 < S.length; j++) s.both(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1), MAT.alloy); }
   { const n = 8, X = i => .565 * i / n, S = i => { const x = X(i), z1 = -2.035 + .06 * (i / n) ** 2, y = roofY(x, -1.8); return [[x, y + .001, -1.77], [x, y - .006, -1.9], [x, y - .022, z1], [x, y - .037, z1 - .003], [x, y - .05, z1 + .02], [x * .99, y - .075, -1.9]]; }; for (let i = 0; i < n; i++) { const a = S(i), b = S(i + 1); for (let j = 0; j + 1 < a.length; j++) s.both(a[j], b[j], b[j + 1], a[j + 1], j === 2 && i < 3 ? MAT.brake : j > 2 ? GAP : BLUE); } const e = S(n); for (let j = 1; j + 1 < e.length; j++) s.both(e[0], e[j + 1], e[j], e[0], BLUE); }
   { const F = [[-1.42, .0], [-1.62, .0], [-1.60, .04], [-1.565, .045]], y = roofY(0, -1.52) - .008, q = ([z, h], x) => [x, y + h, z], w = [.028, .024, .004, .004]; for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]]) if (a !== 0) { if (a === 3) s.quad(q(F[0], .003), q(F[3], w[3]), q(F[3], -w[3]), q(F[0], -.003), BLUE); else s.quad(q(F[b], w[b]), q(F[a], w[a]), q(F[a], -w[a]), q(F[b], -w[b]), BLUE); } s.both(q(F[0], .003), q(F[1], w[1]), q(F[2], w[2]), q(F[3], w[3]), BLUE); }
   k.into(m); s.into(m, 42);
   // wipers, plates
-  { const w = new Soup(); for (const [x0, x1] of [[.62, .04], [-.02, -.6]]) { const P = Array.from({ length: 8 }, (_, i) => { const t = i / 7, e = i % 7 ? 1 : .2, x = mix(x0, x1, t), y = 1.152 + .03 * Math.sin(t * 2.4), g = (dy, o) => { const q = k.at('front', Math.abs(x), y + dy, t => t.part === 'screen'); return [x, q.p[1] + o * q.n[1], q.p[2] + o * q.n[2]]; }; return [g(-.007, -.003), g(0, .016 * e), g(.007, -.003)]; }); for (let i = 0; i < 7; i++) for (const j of [0, 1]) w.quad(P[i + 1][j], P[i][j], P[i][j + 1], P[i + 1][j + 1], GAP); w.tri(P[0][2], P[0][1], P[0][0], GAP); w.tri(...P[7], GAP); } w.into(m); }
-  box(m, [-.27, .438, 2.24], [.54, .124, SPEC.front + .001 - 2.24], GAP); box(m, [-.27, .764, k.at('back', .02, .826, low).p[2] - .007], [.54, .124, .05], GAP); // plate holders
+  { const w = new Soup(); for (const [x0, x1] of [[.62, .04], [-.02, -.6]]) { const P = Array.from({ length: 8 }, (_, i) => { const t = i / 7, e = i % 7 ? 1 : .2, x = mix(x0, x1, t), y = 1.186 + .03 * Math.sin(t * 2.4), g = (dy, o) => { const q = k.at('front', Math.abs(x), y + dy, t => t.part === 'screen'); return [x, q.p[1] + o * q.n[1], q.p[2] + o * q.n[2]]; }; return [g(-.007, -.003), g(0, .016 * e), g(.007, -.003)]; }); for (let i = 0; i < 7; i++) for (const j of [0, 1]) w.quad(P[i + 1][j], P[i][j], P[i][j + 1], P[i + 1][j + 1], GAP); w.tri(P[0][2], P[0][1], P[0][0], GAP); w.tri(...P[7], GAP); } w.into(m); }
+  box(m, [-.274, .434, 2.24], [.548, .132, SPEC.front + .001 - 2.24], GAP); box(m, [-.274, .760, k.at('back', .02, .826, low).p[2] - .007], [.548, .132, .05], GAP); // plate holders
   plate(m, 'xc60', [0, .50, SPEC.front + .006], 1); plate(m, 'xc60', [0, .826, k.at('back', .02, .826, low).p[2] - .012], -1);
   return m;
 }
 
 export function wheel() { // 18 inch rim with five double spokes on a 235/60 tyre
   const t = new Mesh(), K = MAT.tyre, A = MAT.alloy, L = (p, n, [mat, col, e]) => t.lathe([0, 0, 0], p, n, col, mat, e), R = WR;
-  L([[.215, -.105], [.29, -.118], [.335, -.112], [.357, -.1], [R, -.078], [R, -.036], [R - .007, -.032], [R - .007, -.024], [R, -.02], [R, .02], [R - .007, .024], [R - .007, .032], [R, .036], [R, .078], [.357, .1], [.335, .112], [.29, .118], [.255, .113], [.241, .1]], 48, K);
-  L([[.241, .1], [.238, .107], [.229, .105], [.222, .085], [.214, .03], [.212, -.06]], 48, A); L([[.214, -.03], [0, -.03]], 24, GAP); L([[.16, .008], [.075, .008]], 32, MAT.grey); L([[.16, -.01], [.16, .008]], 32, MAT.grey);
+  L([[.215, -.105], [.29, -.118], [.335, -.112], [.357, -.1], [R, -.078], [R, -.036], [R - .007, -.032], [R - .007, -.024], [R, -.02], [R, .02], [R - .007, .024], [R - .007, .032], [R, .036], [R, .078], [.357, .1], [.335, .112], [.29, .118], [.266, .113], [.256, .1]], 48, K);
+  L([[.256, .1], [.253, .108], [.243, .106], [.236, .085]], 48, A); L([[.236, .085], [.226, .03], [.224, -.06]], 48, [MAT.black[0], [.05, .052, .055], [0, 0]]); L([[.226, -.03], [0, -.03]], 24, GAP); L([[.16, .008], [.075, .008]], 32, CLAD); L([[.16, -.01], [.16, .008]], 32, MAT.grey);
   L([[.072, .02], [.068, .062], [.056, .071], [.034, .073], [.031, .078], [0, .079]], 24, A);
-  for (let g = 0; g < 5; g++) for (const h of [-1, 1]) { const b = g / 5 * 6.2832 + Math.PI / 2, d = [Math.cos(b), Math.sin(b)], n = [-d[1], d[0]], S = [[.045, .014, .013, .062], [.1, .0185, .0115, .07], [.16, .0235, .0112, .079], [.205, .028, .0125, .088], [.229, .032, .016, .097]], p = (j, q, dy) => { const [r, o, w, y] = S[j]; const s = h * o + q * w; return [d[0] * r + n[0] * s, y + dy, d[1] * r + n[1] * s]; }, Q = (a, b, c, e, mat) => t.quad(a, b, c, e, null, mat[1], mat[0], mat[2]);
+  for (let g = 0; g < 5; g++) for (const h of [-1, 1]) { const b = g / 5 * 6.2832 + Math.PI / 2, d = [Math.cos(b), Math.sin(b)], n = [-d[1], d[0]], S = [[.04, .018, .017, .064], [.1, .023, .0165, .073], [.16, .030, .018, .083], [.21, .037, .021, .092], [.244, .042, .026, .099]], p = (j, q, dy) => { const [r, o, w, y] = S[j]; const s = h * o + q * w; return [d[0] * r + n[0] * s, y + dy, d[1] * r + n[1] * s]; }, Q = (a, b, c, e, mat) => t.quad(a, b, c, e, null, mat[1], mat[0], mat[2]);
     for (let j = 0; j + 1 < S.length; j++) { Q(p(j, .75, 0), p(j + 1, .75, 0), p(j + 1, -.75, 0), p(j, -.75, 0), A); Q(p(j, 1, -.012), p(j + 1, 1, -.012), p(j + 1, .75, 0), p(j, .75, 0), A); Q(p(j, -.75, 0), p(j + 1, -.75, 0), p(j + 1, -1, -.012), p(j, -1, -.012), A); Q(p(j, 1, -.05), p(j + 1, 1, -.05), p(j + 1, 1, -.012), p(j, 1, -.012), MAT.grey); Q(p(j, -1, -.012), p(j + 1, -1, -.012), p(j + 1, -1, -.05), p(j, -1, -.05), MAT.grey); } }
   for (let g = 0; g < 5; g++) { const a = (g + .5) / 5 * 6.2832 + Math.PI / 2; t.lathe([Math.cos(a) * .05, 0, Math.sin(a) * .05], [[.008, .06], [.008, .074], [0, .074]], 6, GAP[1], GAP[0], GAP[2]); }
   return wheelFrom(t);

@@ -2,15 +2,15 @@
 // Lamps, windows, grille and panel gaps are thin patches laid over the skin.
 import { Mesh, MAT, Soup, add, box, cr, cross, curve, hex, mir, mix, mixv, mul, norm, plate, sat, smooth, sub, tube, wheelFrom } from './kit.mjs';
 export const SPEC = { id: 'corolla', name: 'Corolla', length: 4.37, width: 1.79, height: 1.435, front: 2.25, rear: 2.12, axle: 1.32, track: 1.53, wheelR: .317, mass: 1350 };
-const RED = MAT.paint(hex('#a80f14')), { glass, black, dark, grey, alloy, chrome, tyre, lens, head, drl, tail, brake, amber, reverse } = MAT;
+const RED = MAT.paint(hex('#b3101a')), { glass, black, dark, grey, alloy, chrome, tyre, lens, head, drl, tail, brake, amber, reverse } = MAT;
 const AX = SPEC.axle, AR = .356, AY = .322; // wheel arch: radius and height of its middle
 // ---------------------------------------------------------------- lower body
 const LV = 9, side = (z, x, y) => x.map((v, i) => [v, y[i], z]), pts = (y, ...xz) => xz.map(([x, z], i) => [x, y[i], z]);
 const NET = [
-  pts([.215, .3, .45, .585, .612, .75, .885, .965, .992], [0, -2.03], [0, -2.075], [0, -2.115], [0, -2.12], [0, -2.098], [0, -2.055], [0, -2.045], [0, -2.012], [0, -1.985]),
-  pts([.212, .3, .45, .585, .612, .75, .885, .963, .99], [.42, -2.02], [.42, -2.062], [.42, -2.1], [.42, -2.104], [.42, -2.082], [.42, -2.042], [.42, -2.03], [.4, -1.996], [.39, -1.968]),
-  pts([.205, .29, .44, .585, .612, .75, .88, .957, .984], [.64, -1.95], [.672, -2], [.69, -2.036], [.7, -2.042], [.698, -2.024], [.685, -1.99], [.665, -1.968], [.628, -1.932], [.6, -1.905]),
-  pts([.2, .285, .435, .585, .614, .75, .875, .952, .978], [.76, -1.85], [.798, -1.9], [.818, -1.932], [.825, -1.936], [.824, -1.926], [.81, -1.9], [.785, -1.87], [.745, -1.838], [.715, -1.812]),
+  pts([.18, .3, .45, .552, .59, .75, .885, .965, .992], [0, -2.07], [0, -2.105], [0, -2.12], [0, -2.085], [0, -2.025], [0, -1.995], [0, -2], [0, -1.965], [0, -1.935]),
+  pts([.18, .3, .45, .552, .59, .75, .885, .963, .99], [.42, -2.055], [.42, -2.09], [.42, -2.103], [.42, -2.07], [.42, -2.01], [.42, -1.98], [.42, -1.983], [.4, -1.948], [.39, -1.918]),
+  pts([.182, .29, .44, .555, .595, .75, .88, .957, .984], [.68, -1.98], [.7, -2.015], [.715, -2.035], [.715, -2.01], [.7, -1.965], [.69, -1.94], [.668, -1.925], [.628, -1.888], [.598, -1.858]),
+  pts([.18, .285, .435, .565, .605, .75, .875, .952, .978], [.79, -1.85], [.82, -1.89], [.84, -1.905], [.842, -1.9], [.834, -1.882], [.815, -1.86], [.787, -1.83], [.745, -1.795], [.712, -1.77]),
   side(-1.68, [.81, .848, .87, .877, .878, .87, .845, .808, .782], [.19, .28, .43, .585, .616, .75, .872, .95, .975]),
   side(-1.32, [.83, .862, .885, .893, .895, .895, .883, .856, .83], [.175, .25, .42, .58, .62, .75, .875, .957, .984]),
   side(-.75, [.812, .852, .862, .868, .871, .877, .868, .848, .826], [.175, .25, .42, .58, .62, .75, .865, .94, .967]),
@@ -18,23 +18,23 @@ const NET = [
   side(.75, [.81, .85, .857, .867, .87, .872, .86, .838, .815], [.175, .25, .42, .58, .62, .74, .835, .89, .915]),
   side(1.32, [.83, .86, .88, .885, .885, .877, .857, .828, .802], [.175, .25, .42, .575, .614, .722, .81, .862, .888]),
   side(1.68, [.795, .838, .862, .866, .864, .855, .836, .806, .78], [.172, .25, .415, .565, .605, .705, .785, .832, .857]),
-  pts([.17, .25, .415, .56, .598, .688, .765, .81, .832], [.71, 1.875], [.755, 1.92], [.775, 1.948], [.775, 1.945], [.772, 1.936], [.76, 1.908], [.745, 1.88], [.725, 1.85], [.705, 1.822]),
-  pts([.168, .25, .415, .555, .594, .678, .75, .792, .813], [.555, 2.045], [.59, 2.09], [.6, 2.122], [.6, 2.118], [.597, 2.106], [.585, 2.072], [.575, 2.04], [.565, 2.01], [.55, 1.985]),
-  pts([.165, .25, .415, .555, .592, .672, .738, .778, .799], [.3, 2.135], [.31, 2.18], [.31, 2.216], [.31, 2.213], [.31, 2.2], [.31, 2.165], [.31, 2.133], [.305, 2.102], [.3, 2.077]),
-  pts([.165, .25, .415, .555, .592, .67, .735, .774, .794], [0, 2.17], [0, 2.215], [0, 2.25], [0, 2.246], [0, 2.232], [0, 2.195], [0, 2.163], [0, 2.132], [0, 2.107]),
+  pts([.17, .25, .415, .56, .598, .688, .77, .815, .837], [.735, 1.9], [.77, 1.94], [.785, 1.955], [.785, 1.945], [.78, 1.935], [.765, 1.905], [.75, 1.875], [.73, 1.845], [.71, 1.818]),
+  pts([.168, .25, .415, .55, .588, .668, .737, .777, .797], [.6, 2.09], [.625, 2.125], [.635, 2.14], [.63, 2.135], [.62, 2.122], [.6, 2.082], [.585, 2.045], [.57, 2.01], [.555, 1.985]),
+  pts([.165, .25, .415, .55, .584, .656, .718, .755, .775], [.31, 2.17], [.32, 2.205], [.32, 2.225], [.32, 2.228], [.32, 2.212], [.32, 2.17], [.315, 2.133], [.31, 2.102], [.305, 2.077]),
+  pts([.165, .25, .415, .55, .583, .652, .712, .748, .768], [0, 2.19], [0, 2.225], [0, 2.245], [0, 2.25], [0, 2.234], [0, 2.195], [0, 2.163], [0, 2.132], [0, 2.107]),
 ];
 const K = NET.length - 1, spl = (a, b, c, d, t) => b.map((v, j) => v + .5 * t * (c[j] - a[j] + t * (2 * a[j] - 5 * v + 4 * c[j] - d[j] + t * (3 * (v - c[j]) + d[j] - a[j]))));
 const at4 = (n, u, f, mirror) => { const i = Math.min(n - 1, Math.floor(u)), g = k => k < 0 ? (mirror ? mir(f(-k)) : f(0)) : k > n ? (mirror ? mir(f(2 * n - k)) : f(n)) : f(k); return spl(g(i - 1), g(i), g(i + 1), g(i + 2), u - i); };
-const GR = y => .43 + .17 * smooth(.55, .27, y); // half width of the big lower grille
+const GR = y => .43 + .34 * sat((.565 - y) / .34); // half width of the big lower grille
 function skin(u, v) {
   const p = at4(LV - 1, v, l => at4(K, u, k => NET[k][l], true), false); let [x, y, z] = p; x = Math.max(0, x);
   if (Math.abs(z) < 1.8) { // side: lips round the arches, hollow in the doors below a rising crease
     for (const w of [AX, -AX]) x += .012 * smooth(.45, .37, Math.hypot(z - w, y - AY));
-    const yc = .43 + .05 * sat((.8 - z) / 1.6), q = smooth(-.93, -.7, z) * smooth(.93, .7, z); x -= .017 * q * smooth(yc + .012, yc - .02, y) * smooth(.27, .36, y);
+    const yc = .43 + .05 * sat((.8 - z) / 1.6), q = smooth(-.93, -.7, z) * smooth(.93, .7, z); x -= .024 * q * smooth(yc + .012, yc - .03, y) * smooth(.285, .34, y);
     const yh = .775 + .035 * sat((.9 - z) / 2.2); x -= .007 * smooth(yh + .012, yh - .012, y) * smooth(.6, .7, y) * smooth(1.05, .8, z) * smooth(-1.4, -1, z);
   }
-  if (z > 1.8) z -= .022 * smooth(GR(y) - .005, GR(y) - .08, x) * smooth(.21, .26, y) * smooth(.56, .51, y);
-  if (z < -1.9) { z += .02 * smooth(.295, .27, x) * smooth(.655, .68, y) * smooth(.83, .81, y); z += .022 * smooth(.54, .44, x) * smooth(.385, .33, y); }
+  if (z > 1.8) z -= .024 * smooth(GR(y) - .01, GR(y) - .09, x) * smooth(.2, .25, y) * smooth(.575, .53, y);
+  if (z < -1.9) z += .024 * smooth(.62, .54, x) * smooth(.452, .425, y) * smooth(.205, .235, y); // recess for the dark panel
   return [x, y, z];
 }
 const uAt = z => { let a = 4, b = 10; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; at4(K, m, i => NET[i][3], true)[2] < z ? a = m : b = m; } return (a + b) / 2; };
@@ -47,11 +47,11 @@ function columns() { // [u, height of the arch there or 0]
   for (const x of [0, .2, .4, .6, .7, .8, .9]) L.push([x, 0]); run(.95, 4, 17); run(3.999, U[0], 2); arch(-AX); run(U[1], U[2], 17); arch(AX); run(U[3], 13, 19); for (const x of [0, .16, .33, .5, .66, .83, 1]) L.push([13 + x, 0]);
   return L;
 }
-const CTR = curve([[.6, 1], [1.05, .978], [1.32, .942], [1.6, .9], [1.85, .857], [2, .826], [2.107, .794]]);
+const CTR = curve([[.6, 1], [1.05, .978], [1.32, .942], [1.6, .9], [1.85, .858], [2, .816], [2.107, .768]]);
 const deck = (e, x) => { const z = e[2], c = CTR(z), s = sat(x / (e[0] || 1)), r = .3 + .3 * sat((2.1 - z) / 1.1); return e[1] + (c - e[1]) * (1 - s ** 2.6) + .011 * smooth(2.08, 1.85, z) * smooth(r - .05, r + .015, x) * (1 - s ** 6); }; // bonnet with a raised fold on each side
 // ---------------------------------------------------------------- cabin: a loop at the waist and one at the roof
-const BASE = [[0, -1.978], [.4, -1.96], [.6, -1.89], [.705, -1.76], [.768, -1.45], [.8, -.9], [.806, -.3], [.798, .25], [.772, .64], [.68, .86], [.4, 1.01], [0, 1.07]], BY = [.973, .973, .966, .96, .964, .956, .935, .916, .898, .91, .945, .965];
-const ROOF = [[0, -1.46], [.34, -1.445], [.46, -1.405], [.535, -1.3], [.58, -1.03], [.608, -.66], [.62, -.28], [.612, .02], [.585, .2], [.51, .3], [.3, .375], [0, .4]];
+const BASE = [[0, -1.93], [.4, -1.912], [.6, -1.85], [.705, -1.72], [.768, -1.43], [.8, -.9], [.806, -.3], [.8, .25], [.785, .72], [.7, .97], [.4, 1.11], [0, 1.16]], BY = [.973, .973, .966, .96, .964, .956, .935, .916, .898, .91, .945, .965];
+const ROOF = [[0, -1.41], [.36, -1.4], [.485, -1.37], [.55, -1.27], [.585, -1.03], [.608, -.66], [.62, -.28], [.612, .02], [.585, .2], [.51, .3], [.3, .375], [0, .4]];
 const ridge = curve([[-1.75, 1.262], [-1.46, 1.33], [-1.1, 1.383], [-.7, 1.42], [-.25, 1.435], [.1, 1.424], [.4, 1.385]]), ry = (x, z) => ridge(z) - .048 * sat(x / .62) ** 2.3;
 const KG = BASE.length - 1, loop = (a, u) => at4(KG, u, k => k < 0 || k > KG ? a[0] : [a[k][0], 0, a[k][1]], true);
 function cabin(u, t) {
@@ -100,52 +100,53 @@ export function body() {
   const line = (p, w, P, n, mat = dark, h = .0025) => { const e = even(p, n), o = e.map((q, i) => { const a = e[Math.max(0, i - 1)], b = e[Math.min(n, i + 1)], v = b.map((x, j) => x - a[j]), k = v.length - 1; let r = k === 1 ? [v[1], -v[0]] : [0, 0, 0]; if (k === 2) { const l = Math.hypot(v[0], v[1]); r[0] = v[0] / (l || 1) * v[2]; r[1] = v[1] / (l || 1) * v[2]; r[2] = -l; } if (k === 1 && P !== S && q[0] === 0) r = [0, i ? 1 : -1]; const l = Math.hypot(...r) || 1; return r.map(x => x / l * w / 2); }); sheet(e.map((q, i) => q.map((x, j) => x + o[i][j])), e.map((q, i) => q.map((x, j) => x - o[i][j])), n, 1, P, mat, h, 0); };
 
   // windscreen and rear window
-  const WS = [8.62, 8.8];
+  const WS = [8.8, 8.95];
   sheet([[WS[0], .02], [WS[0] + .02, .97]], [[11, .02], [11, .97]], 8, 7, G, black, .003);
   sheet([[WS[1], .1], [WS[1] - .03, .93]], [[11, .1], [11, .93]], 8, 7, G, glass, .006);
-  sheet([[0, .1], [2.02, .1]], [[0, .9], [1.88, .9]], 9, 6, G, black, .003);
-  sheet([[0, .15], [1.9, .16]], [[0, .88], [1.78, .88]], 9, 6, G, glass, .006);
+  sheet(round([[0, .05], [1, .06], [1.8, .13], [2.35, .28]]), [[0, .92], [2.35, .92]], 12, 6, G, black, .003);
+  sheet(round([[0, .09], [1, .1], [1.7, .165], [2.02, .29]]), [[0, .88], [1.8, .88]], 12, 6, G, glass, .006);
   // side windows: black surround, then the panes
-  const top = curve([[-1.32, 1.185], [-1.15, 1.24], [-.9, 1.292], [-.5, 1.336], [-.1, 1.35], [.12, 1.335], [.3, 1.262], [.5, 1.143], [.68, 1.03], [.8, .95]]), sill = curve([[-1.32, 1.165], [-1.2, 1.075], [-1.02, 1.02], [-.7, .994], [0, .968], [.78, .94]]);
+  const top = curve([[-1.17, 1.085], [-1.08, 1.17], [-.97, 1.24], [-.8, 1.298], [-.5, 1.338], [-.1, 1.35], [.12, 1.335], [.3, 1.272], [.5, 1.168], [.7, 1.045], [.86, .953]]), sill = curve([[-1.17, 1.072], [-1, 1.052], [-.7, 1.025], [0, .985], [.6, .958], [.95, .945]]);
   const win = (a, b, mat, h, di, n, lean = 0, aa = 0) => { const Z = t => mix(b, a, t), A = [], B = []; for (let k = 0; k <= n; k++) { const z = Z(k / n), l = lean * (1 - k / n) + aa * (k / n); const zt = z + l; A.push([zt, Math.max(sill(z) + di + .001, top(zt) - di)]); B.push([z, sill(z) + di]); } sheet(A, B, n, 4, S, mat, h); };
-  win(-1.31, .77, black, .003, 0, 30); win(-.235, .53, glass, .006, .02, 14, 0, .03); win(-1.0, -.315, glass, .006, .02, 11, .02, .05); win(-1.265, -1.03, glass, .006, .02, 6, .05, 0); 
-  { const z0 = .565, z1 = .73, n = 5; sheet(Array.from({ length: n + 1 }, (_, k) => { const z = mix(z0, z1, k / n); return [z, Math.max(sill(z) + .021, top(z) - .02)]; }), Array.from({ length: n + 1 }, (_, k) => { const z = mix(z0, z1, k / n); return [z, sill(z) + .02]; }), n, 2, S, glass, .006); }
+  win(-1.165, .855, black, .003, 0, 32); win(-.235, .6, glass, .006, .02, 14, 0, .03); win(-.85, -.315, glass, .006, .02, 11, .02, .07); win(-1.125, -.885, glass, .006, .02, 6, .07, 0); 
+  { const z0 = .635, z1 = .79, n = 5; sheet(Array.from({ length: n + 1 }, (_, k) => { const z = mix(z0, z1, k / n); return [z, Math.max(sill(z) + .021, top(z) - .02)]; }), Array.from({ length: n + 1 }, (_, k) => { const z = mix(z0, z1, k / n); return [z, sill(z) + .02]; }), n, 2, S, glass, .006); }
 
-  // nose: thin dark band between the lamps, lamps, big lower grille
-  const band = [[0, .722], [.2, .727], [.36, .738]], bandB = [[0, .672], [.2, .678], [.36, .692]];
-  sheet(band, bandB, 10, 3, F, dark, .004); sheet([[0, .73], [.2, .735], [.36, .746]], [[0, .722], [.2, .727], [.36, .738]], 10, 1, F, chrome, .007);
-  const N1 = corner(.25, 1.35), LT = round([[.35, 2.13, .743], [.5, 2.05, .757], [.64, 1.96, .775], [.75, 1.83, .797], [.82, 1.6, .826]]), LB = round([[.35, 2.13, .694], [.5, 2.05, .692], [.65, 1.96, .698], [.765, 1.83, .729], [.84, 1.6, .812]]);
-  sheet(LT, LB, 18, 4, N1, black, .004);
-  const inL = (a, b, f, g) => { const A = even(LT, 40), B = even(LB, 40), L = []; for (let k = 0; k <= 12; k++) { const i = mix(a, b, k / 12) * 40, j = Math.min(39, Math.floor(i)); L.push([mixv(A[j], A[j + 1], i - j), mixv(B[j], B[j + 1], i - j)]); } return [L.map(([p, q]) => mixv(p, q, f)), L.map(([p, q]) => mixv(p, q, g))]; };
-  const lamp = (a, b, f, g, nx, ny, mat, h) => sheet(...inL(a, b, f, g), nx, ny, N1, mat, h);
-  lamp(.02, .95, .06, .94, 14, 3, glass, .007); for (const [a, b] of [[.08, .2], [.26, .38], [.44, .56]]) { lamp(a - .015, b + .015, .12, .66, 3, 2, chrome, .01); lamp(a, b, .2, .58, 3, 2, head, .013); } lamp(.03, .92, .76, .92, 14, 1, drl, .011); lamp(.64, .82, .24, .5, 4, 1, amber, .011);
-  const GT0 = .57, GB = .208, gr = (y, k = 0) => GR(y) + k;
-  { const ys = Array.from({ length: 13 }, (_, k) => mix(GT0, GB, k / 12)); sheet(ys.map(y => [0, y]), ys.map(y => [gr(y, .016), y]), 12, 12, F, dark, .008);
-    for (let k = 1; k < 9; k++) { const y = mix(.54, .235, k / 9); sheet([[0, y + .006], [gr(y, -.03), y + .006]], [[0, y - .006], [gr(y, -.03), y - .006]], 8, 1, F, grey, .016, .01); }
-    line(ys.map(y => [gr(y, .02), y]), .016, F, 12, black, .012); line([[0, GT0], [gr(GT0, .02), GT0]], .012, F, 9, black, .012); line([[0, .205], [.56, .205]], .014, F, 12, grey, .008); }
-  // corner inlets with their fog lamps
-  { const N2 = corner(.2, 1.4), A = round([[.655, 1.99, .43], [.74, 1.915, .47], [.79, 1.83, .52]]), B = round([[.69, 1.99, .285], [.765, 1.915, .29], [.8, 1.83, .33]]); sheet(A, B, 8, 5, N2, black, .004); sheet([[.7, 1.99, .37], [.76, 1.9, .37]], [[.7, 1.99, .325], [.765, 1.9, .325]], 4, 2, N2, lens, .008); }
-  // tail lamps, wrapping round the corner on to the tailgate
-  const N3 = corner(.3, -1.45), TT = round([[.34, -2.05, .9], [.52, -2.02, .915], [.68, -1.96, .93], [.79, -1.86, .94], [.84, -1.7, .936], [.865, -1.53, .905]]), TB = round([[.36, -2.05, .85], [.52, -2.03, .79], [.69, -1.98, .755], [.81, -1.88, .76], [.862, -1.7, .81], [.87, -1.53, .893]]);
-  sheet(TT, TB, 24, 6, N3, black, .004);
-  { const A = even(TT, 40), B = even(TB, 40), tl = (a, b, f, g, nx, ny, mat, h) => { const t = Array.from({ length: 13 }, (_, k) => { const i = mix(a, b, k / 12) * 40, j = Math.min(39, Math.floor(i)); return [mixv(A[j], A[j + 1], i - j), mixv(B[j], B[j + 1], i - j)]; }); sheet(t.map(([p, q]) => mixv(p, q, f)), t.map(([p, q]) => mixv(p, q, g)), nx, ny, N3, mat, h); };
-    tl(.015, .98, .04, .96, 18, 4, glass, .007); tl(.04, .95, .12, .38, 18, 1, tail, .011); tl(.36, .92, .72, .9, 10, 1, tail, .011); tl(.4, .82, .46, .64, 8, 1, brake, .011); tl(.25, .36, .5, .86, 3, 2, amber, .011); tl(.13, .235, .5, .84, 3, 2, reverse, .011); }
-  // diffuser and rear bumper
-  sheet([[0, .4], [.5, .4], [.6, .33]], [[0, .222], [.5, .222], [.64, .222]], 14, 5, R, black, .008); for (const x of [.12, .3]) sheet([[x - .006, .36], [x - .006, .235]], [[x + .006, .36], [x + .006, .235]], 4, 1, R, grey, .018, .02);
-  { const N4 = corner(.3, -1.5); sheet([[.67, -2.04, .48], [.83, -1.91, .5]], [[.69, -2.04, .405], [.83, -1.91, .41]], 6, 2, N4, black, .003); sheet([[.7, -2.03, .46], [.795, -1.95, .48]], [[.72, -2.03, .425], [.795, -1.95, .43]], 5, 1, N4, tail, .006); line([[.7, -2.03, .597], [.8, -1.95, .597], [.86, -1.76, .597], [.868, -1.665, .597]], .005, N4, 12); }
-  line([[0, .6], [.7, .6]], .006, R, 14); line([[.7, .6], [.72, .7], [.71, .79]], .005, R, 5); // tailgate
+  // nose: dark band that dips in the middle, sharp lamps with an indicator blade towards it, big lower grille
+  sheet(round([[0, .672], [.2, .675], [.36, .69]]), [[0, .55], [.09, .552], [.15, .607], [.36, .638]], 14, 3, F, black, .01);
+  const N1 = corner(.25, 1.35), strip = (A, B, P) => { const a = even(A, 40), b = even(B, 40); return (s0, s1, f, g, nx, ny, mat, h) => { const t = Array.from({ length: 13 }, (_, k) => { const i = mix(s0, s1, k / 12) * 40, j = Math.min(39, Math.floor(i)); return [mixv(a[j], a[j + 1], i - j), mixv(b[j], b[j + 1], i - j)]; }); sheet(t.map(([p, q]) => mixv(p, q, f)), t.map(([p, q]) => mixv(p, q, g)), nx, ny, P, mat, h); }; };
+  const blade = strip([[.35, 2.17, .69], [.57, 2.09, .7215]], [[.35, 2.17, .638], [.57, 2.09, .657]], N1), eye = strip(round([[.545, 2.09, .722], [.66, 2.01, .747], [.77, 1.87, .784], [.84, 1.56, .838]]), round([[.57, 2.09, .556], [.67, 2.01, .6], [.79, 1.87, .69], [.85, 1.56, .826]]), N1);
+  blade(0, 1, 0, 1, 6, 2, black, .0035); blade(.05, .9, .12, .84, 5, 2, glass, .007); blade(.22, .84, .34, .66, 4, 1, amber, .01);
+  eye(0, 1, 0, 1, 16, 5, black, .004); eye(.02, .97, .05, .95, 14, 4, glass, .007);
+  for (const [a, b, g] of [[.07, .18, .52], [.22, .32, .52], [.36, .45, .52]]) { eye(a - .012, b + .012, .14, g + .06, 3, 2, chrome, .01); eye(a, b, .2, g, 3, 2, head, .013); }
+  eye(.03, .8, .77, .92, 13, 1, drl, .012); eye(.52, .88, .16, .42, 5, 1, lens, .01);
+  { const ys = Array.from({ length: 13 }, (_, k) => mix(.572, .198, k / 12)); sheet(ys.map(y => [GR(y) - .26, y]), ys.map(y => [GR(y), y]), 12, 14, F, black, .0085); sheet([[0, .572], [.2, .572]], [[0, .54], [.2, .54]], 4, 1, F, black, .0085); // frame
+    const hw = y => y > .33 ? GR(y) - .07 : mix(.42, GR(.33) - .07, sat((y - .235) / .095)), yy = Array.from({ length: 11 }, (_, k) => mix(.548, .236, k / 10)); sheet(yy.map(y => [0, y]), yy.map(y => [hw(y), y]), 12, 10, F, dark, .0125);
+    for (let k = 0; k < 11; k++) { const y = .532 - k * .027, w = hw(y) - .02, p = []; for (let j = 0; j * .021 < w; j++) p.push([j * .021, y + (((j >> 1) + k) % 2 ? .0065 : -.0065)]); sheet(p.map(q => [q[0], q[1] + .0028]), p.map(q => [q[0], q[1] - .0028]), p.length - 1, 1, F, grey, .016, 0); } // honeycomb
+    sheet(round([[0, .236], [.4, .238], [.49, .268], [.575, .35]]), round([[0, .19], [.45, .19], [.53, .215], [.588, .335]]), 20, 3, F, RED, .02, .02); // body-coloured lip rising at both ends
+    sheet([[.625, .272], [.715, .222]], [[.585, .222], [.68, .2]], 5, 3, F, glass, .013, .01); }
+  { const [p] = F([.635, .312], .026), q = (k, r, z) => [p[0] + Math.cos(k * .5236) * r, p[1] + Math.sin(k * .5236) * r, p[2] + z]; for (let k = 0; k < 12; k++) { d.both(p, q(k, .022, 0), q(k + 1, .022, 0), p, lens); d.both(q(k, .022, .001), q(k, .029, 0), q(k + 1, .029, 0), q(k + 1, .022, .001), dark); d.both(q(k, .029, 0), q(k, .029, -.1), q(k + 1, .029, -.1), q(k + 1, .029, 0), dark); } } // fog lamps
+  // tail lamps: a slim blade on the tailgate and a deep block on the corner
+  const N3 = corner(.3, -1.4), tb = strip([[.34, -2, .845], [.645, -1.95, .882]], [[.34, -2, .822], [.645, -1.95, .79]], N3), tl = strip(round([[.66, -1.95, .884], [.78, -1.86, .904], [.845, -1.7, .925], [.868, -1.5, .945]]), round([[.655, -1.95, .715], [.785, -1.86, .748], [.855, -1.7, .82], [.87, -1.5, .935]]), N3);
+  tb(0, 1, 0, 1, 9, 2, black, .004); tb(.05, .98, .08, .92, 9, 2, glass, .007); tb(.08, .97, .14, .54, 8, 1, tail, .011); tb(.6, .95, .62, .86, 4, 1, reverse, .011);
+  tl(0, 1, 0, 1, 16, 5, black, .004); tl(.02, .97, .04, .96, 14, 4, glass, .007); tl(.04, .8, .08, .3, 10, 1, tail, .011); tl(.04, .72, .72, .93, 10, 1, tail, .011); tl(.04, .15, .3, .72, 1, 3, tail, .011); tl(.19, .6, .35, .52, 6, 1, brake, .011); tl(.19, .46, .55, .68, 6, 1, amber, .011);
+  // rear bumper: dark panel round the plate, body-coloured lip, upright reflectors
+  sheet(round([[0, .438], [.46, .438], [.53, .405], [.735, .2]]), round([[0, .238], [.52, .238], [.6, .222], [.665, .2]]), 22, 5, R, black, .006);
+  { const N4 = corner(.3, -1.5); sheet([[.79, -1.97, .445], [.815, -1.935, .445]], [[.765, -1.97, .235], [.8, -1.935, .235]], 1, 5, N4, tail, .008); line([[.785, -1.975, .46], [.757, -1.975, .225]], .012, N4, 5); }
+  line(round([[0, .572], [.42, .575], [.6, .605], [.665, .71]]), .009, R, 20); line(round([[.655, .885], [.635, .92], [.61, .95]]), .006, R, 4); // tailgate
   // doors, bonnet edge, filler flap
-  line([[.79, .905], [.83, .72], [.83, .4], [.8, .23]], .005, S, 12); line([[-.27, .955], [-.285, .7], [-.285, .23]], .005, S, 12); line([[-1.0, .985], [-.965, .8], [-.925, .62], [-.86, .45], [-.8, .23]], .005, S, 12); line([[-.8, .23], [.8, .23]], .005, S, 18);
-  line(round([[.735, 1.0], [.735, 1.3], [.71, 1.6], [.65, 1.82], [.53, 1.945], [.3, 2.035], [0, 2.065]]), .006, T, 26, dark, .0045);
-  { const c = [-1.42, .8], r = .065; line(Array.from({ length: 25 }, (_, k) => { const a = k / 24 * 6.2832, e = v => Math.sign(v) * Math.abs(v) ** .5; return [c[0] + e(Math.cos(a)) * r, c[1] + e(Math.sin(a)) * r]; }), .004, S, 24); }
+  line([[.735, .925], [.785, .72], [.785, .42], [.74, .285]], .005, S, 12); line([[-.27, .955], [-.285, .7], [-.285, .285]], .005, S, 12); line(round([[-1.14, 1.05], [-1.13, .9], [-1.03, .72], [-.9, .48], [-.8, .285]]), .005, S, 16); line([[-.8, .285], [.74, .285]], .005, S, 18);
+  line(round([[.735, 1.0], [.745, 1.3], [.75, 1.6], [.69, 1.84], [.54, 2.02], [.3, 2.105], [0, 2.135]]), .006, T, 26, dark, .0045);
+  line([[1.55, .815], [1.44, .672]], .004, S, 4); line(round([[-1.6, .85], [-1.63, .72], [-1.585, .57]]), .004, S, 6); // bumper joints
+  { const c = [-1.375, .865], r = .066; line(Array.from({ length: 25 }, (_, k) => { const a = k / 24 * 6.2832, e = v => Math.sign(v) * Math.abs(v) ** .5; return [c[0] + e(Math.cos(a)) * r, c[1] + e(Math.sin(a)) * r]; }), .004, S, 24); }
   // handles
   for (const z of [-.14, -.86]) { const y = z > -.5 ? .815 : .835; sheet([[z - .08, y - .01], [z + .08, y - .01]], [[z - .07, y - .026], [z + .07, y - .026]], 5, 1, S, dark, .003); const p = [-.09, -.075, -.03, .03, .075, .09], o = [.004, .022, .028, .028, .022, .004], q = (k, dy, h) => { const v = S([z + p[k], y + dy], h)[0]; return v; };
     for (let k = 0; k < 5; k++) { const a = q(k, -.012, o[k]), b = q(k, .012, o[k]), c = q(k + 1, .012, o[k + 1]), e = q(k + 1, -.012, o[k + 1]), g = p => [p[0] - .014, p[1], p[2]]; d.both(a, b, c, e, RED); d.both(b, g(b), g(c), c, RED); d.both(g(a), a, e, g(e), RED); } }
   // spoiler over the rear window
-  { const n = 12, X = .53, sec = k => { const x = X * k / n, f = k / n, z0 = -1.3 + .02 * f * f, z1 = -1.7 + .055 * f ** 3, y0 = ry(x, z0), y1 = 1.292 - .04 * f ** 2.3; return [[x, y0 + .004, z0], [x, mix(y0, y1, .5) + .012, mix(z0, z1, .5)], [x, y1 + .003, z1 + .02], [x, y1 - .005, z1], [x, y1 - .03, z1 + .012], [x, y1 - .035, z1 + .16]]; };
+  { const n = 12, X = .565, sec = k => { const x = X * k / n, f = k / n, z0 = -1.2 + .02 * f * f, z1 = -1.585 + .05 * f ** 3, y0 = ry(x, z0), y1 = 1.33 - .045 * f ** 2.3; return [[x, y0 + .004, z0], [x, mix(y0, y1, .5) + .012, mix(z0, z1, .5)], [x, y1 + .003, z1 + .02], [x, y1 - .005, z1], [x, y1 - .03, z1 + .012], [x, y1 - .035, z1 + .16]]; };
     for (let k = 0; k < n; k++) { const a = sec(k), b = sec(k + 1); for (let j = 0; j < 5; j++) d.both(a[j], b[j], b[j + 1], a[j + 1], j < 4 ? RED : black); if (k < 4) { const q = (p, t) => add(mixv(p[3], p[4], t), [0, 0, -.003]); d.both(q(a, .2), q(b, .2), q(b, .8), q(a, .8), brake); } }
-    const e = sec(n), g = cabin(2.45, .97), h = cabin(2.3, .9), k2 = cabin(2.1, .84); // end plates reach down along the glass
-    for (const [a, b, c] of [[e[0], g, e[1]], [e[1], g, h], [e[1], h, e[2]], [e[2], h, k2], [e[2], k2, e[4]], [e[2], e[4], e[3]], [e[4], k2, e[5]]]) { const f = cross(sub(b, a), sub(c, a))[0] > 0; d.tri(a, f ? b : c, f ? c : b, RED); d.tri(mir(a), mir(f ? c : b), mir(f ? b : c), RED); } }
+    const e = sec(n), k2 = add(cabin(2.15, .5), [-.004, .004, -.01]), inn = p => [p[0] - .012, p[1], p[2]]; // ends: painted edge, and a dark fin reaching down along the glass
+    for (const [a, b, c, col] of [[e[0], e[5], e[1], RED], [e[1], e[5], e[4], RED], [e[1], e[4], e[2], RED], [e[2], e[4], e[3], RED], [e[5], k2, e[4], black]]) { const f = cross(sub(b, a), sub(c, a))[0] > 0, [p, q] = f ? [b, c] : [c, b]; d.both(a, p, q, a, col); d.both(inn(a), inn(q), inn(p), inn(a), black); }
+    d.both(e[4], k2, inn(k2), inn(e[4]), black); }
   s.into(m, 40); d.into(m, 40);
 
   // arch lips and liners, underbody
@@ -155,27 +156,27 @@ export function body() {
   box(m, [-.555, .19, -1.93], [1.11, .3, 3.86], dark); box(m, [-.79, .2, -.94], [1.58, .1, 1.88], dark);
   box(m, [-.5, .164, 1.7], [1, .17, .32], dark); box(m, [-.66, .24, -1.9], [1.32, .1, .22], dark);
   // mirrors
-  { const q = new Soup(), c = [.93, .985, .575], U = 16, V = 10, pw = (v, e) => Math.sign(v) * Math.abs(v) ** e, f = (i, j) => { const a = i / U * 2 * Math.PI, b = (j / V - .5) * Math.PI, cb = pw(Math.cos(b), .5), x = .098 * cb * pw(Math.cos(a), .5), y = .062 * pw(Math.sin(b), .6), z = .075 * cb * pw(Math.sin(a), .8); return [c[0] + x, c[1] + y * (1 + x * 1.2) + x * .1, c[2] + Math.max(-.034, z) - x * .22]; };
+  { const q = new Soup(), c = [.935, 1.03, .56], U = 16, V = 10, pw = (v, e) => Math.sign(v) * Math.abs(v) ** e, f = (i, j) => { const a = i / U * 2 * Math.PI, b = (j / V - .5) * Math.PI, cb = pw(Math.cos(b), .5), x = .098 * cb * pw(Math.cos(a), .5), y = .062 * pw(Math.sin(b), .6), z = .075 * cb * pw(Math.sin(a), .8); return [c[0] + x, c[1] + y * (1 + x * 1.2) + x * .1, c[2] + Math.max(-.034, z) - x * .22]; };
     for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) q.both(f(i, j), f(i, j + 1), f(i + 1, j + 1), f(i + 1, j), j < 3 ? black : RED);
-    const g = (a, b) => { const x = a * .08, y = b * .045; return [c[0] + x, c[1] + y * (1 + x * 1.2) + x * .1, c[2] - .0365 - x * .22]; }; q.both(g(1, -1), g(-1, -1), g(-1, 1), g(1, 1), chrome);
-    const a0 = [.755, .92, .6], a1 = [.88, .95, .585]; for (const k of [1, -1]) { const w = k; tube(m, [w * a0[0], a0[1], a0[2]], [w * a1[0], a1[1], a1[2]], .022, black, 8); }
+    const g = (a, b) => { const x = a * .073, y = b * .042; return [c[0] + x, c[1] + y * (1 + x * 1.2) + x * .1, c[2] - .0365 - x * .22]; }; q.both(g(1, -1), g(-1, -1), g(-1, 1), g(1, 1), chrome);
+    const a0 = [.765, .905, .6], a1 = [.885, .985, .57]; for (const k of [1, -1]) { const w = k; tube(m, [w * a0[0], a0[1], a0[2]], [w * a1[0], a1[1], a1[2]], .022, black, 8); }
     q.into(m, 45); }
   // wipers, aerial fin
   { const W = (x, t) => { let u = 8.6, best = [0, 1e9]; for (; u <= 11; u += .02) { const e = Math.abs(cabin(u, t)[0] - Math.abs(x)); if (e < best[1]) best = [u, e]; } const [p] = G([best[0], t], .015); return [x, p[1], p[2]]; }; for (const [a, b] of [[.62, .02], [-.02, -.55]]) wire(m, [0, .01, .17, .33, .5, .67, .83, .99, 1].map(u => W(mix(a, b, u), .05 + .05 * Math.sin(Math.PI * u) + .03 * u)), .007, black);
     const y = z => ry(0, z) - .003, f = new Soup(), n = 6, h = t => .06 * Math.sin(Math.min(1, t * 1.15) * Math.PI / 2) ** 1.3, zz = t => -1.18 - .17 * t; for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n, w = t => .022 * Math.sin(Math.PI * (.12 + .8 * t)); const B = t => [w(t), y(zz(t)), zz(t)], A = t => [.003, y(zz(t)) + h(t), zz(t)]; f.both(B(t0), B(t1), A(t1), A(t0), black); f.both(A(t0), A(t1), mir(A(t1)), mir(A(t0)), black); if (k === n - 1) f.quad(mir(B(1)), mir(A(1)), A(1), B(1), black); } f.into(m, 30); }
   // rear wiper
   wire(m, [-.02, 0, .55, 1.1, 1.12].map(u => { const p = G([Math.abs(u), .17 + .03 * u], .014)[0]; return u < 0 ? mir(p) : p; }), .006, black);
-  const zf = F([0, .42], .02)[0][2]; plate(m, 'corolla', [0, .43, zf + .006], 1); const a = R([0, .685], 0)[0][2], b = R([0, .8], 0)[0][2]; plate(m, 'corolla', [0, .742, Math.min(a, b) - .008], -1);
+  const zf = F([0, .42], .02)[0][2]; plate(m, 'corolla', [0, .425, zf + .006], 1); plate(m, 'corolla', [0, .34, Math.min(R([0, .28], 0)[0][2], R([0, .4], 0)[0][2]) - .014], -1);
   return m;
 }
-export function wheel() { // 17 inch, five twin spokes with bright faces over dark sides, on a 225/45 tyre
+export function wheel() { // 18 inch, ten pairs of slim bright spokes over dark pockets, on a 225/40 tyre
   const t = new Mesh(), R = SPEC.wheelR, la = (p, n, [mat, c, e]) => t.lathe([0, 0, 0], p, n, c, mat, e), Q = (a, b, c, d, [mat, col, e]) => t.quad(a, b, c, d, null, col, mat, e);
-  la([[.2, -.1], [.27, -.112], [.3, -.1], [R, -.078], [R, -.03], [R - .006, -.026], [R - .006, -.018], [R, -.014], [R, .014], [R - .006, .018], [R - .006, .026], [R, .03], [R, .078], [.302, .1], [.27, .112], [.235, .108], [.226, .1]], 44, tyre);
-  la([[.226, .1], [.221, .105], [.213, .101]], 44, alloy); la([[.213, .101], [.206, .08], [.2, -.05]], 44, grey);
-  la([[.15, .0], [0, .0]], 28, MAT.grey); la([[.206, -.03], [0, -.03]], 24, dark); la([[.062, .03], [.06, .07], [.052, .078], [.03, .08], [.028, .085], [0, .086]], 20, grey);
-  for (let k = 0; k < 5; k++) for (const g of [1, -1]) { const b = k / 5 * 2 * Math.PI + .3, d = [Math.cos(b), Math.sin(b)], n = [-d[1], d[0]], st = [[.045, .02, .014, .074], [.09, .024, .0135, .081], [.15, .032, .015, .089], [.214, .044, .0195, .097]];
+  la([[.215, -.1], [.27, -.112], [.3, -.1], [R, -.078], [R, -.03], [R - .006, -.026], [R - .006, -.018], [R, -.014], [R, .014], [R - .006, .018], [R - .006, .026], [R, .03], [R, .078], [.304, .1], [.275, .112], [.25, .109], [.243, .101]], 44, tyre);
+  la([[.243, .101], [.238, .106], [.231, .102]], 44, alloy); la([[.231, .102], [.224, .08], [.215, -.05]], 44, black);
+  la([[.15, .0], [0, .0]], 28, grey); la([[.222, -.03], [0, -.03]], 24, dark); la([[.05, .05], [.05, .08], [.044, .086], [.03, .087], [.028, .09], [0, .091]], 20, black);
+  for (let k = 0; k < 10; k++) for (const g of [1, -1]) { const b = k / 10 * 2 * Math.PI + .16, d = [Math.cos(b), Math.sin(b)], n = [-d[1], d[0]], st = [[.046, .0085, .0055, .082], [.1, .014, .0065, .083], [.17, .0215, .0085, .09], [.234, .029, .0115, .1]];
     const p = (j, q, dy) => { const [r, c, w, y] = st[j], o = g * c + q * w; return [d[0] * r + n[0] * o, y + dy, d[1] * r + n[1] * o]; };
-    for (let j = 0; j < 3; j++) { Q(p(j, .72, 0), p(j + 1, .72, 0), p(j + 1, -.72, 0), p(j, -.72, 0), alloy); for (const q of [1, -1]) { const A = [p(j, q, -.01), p(j + 1, q, -.01), p(j + 1, q * .72, 0), p(j, q * .72, 0)], B = [p(j, q, -.05), p(j + 1, q, -.05), p(j + 1, q, -.01), p(j, q, -.01)]; Q(...(q > 0 ? A : A.reverse()), grey); Q(...(q > 0 ? B : B.reverse()), black); } } }
-  for (let k = 0; k < 5; k++) { const a = (k + .5) / 5 * 2 * Math.PI + .3; t.lathe([Math.cos(a) * .045, 0, Math.sin(a) * .045], [[.007, .07], [.007, .081], [0, .081]], 6, dark[1], dark[0], dark[2]); }
+    for (let j = 0; j < 3; j++) { Q(p(j, .8, 0), p(j + 1, .8, 0), p(j + 1, -.8, 0), p(j, -.8, 0), alloy); for (const q of [1, -1]) { const A = [p(j, q, -.045), p(j + 1, q, -.045), p(j + 1, q * .8, 0), p(j, q * .8, 0)]; Q(...(q > 0 ? A : A.reverse()), black); } } }
+  for (let k = 0; k < 5; k++) { const a = (k + .5) / 5 * 2 * Math.PI; t.lathe([Math.cos(a) * .037, 0, Math.sin(a) * .037], [[.006, .08], [.006, .0885], [0, .0885]], 6, dark[1], dark[0], dark[2]); }
   return wheelFrom(t);
 }
