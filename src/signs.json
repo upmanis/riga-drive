@@ -1887,5 +1887,67 @@
 "fit": null
 }
 ]
+},
+{
+"id": "op_banner",
+"rect": [
+1862,
+1254,
+136,
+376
+],
+"bg": "#8f1d4f",
+"items": [
+{
+"t": "1863",
+"s": 70,
+"c": "#f6eef2",
+"x": 0.5,
+"y": 0.2,
+"f": "600 {}px 'Futura', 'Century Gothic', 'Trebuchet MS', Verdana, sans-serif",
+"a": "center",
+"fit": 0.8
+},
+{
+"t": "LATVIJAS",
+"s": 30,
+"c": "#f6eef2",
+"x": 0.5,
+"y": 0.62,
+"f": "600 {}px 'Futura', 'Century Gothic', 'Trebuchet MS', Verdana, sans-serif",
+"a": "center",
+"fit": 0.76
+},
+{
+"t": "NACIONĀLĀ",
+"s": 30,
+"c": "#f6eef2",
+"x": 0.5,
+"y": 0.71,
+"f": "600 {}px 'Futura', 'Century Gothic', 'Trebuchet MS', Verdana, sans-serif",
+"a": "center",
+"fit": 0.84
+},
+{
+"t": "OPERA",
+"s": 34,
+"c": "#f6eef2",
+"x": 0.5,
+"y": 0.8,
+"f": "600 {}px 'Futura', 'Century Gothic', 'Trebuchet MS', Verdana, sans-serif",
+"a": "center",
+"fit": 0.6
+},
+{
+"t": "UN BALETS",
+"s": 30,
+"c": "#f6eef2",
+"x": 0.5,
+"y": 0.89,
+"f": "600 {}px 'Futura', 'Century Gothic', 'Trebuchet MS', Verdana, sans-serif",
+"a": "center",
+"fit": 0.8
+}
+]
 }
 ]
