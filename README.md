@@ -75,11 +75,12 @@ A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without b
 
 ## Other cars
 
-Five cars of today drive around: a Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without badges. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you: a car that is far away and out of sight is moved to a street close by. `?traffic=0` empties the streets. They do not obey the traffic lights, which are scenery, and make no engine sound.
+Five cars of today drive around: a Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without badges. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you: a car that is far away and out of sight is moved to a street close by. `?traffic=0` empties the streets. Key V hides or shows them. They stop at red lights, and make no engine sound.
 
 - `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds
 - `tools/traffic/roads.mjs`: the lanes, from the map. Dead ends, narrow two-way streets and lanes that touch a wall are left out
-- `src/traffic.ts`: driving, giving way and collisions
+- `tools/traffic/signals.mjs`: the traffic lights, from the map: a post and a stopping place for every road into a junction with signals, in two groups that are never green together
+- `src/traffic.ts`: driving, giving way, collisions, and the clock of the traffic lights (`lightsAt`)
 
 ## Time of day
 
