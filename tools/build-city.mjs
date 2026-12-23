@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { gzipSync } from 'node:zlib';
 import { Mesh, M, area, inPoly, inset, rng, hex, mul, norm } from './geom.mjs';
 import * as P from './props.mjs';
-import { carBody, wheelMesh } from './car.mjs'; import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { laimaClock } from './laima.mjs'; import { mcdonalds } from './mcdonalds.mjs'; import { APSARA, teaHouse, teaHouseWalls } from './apsara.mjs'; import { monument, prepareMonument } from './monument.mjs'; import { OPERA, opera, lowWall } from './opera.mjs';
+import { carBody, wheelMesh } from './car.mjs'; import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { laimaClock } from './laima.mjs'; import { mcdonalds } from './mcdonalds.mjs'; import { APSARA, teaHouse, teaHouseWalls } from './apsara.mjs'; import { monument, prepareMonument } from './monument.mjs'; import { OPERA, opera, lowWall } from './opera.mjs'; import { RADISSON, radisson } from './radisson.mjs';
 import * as BR from './brivibas.mjs'; import { PLACE as PL, AREAS, areaAt, scale, toMap } from './places.mjs'; import { loadFacades } from './described.mjs'; import { carving, prepare } from './carvings.mjs';
 import { loadBuildings } from './buildings.mjs';
 import { placeSigns } from './signage.mjs';
@@ -130,9 +130,10 @@ const DETAIL = loadBuildings(); // one record per building, docs/building-format
 /** Where signs can go. walls: every street wall at ground level; anchors: each shopfront and door. p and q run right to left as seen from the street, n points to the street. */
 const walls = [], anchors = [];
 const KIT = new Kit({ mesh, put, addSeg, groundH, walls, anchors, box: [X0, Z0, WX, WZ], isStreet: (x, z, nx, nz) => maskAt(mRoad, x + nx * 9, z + nz * 9) || maskAt(mFoot, x + nx * 4, z + nz * 4) || maskAt(mRoad, x + nx * 5, z + nz * 5) }); // all house building is in detail.mjs
-const teaHouseAt = blds.find(b => b.id === APSARA.id), operaAt = blds.find(b => b.id === OPERA), houses = blds.filter(b => b !== teaHouseAt && b !== operaAt); // modelled by hand with their own signs
+const teaHouseAt = blds.find(b => b.id === APSARA.id), operaAt = blds.find(b => b.id === OPERA), hotelAt = blds.find(b => b.id === RADISSON.id), houses = blds.filter(b => b !== teaHouseAt && b !== operaAt && b !== hotelAt && !(hotelAt && b.id === RADISSON.canopy)); // modelled by hand with their own signs
 let operaLights = []; if (operaAt) { const v = mesh.v, n0 = v.length; operaLights = opera(mesh, put, KERB); for (let i = n0 + 11; i < v.length; i += 14) if (v[i] === M.STONE && v[i - 1] > .33) v[i] = M.PLASTER; /* painted mouldings have no stone joints */ for (const q of operaAt.rings.map(q => clean(q))) q.forEach((p, i) => addSeg(p, q[(i + 1) % q.length])); }
 if (teaHouseAt) { const c = cen(clean(teaHouseAt.rings[0])), x = c[0] + APSARA.off[0], z = c[1] + APSARA.off[1]; put('apsara', x, groundH(x, z), z, 0); for (const [p, q] of teaHouseWalls()) { addSeg([x + p[0], z + p[1]], [x + q[0], z + q[1]]); kind(segs, 2); } }
+let hotelLights = []; if (hotelAt) { const h = radisson(mesh, KERB); hotelLights = h.lights; for (const q of hotelAt.rings.slice(0, 1).map(q => clean(q))) q.forEach((p, i) => addSeg(p, q[(i + 1) % q.length])); for (const [p, q, k = 1] of h.walls) { addSeg(p, q); kind(segs, k); } for (const c of h.circles) { circles.push(...c); kind(circles, 1); } }
 KIT.city(houses, partsAll, { DETAIL, HERO, BR, KERB, clean }); log('buildings', KIT.n, 'verts', mesh.n);
 KIT.horizon([X0, Z0, WX, WZ], blds); log('horizon', mesh.n, 'walls', walls.length, 'anchors', anchors.length);
 
@@ -151,7 +152,7 @@ for (const w of Wy.values()) if (w.tags.railway === 'tram') { const l = pts(w); 
 log('markings', zebras, 'zebra crossings');
 
 // ---------- street furniture and trees ----------
-const lights = [...operaLights], lampP = [], R = rng(99), free = (x, z, m = .5) => inside([x, z], 3) && samp(sBld, x, z) < -m && samp(sWater, x, z) < -1 && samp(sRoad, x, z) < -.3;
+const lights = [...operaLights, ...hotelLights], lampP = [], R = rng(99), free = (x, z, m = .5) => inside([x, z], 3) && samp(sBld, x, z) < -m && samp(sWater, x, z) < -1 && samp(sRoad, x, z) < -.3;
 const roadDir = (x, z) => { const e = 1; return Math.atan2(samp(sRoad, x + e, z) - samp(sRoad, x - e, z), samp(sRoad, x, z + e) - samp(sRoad, x, z - e)); };
 function lamp(x, z) { if (!free(x, z, .4) || Math.hypot(x - MON[0], z - MON[1]) < 15 || lampP.some(p => Math.hypot(p[0] - x, p[1] - z) < 14)) return; lampP.push([x, z]); const near = samp(sRoad, x, z) > -4, y = groundH(x, z), yaw = roadDir(x, z); put(near ? 'lampMast' : 'lampHeritage', x, y, z, yaw); circles.push(x, z, near ? .13 : .16); lights.push(near ? [x + Math.sin(yaw) * 1.95, y + 8.4, z + Math.cos(yaw) * 1.95, 1] : [x, y + 3.75, z, .4]); }
 for (const n of N.values()) if (n.tags.highway === 'street_lamp') lamp(...n.p);
