@@ -11,8 +11,9 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 
 | Path | What it does |
 |---|---|
-| `tools/city.mjs` | Builds `public/city.pack`: cuts the map into 256 m tiles, builds the changed ones side by side and joins them, see below |
-| `tools/build-city.mjs` | The two halves of that work. `buildTile` turns map data into ground, kerbs, buildings, markings and colliders; `joinCity` places lamps and trees and writes the file |
+| `tools/city.mjs` | Builds the city in `public/world/`: cuts the map into 256 m tiles and builds the changed ones side by side, see below |
+| `tools/build-city.mjs` | The two halves of that work. `buildTile` turns map data into ground, kerbs, buildings, markings and colliders; `joinCity` does what needs the whole map at once: lamps, trees and signs |
+| `tools/world-files.mjs` | Writes the files in `public/world/`, one per tile, and reads them back for checks |
 | `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
 | `tools/car.mjs` | The car, see below |
@@ -27,12 +28,28 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
 | `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure in the two bright moods and whenever the clock is used, temporal anti-aliasing |
+| `src/stream.ts`, `src/tile-worker.ts` | Loads and drops tiles around the car; fetching and unpacking happen in two background workers |
 | `src/car.ts` | Tyre physics, suspension, collisions |
 | `src/main.ts` | Controls, cameras, times of day and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
 
 `groundH` in `src/world.ts` must stay in step with `smoothH` in `tools/build-city.mjs`.
+
+## Streaming
+
+The game never holds the whole city. `base.pack` has the shared models and the list of tiles; everything else is loaded around the car:
+
+| Distance from the car | What is shown |
+|---|---|
+| up to 520 m | whole tiles (`t_I_J.pack`): ground, houses, models, colliders, lamps. Dropped again beyond 630 m, so at most 6 x 6 are loaded |
+| up to 4 km | a simple version (`f_I_J.pack`, 4 x 4 tiles per file): house outlines with painted windows, coarse ground, simple trees, about 2,900 triangles per tile |
+| around the edge of the map | `rim.pack`, invented houses |
+
+- The game starts once the tiles within 230 m are there. If the ground under the car is missing, the car waits for it.
+- Each loaded tile has its own fixed place in the ground texture, the lamp grid, the list of models and the colliders (`slot` in `src/stream.ts`), so nothing is moved when tiles come and go.
+- `?repeat=11x10` sets the city down 110 times (173 km²) from the same files, to test a large map. `window.game.stream` shows what is loaded.
+- Not ready for a really larger map: signs are placed for the whole map in one step and painted into one picture (`tools/signage.mjs`, `src/citysigns.ts`). That has to be done per area first.
 
 ## Tiles
 
@@ -80,7 +97,7 @@ The sun follows its real path over Riga in late April, on a dry day (`src/daytim
 
 ## Small map
 
-The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/city.map.json`) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
+The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/world/map/`, one file per 512 m square and an overview for the big map) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
 
 Key `M`, or a click on the round map, opens the whole area with street names and the line the car cannot cross. The game waits while it is open. Click a place on it to jump there: after the question "Teleport?" the car stands on the nearest street.
 
