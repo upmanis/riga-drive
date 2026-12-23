@@ -15,6 +15,7 @@ A drivable piece of central Riga (about 1.05 × 0.92 km) that runs in the browse
 | `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
 | `tools/car.mjs` | The car, see below |
 | `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, planters |
+| `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps, monument |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
