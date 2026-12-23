@@ -26,7 +26,7 @@ Every surface takes an entry of `MAT`. Lamps light up by themselves in the game:
 - Wheel arches must be real openings: leave the body surface out around the wheel, and add a dark liner behind it.
 - Panel gaps, door handles, mirrors, wipers and grille bars are geometry. Set thin dark strips 2 to 3 mm above the surface; two surfaces in the same place flicker.
 - Number plates: `plate(m, id, [0, y, z], 1)` in front and `-1` behind.
-- No maker's badges, names or logos anywhere.
+- No maker's badges, names or logos anywhere. The one exception is the lettering of the Bolt taxi, which `BRANDS=0` leaves off.
 
 ## Checking
 
