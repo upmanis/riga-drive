@@ -1,8 +1,8 @@
 import list from './signs.json';
 interface Item { t?: string; s?: number; x?: number; y?: number; f?: string; a?: string; fit?: number | null; shape?: string }
-/** Paints every sign, number plate and road sign into one 2048 px atlas at start-up, using fonts already on the computer. */
+/** Paints every sign, number plate and road sign into one atlas, 2048 px wide and 4096 px tall (texture coordinates are pixels / 2048 both ways; scene.wgsl halves v), at start-up, using fonts already on the computer. */
 export function paintSigns(): OffscreenCanvas {
-  const c = new OffscreenCanvas(2048, 2048), g = c.getContext('2d')!; g.fillStyle = '#555'; g.fillRect(0, 0, 2048, 2048); g.textBaseline = 'middle';
+  const c = new OffscreenCanvas(2048, 4096), g = c.getContext('2d')!; g.fillStyle = '#555'; g.fillRect(0, 0, 2048, 4096); g.textBaseline = 'middle';
   for (const s of list as unknown as { rect: number[]; bg: string; items: (Item & { c?: string })[] }[]) {
     const [x, y, w, h] = s.rect; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = s.bg; g.fillRect(x, y, w, h); g.translate(x, y);
     for (const i of s.items) {
@@ -27,7 +27,12 @@ function shape(g: OffscreenCanvasRenderingContext2D, k: string, w: number, h: nu
   else if (k === 'dial') { // Laima clock: figures at the quarters, strokes between them
     g.save(); g.translate(m, m); g.strokeStyle = g.fillStyle = '#1a1a1f'; g.lineWidth = m * .022; g.font = `400 ${m * .24}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`; g.textAlign = 'center';
     for (let i = 1; i <= 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), y = -Math.cos(a); if (i % 3) { g.beginPath(); g.moveTo(x * m * .74, y * m * .74); g.lineTo(x * m * .9, y * m * .9); g.stroke(); } else g.fillText(String(i), x * m * .78, y * m * .78 + m * .015); } g.restore(); }
+  else if (k === 'timetable') { // the top 40 % is covered by the stop's name plate
+    box(0, .4, 1, .05, '#1f4fa8'); for (let r = 0; r < 14; r++) { const y = .475 + r * .036; if (r % 2) box(.04, y - .006, .92, .034, '#e0e5ea'); box(.06, y, .07, .02, '#1f4fa8'); for (let c = 0; c < 3 + (r * 5 + 2) % 4; c++) box(.19 + c * .125, y + .003, .085, .014, '#6a7077'); } }
   else if (k !== 'blank') { box(0, 0, 1, 1, '#1f4fa8'); if (k === 'lanes') { arrow(w * .17, h * .86, h * .3, -1, 15); arrow(w * .5, h * .86, h * .3, 0, 15); arrow(w * .8, h * .86, h * .3, 1, 15); g.setLineDash([16, 12]); g.lineWidth = 5; for (const x of [.34, .66]) { g.beginPath(); g.moveTo(w * x, h * .12); g.lineTo(w * x, h * .9); g.stroke(); } g.setLineDash([]); }
     if (k === 'oneway') arrow(m, h * .84, h * .32, 0, 30); if (k === 'crossing') { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(m, h * .1); g.lineTo(w * .92, h * .86); g.lineTo(w * .08, h * .86); g.fill(); for (let i = 0; i < 4; i++) box(.24 + i * .14, .72, .08, .1, '#111'); g.strokeStyle = '#111'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(m, h * .42); g.lineTo(m - 6, h * .56); g.lineTo(m - 24, h * .7); g.moveTo(m - 6, h * .56); g.lineTo(m + 18, h * .7); g.stroke(); g.fillStyle = '#111'; g.beginPath(); g.arc(m + 3, h * .35, 11, 0, 7); g.fill(); g.lineCap = 'butt'; }
-    if (k === 'busstop') { box(.14, .2, .72, .6, '#fff'); box(.2, .3, .6, .22, '#1f4fa8'); box(.24, .78, .12, .07, '#fff'); box(.64, .78, .12, .07, '#fff'); } if (k === 'parking') { g.fillStyle = '#fff'; g.font = '700 200px Arial'; g.textAlign = 'center'; g.fillText('P', m, h * .56); } }
+    if (k === 'busstop') { // pale edge, white square, black bus seen from the side
+      g.strokeStyle = '#dfe5ec'; g.lineWidth = w * .02; g.strokeRect(w * .025, h * .025, w * .95, h * .95); box(.16, .16, .68, .68, '#fff'); g.fillStyle = '#111'; g.beginPath(); g.roundRect(w * .21, h * .33, w * .58, h * .3, w * .035); g.fill();
+      for (let i = 0; i < 4; i++) box(.245 + i * .115, .375, .095, .11, '#fff'); box(.71, .375, .055, .2, '#fff'); for (const x of [.34, .64]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(w * x, h * .63, w * .068, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(w * x, h * .63, w * .05, 0, 7); g.fill(); } }
+    if (k === 'parking') { g.fillStyle = '#fff'; g.font = '700 200px Arial'; g.textAlign = 'center'; g.fillText('P', m, h * .56); } }
 }

@@ -5,3 +5,6 @@ public/*.pack
 .DS_Store
 .env*
 .netlify
+# parallel work: worktrees and personal settings stay on this computer
+.claude/worktrees/
+.claude/settings.local.json

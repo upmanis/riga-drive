@@ -15,7 +15,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
 | `tools/car.mjs` | The car, see below |
-| `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, planters |
+| `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, bus stop signs, planters |
 | `tools/monument.mjs` | The Freedom Monument: 12 figures and groups and 4 reliefs sculpted in code after photographs, three levels of detail |
 | `tools/mcdonalds.mjs` | The house at Meierovica bulvāris 18 with McDonald's. The names and arches are trademarks of McDonald's Corporation, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without them |
 | `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
@@ -70,6 +70,10 @@ The sun follows its real path over Riga in late April, on a dry day (`src/daytim
 The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/city.map.json`) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
 
 Key `M`, or a click on the round map, opens the whole area with street names and the line the car cannot cross. The game waits while it is open.
+
+## Language
+
+The menu in the top right corner, or key `G`, switches the interface between English (start value) and Latvian (Latviski), also while driving. The choice is remembered in the browser. All texts are in `src/language.ts`, with the English text as the key. Signs and street names in the city stay as they are.
 
 ## Sound
 

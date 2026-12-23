@@ -1073,5 +1073,734 @@
 "fit": 0.86
 }
 ]
+},
+{
+"id": "bs_Baznīcas iela",
+"rect": [
+4,
+2054,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Baznīcas",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.323,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.697,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Bruņinieku iela",
+"rect": [
+330,
+2054,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Bruņinieku",
+"s": 52,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.358,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 52,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.662,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Brīvības bulvāris",
+"rect": [
+656,
+2054,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Brīvības",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.323,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "bulvāris",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.697,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Brīvības piemineklis",
+"rect": [
+982,
+2054,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Brīvības",
+"s": 47,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.373,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "piemineklis",
+"s": 47,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.647,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Centrālā stacija",
+"rect": [
+1308,
+2054,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Centrālā",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.323,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "stacija",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.697,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Elizabetes iela",
+"rect": [
+1634,
+2054,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Elizabetes",
+"s": 52,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.358,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 52,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.662,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Emiļa Melngaiļa iela",
+"rect": [
+4,
+2250,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Emiļa",
+"s": 54,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.195,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "Melngaiļa",
+"s": 54,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.51,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 54,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.825,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Esplanāde",
+"rect": [
+330,
+2250,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Esplanāde",
+"s": 58,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.51,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Hanzas iela",
+"rect": [
+656,
+2250,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Hanzas",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.323,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.697,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Inženieru iela",
+"rect": [
+982,
+2250,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Inženieru",
+"s": 58,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.341,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 58,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.679,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Krišjāņa Valdemāra iela",
+"rect": [
+1308,
+2250,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Krišjāņa",
+"s": 54,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.195,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "Valdemāra",
+"s": 54,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.51,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 54,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.825,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Latvijas Universitāte",
+"rect": [
+1634,
+2250,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Latvijas",
+"s": 43,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.385,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "Universitāte",
+"s": 43,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.635,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Lāčplēša iela",
+"rect": [
+4,
+2446,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Lāčplēša",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.323,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.697,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Medicīnas muzejs",
+"rect": [
+330,
+2446,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Medicīnas",
+"s": 58,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.341,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "muzejs",
+"s": 58,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.679,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Merķeļa iela",
+"rect": [
+656,
+2446,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Merķeļa",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.323,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.697,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Mākslas muzejs",
+"rect": [
+982,
+2446,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Mākslas",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.323,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "muzejs",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.697,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Nacionālais teātris",
+"rect": [
+1308,
+2446,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Nacionālais",
+"s": 47,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.373,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "teātris",
+"s": 47,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.647,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Raiņa bulvāris",
+"rect": [
+1634,
+2446,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Raiņa",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.323,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "bulvāris",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.697,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Skolas iela",
+"rect": [
+4,
+2642,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Skolas",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.323,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.697,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Stacijas laukums",
+"rect": [
+330,
+2642,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Stacijas",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.323,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "laukums",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.697,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Tērbatas iela",
+"rect": [
+656,
+2642,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Tērbatas",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.323,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 64,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.697,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_Ģertrūdes iela",
+"rect": [
+982,
+2642,
+320,
+192
+],
+"bg": "#e9ebea",
+"items": [
+{
+"t": "Ģertrūdes",
+"s": 58,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.341,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "iela",
+"s": 58,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.679,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "bs_timetable",
+"rect": [
+4,
+2840,
+300,
+450
+],
+"bg": "#f1f2f0",
+"items": [
+{
+"shape": "timetable"
+}
+]
 }
 ]
