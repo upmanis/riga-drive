@@ -13,7 +13,9 @@ export const curve = t => { const n = t.length, d = t.slice(1).map((q, i) => (q[
   return z => { if (z <= t[0][0]) return t[0][1]; if (z >= t[n - 1][0]) return t[n - 1][1]; let i = 0; while (z > t[i + 1][0]) i++; const h = t[i + 1][0] - t[i][0], k = (z - t[i][0]) / h, k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * t[i][1] + (k3 - 2 * k2 + k) * h * m[i] + (3 * k2 - 2 * k3) * t[i + 1][1] + (k3 - k2) * h * m[i + 1]; }; };
 /** what a surface is made of: [material, colour, extra]. Colours are linear (use hex('#rrggbb') for screen colours) */
 export const MAT = {
-  paint: c => [M.PAINT, c, [0, 0]], glass: [M.TGLASS, [.02, .023, .025], [0, 0]], black: [M.RUBBER, [.02, .021, .023], [0, 0]], dark: [M.RUBBER, [.008, .008, .009], [0, 0]], grey: [M.METAL, [.09, .092, .096], [0, 0]], alloy: [M.CHROME, [.5, .51, .53], [0, 0]], chrome: [M.CHROME, [.56, .57, .59], [0, 0]], tyre: [M.RUBBER, [.022, .022, .024], [0, 0]],
+  /** Sunlight in the game shows a surface about twice as bright as its colour, so paint is stored darker: hex() is then the shade seen on the car on a sunny day */
+  paint: c => [M.PAINT, c.map(v => v * .45), [0, 0]],
+  glass: [M.TGLASS, [.02, .023, .025], [0, 0]], black: [M.RUBBER, [.02, .021, .023], [0, 0]], dark: [M.RUBBER, [.008, .008, .009], [0, 0]], grey: [M.METAL, [.09, .092, .096], [0, 0]], alloy: [M.CHROME, [.5, .51, .53], [0, 0]], chrome: [M.CHROME, [.56, .57, .59], [0, 0]], tyre: [M.RUBBER, [.022, .022, .024], [0, 0]],
   /** lamps: clear housing, light source, daytime strip, tail lamp, brake lamp, amber indicator, white reversing lamp, lit roof sign */
   lens: [M.TLAMP, [.3, .31, .33], [0, 0]], head: [M.TLAMP, [.75, .77, .8], [0, .1]], drl: [M.TLAMP, [.8, .82, .85], [0, .2]], tail: [M.TLAMP, [.36, .009, .008], [0, .3]], brake: [M.TLAMP, [.36, .009, .008], [0, .4]], amber: [M.TLAMP, [.6, .17, .01], [0, .5]], reverse: [M.TLAMP, [.5, .5, .5], [0, .6]], sign: c => [M.TLAMP, c, [0, .7]],
 };

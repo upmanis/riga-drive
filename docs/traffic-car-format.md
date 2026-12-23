@@ -20,7 +20,7 @@ Metres, real size. x = the car's left (+x), y = up, z = forwards (+z). The origi
 
 ## Surfaces
 
-Every surface takes an entry of `MAT`. Lamps light up by themselves in the game: `head` and `drl` (white, front), `tail`, `brake`, `amber`, `reverse`, `sign(colour)`. `lens` is the unlit clear housing. `glass` is dark tinted, and nothing behind it is visible, so no interior is needed. Paint comes from `MAT.paint(hex('#rrggbb'))`.
+Every surface takes an entry of `MAT`. Lamps light up by themselves in the game: `head` and `drl` (white, front), `tail`, `brake`, `amber`, `reverse`, `sign(colour)`. `lens` is the unlit clear housing. `glass` is dark tinted, and nothing behind it is visible, so no interior is needed. Paint comes from `MAT.paint(hex('#rrggbb'))`; the colour is the one seen in sunlight in the game, and the preview shows it darker.
 
 - Corners counter-clockwise seen from outside. A wrong side shows pink in the preview and is invisible in the game.
 - Wheel arches must be real openings: leave the body surface out around the wheel, and add a dark liner behind it.
