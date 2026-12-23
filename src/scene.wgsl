@@ -23,6 +23,10 @@ struct MO { @builtin(position) @invariant pos: vec4f, @location(0) uv: vec2f, @l
 @vertex fn vsMask(i: VI) -> MO { return MO(place(i), i.uv, u32(i.c.a * 255. + .5), i.e.x, i.p); }
 fn ign(p: vec2f) -> f32 { return .06 + .9 * fract(52.9829189 * fract(dot(p + 5.588238 * (F.carI.w % 64.), vec2f(.06711056, .00583715)))); }
 fn arch(mat: u32, l: vec3f, e: f32) -> bool { return mat == 13u && e > .5 && abs(l.x) > .5 && l.y < .8 && length(vec2f(abs(l.z) - 1.35, l.y - .316)) < .364; }
+// twigs of trees; BOOST: how much denser a spray is drawn where it stands in for a crossed pair
+override BOOST: f32 = 0.; struct TO { @builtin(position) @invariant pos: vec4f, @location(0) uv: vec2f };
+@vertex fn vsTwig(i: VI) -> TO { return TO(place(i), i.uv); }
+@fragment fn fsTwig(i: TO) { let a = textureSample(tTwig, sR, i.uv).a; if (a * (1. + BOOST * (1. - a)) < ign(i.pos.xy)) { discard; } }
 @fragment fn fsMask(i: MO) { let a = textureSample(tTwig, sR, i.uv).a; if (i.mat == 19u && a < ign(i.pos.xy)) { discard; } if (arch(i.mat, i.l, i.e)) { discard; } }
 
 // quick direction lookup for blurred light, accurate to a small part of a texel at the sizes read here
