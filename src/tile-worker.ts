@@ -1,7 +1,9 @@
 // Fetches and unpacks tiles away from the main thread, so that driving never waits for them. Also paints the signs of each tile. Answers with arrays that only have to be copied to the graphics card.
 import { paintCitySigns, type Design, type Look } from './citysigns';
 export interface Cell { a: number[]; b: number[]; runs: number[][]; mesh?: number[] }
-export interface TileFile { nv: number; v: number; ni: number; i: number; n: number; f: number; c: number; cells: { m?: number[]; r: number[] }[]; fields: number; dense: number; grid: number; lights: number; nl: number; segs: number; ns: number; segK: string; circles: number; nc: number; cirK: string; tiles?: Record<string, number[]>; /** the designs on its signs, and from corner v0 on the number of the design at each of n corners (65535: none) */ signs?: { w: number; h: number; list: Design[]; v0: number; n: number; of: number } }
+/** the lanes and paths that begin in a tile, see tools/streets.mjs */
+export interface StreetFile { lanes?: { v: number; p: number[]; stop?: [number, number]; next: { to: [number, number, number]; turn: number; p: number[] }[] }[]; walk?: { p: number[]; e: number[] } }
+export interface TileFile extends StreetFile { nv: number; v: number; ni: number; i: number; n: number; f: number; c: number; cells: { m?: number[]; r: number[] }[]; fields: number; dense: number; grid: number; lights: number; nl: number; segs: number; ns: number; segK: string; circles: number; nc: number; cirK: string; tiles?: Record<string, number[]>; /** the designs on its signs, and from corner v0 on the number of the design at each of n corners (65535: none) */ signs?: { w: number; h: number; list: Design[]; v0: number; n: number; of: number } }
 export interface Unpacked { head: TileFile; buf: ArrayBuffer; base: number; placed: Float32Array; spots: Float32Array; cells: Cell[]; water: number[][]; /** its painted signs */ art?: ImageBitmap }
 /** some hosts gunzip for us, some do not */
 export async function openPack(buf: ArrayBuffer): Promise<{ head: unknown; buf: ArrayBuffer; base: number }> {

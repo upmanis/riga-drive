@@ -1,6 +1,6 @@
 // Small mesh toolkit. Vertex = pos f32x3, normal snorm8x4, uv f32x2, colour unorm8x4 (a = material id), ext unorm8x4. 32 bytes.
 import earcut from 'earcut';
-export const M = { PLASTER:0, BRICK:1, STONE:2, ROOF_METAL:3, ROOF_TILE:4, ROOF_FLAT:5, METAL:6, WINDOW:7, GOLD:8, GRANITE:9, BARK:10, GROUND:11, LAMP:12, PAINT:13, RUBBER:14, CARGLASS:15, WATER:16, MARKING:17, RAIL:18, TWIG:19, HEDGE:20, WOOD:21, COPPER:22, KERB:23, CHROME:25, HEADLIGHT:26, TAILLIGHT:27, MODERN:28, SIGN:29, RUST:30, GLASS:31, SIGNTEX:32, FAR:34, FARWALL:35 };
+export const M = { PLASTER:0, BRICK:1, STONE:2, ROOF_METAL:3, ROOF_TILE:4, ROOF_FLAT:5, METAL:6, WINDOW:7, GOLD:8, GRANITE:9, BARK:10, GROUND:11, LAMP:12, PAINT:13, RUBBER:14, CARGLASS:15, WATER:16, MARKING:17, RAIL:18, TWIG:19, HEDGE:20, WOOD:21, COPPER:22, KERB:23, CHROME:25, HEADLIGHT:26, TAILLIGHT:27, MODERN:28, SIGN:29, RUST:30, GLASS:31, SIGNTEX:32, TGLASS:34, TLAMP:35, SIGNAL:37, FAR:38, FARWALL:39 /* 36 is people */ };
 export class Mesh {
   constructor() { this.v = []; this.i = []; }
   get n() { return this.v.length / 14; }
@@ -85,3 +85,5 @@ export function inset(r, d) {
 const nrm2 = a => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
 const o2 = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 const segX = (a, b, c, d) => o2(a, b, c) * o2(a, b, d) < 0 && o2(c, d, a) * o2(c, d, b) < 0;
+/** corners in the 32 bytes each that the game reads */
+export const packV = m => { const n = m.n, ab = new ArrayBuffer(n * 32), f = new Float32Array(ab), i8 = new Int8Array(ab), u8 = new Uint8Array(ab), c = v => Math.max(0, Math.min(255, Math.round(v * 255))); for (let k = 0; k < n; k++) { const s = k * 14, v = m.v, o = k * 8, b = k * 32; f[o] = v[s]; f[o + 1] = v[s + 1]; f[o + 2] = v[s + 2]; for (let j = 0; j < 3; j++) i8[b + 12 + j] = Math.round(Math.max(-1, Math.min(1, v[s + 3 + j])) * 127); f[o + 4] = v[s + 6]; f[o + 5] = v[s + 7]; for (let j = 0; j < 3; j++) u8[b + 24 + j] = c(v[s + 8 + j]); u8[b + 27] = v[s + 11]; u8[b + 28] = c(v[s + 12]); u8[b + 29] = c(v[s + 13]); } return new Uint8Array(ab); };

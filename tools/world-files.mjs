@@ -1,7 +1,7 @@
 // Writes the finished city as separate files, so that the game loads only what is around the car:
 //   public/world/base.pack    models, colours of the signs, spawn points and the blocks of the list below
 //   public/world/l_I_J.json   the list of files, for a block of 16 x 16 tiles: which there are, each with its version
-//   public/world/t_I_J.pack   one 256 m tile: geometry, placed models, colliders, lamps, ground, and the list of its signs
+//   public/world/t_I_J.pack   one 256 m tile: geometry, placed models, colliders, lamps, ground, the list of its signs, and the lanes and paths that begin there
 //   public/world/f_I_J.pack   simple versions of 4 x 4 tiles for the distance
 //   public/world/rim.pack     invented houses around the map
 // Every file: magic, length of the JSON, JSON, then plain arrays, all gzipped. Positions are metres from the tile's own corner, so a tile can be put anywhere.
@@ -32,7 +32,7 @@ function signRoom(tiles, NX, NZ) {
 }
 
 /** g: everything joinCity has put together. meshes: finished pieces of geometry of one tile, from packWorld. */
-export async function writeWorld({ head, base, tiles, rim, insts, names, isKit, segs, circles, segK, cirK, lights, dense, FW, FH }) {
+export async function writeWorld({ head, base, tiles, rim, insts, names, isKit, segs, circles, segK, cirK, lights, streets, dense, FW, FH }) {
   mkdirSync(DIR, { recursive: true }); const [X0, Z0] = head.origin, NX = Math.ceil(head.size[0] / TILE), NZ = Math.ceil(head.size[1] / TILE), S = TILE / CELLS, max = { inst: 0, cells: 0, segs: 0, circles: 0, lights: 0, rim: 0 };
   const bucket = () => ({ insts: [], segs: [], circles: [], segK: [], cirK: [] }), B = new Map(), of = (x, z) => { const i = Math.floor((x - X0) / TILE), j = Math.floor((z - Z0) / TILE), k = i < 0 || j < 0 || i >= NX || j >= NZ ? 'rim' : i + ',' + j; let b = B.get(k); if (!b) B.set(k, b = bucket()); return b; };
   names.forEach((k, n) => { for (const q of insts[k] || []) of(q.x, q.z).insts.push({ q, n, kit: isKit(k) }); });
@@ -60,7 +60,7 @@ export async function writeWorld({ head, base, tiles, rim, insts, names, isKit, 
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) D[y * 128 + x] = dense[Math.min(FH / 4 - 1, j * 128 + y) * (FW / 4) + Math.min(FW / 4 - 1, i * 128 + x)];
     // the up to 8 strongest lamps of each 8 m square, also those standing in the next tile
     const ids = new Map(), L = [], grid = new Uint16Array(32 * 32 * 8), close = lights.filter(([x, , z]) => x > ox - 32 && x < ox + TILE + 32 && z > oz - 32 && z < oz + TILE + 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) close.map(l => { const r = l[3] > .7 ? 26 : 15, q = Math.hypot(ox + x * 8 + 4 - l[0], oz + y * 8 + 4 - l[2]); return [q + (r < 20 ? 5 : 0), l, q < r + 5]; }).filter(e => e[2]).sort((a, b) => a[0] - b[0]).slice(0, 8).forEach(([, l], k) => { let id = ids.get(l); if (!id) { ids.set(l, id = ids.size + 1); L.push(l[0] - ox, l[1], l[2] - oz, l[3]); } grid[(y * 32 + x) * 8 + k] = id; });
-    const local = (l, n) => new Float32Array(l.map((v, k) => k % n === 2 && n === 3 ? v : v - (k % n % 2 ? oz : ox))), t = { ...g, fields: P.add(G), dense: P.add(D), grid: P.add(grid), lights: P.add(new Float32Array(L)), nl: ids.size, segs: P.add(local(b.segs, 4)), ns: b.segs.length / 4, segK: b.segK.join(''), circles: P.add(local(b.circles, 3)), nc: b.circles.length / 3, cirK: b.cirK.join(''), ...(signs ? { signs: signList(P, signs, meshes[0].nv) } : {}) };
+    const local = (l, n) => new Float32Array(l.map((v, k) => k % n === 2 && n === 3 ? v : v - (k % n % 2 ? oz : ox))), t = { ...g, fields: P.add(G), dense: P.add(D), grid: P.add(grid), lights: P.add(new Float32Array(L)), nl: ids.size, segs: P.add(local(b.segs, 4)), ns: b.segs.length / 4, segK: b.segK.join(''), circles: P.add(local(b.circles, 3)), nc: b.circles.length / 3, cirK: b.cirK.join(''), ...(signs ? { signs: signList(P, signs, meshes[0].nv) } : {}), ...streets.get(i + ',' + j) };
     for (const [k, v] of [['inst', g.n], ['cells', g.cells.length], ['segs', t.ns], ['circles', t.nc], ['lights', t.nl]]) max[k] = Math.max(max[k], v); put('tiles', i + ',' + j, `t_${i}_${j}.pack`, P, t);
     const k = Math.floor(i / REGION) + ',' + Math.floor(j / REGION); let r = R.get(k); if (!r) R.set(k, r = []); r.push({ i, j, far });
   }

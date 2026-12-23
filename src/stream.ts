@@ -24,8 +24,8 @@ export class Stream {
   }
   /** tiles whose nearest edge is within r metres, nearest first, as far as the list is there */
   private around(x: number, z: number, r: number) { const { T, head: { origin: [X, Z] } } = this.W, l: { key: string; i: number; j: number; d: number; src: string }[] = []; for (let j = Math.floor((z - r - Z) / T); j <= (z + r - Z) / T; j++) for (let i = Math.floor((x - r - X) / T); i <= (x + r - X) / T; i++) { const src = this.source(i, j), d = src ? this.away(i, j, x, z) : 1e9; if (src && d <= r) l.push({ key: i + ',' + j, i, j, d, src }); } return l.sort((a, b) => a.d - b.d); }
-  /** whether the ground under and around the car is there */
-  ready(x: number, z: number) { const { T, head: { origin: [X, Z] } } = this.W; for (const a of [-9, 9]) for (const b of [-9, 9]) { const i = Math.floor((x + a - X) / T), j = Math.floor((z + b - Z) / T); const src = this.source(i, j); if (src === null || src && !this.loaded.has(i + ',' + j)) return false; } return true; }
+  /** whether everything within r metres is there; r up to half a tile */
+  ready(x: number, z: number, r = 9) { const { T, head: { origin: [X, Z] } } = this.W; for (const a of [-r, r]) for (const b of [-r, r]) { const i = Math.floor((x + a - X) / T), j = Math.floor((z + b - Z) / T); const src = this.source(i, j); if (src === null || src && !this.loaded.has(i + ',' + j)) return false; } return true; }
   private drop(t: Tile) { this.loaded.delete(t.key); this.W.dropTile(t); this.R.dropTile(t); this.dirty = this.farDirty = true; }
   /** Called every frame. Hands at most half a finished tile to the graphics card, first its geometry and signs and then the rest, so that no frame has much to do. */
   update(x: number, z: number) {
