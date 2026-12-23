@@ -11,8 +11,9 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 
 | Path | What it does |
 |---|---|
-| `tools/city.mjs` | Builds `public/city.pack`: cuts the map into 256 m tiles, builds the changed ones side by side and joins them, see below |
-| `tools/build-city.mjs` | The two halves of that work. `buildTile` turns map data into ground, kerbs, buildings, markings and colliders; `joinCity` places lamps and trees and writes the file |
+| `tools/city.mjs` | Builds the city in `public/world/`: cuts the map into 256 m tiles and builds the changed ones side by side, see below |
+| `tools/build-city.mjs` | The two halves of that work. `buildTile` turns map data into ground, kerbs, buildings, markings and colliders; `joinCity` does what needs the whole map at once: lamps, trees and signs |
+| `tools/world-files.mjs` | Writes the files in `public/world/`, one per tile, and reads them back for checks |
 | `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
 | `tools/car.mjs` | The car, see below |
@@ -29,14 +30,35 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
 | `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure in the two bright moods and whenever the clock is used, temporal anti-aliasing |
+| `src/streets.ts`, `tools/streets.mjs` | Lanes and footpaths, cut by tile and joined again in the game |
+| `src/stream.ts`, `src/tile-worker.ts` | Loads and drops tiles around the car; fetching and unpacking happen in two background workers |
 | `src/car.ts` | Tyre physics, suspension, collisions |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crowd.ts`, `src/body.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
+| `src/loose.ts` | Signs on posts, bus stop signs and benches: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down until the page is reloaded. Lamps, traffic lights and trees stay solid |
 | `src/main.ts` | Controls, cameras, times of day and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
 
 `groundH` in `src/world.ts` must stay in step with `smoothH` in `tools/build-city.mjs`.
+
+## Streaming
+
+The game never holds the whole city. `base.pack` has the shared models; everything else is loaded around the car:
+
+| Distance from the car | What is shown |
+|---|---|
+| up to 520 m | whole tiles (`t_I_J.pack`): ground, houses, models, colliders, lamps. Dropped again beyond 630 m, so at most 6 x 6 are loaded |
+| up to 4 km | a simple version (`f_I_J.pack`, 4 x 4 tiles per file): house outlines with painted windows, coarse ground, simple trees, about 2,900 triangles per tile |
+| around the edge of the map | `rim.pack`, invented houses |
+
+- The game starts once the tiles within 230 m are there. If the ground under the car is missing, the car waits for it.
+- Each loaded tile has its own fixed place in the ground texture, the lamp grid, the list of models and the colliders (`slot` in `src/stream.ts`), so nothing is moved when tiles come and go.
+- `?repeat=11x10` sets the city down 110 times (173 km²) from the same files, to test a large map. `window.game.stream` shows what is loaded.
+- The list of files comes in blocks of 16 x 16 tiles (`l_I_J.json`, 4 x 4 km), loaded when the car is within 4 km. `base.pack` only names the blocks. Where the list is not there yet, the car waits as it does for a tile. `LIST=4 npm run city` makes small blocks, to test this.
+- Signs belong to their tile: the tile loader paints them in the background, and `src/signstore.ts` finds each design a place in one shared picture. A design shown in several tiles is kept once; its place is free again when the last of these tiles is dropped. The build makes the picture as high as the busiest 6 x 6 tiles need.
+- Lanes for traffic and paths for people belong to the tile they begin in (`tools/streets.mjs`), and `src/streets.ts` joins them to those of the tiles around. Cars and people are only ever on loaded tiles; after a jump the streets fill up once everything within 115 m is there. `node tools/check-streets.mjs` checks the joints.
+- Not ready for a really larger map: the build still works out all signs, lanes and footpaths in one step (`joinCity`).
 
 ## Tiles
 
@@ -66,9 +88,9 @@ Street name plates, house numbers, business signs, poster columns and boards are
 - `tools/fetch-signs.mjs` downloads shops, offices, hotels, advertising and address points into `data/osm-signs.json`. Names of notaries and lawyers are not kept: they are private people, and their signs only say what they do.
 - `tools/signage.mjs` finds the street each wall faces and a free, flat spot on the wall, and places the signs. `OWN_SIGNS` lists buildings that bring their own.
 - `tools/signtext.mjs` holds the Latvian words, colours, poster titles and plate sizes.
-- `src/citysigns.ts` paints everything into a second atlas (4096 px wide) at start-up. `src/signs.json` stays for hand-made signs.
+- `src/citysigns.ts` paints the signs of a tile when it is loaded, see [Streaming](#streaming). `src/signs.json` stays for hand-made signs.
 - To change a building, edit its record in `data/buildings/` (format: `docs/building-format.md`); `node tools/list-buildings.mjs` lists the buildings and `node tools/check-buildings.mjs` checks every record.
-- `node tools/check-signs.mjs` checks the last build: street names, house numbers, text sizes, overlaps, posters off the road.
+- `node tools/check-signs.mjs` (Node 23.6 or newer) checks the last build: street names, house numbers, text sizes, overlaps, posters off the road, and on a long simulated drive that the shared picture never runs out of room.
 
 The plates follow the drawings of [Riga council regulation RD-24-289-sn](https://likumi.lv/ta/id/353464) (blue RAL 5013, white border, street name and number on one plate, 2.5 m above ground, near the right corner), enlarged 1.4 times so they can be read from the car. Business names and types are real map data in our own lettering, not the companies' logos. A business without a name on the map shows its kind only, and an empty shopfront keeps a plain board. The twelve poster designs are our own and show real places, without events or dates.
 
@@ -78,13 +100,13 @@ A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without b
 
 ## Other cars
 
-Fifteen cars of today drive around, six models in different colours: a green Bolt taxi (Toyota Corolla Touring Sports), Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without makers' badges. The name Bolt is a trademark of its owner, shown only because such taxis are part of the streets of Riga; `BRANDS=0 npm run cities` leaves it off. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you: a car that is far away and out of sight is moved to a street close by. `?traffic=0` empties the streets. Key V hides or shows them. They stop at red lights and for people on the road, and make no engine sound.
+Twenty cars of today drive around, six models in different colours: a green Bolt taxi (Toyota Corolla Touring Sports), Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without makers' badges. The name Bolt is a trademark of its owner, shown only because such taxis are part of the streets of Riga; `BRANDS=0 npm run cities` leaves it off. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you however fast you drive: a car left behind is moved to a street around you, mostly up ahead, where you cannot see it appear. `?traffic=0` empties the streets. Key V hides or shows them. They stop at red lights and for people on the road, and make no engine sound.
 
 - `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds
 - `tools/traffic/bolt.mjs`: the Bolt taxi's colour, lettering and roof sign; the estate body comes from `build({ estate: true })` in `corolla.mjs`
 - `tools/traffic/roads.mjs`: the lanes, from the map. Dead ends, narrow two-way streets and lanes that touch a wall are left out
 - `tools/traffic/signals.mjs`: the traffic lights, from the map: a post and a stopping place for every road into a junction with signals, in two groups that are never green together
-- `src/traffic.ts`: which cars are out and in what colour (`FLEET`), driving, giving way, collisions, and the clock of the traffic lights (`lightsAt`)
+- `src/traffic.ts`: which cars are out and in what colour (`FLEET`), driving, giving way, collisions, and the clock of the traffic lights (`lightsAt`). Each tile carries the lanes that begin in it. A car whose road leads out of what is loaded, or whose tile is dropped, is moved to a street that is loaded
 
 ## Time of day
 
@@ -94,7 +116,7 @@ The sun follows its real path over Riga in late April, on a dry day (`src/daytim
 
 ## Small map
 
-The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/city.map.json`) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
+The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/world/map/`, one file per 512 m square and an overview for the big map) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
 
 Key `M`, or a click on the round map, opens the whole area with street names and the line the car cannot cross. The game waits while it is open. Click a place on it to jump there: after the question "Teleport?" the car stands on the nearest street.
 
@@ -102,8 +124,8 @@ Key `M`, or a click on the round map, opens the whole area with street names and
 
 About 150 people at a time walk the real footpaths, pavements, squares and crossings within 115 m of the car, fewer at night and in rain (then some carry umbrellas). All of them are adults, in six builds of clothing with random colours.
 
-- `npm run walk` rebuilds the network they walk on (`public/walk.json`) from the saved OpenStreetMap extract and the built city; `npm run cities` does it too.
-- They wait at the kerb for a car that is coming, and run when it comes at them. They can still be hit.
+- `tools/build-walk.mjs` works out the network they walk on from the saved OpenStreetMap extract and the finished walls and kerbs, as a step of the city build. Each tile carries the stretches that begin in it.
+- They wait at the kerb for a car that is coming, and run when it comes at them, but late and not very fast, so they are easy to hit (`NOTICE`, `DASH` and `nerve` in `src/crowd.ts`).
 - The 13 joints that make them walk are the same ones that fall: from the moment of the blow a person is a set of weighted points held together by bones, with limits for knees, elbows, hips and neck, stepped 120 times a second (`fall` in `src/crowd.ts`). The bodywork, walls, posts and ground push them, and the push goes back into the car. Wheels go over people who lie on the road, which bumps the car.
 - Below roughly 22 km/h most people get up again and limp away; harder blows kill.
 - Blood: flying drops, marks on clothes and on the car, smears, pools and tyre tracks. What is on the ground is painted into a picture of 2048 x 2048 that travels with the car (`src/blood.ts`), so it is gone once the car is about 50 m away.

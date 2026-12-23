@@ -1,19 +1,18 @@
-import type { World } from './world';
-interface Tile { k: string; r: [number, number, number, number]; t?: string; i?: number; px?: number; c?: number; f?: number }
-export interface CitySigns { w: number; h: number; tiles: Tile[]; schemes: [string, string][]; posters: [string, string][] }
+/** one design: kind, place in the picture of its tile, text or number of the poster, size of the letters, colours, typeface */
+export interface Design { k: string; r: [number, number, number, number]; t?: string; i?: number; px?: number; c?: number; f?: number }
+/** what all signs of the city share; h: height of the picture they are kept in, see renderer.ts */
+export interface Look { h: number; schemes: [string, string][]; posters: [string, string][] }
 type G = OffscreenCanvasRenderingContext2D;
 const SANS = "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif", SERIF = 'Georgia, serif', BLUE = '#232a68';
-/** Texts that had to be squeezed to stay inside their tile: [text, share of the normal width]. For checking. */
-export const squeezed: [string, number][] = [];
 /** One line of text, never wider than max. */
 function put(g: G, t: string, x: number, y: number, size: number, max: number, o: { squeeze?: number; font?: string; weight?: number; align?: CanvasTextAlign } = {}) {
-  const q = o.squeeze ?? 1; g.font = `${o.weight ?? 700} ${size}px ${o.font ?? SANS}`; g.textAlign = o.align ?? 'center'; const w = g.measureText(t).width * q, k = Math.min(1, max / w); if (k < .97) squeezed.push([t, k]);
+  const q = o.squeeze ?? 1; g.font = `${o.weight ?? 700} ${size}px ${o.font ?? SANS}`; g.textAlign = o.align ?? 'center'; const w = g.measureText(t).width * q, k = Math.min(1, max / w);
   g.save(); g.translate(x, y); g.scale(q * k, k < .8 ? k / .8 : 1); g.fillText(t, 0, 0); g.restore();
 }
-/** Paints the plates, business names and posters listed in the city file into one atlas, using fonts already on the computer. */
-export function paintCitySigns(S: CitySigns): OffscreenCanvas {
-  const c = new OffscreenCanvas(S.w, S.h), g = c.getContext('2d', { alpha: false })!; g.textBaseline = 'alphabetic'; squeezed.length = 0;
-  for (const t of S.tiles) { const [x, y, w, h] = t.r, bg = t.c === undefined ? BLUE : S.schemes[t.c][0]; g.fillStyle = bg; g.fillRect(x - 4, y - 4, w + 8, h + 8); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.fillStyle = g.strokeStyle = '#fff';
+/** Paints the plates, business names and posters of one tile, using fonts already on the computer. Runs in the tile loader, away from the main thread. */
+export function paintCitySigns(S: Look, W: number, H: number, list: Design[]): OffscreenCanvas {
+  const c = new OffscreenCanvas(W, H), g = c.getContext('2d', { alpha: false })!; g.textBaseline = 'alphabetic';
+  for (const t of list) { const [x, y, w, h] = t.r, bg = t.c === undefined ? BLUE : S.schemes[t.c][0]; g.fillStyle = bg; g.fillRect(x - 4, y - 4, w + 8, h + 8); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.fillStyle = g.strokeStyle = '#fff';
     if (t.k === 's') { const p = h / 160; frame(g, p, w, h); put(g, t.t!, w / 2, 114 * p, 70 / .716 * p, w - 72 * p, { squeeze: .8 }); } // annex 2: 160 mm high, letters 70 mm
     else if (t.k === 't') { const p = w / 280; frame(g, p, w, h * 2); put(g, t.t!, w / 2, 90 * p, 40 / .716 * p, w - 52 * p, { squeeze: .8 }); } // annex 9: upper part of a number plate, street name up to 40 mm
     else if (t.k === 'n') { const p = w / 280; g.save(); g.translate(0, -h); frame(g, p, w, h * 2); g.restore(); number(g, t.t!, w, 130 * p, 130 / .716 * p, w - 56 * p); }
@@ -48,4 +47,3 @@ function poster(g: G, i: number, [title, sub]: [string, string], w: number, h: n
   g.fillStyle = ink; const words = title.split(' '), l: string[] = []; for (const q of words) { const a = l.at(-1); if (a && (a + ' ' + q).length < 14) l[l.length - 1] = a + ' ' + q; else l.push(q); }
   const s = Math.min(15, 42 / l.length) * X, y0 = 92 * X + s * .85; l.forEach((q, k) => put(g, q, 8 * X, y0 + k * s * 1.05, s, w * .84, { align: 'left' })); box(8, 139, 84, .7, hi); g.fillStyle = ink; put(g, sub, 8 * X, 146 * X, 6 * X, w * .84, { align: 'left', weight: 500 });
 }
-export const citySigns = (W: World) => (W.head as unknown as { signs?: CitySigns }).signs;

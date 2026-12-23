@@ -1,13 +1,13 @@
-// Writes the paths people walk on: public/walk.json, from the OpenStreetMap extract, checked against the walls and kerbs of the built city.
-// Usage: npm run walk, after the city has been built. Coordinates are decimetres in the game's own axes (x east, z south).
-import { readFileSync, writeFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+// The paths people walk on, from the OpenStreetMap extract, checked against the walls and kerbs of the city: a step of joinCity in build-city.mjs. tools/streets.mjs cuts the result by tile.
+// Coordinates are decimetres in the game's own axes (x east, z south).
+import { readFileSync } from 'node:fs';
 import { PLACE as P } from './places.mjs'; import { inPoly } from './geom.mjs';
-const b = gunzipSync(readFileSync(new URL('../public/' + P.out, import.meta.url))), hl = b.readUInt32LE(4), H = JSON.parse(b.subarray(8, 8 + hl)), base = 8 + hl;
-const [FW, FH] = H.field, F = new Int8Array(b.buffer, b.byteOffset + base + H.fields, FW * FH * 4), floats = (o, n) => new Float32Array(b.buffer.slice(b.byteOffset + base + o, b.byteOffset + base + o + n * 4));
+/** F: the ground, four classes at two points per metre, FW x FH points. segs: every wall as x0, z0, x1, z1. Returns the points, and the stretches between them as [from, to, half width, 1 = crosses a road + 2 x how busy] */
+export function walkPaths({ F, FW, FH, segs, log }) {
 /** metres inside a ground class: 0 road, 1 grass, 2 water */
 const field = (c, x, z) => { const i = Math.floor((x - P.x0) * 2), j = Math.floor((z - P.z0) * 2); return i < 0 || j < 0 || i >= FW || j >= FH ? -4 : F[(j * FW + i) * 4 + c] * 4 / 127; };
-const segs = floats(H.segs.o, H.segs.n * 4), CELL = 4, key = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL), grid = new Map();
-for (let i = 0; i < H.segs.n; i++) { const [a, c, d, e] = segs.subarray(i * 4, i * 4 + 4), L = Math.hypot(d - a, e - c), seen = new Set(); for (let s = 0; s <= L; s += 1) seen.add(key(a + (d - a) * s / (L || 1), c + (e - c) * s / (L || 1))); seen.add(key(d, e)); for (const k of seen) { let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i); } }
+const CELL = 4, key = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL), grid = new Map();
+for (let i = 0; i < segs.length / 4; i++) { const [a, c, d, e] = segs.slice(i * 4, i * 4 + 4), L = Math.hypot(d - a, e - c), seen = new Set(); for (let s = 0; s <= L; s += 1) seen.add(key(a + (d - a) * s / (L || 1), c + (e - c) * s / (L || 1))); seen.add(key(d, e)); for (const k of seen) { let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i); } }
 /** distance to the nearest wall, up to 3 m */
 const wall = (x, z) => { let best = 9; for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) for (const i of grid.get(key(x + a * CELL, z + c * CELL)) ?? []) { const o = i * 4, dx = segs[o + 2] - segs[o], dz = segs[o + 3] - segs[o + 1], t = Math.max(0, Math.min(1, ((x - segs[o]) * dx + (z - segs[o + 1]) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(segs[o] + dx * t - x, segs[o + 1] + dz * t - z)); } return Math.min(best, 3); };
 
@@ -18,15 +18,16 @@ const solid = t => t.building && !['roof', 'no'].includes(t.building), houses = 
 const hg = new Map(); for (const h of houses) { const xs = h.map(p => p[0]), zs = h.map(p => p[1]); for (let i = Math.floor(Math.min(...xs) / 32); i <= Math.max(...xs) / 32; i++) for (let j = Math.floor(Math.min(...zs) / 32); j <= Math.max(...zs) / 32; j++) { const k = i * 4096 + j; if (!hg.has(k)) hg.set(k, []); hg.get(k).push(h); } }
 const indoors = (x, z) => (hg.get(Math.floor(x / 32) * 4096 + Math.floor(z / 32)) ?? []).some(h => inPoly(h, x, z));
 
-const nodes = [], ids = new Map(), edges = new Map(); const node = (p, id) => { if (id !== undefined && ids.has(id)) return ids.get(id); nodes.push(p); if (id !== undefined) ids.set(id, nodes.length - 1); return nodes.length - 1; };
+const nodes = [], close = new Map(), spot = (x, z) => Math.floor(x / 16) * 4096 + Math.floor(z / 16), ids = new Map(), edges = new Map(); const node = (p, id) => { if (id !== undefined && ids.has(id)) return ids.get(id); const n = nodes.push(p) - 1, k = spot(...p); let l = close.get(k); if (!l) close.set(k, l = []); l.push(n); if (id !== undefined) ids.set(id, n); return n; };
 const M = 7, within = p => p[0] > P.x0 + M && p[0] < P.x0 + P.w - M && p[1] > P.z0 + M && p[1] < P.z0 + P.h - M, stats = { blocked: 0, crossing: 0, length: 0 };
 /** Joins two points if people can walk between them. busy: 0 park path, 1 pavement, 2 shopping street or square. */
 function join(a, c, busy, onRoad = false) {
   if (a === c) return false; const p = nodes[a], q = nodes[c], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < .05 || !within(p) || !within(q)) return false; let half = 2.5, road = 0, n = 0, deep = 0;
   for (let s = 0; s <= L; s += .4) { const x = p[0] + (q[0] - p[0]) * s / L, z = p[1] + (q[1] - p[1]) * s / L, r = field(0, x, z), w = wall(x, z); n++; if (w < .3 || field(2, x, z) > -.4 || indoors(x, z)) { stats.blocked += L; return false; } if (r > .1) { road++; deep = Math.max(deep, r); } else half = Math.min(half, Math.max(.1, -r - .15)); half = Math.min(half, Math.max(.1, w - .45)); }
-  const cross = !onRoad && road / n > .12 && deep > .4; if (cross) { stats.crossing += L; half = Math.max(half, 1.2); } stats.length += L; const k = a < c ? a * 1e6 + c : c * 1e6 + a; if (!edges.has(k)) edges.set(k, [a, c, Math.round(half * 10), (cross ? 1 : 0) + busy * 2]); return true;
+  const cross = !onRoad && road / n > .12 && deep > .4; if (cross) { stats.crossing += L; half = Math.max(half, 1.2); } stats.length += L; const k = a < c ? a * 2 ** 25 + c : c * 2 ** 25 + a; if (!edges.has(k)) edges.set(k, [a, c, Math.round(half * 10), (cross ? 1 : 0) + busy * 2]); return true;
 }
-const near = (p, r, not = new Set()) => { let best = -1, d = r; nodes.forEach((q, i) => { const e = Math.hypot(q[0] - p[0], q[1] - p[1]); if (e < d && !not.has(i)) { d = e; best = i; } }); return best; };
+/** the nearest point within r metres, at most 16 */
+const near = (p, r, not = new Set()) => { let best = -1, d = r; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const i of close.get(spot(p[0] + a * 16, p[1] + b * 16)) ?? []) { const q = nodes[i], e = Math.hypot(q[0] - p[0], q[1] - p[1]); if (e < d && !not.has(i)) { d = e; best = i; } } return best; };
 const areas = [], lanes = [];
 for (const w of W.values()) { const t = w.tags, h = t.highway; if (!h || t.tunnel || t.indoor || t.access === 'private' || t.level && +t.level < 0) continue;
   if (closed(w) && (t.area === 'yes' || h === 'pedestrian')) { areas.push(w); continue; }
@@ -42,5 +43,6 @@ for (const w of lanes) { const l = pts(w); for (const side of [-1, 1]) { const c
 // keep what hangs together
 const up = nodes.map((_, i) => i), root = a => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }; for (const [a, c] of edges.values()) up[root(a)] = root(c); const size = new Map(), len = ([a, c]) => Math.hypot(nodes[a][0] - nodes[c][0], nodes[a][1] - nodes[c][1]); for (const e of edges.values()) size.set(root(e[0]), (size.get(root(e[0])) ?? 0) + len(e));
 const keep = [...edges.values()].filter(e => size.get(root(e[0])) > 150), index = new Map(), out = { p: [], e: [] }, num = a => { if (!index.has(a)) { index.set(a, index.size); out.p.push(Math.round(nodes[a][0] * 10), Math.round(nodes[a][1] * 10)); } return index.get(a); }; for (const [a, c, half, f] of keep) out.e.push(num(a), num(c), half, f);
-const s = JSON.stringify(out); writeFileSync(new URL('../public/walk.json', import.meta.url), s);
-console.log('walk.json', (s.length / 1024).toFixed(0) + ' kB', index.size, 'points', keep.length, 'stretches', Math.round(keep.reduce((q, e) => q + len(e), 0)), 'm; crossings', Math.round(stats.crossing), 'm; left out behind walls', Math.round(stats.blocked), 'm; parts', [...size.values()].filter(v => v > 150).map(Math.round).sort((a, c) => c - a).join(' '));
+log('paths for people', index.size, 'points', keep.length, 'stretches', Math.round(keep.reduce((q, e) => q + len(e), 0)), 'm; crossings', Math.round(stats.crossing), 'm; left out behind walls', Math.round(stats.blocked), 'm; parts', [...size.values()].filter(v => v > 150).map(Math.round).sort((a, c) => c - a).join(' '));
+return out;
+}
