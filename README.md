@@ -120,7 +120,8 @@ Read this before adding or changing a building. Models are made in code from des
 - Colours are `hex('#rrggbb')` as in neutral daylight, without the light or shade of the photo. Materials come from `M`; use an existing one before adding a new one to `src/scene.wgsl`. Painted plaster is `M.PLASTER`: `M.STONE` draws block joints.
 - Windows use `M.GLASS` or `M.WINDOW`, so that rooms light up in the evening. Vary the seed from window to window, or all light up at once.
 - Anything random uses a fixed seed (`rng`). Two builds of the same input must give the same files.
-- Sculpture and ornament come from `tools/carvings.mjs`. Add an entry there if one is missing.
+- Sculpture and ornament come from `tools/carvings.mjs`. Add an entry there if one is missing. Carvings only one building uses go in a file of their own that the building adds with `addCarvings`, as `tools/opera.mjs` does.
+- Shopfronts, number plates and other parts that several fronts share are in `tools/fronts.mjs`.
 - Spend triangles where the driver sees them: the street side up to about the second floor, and the outline against the sky. Leave out hidden faces. Parts that repeat are placed with `put(...)` as shared models, not written into the mesh again and again. A model that is placed needs a coarser version for the distance (`teaHouse(1)`).
 - Lettering and logos of real companies only if they are on the real building, in our own drawing, switched off by `BRANDS=0`, with a trademark note in the file and in this README. Painted signs are entries in `src/signs.json`.
 
