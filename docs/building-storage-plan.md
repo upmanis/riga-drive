@@ -1,12 +1,12 @@
 # Plan: one way to store simple and detailed buildings
 
-Status, 24 December 2026: step 1 is done, steps 2 to 4 are open. Read the code again before each step; it may have moved on.
+Status, 24 December 2026: steps 1 to 3 are done, step 4 is open. How it works now is in the README under "Building models"; this file keeps the reasons and what is left.
 
 ## Goal
 
 Every building keeps its short record in `data/buildings/<district>.json`. A building with more detail also has a folder of its own. Adding or changing one touches that folder and its record, not the city compiler.
 
-## Today
+## Before
 
 | Detail | Buildings | Where |
 |---|---|---|
@@ -36,25 +36,17 @@ Problems:
 - Finished meshes are not stored in git. They are built, as now.
 - The game and the files in `public/world/` do not change.
 
-### Interface of `model.mjs` (draft)
+### Interface of `model.mjs`
 
-    export default {
-      ids: [6210668, 417885610],   // map IDs it stands for; the first one has the record that names the folder
-      replaces: 'building',        // or 'fronts': the kit still builds the other walls and the roof
-      ownSigns: true,              // no signs from signage.mjs
-      build(ctx) { return { walls, circles, lights, shells }; },
-      meshes: { apsara: [lod => mesh] }   // only for models that are placed, not built into the tile
-    };
-
-`ctx` has `mesh`, `put`, `groundH`, the building's outline and the kerb height. `walls` and `circles` are colliders with their material, `shells` the simple shape for the distance. A model with `replaces: 'fronts'` gives its eave height, wall colour and fronts (`from`, `to`, function), as `HERO` does today. `front.json` files go through the same path, with `described.mjs` as their builder.
+See the README. Unlike the first draft, the records say which map IDs belong to a folder, also for parts such as the canopy of the Radisson: a tile then knows which folders it needs without loading any model.
 
 ## Steps
 
 One pull request each. Before each step, keep a copy of `public/world/` built with `FRESH=1 npm run cities` from the commit it starts at.
 
 1. **Shared helpers. Done.** `shopfront`, `plate`, `buildHero` and `onHero` are in `tools/fronts.mjs`. A model can bring its own carvings with `addCarvings`; the Opera does. The figures still count for every tile until step 3.
-2. **Interface and folders.** Add a loader, then move the 3 whole buildings, the 6 hand-coded fronts and the 14 described fronts. Remove `HAND`, `OWN_SIGNS` and the special cases. Update `check-buildings.mjs` (new field, folder exists, every folder is named by exactly one record, no ID claimed twice), `tools/photo/credits.mjs`, both format documents and the README.
-3. **A hash per folder.** Load models with a dynamic `import()`, so that `follow` in `city.mjs` does not count them for every tile. Add a hash of the folder's files, and of any shared code only that model imports, to the tiles that see any of its `ids`. Shared code that `build-city.mjs` also imports stays in `CODE`.
+2. **Interface and folders. Done.** Add a loader, then move the 3 whole buildings, the 6 hand-coded fronts and the 14 described fronts. Remove `HAND`, `OWN_SIGNS` and the special cases. Update `check-buildings.mjs` (new field, folder exists, every folder is named by exactly one record, no ID claimed twice), `tools/photo/credits.mjs`, both format documents and the README.
+3. **A hash per folder. Done.** Load models with a dynamic `import()`, so that `follow` in `pool.mjs` does not count them for every tile. Add a hash of the folder's files, and of any shared code only that model imports, to the tiles that see any of its `ids`. As built, the hash covers everything the model imports; code it shares with the steps already rebuilds every tile.
 4. **Use the records behind detailed fronts.** Side walls, roof and colours come from the record; the model still decides its fronts and eave height. This is the only step that is meant to change the picture. Check the 20 records first: some are only `typical` or `map`.
 
 ## Checks

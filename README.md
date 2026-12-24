@@ -11,11 +11,15 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 
 | Path | What it does |
 |---|---|
-| `tools/city.mjs` | Builds the city in `public/world/`: cuts the map into 256 m tiles and builds the changed ones side by side, see below |
-| `tools/build-city.mjs` | The two halves of that work. `buildTile` turns map data into ground, kerbs, buildings, markings and colliders; `joinCity` does what needs the whole map at once: lamps, trees, signs, traffic lights, lanes and footpaths |
+| `tools/city.mjs` | Builds the city in `public/world/`: cuts the map into 256 m tiles and works out the changed ones side by side, step by step, see below |
+| `tools/build-city.mjs` | The first step, `buildTile`: turns map data into the ground, kerbs, buildings, markings and colliders of one tile |
+| `tools/join-city.mjs`, `tools/steps/` | The steps after it, also one tile at a time: lamps and trees, signs, traffic lights, colliders, lanes, things that stand in the streets, footpaths, and the files themselves |
+| `tools/pool.mjs`, `tools/store.mjs` | Runs the steps in several threads, and keeps their results so that only what changed is worked out again |
 | `tools/fetch-terrain.mjs`, `tools/terrain.mjs`, `tools/check-terrain.mjs` | The height of the ground: makes `data/terrain.bin` from the laser scan, reads it, checks the finished city against the scan. See below |
 | `tools/world-files.mjs` | Writes the files in `public/world/`, one per tile, and reads them back for checks |
-| `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
+| `data/buildings/detailed/` | Buildings with more detail than their record, one folder each: `front.json` (described front) or `model.mjs` (hand-coded). See [Building models](#building-models) |
+| `tools/detailed.mjs`, `tools/face.mjs` | Loads these folders for the tiles that see them; the facade kit the models use |
+| `…/detailed/brivibas-19`, `-21`, `-30`, `-32`, `raina-11` | The five Brīvības bulvāris buildings, modelled one by one from photographs |
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
 | `tools/car.mjs` | The car, see below |
 | `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, bus stop signs, planters |
@@ -23,18 +27,19 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/street-objects.mjs` | Where those stand, all from the map: mapped bins, bicycle parkings and bollards, and cars in mapped parking places and along streets marked for parking. Everything keeps clear of walls, posts, trees, tram tracks, crossings, junctions and the lanes other cars drive on |
 | `tools/monument.mjs` | The Freedom Monument: puts stone, letters and sculptures together at measured sizes, three levels of detail |
 | `tools/monument/` | Its sculptures, made in code after photographs: body parts, faces and cloth (`kit`), the four corner groups, the figures, the reliefs, and the thinning of their surfaces |
-| `tools/mcdonalds.mjs` | The house at Meierovica bulvāris 18 with McDonald's. The names and arches are trademarks of McDonald's Corporation, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without them |
-| `tools/apsara.mjs` | The Apsara tea house (now Tējo) by the canal, Krišjāņa Barona iela 2A: glass octagon, timber frame, slatted pagoda roof, as in photographs from about 2013. `BRANDS=0 npm run cities` builds it without the signs |
+| `…/detailed/meierovica-18` | The house at Meierovica bulvāris 18 with McDonald's. The names and arches are trademarks of McDonald's Corporation, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without them |
+| `…/detailed/apsara` | The Apsara tea house (now Tējo) by the canal, Krišjāņa Barona iela 2A: glass octagon, timber frame, slatted pagoda roof, as in photographs from about 2013. `BRANDS=0 npm run cities` builds it without the signs |
 | `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
-| `tools/opera.mjs` | The National Opera: columned portico, old house, stage house and the new hall of 2001 |
-| `tools/radisson.mjs` | The Radisson Blu Latvija at Elizabetes iela 55: 27-storey tower, Skyline bar, roof sign, outside stair, podium and the glass house on the corner. The Baznīcas iela side of the podium is a guess: no open photograph shows it. The name is a trademark of its owner, shown only because it is on the real building; `BRANDS=0 npm run cities` builds it without |
-| `tools/opera-figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre. `opera.mjs` adds them to the carvings (`addCarvings`) |
+| `…/detailed/opera` | The National Opera: columned portico, old house, stage house and the new hall of 2001 |
+| `…/detailed/radisson` | The Radisson Blu Latvija at Elizabetes iela 55: 27-storey tower, Skyline bar, roof sign, outside stair, podium and the glass house on the corner. The Baznīcas iela side of the podium is a guess: no open photograph shows it. The name is a trademark of its owner, shown only because it is on the real building; `BRANDS=0 npm run cities` builds it without |
+| `…/detailed/opera/figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre |
 | `tools/fronts.mjs` | What hand-modelled house fronts share: shopfronts, number plates, and the code that puts fronts in place of plain walls |
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
 | `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure, temporal anti-aliasing |
 | `src/road.wgsl` | Wear on the streets, drawn by the ground shader without any geometry: cracks, tar seams, repaired patches, manhole covers, drains along the kerb. Places are chosen by chance from the position on the map, not from real data. The crack pattern itself is drawn once at the start (`crackMap` in `src/texgen.wgsl`) |
+| `src/grass.ts`, `src/grass.wgsl` | Grass blades (to 26 m) and fallen leaves (to 30 m) around the camera. The graphics card makes up each one from its number and the ground map, so nothing is stored or loaded; the TypeScript half picks the square metres in view. Leaves lie under trees and along kerbs. They cast no shadow and are left out of the road mirror |
 | `src/streets.ts`, `tools/streets.mjs` | Lanes and footpaths, cut by tile and joined again in the game |
 | `src/stream.ts`, `src/tile-worker.ts` | Loads and drops tiles around the car; fetching and unpacking happen in two background workers |
 | `src/car.ts` | Tyre physics, suspension, collisions |
@@ -45,7 +50,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
 
-`groundH` in `src/world.ts` must stay in step with `smoothH` in `tools/build-city.mjs`.
+`groundH` in `src/world.ts` must stay in step with `heights` in `tools/shared.mjs`.
 
 ## Heights
 
@@ -53,7 +58,7 @@ Every height in the game is in metres above sea level (LAS-2000.5). The ground c
 
 - `data/terrain.bin` holds one height per metre for the map and one per 16 m for the land around it. It is in the repository, so the scan is only needed to change it: `node tools/fetch-terrain.mjs` downloads 1.1 GB once.
 - The height of a place is the road surface; pavements and grass lie a kerb (12 cm) higher.
-- A house stands level at the height of the pavement in front of it, and its walls go down to the lowest ground around it. Models made by hand are lifted the same way (`byHand` in `tools/build-city.mjs`).
+- A house stands level at the height of the pavement in front of it, and its walls go down to the lowest ground around it. Models made by hand are lifted the same way.
 - Not in the scan, so worked out: ground under houses, the bed of canal and ponds. Stairwells and other pits narrower than 6 m are closed, outdoor stairs are ramps. Roof heights still come from the map and the building records.
 - Wet roads and water are reflected in one plane, laid along the road in front of the camera (`level` in `src/renderer.ts`). Where the ground lies far from it, the reflection fades into the sky.
 - `node tools/check-terrain.mjs points.json` compares the built city with points of the scan that were left out of the grid.
@@ -76,15 +81,18 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 - The list of files comes in blocks of 16 x 16 tiles (`l_I_J.json`, 4 x 4 km), loaded when the car is within 4 km. `base.pack` only names the blocks. Where the list is not there yet, the car waits as it does for a tile. `LIST=4 npm run city` makes small blocks, to test this.
 - Signs belong to their tile: the tile loader paints them in the background, and `src/signstore.ts` finds each design a place in one shared picture. A design shown in several tiles is kept once; its place is free again when the last of these tiles is dropped. The build makes the picture as high as the busiest 6 x 6 tiles need.
 - Lanes for traffic and paths for people belong to the tile they begin in (`tools/streets.mjs`), and `src/streets.ts` joins them to those of the tiles around. Cars and people are only ever on loaded tiles; after a jump the streets fill up once everything within 115 m is there. `node tools/check-streets.mjs` checks the joints.
-- The build is not ready for a much larger map. The ground, houses and colliders are built tile by tile, but `joinCity` then loads all finished tiles into memory and works out lamps, trees, signs, traffic lights, lanes and footpaths for the whole map in one step, on every build. Only the results are cut into tiles.
+- The build works tile by tile too, from the ground to the signs, lanes and footpaths, so its work grows in step with the area. What still covers the whole map at once is small: the OpenStreetMap extract, which is read whole, and lists such as which lane leads to which. In a test with the same map laid out 2 × 2, a full build took 4.2 times the computing time, but memory still rose, from 3.3 to 5.6 GB at its peak. A map far larger than that needs a look at memory first.
 
 ## Tiles
 
-Finished tiles are kept in `node_modules/.cache/tiles` (at most about 1 GB) under a hash of everything that goes into them: the map data around the tile, the code, and the descriptions of the houses in it. After an edit only the tiles around it are built again; signs and packing always run, which takes most of a small rebuild. `FRESH=1 npm run city` ignores them. Rules for `buildTile`:
+The build is a row of steps, and each runs for one tile at a time: `tile`, `furnish` (lamps, trees), `signs`, `lights` (traffic lights), `solid` (colliders), `lanes`, `things` (bins, bollards, bicycles), `parked` (cars), `walk` (footpaths) and `pack` (the files). A step gets the results of earlier steps for its own tile and the ones it needs around it. Where neighbours have to agree, as with the spacing of lamps or parked cars, the tiles take turns in four rounds, so that two neighbours never decide at once.
 
-- It may read only its `job`, the modules imported at the top of `build-city.mjs`, and JSON files those modules name in a plain `new URL('...json', import.meta.url)`. `data/facades/` and `data/buildings/` are counted per building. Any other input must be added to the hash in `city.mjs`, or old tiles are used after it changes.
-- Build a thing only if `own(point)` is true, so that no two tiles build it. Houses next door are only claimed, so that shared walls stay hidden. Ground fields are right only near what the tile owns.
-- Anything that depends on its neighbours across the map (spacing, a shared random sequence, every sign and poster) belongs in `joinCity`. What only `joinCity` uses, such as `data/osm-signs.json`, is read fresh each time and needs no hash.
+Results are kept in `node_modules/.cache/tiles` (at most about 1 GB) under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept. Rules for a step:
+
+- It may read only its `job`, the results named in it, the modules it imports, and data files those modules name in a plain `new URL('...json', import.meta.url)` or `.bin`. `data/buildings/` is counted per building: a record by itself, a folder in `detailed/` with all the code it imports. Anything else must go into the job in `tools/join-city.mjs` or `tools/city.mjs`, or old results are used after it changes.
+- Build a thing only if the tile owns its place (`own(point)`, `ownerOf`), so that no two tiles build it. Houses next door are only claimed, so that shared walls stay hidden. Ground fields are right only near what the tile owns; `tools/ground.mjs` puts neighbouring tiles together and stops with an error where one is missing.
+- For chance, use `hash` of the map element (`tools/shared.mjs`), never one random sequence for the whole city: a change in one street would then change all the others.
+- The same job must always give the same result, down to the byte.
 
 Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; every building has a record in `data/buildings/` that says where its look comes from: about 470 of 1,272 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
 
@@ -97,13 +105,14 @@ Read this before adding or changing a building. Models are made in code from des
 | Level | Use it for | Where | Examples |
 |---|---|---|---|
 | 1. Record | Every building. Style, floors, colours, windows, roof; the building kit (`tools/detail.mjs`) does the rest | `data/buildings/<district>.json`, format: `docs/building-format.md` | all 1,272 |
-| 2. Described front | A street front that must look like the real one | `data/facades/<area>/<number>.json`, format: `docs/facade-format.md` | Alberta iela |
-| 3. Hand-coded fronts | Fronts the format cannot describe. The kit still makes the other walls and the roof | a function per front, listed in `HERO` in `tools/brivibas.mjs`, or a file such as `tools/mcdonalds.mjs` | Brīvības bulvāris 19 to 32 |
-| 4. Whole model | A landmark whose shape is not an outline with walls and a roof | its own file in `tools/` | Opera, Radisson, Apsara |
+| 2. Described front | A street front that must look like the real one | `data/buildings/detailed/<name>/front.json`, format: `docs/facade-format.md` | Alberta iela |
+| 3. Hand-coded fronts | Fronts the format cannot describe. The kit still makes the other walls and the roof | `data/buildings/detailed/<name>/model.mjs` with `replaces: 'fronts'` | Brīvības bulvāris 19 to 32 |
+| 4. Whole model | A landmark whose shape is not an outline with walls and a roof | the same, with `replaces: 'building'` | Opera, Radisson, Apsara |
 
 - Each level still needs the record of level 1. For levels 2 and 3 the side walls and roof do not use it yet.
-- Fronts of level 2 are read from the areas in `AREAS` (`tools/places.mjs`). A street elsewhere needs its own area there first; `from` and `to` are metres from that area's origin.
-- `docs/building-storage-plan.md` describes a planned move to one folder per detailed building. It is not built yet: check there and in `tools/build-city.mjs` which way applies before starting level 3 or 4.
+- For levels 2 to 4, the record names the folder: `"detail": "opera"`. Folder names use small letters, digits and hyphens: street and number, or the name of a landmark.
+- `from` and `to` in a `front.json` are metres of the map. With `"area": "alberta"` they count from the origin of that area in `AREAS` (`tools/places.mjs`). A second front of the same house is `front-2.json`.
+- A change in a folder rebuilds only the tiles that see its building. That holds as long as nothing in `tools/` imports from a folder.
 
 ### Research first
 
@@ -117,19 +126,44 @@ Read this before adding or changing a building. Models are made in code from des
 
 - Metres; x east, y up, z south. Use the `Mesh` tools in `tools/geom.mjs`, and `Face` in `tools/face.mjs` for walls: `u` runs left to right as seen from the street, `v` up from the pavement, `d` out of the wall. `new Face(mesh, left, right)` with the ends swapped builds the wall inside out.
 - Corners run counter-clockwise seen from outside. Faces seen from behind are invisible in the game.
-- Model heights from the pavement, not from sea level. `byHand` (level 4) or the kit lifts the building onto the terrain and closes the gap down to the lowest ground.
+- Model heights from the pavement, not from sea level. The build lifts the building onto the terrain and closes the gap down to the lowest ground.
 - Give openings real depth: a hole, a reveal, a frame and glass (`Face.bay`), not a window painted on the wall. Cornices, sills, balconies and bays stand out from the wall. Surfaces must not lie in the same plane, or they flicker; keep them about 1 cm apart.
 - Colours are `hex('#rrggbb')` as in neutral daylight, without the light or shade of the photo. Materials come from `M`; use an existing one before adding a new one to `src/scene.wgsl`. Painted plaster is `M.PLASTER`: `M.STONE` draws block joints.
 - Windows use `M.GLASS` or `M.WINDOW`, so that rooms light up in the evening. Vary the seed from window to window, or all light up at once.
 - Anything random uses a fixed seed (`rng`). Two builds of the same input must give the same files.
-- Sculpture and ornament come from `tools/carvings.mjs`. Add an entry there if one is missing. Carvings only one building uses go in a file of their own that the building adds with `addCarvings`, as `tools/opera.mjs` does.
+- Sculpture and ornament come from `tools/carvings.mjs`. Add an entry there if one is missing. Carvings only one building uses go in a file of their own in its folder, named under `carvings`, as the Opera does.
 - Shopfronts, number plates and other parts that several fronts share are in `tools/fronts.mjs`.
-- Spend triangles where the driver sees them: the street side up to about the second floor, and the outline against the sky. Leave out hidden faces. Parts that repeat are placed with `put(...)` as shared models, not written into the mesh again and again. A model that is placed needs a coarser version for the distance (`teaHouse(1)`).
+- Spend triangles where the driver sees them: the street side up to about the second floor, and the outline against the sky. Leave out hidden faces. Parts that repeat are placed with `put(...)` as shared models, not written into the mesh again and again. A model that is placed needs a coarser version for the distance (`meshes` of the Apsara).
 - Lettering and logos of real companies only if they are on the real building, in our own drawing, switched off by `BRANDS=0`, with a trademark note in the file and in this README. Painted signs are entries in `src/signs.json`.
 
-### Adding a whole model (level 4)
+### Writing a model.mjs (levels 3 and 4)
 
-Follow `tools/radisson.mjs`. It exports the map ID and a function that builds into the tile's mesh and returns:
+Its default export is an object. Shared code is imported from `../../../../tools/`.
+
+| Field | Meaning |
+|---|---|
+| `id`, `parts` | Map ID of the building, and of a canopy or other parts it also stands for. The records of all of them name the folder |
+| `replaces` | `'fronts'` or `'building'` |
+| `carvings` | `[new URL('./figures.mjs', import.meta.url), FIGURES]`: carvings only this building uses. That file may import only `tools/sculpt.mjs` |
+
+For `'fronts'` (follow `brivibas-30`):
+
+| Field | Meaning |
+|---|---|
+| `fronts` | `[left, right, f => …]` for each front, `f` being its `Face` |
+| `eave`, `wall` | Height of the roof edge, and the colour of the other walls |
+| `ownSigns` | `true`: no house number or shop signs from `tools/signage.mjs` |
+
+For `'building'` (follow `radisson`). These get no signs from `tools/signage.mjs`:
+
+| Field | Meaning |
+|---|---|
+| `build({ mesh, put, ground })` | Builds into the mesh of the tile. The outline becomes a collider by itself. Returns the parts below |
+| `place({ at, put, groundH })` | Instead of `build`, for a model that is only placed, on the ground as it is (follow `apsara`). `at` is the middle of its outline. May return `walls` and `circles` |
+| `meshes()` | Shared models that `place` or `build` puts, by name: `[near, far]` |
+| `barrier(p)` | Height of a wall on the map that starts at `p`, where the map has none; otherwise nothing |
+
+What `build` returns:
 
 | Part | Meaning |
 |---|---|
@@ -137,13 +171,7 @@ Follow `tools/radisson.mjs`. It exports the map ID and a function that builds in
 | `walls`, `circles` | Extra colliders, `[from, to, kind]` and `[x, z, radius]`, for columns, stairs and walls outside the outline. Kinds: 0 stone, 1 metal, 2 wood, 3 hedge |
 | `shells` | The simple shape seen from far away: `{r, y0, y1, top, wall, roof}`; without `r` it takes the map outline. Without shells the building vanishes in the distance |
 
-Then, in `tools/build-city.mjs`:
-
-1. Import it and add its ID to `HAND`, with the IDs of any canopy or part it also stands for, so that the kit does not build them too.
-2. Build it next to the other landmarks through `byHand`, only if it is in `blds` (the houses this tile owns).
-3. Add the outline as colliders (`addSeg`), then `walls` and `circles`, and add its `lights` to those the tile returns.
-
-Houses in `HAND` get no signs from `tools/signage.mjs`; the model brings its own. A level 3 house with its own signs is listed in `OWN_SIGNS` there. The rules under [Tiles](#tiles) apply: a model may read only its imports and JSON files named in a plain `new URL(...)`.
+The rules under [Tiles](#tiles) apply: a model may read only its imports and JSON files named in a plain `new URL(...)`.
 
 ### Check before the pull request
 
@@ -160,7 +188,7 @@ Add a line for a new file to the table at the top, and say in the pull request w
 
 ## Alberta iela
 
-Part of the same map, 900 m north of the monument; `?place=alberta` starts there. All 14 house fronts come from descriptions in `data/facades/alberta/`, written automatically from open photos and map data. The format is in `docs/facade-format.md`.
+Part of the same map, 900 m north of the monument; `?place=alberta` starts there. All 14 house fronts come from descriptions in `data/buildings/detailed/alberta-*/front.json`, written automatically from open photos and map data. The format is in `docs/facade-format.md`.
 
 - `tools/places.mjs`: the window of the world that is built, and areas with their own details. Descriptions are in metres from their area's own origin, so an area never has to be measured again when the map grows. To enlarge the map, change the window there and `bbox` in `tools/fetch-osm.mjs`, then `npm run osm` and `npm run cities`
 - `tools/described.mjs`: turns a description into a 3D wall
@@ -174,7 +202,7 @@ Part of the same map, 900 m north of the monument; `?place=alberta` starts there
 Street name plates, house numbers, business signs, poster columns and boards are placed when the city is built, from OpenStreetMap.
 
 - `tools/fetch-signs.mjs` downloads shops, offices, hotels, advertising and address points into `data/osm-signs.json`. Names of notaries and lawyers are not kept: they are private people, and their signs only say what they do.
-- `tools/signage.mjs` finds the street each wall faces and a free, flat spot on the wall, and places the signs. `OWN_SIGNS` lists buildings that bring their own.
+- `tools/signage.mjs` finds the street each wall faces and a free, flat spot on the wall, and places the signs. Models with `ownSigns` bring their own.
 - `tools/signtext.mjs` holds the Latvian words, colours, poster titles and plate sizes.
 - `src/citysigns.ts` paints the signs of a tile when it is loaded, see [Streaming](#streaming). `src/signs.json` stays for hand-made signs.
 - To change a building, edit its record in `data/buildings/` (format: `docs/building-format.md`); `node tools/list-buildings.mjs` lists the buildings and `node tools/check-buildings.mjs` checks every record.
@@ -218,7 +246,7 @@ Key `M`, or a click on the round map, opens the whole area with street names and
 
 About 150 people at a time walk the real footpaths, pavements, squares and crossings within 115 m of the car, fewer at night and in rain (then some carry umbrellas). All of them are adults, in ten builds (`LOOKS` in `src/body.ts`) with random colours, skin, stoutness and cloth.
 
-- `tools/build-walk.mjs` works out the network they walk on from the saved OpenStreetMap extract and the finished walls and kerbs, as a step of the city build. Each tile carries the stretches that begin in it.
+- `tools/steps/walk.mjs` works out the network they walk on from the saved OpenStreetMap extract and the finished walls and kerbs, as a step of the city build. Each tile carries the stretches that begin in it.
 - `src/body.ts` makes the bodies from code, in three levels of detail (about 11,000, 4,000 and 1,000 triangles; the finest only within 11 m): heads with a modelled face, hair, hands with fingers, clothes in layers, shoes with soles, bags, telephones and umbrellas. A new build is a new line in `LOOKS`, plus `VARIANTS` and the first woman's number in `REST`. `person` in `src/people.wgsl` paints what is too fine to model: eyes, lips, beards, weave, seams, zips and buttons.
 - They wait at the kerb for a car that is coming, and run when it comes at them, but late and not very fast, so they are easy to hit (`NOTICE`, `DASH` and `nerve` in `src/crowd.ts`).
 - The 13 joints that make them walk are the same ones that fall: from the moment of the blow a person is a set of weighted points held together by bones, with limits for knees, elbows, hips and neck, stepped 120 times a second (`fall` in `src/crowd.ts`). The bodywork, walls, posts and ground push them, and the push goes back into the car. Wheels go over people who lie on the road, which bumps the car.
@@ -231,7 +259,7 @@ The menu in the top right corner, or key `G`, switches the interface between Eng
 
 ## Sound
 
-Everything is calculated while you play; there are no recordings. Key `N` switches it off.
+Everything is calculated while you play; there are no recordings. Key `N` switches it off. Browsers allow sound only after a key press or, on a touch screen, once a finger lifts; every touch therefore asks again. On an iPad or iPhone it also plays in silent mode.
 
 - `src/engine.ts`: a straight-six like the BMW M50. Six cylinders fire in the order 1-5-3-6-2-4 into two exhaust branches, a pipe and a silencer; the intake opens up with the throttle.
 - `src/impact.ts`: collisions as short bursts of noise (weight, folding metal, plastic, glass) with nothing that rings, from the speed of the blow and what was hit (stone, metal, wood or hedge), and scraping along walls.

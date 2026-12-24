@@ -1,11 +1,24 @@
-// Cuts the lanes for traffic and the paths for people by tile, so that the game only holds those around the car. Each file carries only its own piece:
+// Lanes for traffic and paths for people belong to the tile they begin in, so that the game only holds those around the car. Each file carries only its own piece:
 //   lanes  a lane belongs to the tile it starts in; twentieths of a metre from the tile's corner; next[].to = [tiles east, tiles south, number of the lane in that tile]
 //   walk   a stretch belongs to the tile its first point is in, with both of its points; decimetres from the tile's corner. The game joins stretches where their points are the same
-export function splitStreets({ lanes, walk, origin: [X0, Z0], tile: T, size: [WX, WZ] }) {
-  const out = new Map(), get = (i, j) => { const k = i + ',' + j; return out.get(k) ?? out.set(k, { lanes: [], walk: { p: [], e: [] } }).get(k); }, cell = (v, o, n) => Math.min(Math.ceil(n / T) - 1, Math.max(0, Math.floor((v - o) / T)));
-  const home = lanes.map(l => { const i = cell(l.p[0] / 20, X0, WX), j = cell(l.p[1] / 20, Z0, WZ), n = get(i, j).lanes.push(l) - 1; return { i, j, n }; });
-  const local = (p, k, i, j) => p.map((v, q) => Math.round(v - (q % 2 ? Z0 + j * T : X0 + i * T) * k));
-  lanes.forEach((l, a) => { const { i, j, n } = home[a]; out.get(i + ',' + j).lanes[n] = { ...l, p: local(l.p, 20, i, j), next: l.next.map(q => { const h = home[q.to]; return { to: [h.i - i, h.j - j, h.n], turn: q.turn, p: local(q.p, 20, i, j) }; }) }; });
-  const ids = new Map(); for (let k = 0; k < walk.e.length; k += 4) { const [a, b, half, f] = walk.e.slice(k, k + 4), i = cell(walk.p[a * 2] / 10, X0, WX), j = cell(walk.p[a * 2 + 1] / 10, Z0, WZ), w = get(i, j).walk, at = n => { const id = i + ',' + j + ':' + n; if (!ids.has(id)) { ids.set(id, w.p.length / 2); w.p.push(...local(walk.p.slice(n * 2, n * 2 + 2), 10, i, j)); } return ids.get(id); }; w.e.push(at(a), at(b), half, f); }
-  return out;
+// Two questions need the whole network: can a car go on for ever, and does a path lead anywhere. They are answered here from bare lists of links, without any geometry.
+import { TILE, X0, Z0 } from './shared.mjs';
+const local = (p, k, i, j) => p.map((v, q) => Math.round(v - (q % 2 ? Z0 + j * TILE : X0 + i * TILE) * k));
+/** links: Map of lane → lanes that follow. Returns the largest set in which every lane can be reached from every other (Kosaraju). */
+export function strongest(links) {
+  const next = new Map([...links].map(([l, n]) => [l, n.filter(q => links.has(q))])), prev = new Map([...links.keys()].map(l => [l, []])); for (const [l, n] of next) for (const q of n) prev.get(q).push(l);
+  const seen = new Set(), order = []; for (const s of next.keys()) { if (seen.has(s)) continue; seen.add(s); const st = [[s, 0]]; while (st.length) { const top = st.at(-1), n = next.get(top[0])[top[1]++]; if (n === undefined) { order.push(top[0]); st.pop(); } else if (!seen.has(n)) { seen.add(n); st.push([n, 0]); } } }
+  const done = new Set(); let best = []; for (const s of order.reverse()) { if (done.has(s)) continue; const set = [s]; done.add(s); for (let i = 0; i < set.length; i++) for (const q of prev.get(set[i])) if (!done.has(q)) { done.add(q); set.push(q); } if (set.length > best.length) best = set; } return new Set(best);
 }
+/** nets: Map of tile → { ends: the points that also other tiles may have, as [point, group], len: metres of each group }, where a group is what hangs together within one tile.
+ *  Returns for each tile the groups that belong to a network longer than `least`, and the length of every network. */
+export function networks(nets, least) {
+  const up = new Map(), root = a => { while (up.get(a) !== a) { up.set(a, up.get(up.get(a))); a = up.get(a); } return a; }, at = new Map(), size = new Map(), out = new Map();
+  for (const [k, { len }] of nets) len.forEach((_, g) => up.set(k + ':' + g, k + ':' + g));
+  for (const [k, { ends }] of nets) for (const [p, g] of ends) { const o = at.get(p), me = k + ':' + g; if (o === undefined) at.set(p, me); else up.set(root(o), root(me)); }
+  for (const [k, { len }] of nets) len.forEach((l, g) => { const r = root(k + ':' + g); size.set(r, (size.get(r) ?? 0) + l); });
+  for (const [k, { len }] of nets) out.set(k, len.map((_, g) => g).filter(g => size.get(root(k + ':' + g)) > least)); return { keep: out, sizes: [...size.values()] };
+}
+/** lanes of tile i,j as the game reads them. at: lane → [i, j, number], for those lanes and the ones that follow them, if they are in the network */
+export const cutLanes = (lanes, at, i, j) => lanes.filter(l => at[l.id]).map(({ id, next, p, ...l }) => ({ ...l, p: local(p, 20, i, j), next: next.filter(q => at[q.to]).map(({ to, turn, p }) => { const [a, b, n] = at[to]; return { to: [a - i, b - j, n], turn, p: local(p, 20, i, j) }; }) }));
+export function cutWalk({ p, e, group }, keep, i, j) { const ok = new Set(keep), ids = new Map(), out = { p: [], e: [] }, at = n => { if (!ids.has(n)) { ids.set(n, ids.size); out.p.push(...local(p.slice(n * 2, n * 2 + 2), 10, i, j)); } return ids.get(n); }; for (let k = 0; k < e.length; k += 4) if (ok.has(group[e[k]])) out.e.push(at(e[k]), at(e[k + 1]), e[k + 2], e[k + 3]); return out; }
