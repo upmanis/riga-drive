@@ -1,6 +1,6 @@
 // Shared parts for the cars in traffic. The format they follow is in docs/traffic-car-format.md.
 import { readFileSync } from 'node:fs';
-import { Mesh, M, add, cross, norm, sub } from '../geom.mjs';
+import { Mesh, M, add, cross, norm, sub } from '../geom.mjs'; import { drawn } from '../drawn.mjs';
 export { Mesh, M, add, cross, mul, norm, sub, hex } from '../geom.mjs';
 const signs = Object.fromEntries(JSON.parse(readFileSync(new URL('../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 export const sat = v => Math.max(0, Math.min(1, v)), smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t, mixv = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -34,6 +34,6 @@ export const box = (m, o, s, [mat, col, e]) => m.box(o, s, col, mat, e);
 export const tube = (m, a, b, r, [mat, col, e], seg = 8) => m.tube(a, b, r, r, seg, col, mat, e);
 /** Number plate 520 x 112 mm. c = middle of its face, dir = 1 facing forwards, -1 backwards, lean = how far its top edge is set back in metres. */
 export const plate = (m, id, c, dir, lean = 0) => { const [x, y, w, h] = signs['plate_' + id], k = 2048, uv = [[x / k, (y + h) / k], [(x + w) / k, (y + h) / k], [(x + w) / k, y / k], [x / k, y / k]], W = .26 * dir, H = .056, q = (s, t, o = 0) => [c[0] + s * W, c[1] + t * H, c[2] - dir * lean * (t + 1) / 2 + dir * o];
-  m.quad(q(-1.04, -1.12, -.004), q(1.04, -1.12, -.004), q(1.04, 1.12, -.004), q(-1.04, 1.12, -.004), null, MAT.black[1], M.RUBBER, [0, 0]); m.quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), uv, [1, 1, 1], M.SIGNTEX, [0, dir < 0 ? .06 : 0]); };
+  m.quad(q(-1.04, -1.12, -.004), q(1.04, -1.12, -.004), q(1.04, 1.12, -.004), q(-1.04, 1.12, -.004), null, MAT.black[1], M.RUBBER, [0, 0]); m.quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), uv, drawn(signs['plate_' + id]), M.SIGNTEX, [0, dir < 0 ? .06 : 0]); };
 /** Turns a mesh made with lathe() around y into a wheel: axle along x, outer face +x. */
 export const wheelFrom = t => { const m = new Mesh(); for (let k = 0; k < t.v.length; k += 14) { const v = t.v.slice(k, k + 14); m.v.push(v[1], -v[0], v[2], v[4], -v[3], v[5], ...v.slice(6)); } m.i = t.i; return m; };
