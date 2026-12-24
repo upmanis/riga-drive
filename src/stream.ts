@@ -48,6 +48,6 @@ export class Stream {
   /** Loads what is needed to begin: the tiles next to the car and the distance. The rest follows while driving. */
   async start(x: number, z: number, progress: (f: number) => void) {
     const H = this.W.head; if (H.rim && !this.W.repeat) { const u = await this.fetch(`world/rim.pack?v=${H.rim}`, H.origin[0], H.origin[1]); this.R.addTile({ key: 'rim', i: 0, j: 0, slot: 36, ox: H.origin[0], oz: H.origin[1], src: 'rim' }, u); }
-    const end = performance.now() + 60000; for (;;) { this.update(x, z); const want = this.around(x, z, 230), known = !this.listing.size, got = want.filter(q => this.loaded.has(q.key)).length; progress(known && want.length ? got / want.length : 0); if (known && got === want.length && [...this.regions.values()].every(r => r.gpu)) return; if (performance.now() > end) throw new Error('Could not load the city (0)'); await new Promise(f => setTimeout(f, 8)); }
+    const end = performance.now() + 60000; for (;;) { this.update(x, z); const want = this.around(x, z, 230), known = !this.listing.size, got = want.filter(q => this.loaded.has(q.key)).length, far = [...this.regions.values()], seen = far.filter(r => r.gpu).length; progress(known && want.length ? (got + seen) / (want.length + far.length) : 0); if (known && got === want.length && seen === far.length) return; if (performance.now() > end) throw new Error('Could not load the city (0)'); await new Promise(f => setTimeout(f, 8)); }
   }
 }
