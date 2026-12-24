@@ -46,7 +46,8 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `src/car.ts` | Tyre physics, suspension, collisions |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crowd.ts`, `src/body.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
-| `src/loose.ts` | Signs on posts, bus stop signs, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down until the page is reloaded. Lamps, traffic lights, trees, bollards and parked cars stay solid |
+| `src/loose.ts` | Signs on posts, bus stop signs, traffic lights, tall lamp posts, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down, with their lamps off, until the page is reloaded. Small old-style lamps, trees, bollards and parked cars stay solid |
+| `src/knockable.ts` | How heavy each of those things is: one row of numbers per object (weight, speed that breaks it, what it costs the car) |
 | `src/main.ts` | Controls, cameras, ready-made pairs of hour and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |

@@ -9,7 +9,7 @@ struct View { m: mat4x4f };
 var<private> gore: f32 = 0.; const BLOOD = 102.4; // how bloody this spot of a person is; metres until the blood picture repeats
 @group(1) @binding(0) var<uniform> V: View;
 // every placed model of the city: three rows of its matrix, colour, a random number, and 1 + its number if it moves
-struct Placed { r0: vec4f, r1: vec4f, r2: vec4f, tint: u32, seed: f32, moving: f32, spare: f32 };
+struct Placed { r0: vec4f, r1: vec4f, r2: vec4f, tint: u32, seed: f32, moving: f32, off: f32 /* 1: knocked over, its lamps are out */ };
 @group(1) @binding(1) var<storage, read> placed: array<Placed>;
 override REFL: bool = false;
 // each pipeline is built only for the materials its models use: ONLY = the single material (99 = several), CAR = contains car paint or car glass
@@ -19,7 +19,7 @@ struct VO { @builtin(position) @invariant pos: vec4f, @location(0) w: vec3f, @lo
 @vertex fn vs(i: VI) -> VO {
   var o: VO; let s = placed[i.at]; let p = vec4f(i.p, 1.); let w = vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)); o.pos = V.m * vec4f(w, 1.); o.w = w;
   let q2 = s.r0.xyz * s.r0.xyz + s.r1.xyz * s.r1.xyz + s.r2.xyz * s.r2.xyz; let ln = i.n.xyz / q2; o.n = normalize(vec3f(dot(s.r0.xyz, ln), dot(s.r1.xyz, ln), dot(s.r2.xyz, ln))); // dividing by the squared scale keeps normals right on stretched models
-  o.uv = i.uv; o.mat = u32(i.c.a * 255. + .5); o.c = mix(i.c.rgb, i.c.rgb * unpack4x8unorm(s.tint).rgb, select(i.e.x, 0., o.mat == 31u)); /* glass keeps its size in the colour */ if (o.mat == 13u && (s.moving > 6.5 || s.moving == 0.) && (s.tint & 0xffffffu) != 0xffffffu) { o.c = pow(unpack4x8unorm(s.tint).rgb, vec3f(2.2)) * .45; } /* another car, driving or parked, in another colour, see MAT.paint in tools/traffic/kit.mjs */ o.e = i.e.xy; o.seed = s.seed; o.l = i.p; o.mine = u32(s.moving > .5 && s.moving < 6.5);
+  o.uv = i.uv; o.mat = u32(i.c.a * 255. + .5); o.c = mix(i.c.rgb, i.c.rgb * unpack4x8unorm(s.tint).rgb, select(i.e.x, 0., o.mat == 31u)); /* glass keeps its size in the colour */ if (o.mat == 13u && (s.moving > 6.5 || s.moving == 0.) && (s.tint & 0xffffffu) != 0xffffffu) { o.c = pow(unpack4x8unorm(s.tint).rgb, vec3f(2.2)) * .45; } /* another car, driving or parked, in another colour, see MAT.paint in tools/traffic/kit.mjs */ if (s.off > .5 && (o.mat == 12u || o.mat == 37u)) { o.c *= .03; } o.e = i.e.xy; o.seed = s.seed; o.l = i.p; o.mine = u32(s.moving > .5 && s.moving < 6.5);
   o.xn = vec2f(s.r0.x, s.r2.x); o.scl = vec2f(length(vec3f(s.r0.x, s.r1.x, s.r2.x)), length(vec3f(s.r0.y, s.r1.y, s.r2.y)));
   let c = F.vpNJ * vec4f(w, 1.); var wp = vec4f(w, 1.); if (s.moving > .5) { wp = F.dynPrev[u32(s.moving - .5)] * p; } let q = F.prevVP * wp; o.cur = c.xyw; o.prev = q.xyw; return o; }
 // depth and shadow passes need far less per corner
