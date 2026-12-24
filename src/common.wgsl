@@ -1,5 +1,5 @@
 struct Frame {
-  vp: mat4x4f, ivp: mat4x4f, vpNJ: mat4x4f, prevVP: mat4x4f, shadow: array<mat4x4f, 3>, dynPrev: array<mat4x4f, 446>,
+  vp: mat4x4f, ivp: mat4x4f, vpNJ: mat4x4f, prevVP: mat4x4f, shadow: array<mat4x4f, 3>, dynPrev: array<mat4x4f, 489>,
   cam: vec4f,      // xyz, time
   sun: vec4f,      // direction to sun, intensity
   sunCol: vec4f,   // rgb, shadow strength
@@ -11,11 +11,13 @@ struct Frame {
   carI: vec4f,     // headlights, brake, reverse, frame index
   splits: vec4f,   // monument x, z, picture contrast, colour strength
   out: vec4f,      // finished picture w, h, and this frame's sub-pixel shift in drawn pixels
-  traffic: array<vec4f, 16>, // the other cars nearest to the camera, two rows each: x, y, z, yaw; half width, front, rear, braking (width 0 = none)
+  traffic: array<vec4f, 16>, // the other cars nearest to the camera, two rows each: x, y, z, yaw; half width, front, rear, state (width 0 = none): 1 braking, plus 2 lights off, 4 lights on by day too
   lights: array<vec4f, 2>, // traffic lights: lit lamps of each phase, 1 green, 2 amber, 4 red
   mirror: vec4f,   // plane of the mirror image, laid along the road in front of the camera: normal, minus its distance from the origin
   rain: vec4f,     // how hard it rains, wind x, z, and how long a drop is seen as a streak, in seconds
   drift: vec4f,    // speed of the camera
+  focus: vec4f,    // where the player is, driving or on foot; 1 if one of the other cars has its headlights on by day
+  own: vec4f,      // 1 if somebody sits in the E36: without a driver its tail lamps are out
 };
 const PI = 3.14159265;
 fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }

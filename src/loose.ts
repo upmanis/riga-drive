@@ -1,9 +1,10 @@
 import type { World } from './world';
-import type { Renderer } from './renderer';
+import type { Renderer } from './renderer'; import type { Profile } from './vehicles';
 import type { Tile } from './stream'; import type { TileFile } from './tile-worker';
 import { clamp, cross, dot, type V3 } from './math'; import { KNOCKABLE, knockable, type Knockable, type Physics } from './knockable';
 /** Sign posts, traffic lights, tall and old-style lamp posts, benches, bins and bicycles; how heavy each is stands in knockable.ts. They are solid until something drives into them, then small rigid bodies that fall, slide and can be pushed again. */
-export interface Pusher { x: number; y: number; z: number; yaw: number; vx: number; vz: number; w: number; hw: number; hl: number; zc: number }
+export interface Pusher { x: number; y: number; z: number; yaw: number; vx: number; vz: number; w: number; hw: number; hl: number; zc: number; /** heights of its bonnet, roof and boot, as in vehicles.ts; if not given, they follow from its length */ tops?: Tops; /** nobody drives it */ driverless?: boolean }
+type Tops = Profile['tops']; const CAR: Tops = { bonnet: [.9, .85], roof: 1.38, boot: [-1.5, .95] }, VAN: Tops = { bonnet: [2.05, 1.28], roof: 2.61, boot: [-3.2, 2.61] }, topsOf = (c: Pusher) => c.tops ?? (c.hl > 2.6 ? VAN : CAR);
 /** n: its number among the models of its tile */
 interface Thing { kind: string; is: Knockable; k: Physics; tile: string; n: number; x: number; y: number; z: number; yaw: number; strain: number }
 /** `p` is the point it turns about, `c` the same point in the model: the foot while a post still holds in the ground, the centre of mass afterwards. `R` holds the model's axes in the world, one after another. */
@@ -44,21 +45,21 @@ export class Loose {
   private push(b: Body, r: V3, n: V3, want: number, u: V3, most = 1e9, both = false) {
     const vel = sum(sum(b.v, cross(b.w, r)), u, -1), a = into(b.R, cross(r, n)), t = out(b.R, [a[0] / b.I[0], a[1] / b.I[1], a[2] / b.I[2]]), K = b.im + dot(cross(t, r), n); let j = (want - dot(vel, n)) / Math.max(K, 1e-4); j = clamp(j, both ? -most : 0, most); b.v = sum(b.v, n, j * b.im); b.w = sum(b.w, t, j); return j;
   }
-  private touch(b: Body, r: V3, n: V3, deep: number, u: V3, grip: number) {
-    const vn = dot(sum(sum(b.v, cross(b.w, r)), u, -1), n), j = this.push(b, r, n, Math.max(Math.min(3, deep * 14), vn < -1 ? -vn * .22 : 0), u); if (j <= 0) return 0; const vel = sum(sum(b.v, cross(b.w, r)), u, -1), s = sum(vel, n, -dot(vel, n)), l = Math.hypot(...s); if (l > 1e-4) this.push(b, r, [s[0] / l, s[1] / l, s[2] / l], 0, u, j * grip, true); return j;
+  private touch(b: Body, r: V3, n: V3, deep: number, u: V3, grip: number, /** at most how fast it is pushed out, m/s */ most = 3) {
+    const vn = dot(sum(sum(b.v, cross(b.w, r)), u, -1), n), j = this.push(b, r, n, Math.max(Math.min(most, deep * 14), vn < -1 ? -vn * .22 : 0), u); if (j <= 0) return 0; const vel = sum(sum(b.v, cross(b.w, r)), u, -1), s = sum(vel, n, -dot(vel, n)), l = Math.hypot(...s); if (l > 1e-4) this.push(b, r, [s[0] / l, s[1] / l, s[2] / l], 0, u, j * grip, true); return j;
   }
   /** Where a point is inside a car: outward direction and depth. Bonnet and boot are lower than the roof, and there is room below. */
   private inCar(c: Pusher, q: V3): { n: V3; deep: number } | null {
-    const s = Math.sin(c.yaw), k = Math.cos(c.yaw), dx = q[0] - c.x, dz = q[2] - c.z, x = dx * k - dz * s, z = dx * s + dz * k - c.zc, y = q[1] - c.y, ex = c.hw - Math.abs(x), ez = c.hl - Math.abs(z); if (ex <= 0 || ez <= 0 || y < .2) return null; const up = (z > .9 ? .85 : z < -1.5 ? .95 : 1.38) - y; if (up <= 0) return null;
+    const s = Math.sin(c.yaw), k = Math.cos(c.yaw), dx = q[0] - c.x, dz = q[2] - c.z, x = dx * k - dz * s, z = dx * s + dz * k - c.zc, y = q[1] - c.y, ex = c.hw - Math.abs(x), ez = c.hl - Math.abs(z); if (ex <= 0 || ez <= 0 || y < .2) return null; const { bonnet, roof, boot } = topsOf(c), up = (z > bonnet[0] ? bonnet[1] : z < boot[0] ? boot[1] : roof) - y; if (up <= 0) return null;
     if (up < ex && up < ez) return { n: [0, 1, 0], deep: up }; const a = ex < ez ? Math.sign(x) || 1 : 0, f = a ? 0 : Math.sign(z) || 1; return { n: [a * k + f * s, 0, -a * s + f * k], deep: Math.min(ex, ez) };
   }
-  /** One step of 1/120 s. Returns the push (N s) the first car gets back. */
-  step(cars: Pusher[]) { let jx = 0, jz = 0;
+  /** One step of 1/120 s. Returns the push (N s) the first car gets back, if that is the player's. */
+  step(cars: Pusher[], player = true) { let jx = 0, jz = 0;
     for (const b of this.bodies) { if (!this.loaded.has(b.t.tile)) continue;
-      const close = cars.filter(c => Math.hypot(c.x - b.p[0], c.z - b.p[2]) < b.reach + 3.2); if (b.asleep) { if (!close.some(c => Math.hypot(c.vx, c.vz) > .1 && b.pts.some(q => this.inCar(c, sum(b.p, out(b.R, sum(q, b.c, -1))))))) continue; b.asleep = false; b.still = b.age = 0; }
+      const close = cars.filter(c => Math.hypot(c.x - b.p[0], c.z - b.p[2]) < b.reach + Math.max(3.2, c.hl + .4)); if (b.asleep) { if (!close.some(c => Math.hypot(c.vx, c.vz) > .1 && b.pts.some(q => this.inCar(c, sum(b.p, out(b.R, sum(q, b.c, -1))))))) continue; b.asleep = false; b.still = b.age = 0; }
       b.age += DT; b.fresh = true; if (b.held) { const r = out(b.R, b.com); b.w = sum(b.w, this.turn(b, cross(r, [0, -b.t.k.mass * G * DT, 0]))); this.calm(b); } else b.v[1] -= G * DT;
       const arms = b.pts.map(q => out(b.R, sum(q, b.c, -1))); let down = false;
-      for (const r of arms) for (const c of close) { const q = sum(b.p, r), h = this.inCar(c, q); if (h) { const j = this.touch(b, r, h.n, h.deep, [c.vx + c.w * (q[2] - c.z), 0, c.vz - c.w * (q[0] - c.x)], .3); if (b.held) this.calm(b); else if (c === cars[0]) { /* what it costs to break a post off is in strike */ jx -= h.n[0] * j; jz -= h.n[2] * j; } } }
+      for (const r of arms) for (const c of close) { const q = sum(b.p, r), h = this.inCar(c, q); if (h) { const j = this.touch(b, r, h.n, h.deep, [c.vx + c.w * (q[2] - c.z), 0, c.vz - c.w * (q[0] - c.x)], .3, c.driverless && Math.hypot(c.vx, c.vz) < .3 ? .3 /* a car that stands throws nothing */ : 3); if (b.held) this.calm(b); else if (player && c === cars[0]) { /* what it costs to break a post off is in strike */ jx -= h.n[0] * j; jz -= h.n[2] * j; } } }
       if (!b.held) { this.walls(b, arms); for (const r of arms) { const q = sum(b.p, r); if (q[1] > b.t.y + 3) continue; const deep = this.W.groundH(q[0], q[2]) + .02 - q[1]; if (deep > 0) { down = true; this.touch(b, r, [0, 1, 0], Math.max(0, deep - .01), [0, 0, 0], GRIP); } } }
       const slow = Math.exp(-DT * (down ? 2.2 : b.held ? 1.2 : .25)); b.w = b.w.map(q => q * slow) as V3; b.p = sum(b.p, b.v, DT); this.spin(b);
       if (b.held && (b.R[4] < .3 || b.age > 4)) { // lying down: the foot breaks out of the ground

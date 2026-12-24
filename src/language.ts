@@ -2,11 +2,12 @@
 const LV = {
   'Space': 'Atstarpe', 'Drive': 'Braukt', 'Handbrake': 'Rokas bremze', 'Camera': 'Kamera', 'Time of day': 'Diennakts laiks', 'Weather': 'Laikapstākļi', 'Time of day (hold)': 'Mainīt diennakts laiku (turēt)', 'Next weather and light': 'Mainīt laikapstākļus', 'Headlights': 'Lukturi', 'Back to the road': 'Atpakaļ uz ceļa', 'Big map': 'Lielā karte', 'Sound': 'Skaņa', 'Language': 'Valoda', 'Picture quality:': 'Attēla kvalitāte:', 'Performance details': 'Veiktspējas dati',
   'Steer left': 'Pa kreisi', 'Steer right': 'Pa labi', 'Accelerate': 'Gāze', 'Brake and reverse': 'Bremze un atpakaļgaita',
+  'Get in': 'Iekāpt', 'Get out': 'Izkāpt', 'Take this car': 'Paņemt šo auto', 'Get in or take a car': 'Iekāpt vai paņemt auto', 'Get in or out': 'Iekāpt vai izkāpt', 'Back in the car': 'Atpakaļ automašīnā', 'Walk': 'Iet', 'Run': 'Skriet', 'Walk forwards': 'Iet uz priekšu', 'Walk backwards': 'Iet atpakaļ', 'Shift': 'Shift',
   'Other cars:': 'Citas automašīnas:', 'On': 'Ieslēgtas', 'Off': 'Izslēgtas',
   'Automatic': 'Automātiska', 'Sharp': 'Asa', 'Fast': 'Ātra',
   'After the rain': 'Pēc lietus', 'Overcast': 'Apmācies', 'Rain': 'Lietus', 'Rain and fog': 'Lietus un migla', 'Bright cloud': 'Gaiši mākoņi', 'Clear': 'Skaidrs',
   'Map data ©': 'Kartes dati ©', 'Ground heights ©': 'Zemes augstums ©', 'OpenStreetMap contributors': 'OpenStreetMap līdzautori', 'You can drive inside this line': 'Braukt var šīs līnijas iekšpusē', 'Close (M)': 'Aizvērt (M)', 'Click on the map to teleport': 'Noklikšķiniet kartē, lai teleportētos', 'Teleport?': 'Teleportēties?', 'Teleport': 'Teleportēties', 'Cancel': 'Atcelt', 'N': 'Z',
-  'Driving view of central Riga': 'Brauciena skats Rīgas centrā', 'Map of the streets around the car. Click for the big map.': 'Apkārtējo ielu karte. Noklikšķiniet, lai atvērtu lielo karti.', 'Open the big map (M)': 'Atvērt lielo karti (M)', 'Map of the whole area': 'Visas teritorijas karte', 'Language (G)': 'Valoda (G)',
+  'Driving view of central Riga': 'Brauciena skats Rīgas centrā', 'Map of the streets around you. Click for the big map.': 'Apkārtējo ielu karte. Noklikšķiniet, lai atvērtu lielo karti.', 'Open the big map (M)': 'Atvērt lielo karti (M)', 'Map of the whole area': 'Visas teritorijas karte', 'Language (G)': 'Valoda (G)',
   'fps': 'kadri/s', 'n/a': 'nav datu', 'M triangles': ' milj. trijstūru', 'draws': 'zīmēšanas izsaukumi',
   'Starting…': 'Notiek palaišana…', 'Loading the city…': 'Ielādē pilsētu…', 'Preparing surfaces and light…': 'Sagatavo virsmas un gaismu…',
   'This browser does not support WebGPU. Try a current version of Chrome, Edge or Safari on a computer.': 'Šī pārlūkprogramma neatbalsta WebGPU. Izmēģiniet jaunāko Chrome, Edge vai Safari versiju datorā.',

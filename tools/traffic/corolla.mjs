@@ -1,6 +1,7 @@
 // Compact red hatchback, 2019 on (4.37 x 1.79 x 1.435 m). The skin is a net of control points: levels from sill to shoulder, each running from the middle of the tail round to the middle of the nose.
 // Lamps, windows, grille and panel gaps are thin patches laid over the skin.
 import { Mesh, MAT, Soup, add, box, cr, cross, curve, hex, mir, mix, mixv, mul, norm, plate, sat, smooth, sub, tube, wheelFrom } from './kit.mjs';
+import { openDoors } from './doors.mjs';
 // build() also makes the estate (4.65 m): the same nose and doors with a longer roof and tail. Its tail is moved back by T, and in the end the middle is stretched for the longer wheelbase.
 const HATCH = { id: 'corolla', name: 'Corolla', length: 4.37, width: 1.79, height: 1.435, front: 2.25, rear: 2.12, axle: 1.32, track: 1.53, wheelR: .317, mass: 1350 };
 const ESTATE = { length: 4.65, front: 2.28, rear: 2.37, axle: 1.35, mass: 1430 };
@@ -193,3 +194,42 @@ function wheel() { // 18 inch, ten pairs of slim bright spokes over dark pockets
 return { SPEC, body, wheel };
 }
 export const { SPEC, body, wheel } = build();
+// Front doors, for the hatchback only. The small pane ahead of the mirror stays on the body.
+const ARM = [[.765, .905, .6], [.885, .985, .57]], onArm = v => ARM.some(a => Math.abs(Math.hypot(Math.abs(v[0]) - a[0], v[1] - a[1], v[2] - a[2]) - .022) < 3e-4); // corners of the mirror's arm
+const onHandle = v => Math.abs(v[1] - .815) < .0185 && [.03, .075, .09].some(d => Math.abs(Math.abs(v[2] + .14) - d) < .006); // the door handle, so that the lining does not follow it
+const EDGE = 1e-4, isEdge = (m, k) => m.v[k + 11] === MAT.paint([0, 0, 0])[0] && m.v[k + 12] === EDGE; // marks the edges of door and frame; too small to survive packing
+// what gets a lining: not trim, frame, bonnet, door handles, arches or the narrow rims of the panes, whose lining would show outside
+const lined = f => { if (f[0][11] === MAT.dark[0] || f[0][12] === EDGE || f.every(v => v[2] > .54 && v[1] < 1.03 && v[4] > .92) || !f.every(v => v[1] > .9 || Math.abs(v[2]) < .955) || f.every(v => v[1] > .8 && v[1] < .87 && v[2] > -.96 && v[2] < -.76)) return false; if (f[0][11] !== MAT.glass[0]) return true; const c = cross(sub(f[1], f[0]), sub(f[2], f[0])); return Math.hypot(...c) > .008 * Math.max(...f.map((v, i) => Math.hypot(...sub(v.slice(0, 3), f[(i + 1) % 3])))); };
+const within = (l, z, y) => l.reduce((o, a, i) => { const b = l[(i + 1) % l.length]; return (a[1] > y) !== (b[1] > y) && z < a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) ? !o : o; }, false);
+export const DOORS = {
+  // corners every .07 m above the sill where the skin bends: there the cutter bends the inner side too
+  outline: [[.617, .955], [.617, .918], [.74, .905], [.748, .872], [.785, .72], [.785, .42], [.7633, .355], [.7517, .32], [.74, .285], [-.285, .285], [-.285, .355], [-.285, .425], [-.285, .495], [-.285, .7], [-.2725, .915], [-.271, .942], [-.27, .955], [-.2704, .985], [-.275, 1.346], [-.1, 1.35], [.12, 1.335], [.3, 1.272], [.5, 1.168], [.617, 1.097]],
+  window: [[-.235, 1.002], [0, 1.005], [.3, .995], [.6, .978], [.6, 1.085], [.5, 1.146], [.3, 1.25], [.12, 1.313], [-.1, 1.33], [-.235, 1.328]],
+  mirror: { z: [.44, .68], y: [.95, 1.12], x: .8 }, also: f => f.every(onArm) || f.every(onHandle), min: y => y < .88 ? .8 : .5, hinge: [.862, .745], thick: .05, jamb: .06, paint: [...MAT.paint(hex('#b3101a')).slice(0, 2), [EDGE, 0]],
+  cabin: { floor: .31, roof: 1.32, dash: .56, back: -.955, front: 1.2, half: .765, top: .6, belt: .95, seat: [.38, .48, .14], wheel: [.38, .88, .4], line: lined },
+  more({ open, left, right, quad }) {
+    // the end of the bonnet inside the car, which nobody sees while the doors are shut
+    for (const m of [open, left, right]) { const v = m.v, end = i => !onArm(v.slice(i * 14, i * 14 + 3)) && v[i * 14 + 2] > .4 && v[i * 14 + 2] < .76 && v[i * 14 + 1] > .87 && v[i * 14 + 1] < 1.03 && Math.abs(v[i * 14]) < .77 && Math.abs(v[i * 14 + 4]) > .8, l = []; for (let k = 0; k < m.i.length; k += 3) { const t = m.i.slice(k, k + 3); const c = j => t.reduce((s, i) => s + (j ? v[i * 14 + j] : Math.abs(v[i * 14])) / 3, 0); if (!t.every(end) && !(m === open && !isEdge(m, t[0] * 14) && c(0) > .6 && c(1) > .86 && c(1) < 1 && c(2) > .4 && within(DOORS.outline, c(2), c(1)))) l.push(...t); } m.i = l; }
+    for (const m of [left, right]) for (let k = 0; !isEdge(m, k); k += 14) if (!onArm(m.v.slice(k, k + 3)) && m.v[k + 1] > .88 && (m.v[k + 1] < .955 && Math.abs(m.v[k]) < .785 || m.v[k + 1] < 1 && Math.abs(m.v[k]) < .775 && m.v[k + 2] > .5 && m.v[k + 4] > .5)) m.v[k] = Math.sign(m.v[k]) * .785; // the shoulder must not stick out of the door's inner side
+    for (let k = 0, v = open.v; k < v.length; k += 14) if (Math.abs(v[k + 4]) > .8 && Math.abs(v[k]) > .66 && Math.abs(v[k]) < .785 && v[k + 1] > .88 && v[k + 1] < .985 && v[k + 2] > -1.1 && v[k + 2] < .5) v[k] = Math.sign(v[k]) * .785; // nor into the cabin at the back doors
+    let last = 0; for (const m of [open, left, right]) for (let k = 0; k < m.v.length; k += 14) if (isEdge(m, k)) { m.v[k] -= Math.sign(m.v[k]) * (m === open ? .002 : .001); if (m === open) last = k; } // just under the skin, not under the gap line that lies on it
+    for (let k = last + 14, v = open.v; k < v.length; k += 14) { // the lining: panes in front of the paint they lie on, and nothing hanging into the doorway
+      if (v[k + 11] === MAT.glass[0]) for (let j = 0; j < 3; j++) v[k + j] += v[k + 3 + j] * .012;
+      else if (Math.abs(v[k]) > (v[k + 1] > .98 && v[k + 8] === .1 ? .5 : .66) && Math.abs(v[k + 3]) > (v[k + 1] > .98 ? .3 : .1) && v[k + 1] < 1.37 && [0, .04].some(d => within(DOORS.outline, v[k + 2] + d, v[k + 1]))) for (const j of [1, 2]) v[k + j] -= v[k + 3 + j] * .025;
+    }
+    // the corner below the front end of the window, and the front of the little step beside the fixed pane; seen from both sides
+    const trim = [MAT.dark[0], [.03, .031, .034], [0, 0]], X = .745, two = (m1, m2, p, mat) => { const n = norm(cross(sub(p[1], p[0]), sub(p.at(-1), p[0]))), at = h => p.map(q => add(q, mul(n, h))); quad(m1, m2, at(.001), mat); quad(m1, m2, at(-.001).reverse(), mat); };
+    two(left, right, [[X, .87, .52], [X, .87, .737], [X, .907, .737], [X, .92, .617], [X, .92, .52]], trim); two(left, right, [[X, .92, .52], [X, .92, .617], [X, .975, .617], [X, .975, .52]], trim);
+    quad(left, right, [[X, .979, .617], [.775, .979, .617], [.775, .979, .5], [X, .979, .5]], trim);
+    for (const [y, a, b] of [[.76, -.286, -.78], [.31, -.78, -.955]]) quad(open, open, [[.76, y, b], [.76, y, a], [.76, .99, a], [.76, .99, b]], trim); quad(open, open, [[.76, .99, -.286], [.76, .99, -.955], [.8, .99, -.955], [.8, .99, -.286]].reverse(), trim); // inside of the back doors below their windows, and their end at the wall
+    two(open, open, [[.8, .918, .6185], [.74, .918, .6185], [.74, .955, .6185], [.8, .955, .6185]], DOORS.paint);
+    // top of the dashboard, over the end of the bonnet that reaches in under the windscreen
+    const s = new Soup(), Z = [[.557, .765, .947, 1.014], [.72, .745, .945, 1.012], [.9, .68, .955, 1.002], [1.06, .45, .97, .992]], N = 6, at = ([z, w, a, b], k) => [w * k / N, b + (a - b) * (k / N) ** 2.6, z];
+    for (let k = 0; k < N; k++) { for (let i = 0; i + 1 < Z.length; i++) s.both(at(Z[i], k), at(Z[i + 1], k), at(Z[i + 1], k + 1), at(Z[i], k + 1), trim); const a = at(Z[0], k), b = at(Z[0], k + 1), q = p => [p[0], .83, p[2]]; s.both(q(a), a, b, q(b), trim); }
+    for (let i = 0; i + 1 < Z.length; i++) { const a = at(Z[i], N), b = at(Z[i + 1], N), q = p => [p[0], .7, p[2]]; s.both(q(b), q(a), a, b, trim); }
+    s.both([.7, .922, .6], [.795, .922, .6], [.795, .908, .74], [.7, .908, .74], trim); s.both([.7, .908, .74], [.795, .908, .74], [.795, .922, .6], [.7, .922, .6], trim); // under the corner of the bonnet
+    for (const [a, b] of [[[0, 1.39], [.45, 1.365]], [[.45, 1.365], [.6, 1.32]]]) { const z = -.955, q = p => [p[0], 1.31, z]; s.both(q(a), q(b), [...b, z], [...a, z], trim); } // the wall behind the seats, up to the roof
+    s.into(open, 30); box(open, [.33, .835, .375], [.1, .09, .035], trim); // middle of the steering wheel
+  },
+};
+export const doors = () => openDoors(body(), DOORS);
