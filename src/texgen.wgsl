@@ -26,4 +26,10 @@ fn surf(uv: vec2f) -> S {
   }
 }
 struct O { @location(0) a: vec4f, @location(1) b: vec4f };
-@fragment fn fs(@builtin(position) p: vec4f) -> O { let uv = p.xy * U.px; let s = surf(uv); let e = U.px; let k = 1.6; let dx = surf(uv + vec2f(e, 0)).h - s.h; let dy = surf(uv + vec2f(0, e)).h - s.h; let n = normalize(vec3f(-dx * k, -dy * k, 1.)); return O(vec4f(s.c * .5, s.r), vec4f(n.xy * .5 + .5, s.h * .3, 1.)); }
+/// layer 10, 16 m wide: metres to the nearest open crack (r) and to the nearest one filled with tar (g), a quarter of a metre at most; read by cracks in road.wgsl
+fn crackMap(uv: vec2f) -> vec2f {
+  let N = 6.; let q = uv * N + (vec2f(np(uv * 18., vec2f(18.)), np(uv * 18. + 5.5, vec2f(18.))) - .5) * .34 + (vec2f(np(uv * 96., vec2f(96.)), np(uv * 96. + 31.5, vec2f(96.))) - .5) * .06; let c = floor(q); let f = q - c;
+  var a = vec2f(9.); var b = vec2f(9.); var ia = 0.; var ib = 0.; var da = 99.; var db = 99.;
+  for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) { let o = vec2f(f32(x), f32(y)); let w = c + o; let k = h22(w - N * floor(w / N) + 3.7); let v = o + k - f; let d = dot(v, v); if (d < da) { db = da; b = a; ib = ia; da = d; a = v; ia = k.x; } else if (d < db) { db = d; b = v; ib = k.x; } } }
+  let d = sat(dot(a + b, normalize(b - a)) * .5 * 16. / N * 4.); let id = fract((ia + ib) * 7.31); return vec2f(select(1., d, id >= .16 && id < .72), select(1., d, id < .16)); }
+@fragment fn fs(@builtin(position) p: vec4f) -> O { let uv = p.xy * U.px; if (U.layer == 10u) { return O(vec4f(crackMap(uv), 0., 1.), vec4f(0.)); } let s = surf(uv); let e = U.px; let k = 1.6; let dx = surf(uv + vec2f(e, 0)).h - s.h; let dy = surf(uv + vec2f(0, e)).h - s.h; let n = normalize(vec3f(-dx * k, -dy * k, 1.)); return O(vec4f(s.c * .5, s.r), vec4f(n.xy * .5 + .5, s.h * .3, 1.)); }
