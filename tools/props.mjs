@@ -66,7 +66,7 @@ export function treeMesh(seed, lod) { // bare winter lime tree, ~13 m
 export function lampMesh(kind) {
   const m = new Mesh(), D = [.045, .05, .05];
   if (kind === 'heritage') { // cast-iron post with a glazed lantern
-    m.lathe([0, 0, 0], [[.2, 0], [.2, .25], [.13, .35], [.13, .8], [.09, .9], [.06, 1], [.045, 3.3], [.09, 3.35], [.05, 3.45]], 10, D, M.METAL);
+    m.lathe([0, 0, 0], [[0, 0], [.2, 0]], 10, D, M.METAL); /* seen when it lies on the ground */ m.lathe([0, 0, 0], [[.2, 0], [.2, .25], [.13, .35], [.13, .8], [.09, .9], [.06, 1], [.045, 3.3], [.09, 3.35], [.05, 3.45]], 10, D, M.METAL);
     m.lathe([0, 0, 0], [[.1, 3.45], [.17, 3.9]], 6, [1, .78, .48], M.LAMP); m.lathe([0, 0, 0], [[.22, 3.9], [.05, 4.1], [.02, 4.25]], 6, D, M.METAL);
   } else { // street mast, arm reaches +z
     m.lathe([0, 0, 0], [[.12, 0], [.12, .9], [.075, 1], [.05, 8.2]], 8, D, M.METAL); m.tube([0, 8.1, 0], [0, 8.6, 1.7], .035, .03, 6, D, M.METAL);
