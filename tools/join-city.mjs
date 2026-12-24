@@ -1,13 +1,13 @@
 // From finished tiles to the files in public/world/. Whatever depends on the neighbours (spacing of lamps, signs, lanes, paths) is worked out tile by tile as well: each step in
 // tools/steps/ gets one tile, and the results of earlier steps for the tiles around it. Here is only the order of the steps, who needs what, and the few things that belong to the whole city:
 // which junctions have lights, which lanes and paths lead somewhere, the list of all kinds of models, and the largest numbers that the game must make room for.
-import { REGION, World, signRoom } from './world-files.mjs'; import { AREAS, PLACE as PL, areaAt } from './places.mjs'; import { KERB, NX, NZ, TILE, WX, WZ, X0, Z0, inside, ownerOf } from './shared.mjs'; import { boxOf, passed, wider } from './map-index.mjs'; import { LOOK } from './signage.mjs'; import { get } from './store.mjs'; import { NEAR } from './terrain.mjs';
+import { REGION, World, signRoom } from './world-files.mjs'; import { AREAS, PLACE as PL, areaAt } from './places.mjs'; import { KERB, NX, NZ, TILE, WX, WZ, X0, Z0, inside, ownerOf } from './shared.mjs'; import { load } from './detailed.mjs'; import { boxOf, passed, wider } from './map-index.mjs'; import { LOOK } from './signage.mjs'; import { get } from './store.mjs'; import { NEAR } from './terrain.mjs';
 import { SIDE, WIDE, isHouse, walkKind } from './steps/walk.mjs'; import { networks, strongest } from './streets.mjs'; import { forCars } from './traffic/roads.mjs'; import { junctionsOf } from './traffic/signals.mjs';
 const ij = k => k.split(',').map(Number), add = (to, from) => { for (const [k, v] of Object.entries(from ?? {})) to[k] = (to[k] ?? 0) + v; return to; }, sum = results => [...results.values()].reduce((s, r) => add(s, r.meta.stats), {});
 /** Tiles of the same round are never next to each other. */
 const roundOf = k => { const [i, j] = ij(k); return i % 2 + j % 2 * 2; };
-/** built: Map of 'i,j' or 'rim' → the result of step tile; frame(k): the square of a tile and the box of everything it owns; signs: the elements of data/osm-signs.json, with their places as p; about(osm): a hash of the descriptions of the houses in it */
-export async function joinCity({ pool, map, built, frame, signs, about, log }) {
+/** built: Map of 'i,j' or 'rim' → the result of step tile; frame(k): the square of a tile and the box of everything it owns; signs: the elements of data/osm-signs.json, with their places as p; about(osm): a hash of the descriptions of the houses in it; folders: Map of the buildings with a folder of their own → its hash */
+export async function joinCity({ pool, map, built, frame, signs, about, folders, log }) {
   const keys = [...built.keys()].filter(k => k !== 'rim'), known = new Set(keys), ring = k => { const [i, j] = ij(k), out = []; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (known.has((i + a) + ',' + (j + b))) out.push((i + a) + ',' + (j + b)); return out; };
   const part = (results, k, name = 'list') => results.get(k).parts[name], from = (ks, f) => Object.fromEntries(ks.map(k => [k, f(k)]));
   const atEdge = k => { const [i, j] = ij(k); return !i || !j || i === NX - 1 || j === NZ - 1; };
@@ -54,7 +54,8 @@ export async function joinCity({ pool, map, built, frame, signs, about, log }) {
   const outside = await pool.run('solid', ['outside'], () => ({ tile: null, lists: [part(built, 'rim'), ...lists(keys.filter(atEdge))] }));
   const r = (await pool.run('pack-rim', ['rim'], () => ({ geom: part(built, 'rim', 'geom'), insts: [outside.get('outside').parts.insts], names, level: !!process.env.RELEASE }))).get('rim'); most(r); const rimV = world.put('rim', 'rim.pack', get(r.parts.file));
 
-  const models = (await pool.run('models', ['models'], () => ({ names }))).get('models'), designs = new Map([...signed].map(([k, r]) => [k, get(r.parts.designs)]));
+  const bringing = []; for (const [n, h] of folders) { const m = await load(n); if (m.meshes || m.carvings) bringing.push([n, h]); }
+  const models = (await pool.run('models', ['models'], () => ({ names, detailed: bringing }))).get('models'), designs = new Map([...signed].map(([k, r]) => [k, get(r.parts.designs)]));
   const head = { origin: [X0, Z0], size: [WX, WZ], field: [WX * 2, WZ * 2], spawn: { ...spawn, sc }, spawns, tile: TILE, region: REGION, ...models.meta, signs: { ...LOOK, h: signRoom(designs, NX, NZ) }, names, unit: NEAR.unit, kerb: KERB, monument: PL.monument, rim: rimV, max, ...world.lists() };
   world.put('base', 'base.pack', get((await pool.run('pack-base', ['base'], () => ({ head, models: models.parts.data, level: !!process.env.RELEASE }))).get('base').parts.file)); world.tidy();
   log('packed MB', Object.entries(world.sizes).map(([k, v]) => k + ' ' + (v / 1e6).toFixed(1)).join(', '), 'triangles', [0, 1].map(n => [...built.values()].reduce((s, r) => s + r.meta.tris[n], 0)).join(' and far '), 'most in one tile', JSON.stringify(max));

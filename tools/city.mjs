@@ -1,14 +1,14 @@
 // Builds the city in public/world/. The map is cut into 256 m tiles, and every step of the work is done tile by tile in workers (tools/pool.mjs): first the ground and houses, here,
 // then what depends on the neighbours, in tools/join-city.mjs. Results are kept in node_modules/.cache/tiles, so only what changed is worked out again. Usage: node tools/city.mjs [preview.ppm]   FRESH=1 ignores the cache.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { joinCity } from './join-city.mjs'; import { CityMap, boxOf, joined, wider } from './map-index.mjs'; import { cen, isBarrier, isBuilding, mergeOsm } from './osm.mjs'; import { PLACE as PL, scale } from './places.mjs'; import { loadBuildings } from './buildings.mjs'; import { Pool } from './pool.mjs'; import { NX, NZ, RES, TILE, WX, WZ, X0, Z0, ownerOf } from './shared.mjs'; import { get, prune, sha } from './store.mjs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { joinCity } from './join-city.mjs'; import { CityMap, boxOf, joined, wider } from './map-index.mjs'; import { cen, isBarrier, isBuilding, mergeOsm } from './osm.mjs'; import { PLACE as PL, scale } from './places.mjs'; import { loadBuildings } from './buildings.mjs'; import { FOLDERS } from './detailed.mjs'; import { Pool, filesOf } from './pool.mjs'; import { NX, NZ, RES, TILE, WX, WZ, X0, Z0, ownerOf } from './shared.mjs'; import { get, prune, sha } from './store.mjs';
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a), read = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url)));
 /** metres of map around a tile that its fields must know: signs look up to 30 m around for a kerb. A park lamp further than this from a road may face another way than it would with the whole map in view. */
 const MARGIN = 48;
 
 // ---------- descriptions of houses: a file only concerns the tiles that see its building ----------
-const facades = new Map(), FD = new URL('../data/facades/', import.meta.url); for (const d of readdirSync(FD, { withFileTypes: true })) if (d.isDirectory()) for (const n of readdirSync(new URL(d.name + '/', FD)).sort()) if (n.endsWith('.json')) { const s = readFileSync(new URL(d.name + '/' + n, FD), 'utf8'), id = JSON.parse(s).building; facades.set(id, (facades.get(id) || '') + n + s); }
-for (const [id, r] of Object.entries(loadBuildings())) facades.set(+id, (facades.get(+id) || '') + JSON.stringify(r)); // and the short records of all the others
-const about = osm => sha(...osm.filter(e => facades.has(e.id)).map(e => facades.get(e.id)));
+const records = loadBuildings(), folders = new Map(); // folder → hash of its files and of the code they use
+for (const { detail: n } of Object.values(records)) if (n && !folders.has(n)) { const dir = new URL(n + '/', FOLDERS); folders.set(n, sha(n, ...filesOf(...readdirSync(dir).sort().map(f => new URL(f, dir))).map(f => readFileSync(f)))); }
+const about = osm => sha(...osm.filter(e => records[e.id]).map(e => JSON.stringify(records[e.id]) + (folders.get(records[e.id].detail) ?? '')));
 
 // ---------- the map, and the piece of it each tile needs ----------
 const map = new CityMap(mergeOsm(read(PL.osm).elements)), { Wy, Rel, areas, roads, pts } = map;
@@ -31,7 +31,7 @@ log('map', map.osm.length, 'elements,', NX * NZ, 'tiles');
 const pool = new Pool(), built = await pool.run('tile', names, jobFor), stats = {}; for (const { meta } of built.values()) { for (const [k, v] of Object.entries(meta.stats)) stats[k] = (stats[k] || 0) + v; meta.warn.forEach(w => console.log('  ' + w)); }
 log('tiles', Object.entries(stats).flat().join(' '));
 const [KX, KZ] = scale(PL), signs = existsSync(new URL('../data/osm-signs.json', import.meta.url)) ? read('osm-signs.json').elements.map(e => ({ ...e, p: [(e.lon - PL.lon) * KX, -(e.lat - PL.lat) * KZ] })) : [];
-const { placed, designs } = await joinCity({ pool, map, built, frame, signs, about, log }); await pool.close();
+const { placed, designs } = await joinCity({ pool, map, built, frame, signs, about, folders, log }); await pool.close();
 { const dir = new URL('../node_modules/.cache/', import.meta.url), all = new Map([...designs.values()].flat().map(({ r, ...o }) => [JSON.stringify(o), { ...o, w: r[2], h: r[3] }])); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('riga-signs.json', dir), JSON.stringify({ placed: placed(), tiles: [...all.values()] })); } // for tools/check-signs.mjs
 log('worked out again:', Object.entries(pool.made).map(([k, [n, of]]) => `${k} ${n} of ${of}`).join(', '));
 
