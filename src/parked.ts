@@ -1,6 +1,6 @@
 import type { World } from './world'; import type { Renderer } from './renderer'; import type { Tile } from './stream'; import type { TileFile } from './tile-worker';
 /** a parked car of the city; id as in SPEC of tools/traffic. x, z: the middle between its axles; paint: 0 to 255 each, or none for a model with colours of its own; n: its number among the models of its tile */
-export interface ParkedCar { id: string; x: number; z: number; yaw: number; paint: number[] | null; tile: string; n: number }
+export interface ParkedCar { id: string; x: number; y: number; z: number; yaw: number; paint: number[] | null; tile: string; n: number }
 interface Known extends ParkedCar { y: number }
 const NAME = 'pk_', CUT = .22 /* its corners are cut off, as in tools/street-objects.mjs */, TIGHT = .03 /* metres its walls may lie beside where they are expected: the car is placed to 1/256 m, its walls exactly, and the next car can stand 0.2 m away */;
 /** The parked cars of the loaded tiles. Works like loose.ts: a car that was taken is gone from its place, also when its tile is loaded again. */

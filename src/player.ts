@@ -6,19 +6,19 @@ interface Target { car?: Vehicle; parked?: ParkedCar; /** somebody sits in it */
 export class Player {
   mode: 'drive' | 'foot' | 'busy' = 'drive'; walker: Walker; focus: Focus; /** the car last driven, to which R leads back */ vehicle: Vehicle | null = null; private doing: Takeover | null = null; /** what E would do on foot */ target: Target | null = null; private look = 0; private tried = false;
   /** the camera has to follow: a short way, or all at once */ moved: (cut: boolean) => void = () => {}; sound: (what: 'door' | 'open') => void = () => {};
-  constructor(private W: World, private car: Car, private traffic: Traffic, private crowd: Crowd) { this.walker = new Walker(W, crowd, () => traffic.solids()); this.focus = new Focus(car); traffic.focus = crowd.focus = this.focus; }
+  constructor(private W: World, private car: Car, private traffic: Traffic, private crowd: Crowd) { this.walker = new Walker(W, crowd, () => traffic.solids().filter(o => Math.abs(o.y - crowd.me.y) < 3) /* not those on the bridge overhead */); this.focus = new Focus(car); traffic.focus = crowd.focus = this.focus; }
   get driving() { return this.mode === 'drive'; }
   /** The key E: out of the car, or into the nearest one. */
   use() { if (this.mode === 'drive') this.leave(); else if (this.mode === 'foot') { this.look = 0; this.tried = false; this.aim(); if (this.target) this.enter(this.target); } }
   private leave() {
-    const c = this.car, P = c.profile; if (Math.hypot(c.vx, c.vz) > STOP) return; const me = { x: c.x, z: c.z, yaw: c.yaw, ...P.body }, [hw, hl, zc] = [me.hw + .45, me.hl + .5, me.zc], ok = (a: number, b: number) => { const [x, z] = from(c, a, b); return this.walker.free(x, z, me); };
+    const c = this.car, P = c.profile; if (Math.hypot(c.vx, c.vz) > STOP) return; this.crowd.me.y = c.y; const me = { x: c.x, z: c.z, yaw: c.yaw, ...P.body }, [hw, hl, zc] = [me.hw + .45, me.hl + .5, me.zc], ok = (a: number, b: number) => { const [x, z] = from(c, a, b); return this.walker.free(x, z, me); };
     const doors = [1, -1].filter(s => ok(s * hw, P.door[1])), spot = doors.length ? null : [[hw, hl + zc], [-hw, hl + zc], [hw, zc - hl], [-hw, zc - hl], [0, zc - hl], [0, zc + hl]].find(([a, b]) => ok(a, b)); if (!doors.length && !spot) return; // walled in on all sides
-    const [x, z] = spot ? from(c, spot[0], spot[1]) : from(c, doors[0] * (P.body.hw - .4), P.door[1]), v = this.vehicle = this.traffic.leave(); this.crowd.appear(this.crowd.me, x, z, c.yaw); this.focus.of = this.walker; this.walker.put(x, z, c.yaw); this.mode = 'foot'; this.moved(false); const side = doors.map(s => [s, this.room(v, s)]).find(q => q[1]); if (spot || !side) { if (!spot) this.walker.put(...from(c, doors[0] * hw, P.door[1]), c.yaw); this.sound('door'); return; } this.mode = 'busy'; this.doing = new Takeover(v, side[0], side[1], true, this.walker, this.crowd, this.traffic, this.sound);
+    const [x, z] = spot ? from(c, spot[0], spot[1]) : from(c, doors[0] * (P.body.hw - .4), P.door[1]), v = this.vehicle = this.traffic.leave(); this.crowd.appear(this.crowd.me, x, z, c.yaw, c.y); this.focus.of = this.walker; this.walker.put(x, z, c.yaw); this.mode = 'foot'; this.moved(false); const side = doors.map(s => [s, this.room(v, s)]).find(q => q[1]); if (spot || !side) { if (!spot) this.walker.put(...from(c, doors[0] * hw, P.door[1]), c.yaw); this.sound('door'); return; } this.mode = 'busy'; this.doing = new Takeover(v, side[0], side[1], true, this.walker, this.crowd, this.traffic, this.sound);
   }
   private room(c: Vehicle, side: number) { return room(c, side, this.walker, this.traffic.doors[c.spec.id]); }
   /** not: the side that has been tried in vain */
   private enter(t: Target, not = 0) {
-    let c = t.car; if (!c) { const p = t.parked!; this.W.parked!.take(p); c = this.traffic.stand(p.id, p.paint, p.x, p.z, p.yaw); } const car = c, free = [1, -1].map(s => [s, this.room(car, s)]).filter(q => q[1] && q[0] !== not); this.target = null; if (!free.length) { if (not) return; if (c.driverless) this.seat(c, false); return; } // no room at either door: straight in, if nobody has to be pulled out
+    let c = t.car; if (!c) { const p = t.parked!; this.W.parked!.take(p); c = this.traffic.stand(p.id, p.paint, p.x, p.z, p.yaw, p.y); } const car = c, free = [1, -1].map(s => [s, this.room(car, s)]).filter(q => q[1] && q[0] !== not); this.target = null; if (!free.length) { if (not) return; if (c.driverless) this.seat(c, false); return; } // no room at either door: straight in, if nobody has to be pulled out
     this.mode = 'busy'; this.doing = new Takeover(c, free[0][0], free[0][1], false, this.walker, this.crowd, this.traffic, this.sound);
   }
   /** Puts the player at the wheel at once: of the car just entered, or of the one last driven. */
@@ -29,7 +29,7 @@ export class Player {
   /** Looks for the nearest car, rather one the player faces. */
   private aim() {
     const w = this.walker, near = (b: Box) => { const d = gap(b, w.x, w.z), [a, l] = seen(w, b.x, b.z); return d > NEAR ? 1e9 : d + .4 * (1 - l / (Math.hypot(a, l) || 1)); }; let best = 1e8; this.target = null; const offer = (b: Box, t: Target) => { const d = near(b); if (d < best) { best = d; this.target = t; } };
-    for (const c of this.traffic.solids()) if (!c.spec.cycle && Math.hypot(c.vx, c.vz) < SLOW) offer(c, { car: c, driver: !c.driverless }); for (const p of this.W.parked?.near(w.x, w.z, 6) ?? []) offer({ x: p.x, z: p.z, yaw: p.yaw, ...profile(p.id).body }, { parked: p, driver: false });
+    for (const c of this.traffic.solids()) if (!c.spec.cycle && Math.abs(c.y - w.y) < 3 && Math.hypot(c.vx, c.vz) < SLOW) offer(c, { car: c, driver: !c.driverless }); for (const p of this.W.parked?.near(w.x, w.z, 6) ?? []) if (Math.abs(p.y - w.y) < 3) offer({ x: p.x, z: p.z, yaw: p.yaw, ...profile(p.id).body }, { parked: p, driver: false });
   }
   /** Changes the player's clothes, hair or build, see outfit.ts. */ wear(o: Outfit) { this.crowd.wear(o); }
   /** 120 times a second while not driving: `right` and `ahead` from the camera's point of view, which looks along `yaw`. */

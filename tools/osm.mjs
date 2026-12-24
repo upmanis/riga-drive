@@ -1,11 +1,16 @@
 // Reads OpenStreetMap elements into lookup tables in metres of the map. Used for the whole map (city.mjs) and for the part one tile needs (build-city.mjs).
-import { inPoly } from './geom.mjs'; import { PLACE as PL } from './places.mjs';
+import { readFileSync } from 'node:fs'; import { inPoly } from './geom.mjs'; import { PLACE as PL } from './places.mjs';
 const KX = 111320 * Math.cos(PL.lat * Math.PI / 180), KZ = 111132;
 export const CAR = new Set(['trunk', 'trunk_link', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'unclassified', 'living_street', 'busway']);
 export const cen = r => { let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); return [x / r.length, z / r.length]; };
 export const isBuilding = a => a.tags.building && a.tags.building !== 'no' && a.tags.historic !== 'monument', isBarrier = w => ['hedge', 'fence', 'wall', 'city_wall'].includes(w.tags.barrier);
+/** Streets that run through a railway embankment (`under` in data/bridges.json). The map calls them tunnels, but here they are streets under a bridge like any other. */
+/** kinds of building without walls */ const OPEN = new Set(['shelter', 'carport']);
+const SPANS = Object.values(JSON.parse(readFileSync(new URL('../data/bridges.json', import.meta.url)))), UNDER = new Set(SPANS.flatMap(b => b.under || []));
+/** Bridges that the map draws only as a line: number of the way → width in metres. They get an outline here. */
+const LINES = new Map(SPANS.filter(b => b.width).flatMap(b => b.areas.map(a => [+a.slice(1), b.width])));
 /** An element can be listed twice, once with its tags and once without: keep one, in the place of the first. */
-export function mergeOsm(elements) { const seen = new Map(), out = []; for (const e of elements) { const k = e.type + e.id, o = seen.get(k); if (!o) { const c = { ...e }; seen.set(k, c); out.push(c); } else { const tags = e.tags || o.tags; Object.assign(o, e); if (tags) o.tags = tags; } } return out; }
+export function mergeOsm(elements) { const seen = new Map(), out = []; for (const e of elements) { const k = e.type + e.id, o = seen.get(k); if (!o) { const c = { ...e }; seen.set(k, c); out.push(c); } else { const tags = e.tags || o.tags; Object.assign(o, e); if (tags) o.tags = tags; } } for (const e of out) if (OPEN.has(e.tags?.building)) e.tags = { ...e.tags, building: 'roof' }; for (const e of out) if (e.type === 'way' && UNDER.has(e.id) && e.tags?.tunnel) { const { tunnel, layer, ...tags } = e.tags; e.tags = tags; } return out; }
 export function readOsm(osm) {
   const N = new Map(), Wy = new Map(), Rel = [];
   for (const e of osm) if (e.type === 'node') N.set(e.id, { id: e.id, tags: e.tags || {}, p: [(e.lon - PL.lon) * KX, -(e.lat - PL.lat) * KZ] }); else if (e.type === 'way') Wy.set(e.id, { id: e.id, tags: e.tags || {}, nodes: e.nodes }); else if (e.type === 'relation') Rel.push(e);
@@ -21,6 +26,7 @@ export function readOsm(osm) {
   }
   const areas = []; // {rings:[outer,...inner], tags}; key names one of them, as a relation can have several outlines
   for (const w of Wy.values()) if (closed(w) && pts(w).length === w.nodes.length) areas.push({ key: 'w' + w.id, id: w.id, tags: w.tags, rings: [ring(w)] });
+  for (const w of Wy.values()) if (LINES.has(w.id)) { const l = pts(w), r = LINES.get(w.id) / 2, side = s => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / L * r * s, p[1] + (b[0] - a[0]) / L * r * s]; }); if (l.length > 1) areas.push({ key: 'w' + w.id, id: w.id, tags: { man_made: 'bridge' }, rings: [[...side(1), ...side(-1).reverse()]] }); }
   for (const r of Rel) { const q = relRings(r); q.outer.forEach((o, k) => areas.push({ key: 'r' + r.id + '/' + k, id: r.id, tags: r.tags || {}, rings: [o, ...q.inner.filter(h => inPoly(o, h[0][0], h[0][1]))] })); }
   const roads = [...Wy.values()].filter(w => w.tags.highway && !closed(w) || (w.tags.highway && !['pedestrian', 'footway'].includes(w.tags.highway) && w.tags.area !== 'yes'));
   return { N, Wy, Rel, areas, roads, pts };

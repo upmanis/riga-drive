@@ -6,7 +6,7 @@
 //   public/world/f_I_J.pack   simple versions of 4 x 4 tiles for the distance
 //   public/world/rim.pack     invented houses around the map
 // Every file: magic, length of the JSON, JSON, then plain arrays, all gzipped. Positions are metres from the tile's own corner, so a tile can be put anywhere.
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { gzipSync, gunzipSync } from 'node:zlib'; import { M } from './geom.mjs'; import { isKit } from './kit-models.mjs'; import { NEAR } from './terrain.mjs'; import { TILE, WX, WZ, X0, Z0, shelve } from './shared.mjs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { gzipSync, gunzipSync } from 'node:zlib'; import { M } from './geom.mjs'; import { isKit } from './kit-models.mjs'; import { LOW, NEAR } from './terrain.mjs'; import { TILE, WX, WZ, X0, Z0, shelve } from './shared.mjs';
 export const DIR = new URL('../public/world/', import.meta.url), CELLS = 6, REGION = 4, /** tiles per side of a block of the list; a multiple of REGION. LIST=4 makes small blocks, to test loading them */ BLOCK = +process.env.LIST || 16;
 if (BLOCK % REGION) throw new Error(`LIST must be a multiple of ${REGION}`);
 const version = file => createHash('sha1').update(file).digest('hex').slice(0, 8);
@@ -26,9 +26,11 @@ function signList(P, { mesh, w, h, list }, v0) {
   const f = new Float32Array(mesh.v.buffer, mesh.v.byteOffset, mesh.nv * 8), of = new Uint16Array(mesh.nv).fill(65535); for (let k = 0; k < mesh.nv; k++) { if (mesh.v[k * 32 + 27] !== M.SIGNTEX || mesh.v[k * 32 + 28] < 128) continue; const x = f[k * 8 + 4] * 256, y = f[k * 8 + 5] * 256, n = list.findIndex(({ r }) => x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]); if (n < 0) throw new Error('A sign has no design'); of[k] = n; }
   return { w, h, list, v0, n: mesh.nv, of: P.add(of) };
 }
-/** by: Map of 'i,j' → its designs. Height of the shared picture, 4096 wide: room for the designs of any 6 x 6 tiles, the most that are loaded at once, and a fifth more because space is taken and given back in pieces. */
+/** Width of the shared picture of signs. Every graphics card with WebGPU takes 8192 in both directions; wide and low leaves room to grow. */
+export const SIGNS_W = 8192;
+/** by: Map of 'i,j' → its designs. Height of the shared picture, SIGNS_W wide: room for the designs of any 6 x 6 tiles, the most that are loaded at once, and a fifth more because space is taken and given back in pieces. */
 export function signRoom(by, NX, NZ) {
-  let most = 0; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const l = new Map(); for (let b = 0; b < 6; b++) for (let a = 0; a < 6; a++) for (const { r, ...o } of by.get((i + a) % NX + ',' + (j + b) % NZ) || []) l.set(JSON.stringify(o), { w: r[2], h: r[3] }); most = Math.max(most, shelve([...l.values()], 4096)); }
+  let most = 0; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const l = new Map(); for (let b = 0; b < 6; b++) for (let a = 0; a < 6; a++) for (const { r, ...o } of by.get((i + a) % NX + ',' + (j + b) % NZ) || []) l.set(JSON.stringify(o), { w: r[2], h: r[3] }); most = Math.max(most, shelve([...l.values()], SIGNS_W)); }
   return Math.min(8192, Math.ceil(most * 1.2 / 256) * 256);
 }
 
@@ -47,14 +49,17 @@ function cut(P, meshes, list, ox, oz, S) {
   return { nv, v: P.add(V), ni, i: P.add(steps(I)), n, f: P.add(F), c: P.add(C), cells: out };
 }
 /** One tile. meshes, signs, fields: from its own results; insts, segs, circles and what they are made of: what stands in it; lights: also those of the tiles around; built: is there a building in this half-metre cell of the map; streets: its lanes and paths. */
-export function packTile({ i, j, meshes, signs, fields, w, h, insts, names, segs, segK, circles, cirK, lights, built, streets }) {
+export function packTile({ i, j, meshes, signs, fields, lowRoad, w, h, insts, names, segs, segK, circles, cirK, segL = [], cirL = [], lights, built, streets }) {
   const P = new Pack(), ox = X0 + i * TILE, oz = Z0 + j * TILE, g = cut(P, meshes, numbered(insts, names), ox, oz, TILE / CELLS);
   const G = new Int8Array(TILE * TILE * 16); for (let y = 0, o = 0; y < TILE * 2; y++) for (let x = 0; x < TILE * 2; x++, o += 4) { const s = (Math.min(y, h * 2 - 1) * w * 2 + Math.min(x, w * 2 - 1)) * 5; for (let k = 0; k < 4; k++) G[o + k] = fields[s + k]; } // the last tiles of the map are narrower: their edge is repeated
   const H = new Int16Array(TILE * TILE), hAt = (x, y) => NEAR.data[Math.min(NEAR.h - 1, oz - NEAR.z + y) * NEAR.w + Math.min(NEAR.w - 1, ox - NEAR.x + x)]; for (let y = 0, o = 0; y < TILE; y++) for (let x = 0; x < TILE; x++, o++) H[o] = hAt(x, y) - (x && y ? hAt(x - 1, y) + hAt(x, y - 1) - hAt(x - 1, y - 1) : x ? hAt(x - 1, y) : y ? hAt(x, y - 1) : 0); // one height per metre, as the difference to what the neighbours before suggest
+  // under bridges: the height of the ground, NONE where the deck is less than a metre above it, and metres inside a road in 4 m steps
+  let under = {}; { const L = new Int16Array(TILE * TILE).fill(LOW.NONE); let any = false; for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) { const k = Math.min(NEAR.h - 1, oz - NEAR.z + y) * NEAR.w + Math.min(NEAR.w - 1, ox - NEAR.x + x), v = LOW.data[k]; if (v !== LOW.NONE && NEAR.data[k] - v > LOW.unit) { L[y * TILE + x] = v; any = true; } }
+    if (any) { const R = new Int8Array(TILE * TILE * 4).fill(-127); if (lowRoad) for (let y = 0; y < h * 2; y++) for (let x = 0; x < w * 2; x++) R[y * TILE * 2 + x] = Math.max(-127, Math.min(127, Math.round(lowRoad[y * w * 2 + x] * 127 / 4))); under = { low: P.add(L), lowRoad: P.add(R) }; } }
   const D = density(i, j, built);
   // the up to 8 strongest lamps of each 8 m square, also those standing in the next tile
   const ids = new Map(), L = [], grid = new Uint16Array(32 * 32 * 8), close = lights.filter(([x, , z]) => x > ox - 32 && x < ox + TILE + 32 && z > oz - 32 && z < oz + TILE + 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) close.map(l => { const r = l[3] > .7 ? 26 : 15, q = Math.hypot(ox + x * 8 + 4 - l[0], oz + y * 8 + 4 - l[2]); return [q + (r < 20 ? 5 : 0), l, q < r + 5]; }).filter(e => e[2]).sort((a, b) => a[0] - b[0]).slice(0, 8).forEach(([, l], k) => { let id = ids.get(l); if (!id) { ids.set(l, id = ids.size + 1); L.push(l[0] - ox, l[1], l[2] - oz, l[3]); } grid[(y * 32 + x) * 8 + k] = id; });
-  const local = (l, n) => new Float32Array(l.map((v, k) => k % n === 2 && n === 3 ? v : v - (k % n % 2 ? oz : ox))), t = { ...g, fields: P.add(G), land: P.add(H), dense: P.add(D), grid: P.add(grid), lights: P.add(new Float32Array(L)), nl: ids.size, segs: P.add(local(segs, 4)), ns: segs.length / 4, segK: segK.join(''), circles: P.add(local(circles, 3)), nc: circles.length / 3, cirK: cirK.join(''), ...(signs ? { signs: signList(P, signs, meshes[0].nv) } : {}), ...streets };
+  const local = (l, n) => new Float32Array(l.map((v, k) => k % n === 2 && n === 3 ? v : v - (k % n % 2 ? oz : ox))), t = { ...g, fields: P.add(G), land: P.add(H), dense: P.add(D), grid: P.add(grid), lights: P.add(new Float32Array(L)), nl: ids.size, segs: P.add(local(segs, 4)), ns: segs.length / 4, segK: segK.join(''), circles: P.add(local(circles, 3)), nc: circles.length / 3, cirK: cirK.join(''), ...under, ...(segL.length ? { segL } : {}), ...(cirL.length ? { cirL } : {}), ...(signs ? { signs: signList(P, signs, meshes[0].nv) } : {}), ...streets };
   return { file: P.bytes(t), max: { inst: g.n, cells: g.cells.length, segs: t.ns, circles: t.nc, lights: t.nl } };
 }
 /** how densely built the surroundings are, in 2 m steps: buildings, smeared twice over 22 m */

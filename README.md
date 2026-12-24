@@ -1,9 +1,9 @@
 # Riga Drive
 
-A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the Freedom Monument to Alberta iela) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library, and no downloaded art. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
+A drivable piece of Riga (2,560 × 3,328 m: the Old Town and the centre, the station and the Central Market, Ķīpsala, Zaķusala and Pārdaugava, with every bridge between them) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library, and no downloaded art. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
 
     npm install
-    npm run cities     # first time: build the city and the small map from the map data (a minute or less)
+    npm run cities     # first time: build the city and the small map from the map data (about two minutes)
     npm run dev        # play locally, needs a browser with WebGPU
     npm run build      # static site in dist/, upload to any host with HTTPS
     npm run city       # rebuild only what changed, in seconds (larger file)
@@ -35,7 +35,13 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `…/detailed/national-theatre` | The Latvian National Theatre: front with the two atlases and the arms of Riga, curved terraces, cupolas and stage house. The park side mirrors the Kronvalda bulvāris side, and the low wing at the back is a guess: no open photograph shows it |
 | `…/detailed/radisson` | The Radisson Blu Latvija at Elizabetes iela 55: 27-storey tower, Skyline bar, roof sign, outside stair, podium and the glass house on the corner. The Baznīcas iela side of the podium is a guess: no open photograph shows it. The name is a trademark of its owner, shown only because it is on the real building; `BRANDS=0 npm run cities` builds it without |
 | `…/detailed/nativity-cathedral`, `art-museum`, `art-academy`, `powder-tower`, `cat-house` | The Nativity Cathedral, the National Museum of Art, the Art Academy, the Powder Tower and the Cat House. Each `model.mjs` says at its top what was measured and what is a guess |
-| `tools/draw-building.mjs` | Draws a whole building without the game |
+| `…/detailed/` old town | `st-peters`, `riga-cathedral`, `st-james`, `st-john`, `our-lady-of-sorrows`, `st-saviours`, `st-mary-magdalene`, `reformed-church`, `riga-castle`, `blackheads`, `town-hall`, `occupation-museum`, `three-brothers`, `great-guild`, `small-guild`, `saeima`, `riga-bourse`, `dannenstern-house`, `mencendorff-house`. The extension of the Occupation Museum is newer than the scan, so it comes from photographs only |
+| `…/detailed/` station and market | `central-station`, `origo`, `origo-one`, `bus-station`, `forum-stockmann` and the five halls `market-*`. The names Origo, Forum Cinemas, Stockmann and Latvijas Dzelzceļš are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without. The heights of `origo-one`, newer than the scan, are a guess |
+| `…/detailed/` centre and suburb | `old-gertrude`, `alexander-nevsky`, `university`, `corner-house`, `dailes-theatre`, `world-trade-centre` (heights measured, façades a guess), `peter-paul-church`, `bank-of-latvia`, `latvian-society`, `riga-circus`, `academy-of-sciences`, `jesus-church`, `annunciation-church`, `ghetto-museum-house` and three warehouses `spikeri-*` |
+| `…/detailed/` left bank | `national-library`, `saules-akmens` (Swedbank), `radisson-daugava`, `lu-nature-house`, `lu-science-house`, `lu-letters-house` (almost all a guess: no open photograph), `tv-centre`, `railway-museum`. The names Swedbank and Radisson Blu are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without |
+| `data/bridges.json`, `data/bridges/`, `tools/bridges.mjs` | The bridges, see [Bridges](#bridges) |
+| `tools/tracks.mjs` | Railway and tram tracks |
+| `tools/draw-building.mjs`, `tools/draw-bridge.mjs` | Draws a whole building, or a bridge, without the game |
 | `…/detailed/opera/figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre |
 | `tools/fronts.mjs` | What hand-modelled house fronts share: shopfronts, number plates, and the code that puts fronts in place of plain walls |
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
@@ -63,14 +69,32 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 
 Every height in the game is in metres above sea level (LAS-2000.5). The ground comes from the airborne laser scan of Latvia by the Latvian Geospatial Information Agency (LĢIA), flown over central Riga in 2016. The city canal lies at 0.44 m, most streets at 3 to 11 m, the top of Bastejkalns at 16 m.
 
-- `data/terrain.bin` holds one height per metre for the map and one per 16 m for the land around it. It is in the repository, so the scan is only needed to change it: `node tools/fetch-terrain.mjs` downloads 1.1 GB once.
+- `data/terrain.bin` holds one height per metre for the map and one per 16 m for the land around it. It is in the repository, so the scan is only needed to change it: `node tools/fetch-terrain.mjs` downloads 3.2 GB once.
 - The height of a place is the road surface; pavements and grass lie a kerb (12 cm) higher.
 - A house stands level at the height of the pavement in front of it, and its walls go down to the lowest ground around it. Models made by hand are lifted the same way.
+- Under a bridge there are two heights, that of the deck and that of the ground or street below it; see [Bridges](#bridges).
 - Not in the scan, so worked out: ground under houses, the bed of canal and ponds. Stairwells and other pits narrower than 6 m are closed, outdoor stairs are ramps. Roof heights still come from the map and the building records.
 - Wet roads and water are reflected in one plane, laid along the road in front of the camera (`level` in `src/renderer.ts`). Where the ground lies far from it, the reflection fades into the sky.
 - `node tools/check-terrain.mjs points.json` compares the built city with points of the scan that were left out of the grid.
 
 Ground heights © Latvian Geospatial Information Agency, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://www.lgia.gov.lv/en/atvertie-dati), evened out and filled in. Keep the on-screen credit when publishing.
+
+## Bridges
+
+A bridge is a pair of levels, so that cars and people can be on it and under it. `data/bridges.json` lists every bridge by the outlines the map gives it (`areas`):
+
+| Field | Meaning |
+|---|---|
+| `thick` | Metres from the road down to the underside |
+| `rail` | The deck carries tracks. Then the ground height is that of the street, and the deck is the second level (`overT`); for a road bridge it is the other way round (`lowT`) |
+| `width` | For a bridge that the map draws only as a line: its width, from which it gets an outline |
+| `under` | Streets that the map calls tunnels but which run through a railway embankment under this bridge. The ground is dug out for them |
+
+- `tools/fetch-terrain.mjs` works out both levels: the deck from the scan, without vehicles and masts, and the ground below it from what lies on either side. Run it again after changing `data/bridges.json`.
+- In the game, `groundH`, `land`, `field` and `near` of `src/world.ts` take the height of whoever asks. More than 1.6 m below the deck counts as under it. Leave the height out only for things that are always on top. People of the city walk on decks, never under them; the player can do both. Colliders can belong to one level (1 = on the deck, 2 = under it).
+- `data/bridges/<name>/model.mjs` draws the bridge: `export default { soffit, sides, rails, lamps, slab, build(ctx), far(ctx) }`. `false` leaves out that part of the plain deck; `build` adds piers, arches, cables, the real railing; `far` is the version for the distance. Each file says at its top what was measured in the scan, what comes from photographs and what is a guess. No open photograph shows the railings of the bridges `kronvalda-west`, `krastmala`, `muitas`, `mukusalas`, `buru` and `library-footbridge`: they are plain.
+- `node tools/draw-bridge.mjs vansu out.png 0 15 4` draws one without the game.
+- Not built: the Rail Baltica bridge, which was under construction in the map data.
 
 ## Streaming
 
@@ -97,7 +121,7 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 
 The build is a row of steps, and each runs for one tile at a time: `tile`, `furnish` (lamps, trees), `signs`, `lights` (traffic lights), `solid` (colliders), `lanes`, `things` (bins, bollards, bicycles), `parked` (cars), `walk` (footpaths) and `pack` (the files). A step gets the results of earlier steps for its own tile and the ones it needs around it. Where neighbours have to agree, as with the spacing of lamps or parked cars, the tiles take turns in four rounds, so that two neighbours never decide at once.
 
-Results are kept in `node_modules/.cache/tiles` (at most about 1 GB) under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept. Rules for a step:
+Results are kept in `node_modules/.cache/tiles` (at most about 3 GB) under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept. Rules for a step:
 
 - It may read only its `job`, the results named in it, the modules it imports, and data files those modules name in a plain `new URL('...json', import.meta.url)` or `.bin`. `data/buildings/` is counted per building: a record by itself, a folder in `detailed/` with all the code it imports. Anything else must go into the job in `tools/join-city.mjs` or `tools/city.mjs`, or old results are used after it changes.
 - Build a thing only if the tile owns its place (`own(point)`, `ownerOf`), so that no two tiles build it. Houses next door are only claimed, so that shared walls stay hidden. Ground fields are right only near what the tile owns; `tools/ground.mjs` puts neighbouring tiles together and stops with an error where one is missing.
@@ -106,7 +130,7 @@ Results are kept in `node_modules/.cache/tiles` (at most about 1 GB) under a has
 - Read large results one after another where you can (`get` inside the loop). Six threads run at once, so whatever one job holds counts six times. Each step gets new threads, because old ones never give memory back.
 - Raise `FORMAT` in `tools/store.mjs` when results are stored in another way.
 
-Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; every building has a record in `data/buildings/` that says where its look comes from: about 470 of 1,272 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
+Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; every building has a record in `data/buildings/` that says where its look comes from: 834 of 3,488 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
 
 ## Building models
 
@@ -116,7 +140,7 @@ Read this before adding or changing a building. Models are made in code from des
 
 | Level | Use it for | Where | Examples |
 |---|---|---|---|
-| 1. Record | Every building. Style, floors, colours, windows, roof; the building kit (`tools/detail.mjs`) does the rest | `data/buildings/<district>.json`, format: `docs/building-format.md` | all 1,272 |
+| 1. Record | Every building. Style, floors, colours, windows, roof; the building kit (`tools/detail.mjs`) does the rest | `data/buildings/<district>.json`, format: `docs/building-format.md` | all 3,488 |
 | 2. Described front | A street front that must look like the real one | `data/buildings/detailed/<name>/front.json`, format: `docs/facade-format.md` | Alberta iela |
 | 3. Hand-coded fronts | Fronts the format cannot describe. The kit still makes the other walls and the roof | `data/buildings/detailed/<name>/model.mjs` with `replaces: 'fronts'` | Brīvības bulvāris 19 to 32 |
 | 4. Whole model | A landmark whose shape is not an outline with walls and a roof | the same, with `replaces: 'building'` | Opera, Radisson, Apsara, Cat House |
@@ -128,7 +152,7 @@ Read this before adding or changing a building. Models are made in code from des
 
 ### Research first
 
-1. Find the OpenStreetMap ID, outline and tags: `node tools/list-buildings.mjs centre` (or `old-town`, `north`). The outline decides position and width; do not move it to fit a photo.
+1. Find the OpenStreetMap ID, outline and tags: `node tools/list-buildings.mjs centre` (or another file name in `data/buildings/`). The outline decides position and width; do not move it to fit a photo.
 2. Use only photos with an open licence, such as those on Wikimedia Commons. Look at them for shapes, sizes and colours; never copy pixels into the game, and do not commit the photos.
 3. Measure instead of guessing. `tools/photo/straighten.py` works out the height of a front from its known width.
 4. Write down every photo used: `refs` in the record (level 1), `source` in the description (level 2), `data/photo-credits.json` (levels 3 and 4).
@@ -171,7 +195,7 @@ For `'building'` (follow `radisson`). These get no signs from `tools/signage.mjs
 | Field | Meaning |
 |---|---|
 | `ownFoot` | `true`: the model builds the wall between the pavement and lower ground around the building itself, down to `lo`; otherwise it is plain grey |
-| `build({ mesh, put, ground, rings, lo })` | Builds into the mesh of the tile. `rings` is the outline from the map, the outer one first; `lo` is the lowest ground around it, usually below 0. The outline becomes a collider by itself. Returns the parts below |
+| `build({ mesh, far, put, ground, rings, lo, base })` | Builds into the mesh of the tile. `rings` is the outline from the map, the outer one first; `lo` is the lowest ground around it, usually below 0; `base` is the height of the pavement above sea level; `far` is the mesh for the distance, for a shape that `shells` cannot show (follow `national-library`). The outline becomes a collider by itself. Returns the parts below |
 | `place({ at, put, groundH })` | Instead of `build`, for a model that is only placed, on the ground as it is (follow `apsara`). `at` is the middle of its outline. May return `walls` and `circles` |
 | `meshes()` | Shared models that `place` or `build` puts, by name: `[near, far]` |
 | `barrier(p)` | Height of a wall on the map that starts at `p`, where the map has none; otherwise nothing |
@@ -182,7 +206,7 @@ What `build` returns:
 |---|---|
 | `lights` | Lamps: `[x, y, z, strength]` |
 | `walls`, `circles` | Extra colliders, `[from, to, kind]` and `[x, z, radius]`, for columns, stairs and walls outside the outline. Kinds: 0 stone, 1 metal, 2 wood, 3 hedge |
-| `shells` | The simple shape seen from far away: `{r, y0, y1, top, wall, roof}`; without `r` it takes the map outline. Without shells the building vanishes in the distance |
+| `shells` | The simple shape seen from far away: `{r, y0, y1, top, wall, roof}`; without `r` it takes the map outline. Without shells, and with nothing in `far`, the building vanishes in the distance |
 
 The rules under [Tiles](#tiles) apply: a model may read only its imports and JSON files named in a plain `new URL(...)`.
 

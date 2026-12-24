@@ -19,7 +19,7 @@ export class CityMap {
     for (const id of rels) for (const m of this.relOf.get(id).members) if (m.type === 'way' && this.Wy.has(m.ref)) ways.add(m.ref); for (const id of ways) for (const n of this.Wy.get(id).nodes) nodes.add(n);
     return [['node', nodes], ['way', ways], ['relation', rels]].flatMap(([t, ids]) => [...ids].map(id => this.at.get(t + id))).filter(i => i !== undefined).sort((a, b) => a - b).map(i => this.osm[i]);
   }
-  /** everything in a box */ around(b) { return this.pick(this.wayAt.find(b), this.relAt.find(b), this.nodeAt.find(b)); }
+  /** everything in a box, and more ways by their numbers */ around(b, more = []) { return this.pick(new Set([...this.wayAt.find(b), ...more]), this.relAt.find(b), this.nodeAt.find(b)); }
   /** the ways in a box that a test lets through */ ways(b, test) { return [...this.wayAt.find(b)].map(id => this.Wy.get(id)).filter(test); }
 }
 /** The tiles that lines pass, `m` metres to either side. */
