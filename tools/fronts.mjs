@@ -1,5 +1,5 @@
 // What hand-modelled house fronts share: parts that several of them use, and the table of fronts that takes the place of plain walls.
-// The table: map ID -> { h: height of the roof edge, col: colour of the other walls, walls: [[left, right, builder], ...] }.
+// The table: map ID -> { h: height of the roof edge, walls: [[left, right, builder], ...] }.
 import { readFileSync } from 'node:fs';
 import { Face } from './face.mjs'; import { M } from './geom.mjs';
 const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));

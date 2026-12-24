@@ -19,6 +19,6 @@ function rainis11(f, o = {}) { // peach blockwork, cream trim, ground-floor arch
 }
 
 export default {
-  id: 157400568, replaces: 'fronts', eave: 15.5, wall: hex('#d3a468'),
+  id: 157400568, replaces: 'fronts', eave: 15.5,
   fronts: [[[75.4, -48.9], [63.5, -35.2], f => rainis11(f, { balcony: 1, sign: [9.5] })], [[63.5, -35.2], [61.5, -29.5], f => { rainis11(f, { oriel: 1, door: 1 }); f.sign(f.L - .9, 3.3, f.L - .1, 3.94, .15, S.rocket, .5, .08); }], [[61.5, -29.5], [63.2, -27.1], f => rainis11(f)], [[63.2, -27.1], [72.7, -11.8], f => rainis11(f)]]
 };
