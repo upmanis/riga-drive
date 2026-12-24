@@ -47,13 +47,23 @@ export class World {
   /** Mirrors groundH in tools/shared.mjs; the kerb is ramped so wheels climb it. */
   groundH(x: number, z: number) { const t = clamp((this.field(0, x, z) + .12) / .24, 0, 1); return this.land(x, z) + this.head.kerb * (1 - t * t * (3 - 2 * t)); }
   /** signs and benches that can be knocked over */ loose?: Loose;
+  /** Takes away a piece of wall. */
+  dropSeg(i: number) { for (const [k, l] of this.segGrid) { const n = l.indexOf(i); if (n >= 0) { l.splice(n, 1); if (!l.length) this.segGrid.delete(k); } } }
   /** Takes away a post that no longer stands. */
   drop(i: number) { const C = this.circles, o = i * 3; for (let a = Math.floor((C[o] - C[o + 2]) / CELL); a <= Math.floor((C[o] + C[o + 2]) / CELL); a++) for (let b = Math.floor((C[o + 1] - C[o + 2]) / CELL); b <= Math.floor((C[o + 1] + C[o + 2]) / CELL); b++) { const l = this.cirGrid.get(a * 4096 + b), k = l?.indexOf(i) ?? -1; if (k >= 0) l!.splice(k, 1); } }
   near(g: Map<number, number[]>, x: number, z: number, rad: number, out: Set<number>) { for (let a = Math.floor((x - rad) / CELL); a <= Math.floor((x + rad) / CELL); a++) for (let b = Math.floor((z - rad) / CELL); b <= Math.floor((z + rad) / CELL); b++) g.get(a * 4096 + b)?.forEach(i => out.add(i)); return out; }
+  /** Keeps a round thing of radius r out of walls and posts; (ox, oz) is where it was. */
+  solid(x: number, z: number, ox: number, oz: number, r: number, near?: Set<number>): [number, number] {
+    const W = this, S = W.segs, C = W.circles; let set = near; if (!set) { this.round.clear(); set = W.near(W.segGrid, x, z, r + .2, this.round); }
+    for (const i of set) { const o = i * 4, ex = S[o + 2] - S[o], ez = S[o + 3] - S[o + 1], L2 = ex * ex + ez * ez; if (L2 < 1e-6) continue; const L = Math.sqrt(L2), nx = ez / L, nz = -ex / L, a = (ox - S[o]) * nx + (oz - S[o + 1]) * nz, b = (x - S[o]) * nx + (z - S[o + 1]) * nz, t = ((x - S[o]) * ex + (z - S[o + 1]) * ez) / L2; if (t > -.01 && t < 1.01) { const s = a >= 0 ? 1 : -1; if (b * s < r && Math.abs(a) < 2.5 && b * s > -2.5 && (b * s > -r || a * b < 0)) { x += nx * (r * s - b); z += nz * (r * s - b); } } else { const c = t < 0 ? 0 : 2, qx = x - S[o + c], qz = z - S[o + c + 1], q = Math.hypot(qx, qz); if (q < r && q > 1e-5) { x += qx / q * (r - q); z += qz / q * (r - q); } } }
+    if (!near) { this.round.clear(); for (const i of W.near(W.cirGrid, x, z, r + .2, this.round)) { const o = i * 3, qx = x - C[o], qz = z - C[o + 1], q = Math.hypot(qx, qz), R = r + C[o + 2]; if (q < R && q > 1e-5) { x += qx / q * (R - q) + qz / q * (R - q) * .5; z += qz / q * (R - q) - qx / q * (R - q) * .5; } } } return [x, z];
+  }
+  private round = new Set<number>();
   /** Whether a car fits here: on the road over its whole length and clear of walls and posts. */
-  fits(x: number, z: number, yaw: number) {
+  fits(x: number, z: number, yaw: number, /** half its length */ half = 2.217) {
+    const ends = half > 2.3 ? half - .2 : 2;
     const fx = Math.sin(yaw), fz = Math.cos(yaw), S = this.segs, C = this.circles, clear = 1.2;
-    for (const l of [-2, -1, 0, 1, 2]) { const px = x + fx * l, pz = z + fz * l; if (this.field(0, px, pz) < 1 || this.field(2, px, pz) > -.5) return false;
+    for (const l of [-ends, -ends / 2, 0, ends / 2, ends]) { const px = x + fx * l, pz = z + fz * l; if (this.field(0, px, pz) < 1 || this.field(2, px, pz) > -.5) return false;
       for (const i of this.near(this.segGrid, px, pz, clear, new Set())) { const o = i * 4, ex = S[o + 2] - S[o], ez = S[o + 3] - S[o + 1], t = clamp(((px - S[o]) * ex + (pz - S[o + 1]) * ez) / (ex * ex + ez * ez || 1), 0, 1); if (Math.hypot(px - S[o] - ex * t, pz - S[o + 1] - ez * t) < clear) return false; }
       for (const i of this.near(this.cirGrid, px, pz, clear, new Set())) { const o = i * 3; if (Math.hypot(px - C[o], pz - C[o + 1]) < clear + C[o + 2]) return false; } }
     return true;

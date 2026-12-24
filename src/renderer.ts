@@ -193,7 +193,7 @@ export class Renderer {
   }
   private grass!: GrassDraw;
   private showAll() { this.ask.cut++; for (const c of this.cells) c.hidden = false; }
-  private others: TrafficView = { ids: [], first: [], parts: [], owner: [], lit: [], paint: [], mats: [], hurt: [], lamps: [], at: [], lights: [] };
+  private others: TrafficView = { ids: [], first: [], parts: [], owner: [], lit: [], paint: [], mats: [], hurt: [], lamps: [], at: [], e36: null, lights: [] };
   /** speed of the camera, for the slant of the rain */ private drift: V3 = [0, 0, 0]; private seenAt = 0;
   render(v: View, car: CarState, others = this.others) { this.others = others; const mats = [...car.mats, car.mats[0] /* a spare place */, ...others.mats];
     if (this.lastEye && Math.hypot(v.eye[0] - this.lastEye[0], v.eye[2] - this.lastEye[2]) > 5) { this.frame = 0; this.showAll(); this.lastEye = v.eye; } { const dt = car.time - this.seenAt, p = this.lastEye ?? v.eye; if (dt > 0) this.drift = this.drift.map((q, k) => q + ((v.eye[k] - p[k]) / Math.max(dt, .004) - q) * Math.min(1, dt * 12)) as V3; this.seenAt = car.time; } this.lastEye = v.eye; // a camera cut: drop the history

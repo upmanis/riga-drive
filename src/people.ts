@@ -1,7 +1,8 @@
 import { BONES, LODS, VARIANTS, bodyMesh } from './body'; import type { BloodMap } from './blood'; import type { V3 } from './math';
 export const FOLK = 256 /* people at most */, DROPS = 900, /** marks on the car, 16 x 4, then the pieces of a courier at rest, 17 matrices, then four wounds for each of twenty couriers; see stains in scene.wgsl */ RESTS = 64, CUTS = RESTS + 17 * 16, STAINS = CUTS + 20 * 16, /** numbers per person: eight colours, then from WOUNDS on four wounds */ LOOK = 48, WOUNDS = 32;
+/** place 0 is the player on foot, the next ones are drivers who were pulled out of their cars */ export const PULLED = 7, OWN = 1 + PULLED;
 /** What the simulation hands over for each frame. */
-export interface PeopleView { /** places in use */ n: number; /** middle of each person, x y z, and 1 if there */ at: Float32Array; variant: Uint8Array; bones: Float32Array; prev: Float32Array; /** colours and wounds, LOOK numbers each */ looks: Float32Array; drops: Float32Array; dropN: number; stains: Float32Array; blood: BloodMap }
+export interface PeopleView { /** the player looks through their own eyes: their body only casts a shadow */ eyes?: boolean; /** places in use */ n: number; /** middle of each person, x y z, and 1 if there */ at: Float32Array; variant: Uint8Array; bones: Float32Array; prev: Float32Array; /** colours and wounds, LOOK numbers each */ looks: Float32Array; drops: Float32Array; dropN: number; stains: Float32Array; blood: BloodMap }
 interface Run { variant: number; lod: number; at: number; n: number }
 const FAR = [11, 34, 150] /* metres to which each level of detail is drawn */;
 /** Draws people, flying drops and the blood picture, with buffers and pipelines of its own so that the city's stay as they are. */

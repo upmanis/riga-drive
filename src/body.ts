@@ -37,6 +37,10 @@ export interface Gait extends Build { x: number; y: number; z: number; yaw: numb
 /** metres covered by a left and a right step */
 export const stride = (v: number, scale: number) => (.75 + .47 * v) * scale;
 const T0 = Math.PI * 2, P = new Float32Array(JOINTS * 3), ease = (t: number) => t * t * (3 - 2 * t);
+/** things done at a car: sitting at the wheel, reaching for the door, dragging somebody out, being dragged out, getting in and out */
+export type Act = 'sit' | 'reach' | 'pull' | 'pulled' | 'in' | 'out';
+/** Like pose(), for one of these; t runs from 0 to 1. The place and yaw are those of the feet. */
+export function act(g: Gait, _kind: Act, _t: number, J: Float32Array, foot: Float32Array) { pose(g, J, foot); }
 export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
   const R = REST[g.variant], v = g.v / g.scale, run = ease(clamp((v - 1.9) / 1.4, 0, 1)), go = clamp(v / .6, 0, 1), T = Math.PI * 2, c = g.crouch, set = (k: number, x: number, y: number, z: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; };
   const still = 1 - go, rest = Math.sin(g.time * .23 + g.scale * 90), lean1 = Math.sign(rest) * Math.min(1, Math.abs(rest) * 2.5) /* standing, the weight goes from one leg to the other */, over = Math.cos((g.phase - .31) * T0) /* 1 when the left foot carries */, sway = (Math.sin(g.time * .9) * .006 + lean1 * .028) * still + over * .016 * go * (1 - run * .6), drop = over * .009 * go + lean1 * .011 * still, half = (.75 + .47 * v) * mix(.62, .36, run) / 2 * go, stance = mix(.62, .36, run), mid = .915 - .05 * run * go - .47 * c + Math.cos(g.phase * T * 2 + .6) * mix(.014, .035, run) * go, twist = Math.cos(g.phase * T) * .1 * go;
