@@ -22,6 +22,6 @@ function nr30(f) { // white rusticated blockwork, shell reliefs in the window ar
 }
 
 export default {
-  id: 157400574, replaces: 'fronts', eave: 15.5, wall: hex('#cfcac0'),
+  id: 157400574, replaces: 'fronts', eave: 15.5,
   fronts: [[[89.3, -65], [75.4, -48.9], nr30]]
 };

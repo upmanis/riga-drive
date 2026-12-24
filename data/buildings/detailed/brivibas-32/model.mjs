@@ -23,6 +23,6 @@ function nr32(f, pattern, o = {}) { // near-black stucco, ochre joinery, modern 
 }
 
 export default {
-  id: 157400575, replaces: 'fronts', eave: 18.6, wall: hex('#4a4746'),
+  id: 157400575, replaces: 'fronts', eave: 18.6,
   fronts: [[[111.7, -92.2], [89, -65.7], f => { nr32(f, ['aaa', 'a', 'a', 'aaa', 'a', 'a', 'aaa', 'a'], { door: 6 }); f.decal(f.L - 9.6, .9, f.L - 6.6, 2.1, .13, S.donor, .5); f.decal(3, .9, 4.4, 2.3, .13, S.svaigs, .4); }], [[116, -90.4], [111.7, -92.2], f => { nr32(f, ['aa'], { end: 1 }); f.sign(f.L / 2 - 1.6, 5.42, f.L / 2 + 1.6, 5.42 + 3.2 * S.sakta[3] / S.sakta[2], 1.0, S.sakta, 1, .12, [.1, .11, .13]); }], [[138.5, -54.3], [116, -90.4], f => nr32(f, ['a', 'aaa', 'a', 'a', 'aaa', 'a', 'a', 'aaa', 'a', 'aa'], { door: 4 })]]
 };

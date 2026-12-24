@@ -1,6 +1,6 @@
 # Plan: one way to store simple and detailed buildings
 
-Status, 24 December 2026: steps 1 to 3 are done, step 4 is open. How it works now is in the README under "Building models"; this file keeps the reasons and what is left.
+Status, 24 December 2026: all four steps are done. How it works now is in the README under "Building models"; this file keeps the reasons.
 
 ## Goal
 
@@ -47,7 +47,7 @@ One pull request each. Before each step, keep a copy of `public/world/` built wi
 1. **Shared helpers. Done.** `shopfront`, `plate`, `buildHero` and `onHero` are in `tools/fronts.mjs`. A model can bring its own carvings with `addCarvings`; the Opera does. The figures still count for every tile until step 3.
 2. **Interface and folders. Done.** Add a loader, then move the 3 whole buildings, the 6 hand-coded fronts and the 14 described fronts. Remove `HAND`, `OWN_SIGNS` and the special cases. Update `check-buildings.mjs` (new field, folder exists, every folder is named by exactly one record, no ID claimed twice), `tools/photo/credits.mjs`, both format documents and the README.
 3. **A hash per folder. Done.** Load models with a dynamic `import()`, so that `follow` in `pool.mjs` does not count them for every tile. Add a hash of the folder's files, and of any shared code only that model imports, to the tiles that see any of its `ids`. As built, the hash covers everything the model imports; code it shares with the steps already rebuilds every tile.
-4. **Use the records behind detailed fronts.** Side walls, roof and colours come from the record; the model still decides its fronts and eave height. This is the only step that is meant to change the picture. Check the 20 records first: some are only `typical` or `map`.
+4. **Use the records behind detailed fronts. Done.** Side walls, roof and colours come from the record; the model still decides its fronts and eave height. This is the only step that is meant to change the picture. Check the 20 records first: some are only `typical` or `map`. As built, the records of the six hand-coded houses took over the colours of their fronts, and the roof behind a front keeps the height the front was fitted to.
 
 ## Checks
 

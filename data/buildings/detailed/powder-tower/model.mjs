@@ -29,8 +29,9 @@ function radius(v, b) {
 const hash = (x, y) => { const s = sin(x * 127.1 + y * 311.7) * 43758.5453; return s - floor(s); };
 const noise = (x, y, px) => { const i = floor(x), j = floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g), h = (a, b) => hash(((a % px) + px) % px, b); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - w) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * w; };
 
-function build(mesh, { ground, rings }) {
-  const xs = rings[0].map(p => p[0]), zs = rings[0].map(p => p[1]), cx = (min(...xs) + max(...xs)) / 2, cz = (min(...zs) + max(...zs)) / 2, R = rng(1650);
+function build(mesh, { ground, rings, lo = -.9 }) {
+  const deep = min(0, lo - ground); // the pavement slopes away: the stone foot goes on down to the lowest ground
+  const xs = rings[0].map(p => p[0]), zs = rings[0].map(p => p[1]), cx = (min(...xs) + max(...xs)) / 2, cz = (min(...zs) + max(...zs)) / 2, upper = rng(1650), lower = rng(1651); let R = upper;
   // t = degrees to the right as seen from the street (= minus the bearing). Every point lies on the 96-sided wall, so pieces that end between its corners still meet it without a crack.
   const dir = t => [-sin(t * D), -cos(t * D)], facet = t => { const o = ((t % STEP) + STEP) % STEP - STEP / 2; return cos(STEP / 2 * D) / cos(o * D); };
   const at = (t, v, out = 0) => { const [x, z] = dir(t), r = radius(v, -t) * facet(t) + out; return [cx + x * r, ground + v, cz + z * r]; };
@@ -53,6 +54,8 @@ function build(mesh, { ground, rings }) {
   for (let k = 0; k + 1 < levels.length; k++) { const v0 = levels[k], v1 = levels[k + 1], here = holes.filter(h => h.y0 < v1 - 1e-6 && h.y1 > v0 + 1e-6).sort((a, b) => a.c0 - b.c0), foot = v1 <= FOOT + 1e-6;
     const ts = [...Array.from({ length: N + 1 }, (_, i) => -360 + i * STEP), ...here.flatMap(h => [h.c0, h.c1])].sort((a, b) => a - b).filter((t, i, a) => !i || t - a[i - 1] > 1e-5);
     for (let i = 0; i + 1 < ts.length; i++) { const m = (ts[i] + ts[i + 1]) / 2; if (!here.some(h => m > h.c0 && m < h.c1)) wallQuad(ts[i], ts[i + 1], v0, v0, v1, v1, foot || (v0 === 18.45 && m > -318 && m < -207)); } } // a strip of plaster runs above the museum roof
+
+  if (deep < 0) for (let i = 0; i < N; i++) wallQuad(-360 + i * STEP, -360 + (i + 1) * STEP, deep, deep, 0, 0, true);
 
   // ---------- openings: wall round them, brick arch, splayed reveal, window ----------
   let seed = .291; const next = () => seed = (seed * 7.31 + .377) % 1;
@@ -125,17 +128,18 @@ function build(mesh, { ground, rings }) {
   const T1 = 31, T0 = -186.5, wave = (t, v) => v < .1 || v > FOOT - .1 ? 0 : .2 * (noise((t + 360) / 6, v * .9, 60) - .5); // the courses wander
   function stone(t0, t1, v0, v1, last) {
     if (blocked.some(h => t1 > h.t - h.hw - .3 && t0 < h.t + h.hw + .3 && v1 > h.v - .1 && v0 < h.v + h.h + .1) || (t1 > -136.4 && t0 < -128.6 && v1 > 2.46 && v0 < 2.94)) return;
-    const j = a => (R() - .5) * a, lift = last ? .16 * R() : 0, g = .07, V = (t, v) => max(v + wave(t, v), -.05), q = [[t0 + g + j(.7), v0 + .01 + j(.07)], [t1 - g + j(.7), v0 + .01 + j(.07)], [t1 - g + j(.8), v1 - .01 + j(.09) + lift], [t0 + g + j(.8), v1 - .01 + j(.09) + lift]].map(p => [p[0], V(...p)]), m = [0, 1].map(k => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4 + j(.05)), f = .5 + .24 * R(), d = .03 + .055 * R();
+    const j = a => (R() - .5) * a, lift = last ? .16 * R() : 0, g = .07, V = (t, v) => max(v + wave(t, v), deep - .05), q = [[t0 + g + j(.7), v0 + .01 + j(.07)], [t1 - g + j(.7), v0 + .01 + j(.07)], [t1 - g + j(.8), v1 - .01 + j(.09) + lift], [t0 + g + j(.8), v1 - .01 + j(.09) + lift]].map(p => [p[0], V(...p)]), m = [0, 1].map(k => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4 + j(.05)), f = .5 + .24 * R(), d = .03 + .055 * R();
     const col = mul(R() < .014 ? RED : TONES[floor(R() * TONES.length)], (.84 + .26 * R()) * (.8 + .2 * sst(0, .9, v0 + .2 * R()))), O = q.map(p => at(p[0], p[1], -.012)), I = q.map(p => at(m[0] + (p[0] - m[0]) * f, m[1] + (p[1] - m[1]) * f, d + j(.04))), uq = q.map(p => [p[0] * UVR, p[1]]);
     mesh.quad(I[0], I[1], I[2], I[3], uq, col, M.PLASTER); for (let k = 0; k < 4; k++) { const l = (k + 1) % 4; mesh.quad(O[k], O[l], I[l], I[k], [uq[k], uq[l], uq[l], uq[k]], col, M.PLASTER); }
   }
-  for (let v = -.02; v < FOOT - .1;) { let hgt = .2 + .14 * R(); if (v + hgt > FOOT - .14) hgt = FOOT + .01 - v; const last = v + hgt > FOOT - .1;
-    for (let t = T0 + R() * 1.5; t < T1 - .8;) { const w = min((.2 + .18 * R() + .34 * R() * R()) * 7.8, T1 - t), t1 = t + w, c = v + hgt * (.38 + .24 * R()); if (R() < .16 && w > 2) { stone(t, t1, v, c); stone(t, t1, c, v + hgt, last); } else if (!last || R() > .1) stone(t, t1, v, v + hgt, last); t = t1; }
-    v += hgt; }
+  const course = (v, hgt, last) => {
+    for (let t = T0 + R() * 1.5; t < T1 - .8;) { const w = min((.2 + .18 * R() + .34 * R() * R()) * 7.8, T1 - t), t1 = t + w, c = v + hgt * (.38 + .24 * R()); if (R() < .16 && w > 2) { stone(t, t1, v, c); stone(t, t1, c, v + hgt, last); } else if (!last || R() > .1) stone(t, t1, v, v + hgt, last); t = t1; } };
+  for (let v = -.02; v < FOOT - .1;) { let hgt = .2 + .14 * R(); if (v + hgt > FOOT - .14) hgt = FOOT + .01 - v; course(v, hgt, v + hgt > FOOT - .1); v += hgt; }
+  R = lower; for (let v = -.02; v > deep;) { const hgt = .2 + .14 * R(); v -= hgt; course(v, hgt); } // below the pavement
 
   const circle = r => Array.from({ length: 24 }, (_, k) => [cx + cos(k * PI / 12) * r, cz + sin(k * PI / 12) * r]), wall = mul(BRICK, .92), roof = hex('#6f9a87');
   return { lights: [], walls: [], circles: [], shells: [{ r: circle(7.3), y1: EAVE, top: EAVE + 7.2, wall, roof, point: 1 }, { r: circle(2.75), y0: EAVE + 4.6, y1: EAVE + 5.4, top: EAVE + 12.8, wall: roof, roof, point: 1 }] };
 }
 const powderTower = { id: 45018613, build };
 
-export default { id: powderTower.id, replaces: 'building', foot: [.36, .33, .27], build: ({ mesh, ...rest }) => powderTower.build(mesh, rest) };
+export default { id: powderTower.id, replaces: 'building', ownFoot: true, build: ({ mesh, ...rest }) => powderTower.build(mesh, rest) };
