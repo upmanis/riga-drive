@@ -1,10 +1,11 @@
 # Building records, version 1
 
-`data/buildings/<district>.json` holds one record per building, keyed by OpenStreetMap ID. Districts: `old-town`, `centre`, `north` (split in `tools/list-buildings.mjs`). `tools/build-city.mjs` turns them into 3D. Only `source` is required; what else is missing comes from the map, then from a sensible default for the style. The hand-made fronts (`data/facades/`, `tools/brivibas.mjs`) win over a record.
+`data/buildings/<district>.json` holds one record per building, keyed by OpenStreetMap ID. Districts: `old-town`, `centre`, `north` (split in `tools/list-buildings.mjs`). `tools/build-city.mjs` turns them into 3D. Only `source` is required; what else is missing comes from the map, then from a sensible default for the style. A building with a folder in `data/buildings/detailed/` is built from that instead.
 
 | Field | Meaning |
 |---|---|
 | `label` | Address or name, only to help people read the file |
+| `detail` | Folder in `data/buildings/detailed/` that has a detailed front or model, see "Building models" in the README |
 | `style` | `medieval`, `baroque`, `classicism`, `eclectic`, `jugendstil`, `national-romantic`, `gothic-revival`, `interwar`, `stalinist`, `soviet`, `modern`, `glass`, `wooden`, `church`, `utility` |
 | `levels`, `eave_m`, `roof_m` | Floors above ground, height of the roof edge, height of the roof above it. Only where better than the map |
 | `wall`, `trim`, `frame`, `base` | Colours `#rrggbb` in neutral daylight: main wall, ornament, window frames, ground floor |
