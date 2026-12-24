@@ -9,7 +9,7 @@ struct View { m: mat4x4f };
 var<private> gore: f32 = 0.; const BLOOD = 102.4; // how bloody this spot of a person is; metres until the blood picture repeats
 @group(1) @binding(0) var<uniform> V: View;
 // every placed model of the city: three rows of its matrix, colour, a random number, and 1 + its number if it moves
-struct Placed { r0: vec4f, r1: vec4f, r2: vec4f, tint: u32, seed: f32, moving: f32, spare: f32 };
+struct Placed { r0: vec4f, r1: vec4f, r2: vec4f, tint: u32, seed: f32, moving: f32, off: f32 /* 1: knocked over, its lamps are out */ };
 @group(1) @binding(1) var<storage, read> placed: array<Placed>;
 override REFL: bool = false;
 // each pipeline is built only for the materials its models use: ONLY = the single material (99 = several), CAR = contains car paint or car glass
@@ -19,7 +19,7 @@ struct VO { @builtin(position) @invariant pos: vec4f, @location(0) w: vec3f, @lo
 @vertex fn vs(i: VI) -> VO {
   var o: VO; let s = placed[i.at]; let p = vec4f(i.p, 1.); let w = vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)); o.pos = V.m * vec4f(w, 1.); o.w = w;
   let q2 = s.r0.xyz * s.r0.xyz + s.r1.xyz * s.r1.xyz + s.r2.xyz * s.r2.xyz; let ln = i.n.xyz / q2; o.n = normalize(vec3f(dot(s.r0.xyz, ln), dot(s.r1.xyz, ln), dot(s.r2.xyz, ln))); // dividing by the squared scale keeps normals right on stretched models
-  o.uv = i.uv; o.mat = u32(i.c.a * 255. + .5); o.c = mix(i.c.rgb, i.c.rgb * unpack4x8unorm(s.tint).rgb, select(i.e.x, 0., o.mat == 31u)); /* glass keeps its size in the colour */ if (o.mat == 13u && (s.moving > 6.5 || s.moving == 0.) && (s.tint & 0xffffffu) != 0xffffffu) { o.c = pow(unpack4x8unorm(s.tint).rgb, vec3f(2.2)) * .45; } /* another car, driving or parked, in another colour, see MAT.paint in tools/traffic/kit.mjs */ o.e = i.e.xy; o.seed = s.seed; o.l = i.p; o.mine = u32(s.moving > .5 && s.moving < 6.5);
+  o.uv = i.uv; o.mat = u32(i.c.a * 255. + .5); o.c = mix(i.c.rgb, i.c.rgb * unpack4x8unorm(s.tint).rgb, select(i.e.x, 0., o.mat == 31u)); /* glass keeps its size in the colour */ if (o.mat == 13u && (s.moving > 6.5 || s.moving == 0.) && (s.tint & 0xffffffu) != 0xffffffu) { o.c = pow(unpack4x8unorm(s.tint).rgb, vec3f(2.2)) * .45; } /* another car, driving or parked, in another colour, see MAT.paint in tools/traffic/kit.mjs */ if (s.off > .5 && (o.mat == 12u || o.mat == 37u)) { o.c *= .03; } o.e = i.e.xy; o.seed = s.seed; o.l = i.p; o.mine = u32(s.moving > .5 && s.moving < 6.5);
   o.xn = vec2f(s.r0.x, s.r2.x); o.scl = vec2f(length(vec3f(s.r0.x, s.r1.x, s.r2.x)), length(vec3f(s.r0.y, s.r1.y, s.r2.y)));
   let c = F.vpNJ * vec4f(w, 1.); var wp = vec4f(w, 1.); if (s.moving > .5) { wp = F.dynPrev[u32(s.moving - .5)] * p; } let q = F.prevVP * wp; o.cur = c.xyw; o.prev = q.xyw; return o; }
 // depth and shadow passes need far less per corner
@@ -92,6 +92,7 @@ fn shade(i: VO, ff: bool) -> FO {
       let gut = kR * sst(.55, .0, f.r); a *= 1. - gut * .35; puddle = sat(sst(.56, .72, nz + gut * .22 + (vnoise(g * 2.3) - .5) * .12) * (1. - kG) * (1. - ew)) * wet; let w = wet * (1. - kG * .75); s.a = a * mix(1., .52, w * .9); s.r = mix(r, mix(.36, .24, kR), w); s.r = mix(s.r, .04, puddle); n = normalize(vec3f(n.xy * mix(1., .55, w) * (1. - puddle * .97) * mix(1., .4, sat(dist / 70.)), n.z)); if (!REFL && F.rain.x > 0. && dist < 26. && puddle > 0.) { n = normalize(n + vec3f(rings(g) * .25 * puddle * w * sst(26., 8., dist), 0.)); } s.n = normalize(vec3f(n.x + N.x, N.y, n.y + N.z));
       let q = i.w.xz - F.car.xz; let cs = cos(F.car.w); let sn = sin(F.car.w); let lc = abs(vec2f(q.x * cs - q.y * sn, q.x * sn + q.y * cs)); let bx = length(max(lc - vec2f(.62, 1.95), vec2f(0.))); s.ao = mix(.12, 1., sst(.0, .75, bx));
       for (var k = 0; k < 16; k += 2) { let A = F.traffic[k]; let S = F.traffic[k + 1]; let d = i.w.xz - A.xz; if (S.x > 0. && dot(d, d) < 25.) { let c = cos(A.w); let n = sin(A.w); let l = vec2f(d.x * c - d.y * n, d.x * n + d.y * c - (S.y - S.z) * .5); s.ao = min(s.ao, mix(.12, 1., sst(0., .75, length(max(abs(l) - vec2f(S.x - .23, (S.y + S.z) * .5 - .27), vec2f(0.)))))); } } }
+    case 40u: { s.r = select(.95, mix(.85, .7, wet), i.e.x > .5); } // grass blades and fallen leaves, see grass.wgsl
     case 23u: { t = tx(9, i.uv, ux, uy); s.a = vec3f(.27, .255, .24) * t.a * mix(1., .6, wet); s.r = mix(.7, .4, wet); }
     case 0u: { t = tx(3, i.uv / 4., ux / 4., uy / 4.); s.a *= t.a * weather(i.uv, hy, wet); s.r = t.r; s.n = normalize(T * t.n.x * .8 + B * t.n.y * .8 + N * t.n.z); }
     case 1u: { t = tx(4, i.uv, ux, uy); s.a *= t.a; s.r = .85; s.n = normalize(T * t.n.x + B * t.n.y + N * t.n.z); }
