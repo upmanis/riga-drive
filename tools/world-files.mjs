@@ -25,9 +25,11 @@ function signList(P, { mesh, w, h, list }, v0) {
   const f = new Float32Array(mesh.v.buffer, mesh.v.byteOffset, mesh.nv * 8), of = new Uint16Array(mesh.nv).fill(65535); for (let k = 0; k < mesh.nv; k++) { if (mesh.v[k * 32 + 27] !== M.SIGNTEX || mesh.v[k * 32 + 28] < 128) continue; const x = f[k * 8 + 4] * 256, y = f[k * 8 + 5] * 256, n = list.findIndex(({ r }) => x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]); if (n < 0) throw new Error('A sign has no design'); of[k] = n; }
   return { w, h, list, v0, n: mesh.nv, of: P.add(of) };
 }
-/** by: Map of 'i,j' → its designs. Height of the shared picture, 4096 wide: room for the designs of any 6 x 6 tiles, the most that are loaded at once, and a fifth more because space is taken and given back in pieces. */
+/** Width of the shared picture of signs. Every graphics card with WebGPU takes 8192 in both directions; wide and low leaves room to grow. */
+export const SIGNS_W = 8192;
+/** by: Map of 'i,j' → its designs. Height of the shared picture, SIGNS_W wide: room for the designs of any 6 x 6 tiles, the most that are loaded at once, and a fifth more because space is taken and given back in pieces. */
 export function signRoom(by, NX, NZ) {
-  let most = 0; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const l = new Map(); for (let b = 0; b < 6; b++) for (let a = 0; a < 6; a++) for (const { r, ...o } of by.get((i + a) % NX + ',' + (j + b) % NZ) || []) l.set(JSON.stringify(o), { w: r[2], h: r[3] }); most = Math.max(most, shelve([...l.values()], 4096)); }
+  let most = 0; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const l = new Map(); for (let b = 0; b < 6; b++) for (let a = 0; a < 6; a++) for (const { r, ...o } of by.get((i + a) % NX + ',' + (j + b) % NZ) || []) l.set(JSON.stringify(o), { w: r[2], h: r[3] }); most = Math.max(most, shelve([...l.values()], SIGNS_W)); }
   return Math.min(8192, Math.ceil(most * 1.2 / 256) * 256);
 }
 

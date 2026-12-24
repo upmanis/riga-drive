@@ -1,7 +1,7 @@
 /** one design: kind, place in the picture of its tile, text or number of the poster, size of the letters, colours, typeface */
 export interface Design { k: string; r: [number, number, number, number]; t?: string; i?: number; px?: number; c?: number; f?: number }
 /** what all signs of the city share; h: height of the picture they are kept in, see renderer.ts */
-export interface Look { h: number; schemes: [string, string][]; posters: [string, string][] }
+export interface Look { w: number; h: number; schemes: [string, string][]; posters: [string, string][] }
 type G = OffscreenCanvasRenderingContext2D;
 const SANS = "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif", SERIF = 'Georgia, serif';
 /** One line of text, never wider than max. */
