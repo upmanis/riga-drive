@@ -1,4 +1,4 @@
-import type { Car } from './car'; import type { Crowd } from './crowd'; import type { Traffic, Vehicle } from './traffic'; import type { World } from './world'; import type { ParkedCar } from './parked'; import { Focus } from './focus'; import { Takeover, room } from './takeover'; import { Walker, from, gap, seen, type Box } from './walker'; import { profile } from './vehicles';
+import type { Outfit } from './outfit'; import type { Car } from './car'; import type { Crowd } from './crowd'; import type { Traffic, Vehicle } from './traffic'; import type { World } from './world'; import type { ParkedCar } from './parked'; import { Focus } from './focus'; import { Takeover, room } from './takeover'; import { Walker, from, gap, seen, type Box } from './walker'; import { profile } from './vehicles';
 const NEAR = 1.3 /* metres from a car at which it can be taken */, SLOW = 1.5 /* a car in traffic must be no faster, m/s */, STOP = 1 /* and the player's own when getting out */;
 /** a car the player could get into now */
 interface Target { car?: Vehicle; parked?: ParkedCar; /** somebody sits in it */ driver: boolean }
@@ -31,6 +31,7 @@ export class Player {
     const w = this.walker, near = (b: Box) => { const d = gap(b, w.x, w.z), [a, l] = seen(w, b.x, b.z); return d > NEAR ? 1e9 : d + .4 * (1 - l / (Math.hypot(a, l) || 1)); }; let best = 1e8; this.target = null; const offer = (b: Box, t: Target) => { const d = near(b); if (d < best) { best = d; this.target = t; } };
     for (const c of this.traffic.solids()) if (!c.spec.cycle && Math.hypot(c.vx, c.vz) < SLOW) offer(c, { car: c, driver: !c.driverless }); for (const p of this.W.parked?.near(w.x, w.z, 6) ?? []) offer({ x: p.x, z: p.z, yaw: p.yaw, ...profile(p.id).body }, { parked: p, driver: false });
   }
+  /** Changes the player's clothes, hair or build, see outfit.ts. */ wear(o: Outfit) { this.crowd.wear(o); }
   /** 120 times a second while not driving: `right` and `ahead` from the camera's point of view, which looks along `yaw`. */
   step(dt: number, right: number, ahead: number, run: boolean, yaw: number) {
     const w = this.walker; w.look = yaw; if (this.mode === 'busy') { const d = this.doing!; d.step(dt); if (d.over === 'in') { this.doing = null; this.seat(d.car, false); } else if (d.over) { this.doing = null; this.mode = 'foot'; if (d.stuck && !this.tried) { this.tried = true; this.enter({ car: d.car, driver: !d.car.driverless }, d.stuck); } } return; }
