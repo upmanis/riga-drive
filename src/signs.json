@@ -8,6 +8,9 @@
 150
 ],
 "bg": "#5d6a78",
+"inks": [
+"#f3ead2"
+],
 "items": [
 {
 "t": "STREET FOOD POINTS",
@@ -30,6 +33,10 @@
 150
 ],
 "bg": "#b98d86",
+"inks": [
+"#ffffff",
+"#5b2f2f"
+],
 "items": [
 {
 "t": "Marika",
@@ -62,6 +69,10 @@
 170
 ],
 "bg": "#35363a",
+"inks": [
+"#ffffff",
+"#e2e2e2"
+],
 "items": [
 {
 "t": "MAMO 4 EVER",
@@ -94,6 +105,9 @@
 110
 ],
 "bg": "#cdb794",
+"inks": [
+"#ffffff"
+],
 "items": [
 {
 "t": "Hospiss LV",
@@ -116,6 +130,9 @@
 150
 ],
 "bg": "#2b3037",
+"inks": [
+"#ffffff"
+],
 "items": [
 {
 "t": "Sakta",
@@ -138,6 +155,9 @@
 240
 ],
 "bg": "#b3262a",
+"inks": [
+"#ffffff"
+],
 "items": [
 {
 "t": "DONORU",
@@ -180,6 +200,10 @@
 300
 ],
 "bg": "#3f8f3a",
+"inks": [
+"#ffffff",
+"#e8f7c8"
+],
 "items": [
 {
 "t": "SVAIGS",
@@ -212,6 +236,9 @@
 240
 ],
 "bg": "#1d1b1a",
+"inks": [
+"#f1ece2"
+],
 "items": [
 {
 "t": "ROCKET",
@@ -255,6 +282,9 @@
 173
 ],
 "bg": "#26423a",
+"inks": [
+"#efe6cf"
+],
 "items": [
 {
 "t": "GRĀMATAS",
@@ -277,6 +307,9 @@
 173
 ],
 "bg": "#6e2323",
+"inks": [
+"#f3e7d3"
+],
 "items": [
 {
 "t": "APAVI",
@@ -299,6 +332,9 @@
 173
 ],
 "bg": "#e8e6df",
+"inks": [
+"#1f3a5c"
+],
 "items": [
 {
 "t": "OPTIKA",
@@ -321,6 +357,9 @@
 200
 ],
 "bg": "#2b2b2e",
+"inks": [
+"#e9dfc7"
+],
 "items": [
 {
 "t": "AUDUMI",
@@ -343,6 +382,9 @@
 200
 ],
 "bg": "#3a2c22",
+"inks": [
+"#f0dfbd"
+],
 "items": [
 {
 "t": "KAFEJNĪCA",
@@ -365,6 +407,9 @@
 173
 ],
 "bg": "#2f4a2e",
+"inks": [
+"#f4efe0"
+],
 "items": [
 {
 "t": "ZIEDI",
@@ -387,6 +432,9 @@
 143
 ],
 "bg": "#28344a",
+"inks": [
+"#f0ebdd"
+],
 "items": [
 {
 "t": "SUVENĪRI",
@@ -727,6 +775,9 @@
 200
 ],
 "bg": "#1f4fa8",
+"inks": [
+"#ffffff"
+],
 "items": [
 {
 "shape": "lanes"
@@ -784,6 +835,9 @@
 120
 ],
 "bg": "#3a2824",
+"inks": [
+"#e2bd8e"
+],
 "items": [
 {
 "t": "ANNO 1870",
@@ -806,6 +860,9 @@
 120
 ],
 "bg": "#3a2824",
+"inks": [
+"#e2bd8e"
+],
 "items": [
 {
 "t": "ŠOKOLĀDE",
@@ -828,6 +885,9 @@
 120
 ],
 "bg": "#3a2824",
+"inks": [
+"#e2bd8e"
+],
 "items": [
 {
 "t": "KARAMELES",
@@ -850,6 +910,9 @@
 120
 ],
 "bg": "#3a2824",
+"inks": [
+"#e2bd8e"
+],
 "items": [
 {
 "t": "KONFEKTES",
@@ -872,6 +935,9 @@
 120
 ],
 "bg": "#3a2824",
+"inks": [
+"#e2bd8e"
+],
 "items": [
 {
 "t": "ZEFĪRS",
@@ -894,6 +960,9 @@
 120
 ],
 "bg": "#3a2824",
+"inks": [
+"#e2bd8e"
+],
 "items": [
 {
 "t": "LEDENES",
@@ -916,6 +985,10 @@
 392
 ],
 "bg": "#7a2b24",
+"inks": [
+"#e8d9c4",
+"#f3e8d6"
+],
 "items": [
 {
 "t": "1870",
@@ -951,6 +1024,9 @@
 440
 ],
 "bg": "#efede6",
+"inks": [
+"#1a1a1f"
+],
 "items": [
 {
 "shape": "dial"
@@ -988,6 +1064,9 @@
 240
 ],
 "bg": "#c8161d",
+"inks": [
+"#ffc20e"
+],
 "items": [
 {
 "shape": "arches"
@@ -1003,6 +1082,9 @@
 120
 ],
 "bg": "#3c3c47",
+"inks": [
+"#f4f2ec"
+],
 "items": [
 {
 "t": "McCafé",
@@ -1025,6 +1107,9 @@
 240
 ],
 "bg": "#6e2f12",
+"inks": [
+"#f4f2ec"
+],
 "items": [
 {
 "t": "McCafé",
@@ -1047,6 +1132,9 @@
 220
 ],
 "bg": "#c8161d",
+"inks": [
+"#ffc20e"
+],
 "items": [
 {
 "shape": "arches"
@@ -1062,6 +1150,9 @@
 256
 ],
 "bg": "#1c3f7c",
+"inks": [
+"#ffffff"
+],
 "items": [
 {
 "t": "18",
@@ -1084,6 +1175,9 @@
 96
 ],
 "bg": "#121214",
+"inks": [
+"#f3f1ec"
+],
 "items": [
 {
 "t": "Liberty Hotel",
@@ -1906,6 +2000,10 @@
 104
 ],
 "bg": "#b3202c",
+"inks": [
+"#f4f3f1",
+"#8f959b"
+],
 "items": [
 {
 "shape": "teabar"
@@ -1941,6 +2039,10 @@
 240
 ],
 "bg": "#c4202e",
+"inks": [
+"#efe9dc",
+"#a81c28"
+],
 "items": [
 {
 "shape": "teadiamond"
@@ -1966,6 +2068,9 @@
 140
 ],
 "bg": "#1d3f8f",
+"inks": [
+"#ffffff"
+],
 "items": [
 {
 "shape": "blank"
@@ -1991,6 +2096,9 @@
 376
 ],
 "bg": "#8f1d4f",
+"inks": [
+"#f6eef2"
+],
 "items": [
 {
 "t": "1863",
