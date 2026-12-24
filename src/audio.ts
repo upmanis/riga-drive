@@ -2,13 +2,16 @@ import type { Car } from './car'; import { EngineCore } from './engine'; import 
 const IDLE = 720, LIMIT = 6500, SPEEDS = [1.2, 4, 11], approach = (a: number, b: number, up: number, down: number) => a + Math.max(-down, Math.min(up, b - a));
 /** Lets the page draw between two pieces of work. Not a timer: in a background tab browsers run chained timers only once a second, which would hold up the start. */
 const breathe = () => new Promise<void>(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
-/** Engine, tyres, wind, rain and collisions. Everything is calculated; there are no recordings. Starts on the first key press, as browsers require. */
+/** Engine, tyres, wind, rain and collisions. Everything is calculated; there are no recordings. Starts on the first key press or touch, as browsers require. */
 export class Sound {
-  private c?: AudioContext; private out!: GainNode; private eng?: AudioWorkletNode; private eg!: GainNode; private sk!: GainNode; private wd!: GainNode; private sc!: GainNode; private scr!: AudioBufferSourceNode; private echo!: GainNode; private rain!: Record<RainLayer, GainNode>; private veil!: BiquadFilterNode; private bank = new Map<string, AudioBuffer>(); private last = -1; private lastV = 0; private cut = 0; muted = false; rpm = IDLE; load = 0;
+  private c?: AudioContext; private out!: GainNode; private eng?: AudioWorkletNode; private eg!: GainNode; private sk!: GainNode; private wd!: GainNode; private sc!: GainNode; private scr!: AudioBufferSourceNode; private echo!: GainNode; private rain!: Record<RainLayer, GainNode>; private veil!: BiquadFilterNode; private bank = new Map<string, AudioBuffer>(); private last = -1; private lastV = 0; private cut = 0; private quiet = false; muted = false; rpm = IDLE; load = 0;
   /** Works out the collision sounds while the city is loading, so that a crash never makes the picture stutter. */
   async prepare() { const sr = 48000, make = (d: Float32Array) => { const b = new AudioBuffer({ length: d.length, sampleRate: sr }); b.getChannelData(0).set(d); return b; }; this.bank.set('scrape', make(scrape(sr))); for (const k of Object.keys(RAIN) as RainLayer[]) { await breathe(); const l = RAIN[k](sr); await breathe(); const r = RAIN[k](sr), b = new AudioBuffer({ length: l.length, numberOfChannels: 2, sampleRate: sr }); b.getChannelData(0).set(l); b.getChannelData(1).set(r); this.bank.set(k, b); } for (const k of [0, 1, 2, 3, 4]) for (const s of [0, 1, 2]) for (const n of [0, 1]) { await breathe(); this.bank.set([k, s, n].join(), make(impact(sr, SPEEDS[s], k))); } }
+  /** Call on every key press and touch: a touch screen allows sound only once the finger lifts, and a tablet may stop it again later (a call, the lock screen). */
   start() {
-    if (this.c) return; const c = this.c = new AudioContext(), gain = (v: number, to: AudioNode) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; }, limit = c.createDynamicsCompressor(); limit.threshold.value = -9; limit.ratio.value = 8; limit.attack.value = .002; limit.release.value = .16; limit.connect(c.destination);
+    if (this.quiet) return; if (this.c) { if (this.c.state !== 'running') this.wake(); return; }
+    const session = (navigator as { audioSession?: { type: string } }).audioSession; if (session) session.type = 'playback'; // otherwise an iPad or iPhone in silent mode plays nothing
+    const c = this.c = new AudioContext(), gain = (v: number, to: AudioNode) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; }, limit = c.createDynamicsCompressor(); limit.threshold.value = -9; limit.ratio.value = 8; limit.attack.value = .002; limit.release.value = .16; limit.connect(c.destination);
     this.out = gain(this.muted ? 0 : .75, limit); this.eg = gain(.42, this.out);
     const src = `const EngineCore=${EngineCore.toString()};registerProcessor('engine',class extends AudioWorkletProcessor{constructor(){super();this.e=new EngineCore(sampleRate);this.port.onmessage=m=>Object.assign(this.e,m.data)}process(_,o){this.e.process(o[0][0]);return true}})`, url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
     c.audioWorklet.addModule(url).then(() => { this.eng = new AudioWorkletNode(c, 'engine', { numberOfInputs: 0, outputChannelCount: [1] }); this.eng.connect(this.eg); }, e => console.warn('No engine sound:', e)).finally(() => URL.revokeObjectURL(url));
@@ -19,7 +22,8 @@ export class Sound {
     { const d = c.createDelay(.5), lp = c.createBiquadFilter(), fb = gain(.32, d); d.delayTime.value = .115; lp.frequency.value = 1500; this.echo = gain(1, d); d.connect(lp); lp.connect(fb); lp.connect(gain(.3, this.out)); } // the street answers loud crashes
   }
   /** Silence while the game is paused or in the background. */
-  hush(on: boolean) { if (this.c) on ? void this.c.suspend() : void this.c.resume(); }
+  hush(on: boolean) { this.quiet = on; if (on) this.c?.suspend().catch(() => {}); else this.wake(); }
+  private wake() { this.c?.resume().catch(() => {}); } // refused outside a touch or key press; the next one tries again
   toggle() { this.muted = !this.muted; if (this.c) this.out.gain.setTargetAtTime(this.muted ? 0 : .75, this.c.currentTime, .05); }
   update(car: Car, thr: number, hand: boolean, dt: number, inside: boolean, rain: number) {
     const c = this.c, hits = car.hits.splice(0); if (!c) return; const t = c.currentTime, still = Math.abs(car.speed) < 1.5, shift = car.shiftT > 0;

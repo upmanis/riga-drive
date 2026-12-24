@@ -257,7 +257,7 @@ The menu in the top right corner, or key `G`, switches the interface between Eng
 
 ## Sound
 
-Everything is calculated while you play; there are no recordings. Key `N` switches it off.
+Everything is calculated while you play; there are no recordings. Key `N` switches it off. Browsers allow sound only after a key press or, on a touch screen, once a finger lifts; every touch therefore asks again. On an iPad or iPhone it also plays in silent mode.
 
 - `src/engine.ts`: a straight-six like the BMW M50. Six cylinders fire in the order 1-5-3-6-2-4 into two exhaust branches, a pipe and a silencer; the intake opens up with the throttle.
 - `src/impact.ts`: collisions as short bursts of noise (weight, folding metal, plastic, glass) with nothing that rings, from the speed of the blow and what was hit (stone, metal, wood or hedge), and scraping along walls.
