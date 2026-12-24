@@ -14,6 +14,7 @@ export function room(c: Vehicle, side: number, walker: Walker, D = NONE) {
 export class Takeover {
   private part: 'go' | 'open' | 'reach' | 'pull' | 'turn' | 'in' | 'close' | 'unlock' | 'out' | 'aside' | 'shut' = 'go'; private t = 0; private late = 0; private way: [number, number][] = []; private driver: Person | null = null; private P: Profile; private D: Door; private at: [number, number, number] = [0, 0, 0]; /** across the other seat it takes longer */ private far: number;
   /** done: in the car, or standing beside it; or given up */ over: '' | 'in' | 'out' | 'no' = '';
+  /** the side whose door could not be reached */ stuck = 0;
   /** side: 1 = by the driver's door on the left, -1 = by the other; wide: how far it opens */
   constructor(readonly car: Vehicle, private side: number, private wide: number, out: boolean, private walker: Walker, private crowd: Crowd, private traffic: Traffic, private sound: (what: 'door' | 'open') => void) {
     this.P = profile(car.spec.id); this.D = traffic.doors[car.spec.id] ?? NONE; this.far = side > 0 ? 1 : 1.4; car.held = true; if (out) { walker.put(...from(car, ...this.seat), car.yaw); this.pose('sit', 0); this.next('unlock'); this.sound('open'); return; }
@@ -37,7 +38,7 @@ export class Takeover {
   step(dt: number) {
     if (this.over) return; const c = this.car, w = this.walker, start: [number, number] = [this.at[0], this.at[1]], me = this.crowd.me; this.t += dt;
     switch (this.part) {
-      case 'go': { if ((this.late += dt) > LATE) return this.cancel(); const last = this.way.length === 1, [x, z] = from(c, ...this.way[0]), d = Math.hypot(x - w.x, z - w.z); if (!this.walk(dt, this.way[0], last ? .12 : .35, true, d > 1.2 || !last ? 3.2 : 1.8)) return; if (!last) { this.way.shift(); return; }
+      case 'go': { if ((this.late += dt) > LATE) { this.stuck = this.side; return this.cancel(); } const last = this.way.length === 1, [x, z] = from(c, ...this.way[0]), d = Math.hypot(x - w.x, z - w.z); if (!this.walk(dt, this.way[0], last ? .12 : .35, true, d > 1.2 || !last ? 3.2 : 1.8)) return; if (!last) { this.way.shift(); return; }
         if (Math.abs(wrap(this.facing - w.yaw)) > .5) { w.step(dt, Math.sin(this.facing) * .06, Math.cos(this.facing) * .06, false); return; } if (!c.driverless) { this.driver = this.crowd.driver(); this.crowd.appear(this.driver, ...from(c, ...this.seat), c.yaw); this.pose('sit', 0, this.driver); } this.next('open'); this.grip(0); this.sound('open'); return; }
       case 'open': { const t = this.t / OPEN; this.root(start, [this.spot[0] + this.side * .1, this.spot[1] - .04], this.at[2], this.facing, t); this.swing((t - .28) / .72); this.grip(t); if (t >= 1) { if (this.driver) this.next('reach'); else { this.next('turn'); this.t = TURN; } } return; }
       case 'reach': { const t = this.t / REACH; this.root(start, this.beside(.42, .12), this.at[2], this.facing, t); this.pose('reach', t); if (t >= 1) this.next('pull'); return; }
