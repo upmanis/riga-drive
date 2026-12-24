@@ -3,21 +3,42 @@ export interface Design { k: string; r: [number, number, number, number]; t?: st
 /** what all signs of the city share; h: height of the picture they are kept in, see renderer.ts */
 export interface Look { h: number; schemes: [string, string][]; posters: [string, string][] }
 type G = OffscreenCanvasRenderingContext2D;
-const SANS = "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif", SERIF = 'Georgia, serif', BLUE = '#232a68';
+const SANS = "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif", SERIF = 'Georgia, serif';
 /** One line of text, never wider than max. */
 function put(g: G, t: string, x: number, y: number, size: number, max: number, o: { squeeze?: number; font?: string; weight?: number; align?: CanvasTextAlign } = {}) {
   const q = o.squeeze ?? 1; g.font = `${o.weight ?? 700} ${size}px ${o.font ?? SANS}`; g.textAlign = o.align ?? 'center'; const w = g.measureText(t).width * q, k = Math.min(1, max / w);
   g.save(); g.translate(x, y); g.scale(q * k, k < .8 ? k / .8 : 1); g.fillText(t, 0, 0); g.restore();
 }
+/** Texels on either side of an edge over which the green part of a plate runs from 0 to 1; scene.wgsl counts with the same number. */
+const REACH = 4, FAR = 1e10;
+/** Street plates and house numbers are white on blue. They are painted white on black, and this turns the picture into two: red stays the painted white, for plates far away, and green
+ *  becomes the distance to the nearest edge of the lettering (.5 on the edge), from which scene.wgsl draws edges that stay sharp however close one stands. */
+function outline(g: G, x: number, y: number, w: number, h: number) {
+  const pic = g.getImageData(x, y, w, h), p = pic.data, n = w * h, out = new Float64Array(n), inn = new Float64Array(n); // squared distances to the white and to the black
+  for (let i = 0; i < n; i++) { const a = p[i * 4] / 255, d = .5 - a; out[i] = a >= 1 ? 0 : a <= 0 ? FAR : Math.max(0, d) ** 2; inn[i] = a <= 0 ? 0 : a >= 1 ? FAR : Math.max(0, -d) ** 2; } // half covered points tell where in them the edge runs
+  spread(out, w, h); spread(inn, w, h);
+  for (let i = 0; i < n; i++) { p[i * 4 + 1] = 255 * Math.min(1, Math.max(0, .5 + (Math.sqrt(inn[i]) - Math.sqrt(out[i])) / (2 * REACH))); p[i * 4 + 2] = 0; }
+  g.putImageData(pic, x, y);
+}
+/** Exact distance transform (Felzenszwalb and Huttenlocher): down every column, then along every row. */
+function spread(d: Float64Array, w: number, h: number) {
+  const m = Math.max(w, h), f = new Float64Array(m), v = new Uint16Array(m), z = new Float64Array(m + 1);
+  const line = (at: number, step: number, n: number) => {
+    for (let q = 0; q < n; q++) f[q] = d[at + q * step]; v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+    for (let q = 1, k = 0; q < n; q++) { let s; do { const r = v[k]; s = (f[q] - f[r] + q * q - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = Infinity; }
+    for (let q = 0, k = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; d[at + q * step] = f[r] + (q - r) ** 2; }
+  };
+  for (let x = 0; x < w; x++) line(x, w, h); for (let y = 0; y < h; y++) line(y * w, 1, w);
+}
 /** Paints the plates, business names and posters of one tile, using fonts already on the computer. Runs in the tile loader, away from the main thread. */
 export function paintCitySigns(S: Look, W: number, H: number, list: Design[]): OffscreenCanvas {
-  const c = new OffscreenCanvas(W, H), g = c.getContext('2d', { alpha: false })!; g.textBaseline = 'alphabetic';
-  for (const t of list) { const [x, y, w, h] = t.r, bg = t.c === undefined ? BLUE : S.schemes[t.c][0]; g.fillStyle = bg; g.fillRect(x - 4, y - 4, w + 8, h + 8); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.fillStyle = g.strokeStyle = '#fff';
+  const c = new OffscreenCanvas(W, H), g = c.getContext('2d', { alpha: false, willReadFrequently: true })!; g.textBaseline = 'alphabetic';
+  for (const t of list) { const [x, y, w, h] = t.r, plate = 'stn'.includes(t.k), bg = t.c === undefined ? '#000' : S.schemes[t.c][0]; g.fillStyle = bg; g.fillRect(x - 4, y - 4, w + 8, h + 8); g.save(); g.beginPath(); g.rect(x, y - (t.k === 'n' ? 4 : 0), w, h + (t.k === 'n' || t.k === 't' ? 4 : 0)); g.clip(); g.translate(x, y); /* the frame runs on where the two parts of a number plate meet */ g.fillStyle = g.strokeStyle = '#fff';
     if (t.k === 's') { const p = h / 160; frame(g, p, w, h); put(g, t.t!, w / 2, 114 * p, 70 / .716 * p, w - 72 * p, { squeeze: .8 }); } // annex 2: 160 mm high, letters 70 mm
     else if (t.k === 't') { const p = w / 280; frame(g, p, w, h * 2); put(g, t.t!, w / 2, 90 * p, 40 / .716 * p, w - 52 * p, { squeeze: .8 }); } // annex 9: upper part of a number plate, street name up to 40 mm
     else if (t.k === 'n') { const p = w / 280; g.save(); g.translate(0, -h); frame(g, p, w, h * 2); g.restore(); number(g, t.t!, w, 130 * p, 130 / .716 * p, w - 56 * p); }
     else if (t.k === 'f') { g.fillStyle = S.schemes[t.c!][1]; const l = t.t!.split('\n'), font = t.f ? SERIF : SANS; l.forEach((q, i) => put(g, q, w / 2, h * (i + .5) / l.length + t.px! * .33 + (l.length > 1 ? 0 : 1), t.px!, w - 8, { font })); }
-    else poster(g, t.i!, S.posters[t.i!], w, h); g.restore(); }
+    else poster(g, t.i!, S.posters[t.i!], w, h); g.restore(); if (plate) outline(g, x - 4, y - 4, w + 8, h + 8); }
   return c;
 }
 const frame = (g: G, p: number, w: number, h: number) => { g.lineWidth = Math.max(1.5, 5 * p); g.beginPath(); g.roundRect(12 * p, 12 * p, w - 24 * p, h - 24 * p, 18 * p); g.stroke(); };
