@@ -17,7 +17,7 @@ const BAY = 3.77, SLOT = 2.2, FIRST = 9.5, TOPS = [2, 2, 3, 3, 3, 3, 4, 4, 4, 4,
 // strokes of the letters, in a field 1 wide and 1 high
 const FONT = { L: [[[.1, 1], [.1, 0]], [[.1, .08], [.8, .08]]], A: [[[.02, 0], [.45, 1]], [[.88, 0], [.45, 1]], [[.2, .3], [.7, .3]]], T: [[[.45, 0], [.45, 1]], [[.02, .92], [.88, .92]]], V: [[[.02, 1], [.45, 0]], [[.88, 1], [.45, 0]]], I: [[[.45, 0], [.45, 1]]], J: [[[.7, 1], [.7, .25], [.5, .07], [.25, .07], [.1, .25]]], S: [[[.8, .8], [.62, .93], [.28, .93], [.12, .75], [.25, .57], [.65, .45], [.8, .25], [.62, .07], [.28, .07], [.1, .22]]], N: [[[.1, 0], [.1, 1]], [[.1, 1], [.8, 0]], [[.8, 0], [.8, 1]]], C: [[[.82, .75], [.62, .93], [.3, .93], [.1, .7], [.1, .3], [.3, .07], [.62, .07], [.82, .25]]], O: [[[.3, .93], [.6, .93], [.82, .7], [.82, .3], [.6, .07], [.3, .07], [.08, .3], [.08, .7], [.3, .93]]], B: [[[.1, 0], [.1, 1]], [[.1, .93], [.58, .93], [.74, .75], [.58, .54], [.1, .54]], [[.58, .54], [.82, .3], [.6, .07], [.1, .07]]], E: [[[.1, 0], [.1, 1]], [[.1, .93], [.78, .93]], [[.1, .53], [.7, .53]], [[.1, .07], [.78, .07]]], K: [[[.1, 0], [.1, 1]], [[.8, 1], [.12, .42]], [[.32, .58], [.84, 0]]] };
 
-function library(mesh, ground) {
+function library(mesh, ground, far) {
   const lights = [], walls = [], circles = [], rand = rng(2014), P = (s, w, h) => [O[0] + C * s - S * w, ground + h - SEA, O[1] + S * s + C * w], D = (s, w, h = 0) => [C * s - S * w, h, S * s + C * w];
   const NE = D(0, -1), SW = D(0, 1), NW = D(-1, 0), SE = D(1, 0), UP = [0, 1, 0], DOWN = [0, -1, 0];
   /** a flat piece with its corners in any order round; `out` says which side is outside */
@@ -123,12 +123,14 @@ function library(mesh, ground) {
     for (const ch of text) { const c = { 'Ā': 'A', 'Ē': 'E' }[ch] ?? ch, x0 = w - (c === 'I' ? .24 * k : 0); w += wide(ch) * k; if (c === ' ') continue; const lines = [...FONT[c]]; if (c !== ch) lines.push([[.22, 1.16], [.7, 1.16]]);
       for (const L of lines) for (let i = 0; i + 1 < L.length; i++) { const [p, q] = [L[i], L[i + 1]].map(([x, y]) => [x0 + x * k * .95, foot + y * H]), l = hypot(q[0] - p[0], q[1] - p[1]), t = .1, n = [-(q[1] - p[1]) / l * t, (q[0] - p[0]) / l * t], c4 = [[p[0] - n[0], p[1] - n[1]], [q[0] - n[0], q[1] - n[1]], [q[0] + n[0], q[1] + n[1]], [p[0] + n[0], p[1] + n[1]]]; poly(c4.map(v => P(s, v[0], v[1])), NW, WHITE); poly(c4.map(v => P(s + .5, v[0], v[1])), SE, STEEL); for (let j = 0; j < 4; j++) { const u = c4[j], v = c4[(j + 1) % 4], m = [(u[0] + v[0]) / 2 - (p[0] + q[0]) / 2, (u[1] + v[1]) / 2 - (p[1] + q[1]) / 2]; poly([P(s, ...u), P(s, ...v), P(s + .5, ...v), P(s + .5, ...u)], D(0, m[0], m[1]), STEEL); } } const x = x0 + .42 * k; block(s + .2, s + .32, x - .05, x + .05, foot - 1, foot + .1, FRAME, M.METAL, 'nesw'); } bar(P(s + .26, from, foot - .1), P(s + .26, to, foot - .1), UP, .1, .1, FRAME); }
 
-  // ---------- seen from far away: floors of 3.7 m, each with two finer steps on both slopes ----------
-  const shells = [], G = (s, w) => { const p = P(s, w, 0); return [p[0], p[2]]; }, WALL = mul(PANEL, 1.05), ROOF = mul(SILVER, .95), slab = (s0, s1, w0, w1, h0, h1) => { if (s1 - s0 > .4) shells.push({ r: [G(s0, w0), G(s1, w0), G(s1, w1), G(s0, w1)], y0: h0 - SEA || -.3, y1: h1 - SEA, top: h1 - SEA, wall: WALL, roof: ROOF }); };
-  const span = (L, h) => { let a, b; for (let k = 0; k + 1 < L.length; k++) { const [p, q] = [L[k], L[k + 1]]; if (a === undefined && p[1] <= h && q[1] >= h) a = p[0] + (q[0] - p[0]) * (h - p[1]) / (q[1] - p[1] || 1); if (p[1] >= h && q[1] <= h) b = p[0] + (q[0] - p[0]) * (h - p[1]) / (q[1] - p[1] || 1); } return [a ?? L[0][0], b ?? L.at(-1)[0]]; };
-  for (const [L, w0, w1, top] of [[RIVER, W0, W1, 57.1], [MAIN, W1, W2, 71.9]]) for (let h = SEA; h < top; h += 3.7) { const H = h + 3.7, end = h > 65 ? 37 : w1, [a, b] = span(L, H); slab(a, b, w0, end, h, H); let [c, d] = [a, b]; if (L === MAIN || h > 16) for (const f of [2, 1]) { const y = h + 3.7 * f / 3, [e, g] = span(L, y); slab(e, c, w0, end, h, y); slab(d, g, w0, end, h, y); [c, d] = [e, g]; } }
-  slab(-14, 70, -1.5, W0, SEA, 11.3);
-  return { lights, walls, circles, shells };
+  // ---------- seen from far away: both slabs with their real roof lines, and the window slots of the river front ----------
+  if (far) {
+    const put = (p, out, col) => { let n = [0, 0, 0]; for (let k = 1; k + 1 < p.length; k++) n = add(n, cross(sub(p[k], p[0]), sub(p[k + 1], p[0]))); n = norm(n); if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0) { p = [...p].reverse(); n = mul(n, -1); } const i = far.n; for (const q of p) far.vert(q, n, [0, 0], col, M.FAR); for (let k = 1; k + 1 < p.length; k++) far.tri(i, i + k, i + k + 1); };
+    const WALL = mul(PANEL, .8), GLAZED = hex('#59676b'), ROOF = mul(SILVER, .85), CROWN = MAIN.filter(p => p[1] > 65), lo = [72.68, 65], hi = [79.83, 65], BODY = [...MAIN.filter(p => p[0] < 72), lo, hi, ...MAIN.filter(p => p[0] > 80)];
+    for (const [L, w0, w1, foot] of [[RIVER, W0, W1, SEA - 1], [BODY, W1, W2, SEA - 1], [[lo, ...CROWN, hi], W1, 37, 65]]) for (let k = 0; k + 1 < L.length; k++) { const [a, b] = [L[k], L[k + 1]], g = foot === 65 ? 65 : foot; for (const [w, out] of [[w0, NE], [w1, SW]]) { const p = [P(a[0], w, g), P(b[0], w, g), P(b[0], w, b[1]), P(a[0], w, a[1])].filter((q, i, r) => hypot(...sub(q, r[(i + 1) % r.length])) > .01); if (p.length > 2) put(p, out, WALL); } put([P(a[0], w0, a[1]), P(b[0], w0, b[1]), P(b[0], w1, b[1]), P(a[0], w1, a[1])], UP, ROOF); }
+    TOPS.forEach((t, k) => { const s = FIRST + k * BAY, h = min(FLOOR(t), lineAt(RIVER, s) - 1, lineAt(RIVER, s + SLOT) - 1); if (t > 0 && h > FLOOR(0)) put([P(s, W0 - .25, FLOOR(0)), P(s + SLOT, W0 - .25, FLOOR(0)), P(s + SLOT, W0 - .25, h), P(s, W0 - .25, h)], NE, GLAZED); });
+  }
+  return { lights, walls, circles };
 }
 
-export default { id: 159024970, replaces: 'building', build: ({ mesh, ground }) => library(mesh, ground) };
+export default { id: 159024970, replaces: 'building', build: ({ mesh, ground, far }) => library(mesh, ground, far) };

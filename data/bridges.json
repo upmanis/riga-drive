@@ -26,5 +26,5 @@
  "library-footbridge": { "name": "Footbridge at the National Library", "areas": ["w1157058819"], "thick": 0.35 },
  "kileveina": { "name": "Kīleveina tilts", "areas": ["w1204377765"], "thick": 0.35 },
   "bastejkalns": {"name":"Footbridge over the canal at Bastejkalns","areas":["w84973932"],"width":3.6,"thick":0.7},
-  "bastejkalns-stream": {"name":"Small footbridge in the park at Bastejkalns","areas":["w39236604"],"width":2.6,"thick":0.35}
+  "bastejkalns-stream": {"name":"Small footbridge in the park at Bastejkalns","areas":["w39236604"],"width":3.6,"thick":0.35}
 }

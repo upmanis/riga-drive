@@ -1,0 +1,23 @@
+// Footbridge over the city canal at Bastejkalns ("Agthe Bridge" on Wikimedia Commons): one flat arch of concrete faced with sandstone-coloured blocks, a thin red line along the back of the arch, light grey railings and four stone posts with lanterns.
+// From open photographs (data/photo-credits.json): the pattern of the railing with its long bars and the short pointed ones between them, the panels of the posts, the colours, the slope of the pavement. By comparison with people beside it: span about 25 m, rise 2.7 m, posts 1.45 m, railing 1.1 m. Deck, banks and water come from the laser scan.
+// Guesses: the exact ends of the arch (they stand in the slope of the bank), the depth of the walls under ground, the section of the bars (25 mm). A few padlocks hang on one end, as in one of the photographs.
+import { C, Side, border, farDeck, iron, lanternPost, lineSides, locks, panelPost, segment, vault } from '../canal-kit.mjs'; import { M } from '../../../tools/geom.mjs';
+const TAN = [.44, .345, .235], BAND = [.47, .375, .265], RED = [.2, .055, .04], GREY = [.4, .42, .39], A = 12.4, YS = 2.35, YC = 5.1, SHIFT = .15, { min } = Math;
+const arch = c => ({ c, a: A, ys: YS, yc: YC, curve: segment });
+/** middle of the arch on a side: a little nearer the bank of the boulevard, side 0 runs north */ const mid = (f, k) => f.L / 2 + (k ? -SHIFT : SHIFT);
+/** the back of the arch: .55 m of stone at the crown, 1.2 m at the ends */ const back = (Y, u) => Y(u) + .5 + .75 * (u / A) ** 2;
+/** a side whose level is the mean over 5 m, so that the handrail runs in one even curve */ const even = (ctx, s) => { const f = new Side(ctx, ...s), h = f.h.bind(f); f.h = x => { let t = 0; for (let k = -5; k <= 5; k++) t += h(min(f.L, Math.max(0, x + k / 2))); return t / 11; }; return f; };
+const rail = (f, a, b) => iron(f, a, b, { unit: 1.95, o: -.1, lift: .04, col: GREY }, (put, w) => { const n = 14, h = 1.08; put([[0, h - .035], [w, h - .035]], .012, .05); put([[0, h], [w, h]], .05, .05); put([[0, h - .17], [w, h - .17]], .012, .045); for (const y of [.1, .5]) put([[0, y], [w, y]], .014, .045); put([[0, -.04], [0, h - .03]], .042, .042);
+  for (let i = 1; i < n; i++) { const x = w * i / n; if (i % 2) { put([[x, .05], [x, .57]], .024, .024); put([[x, .57], [x, .6]], .012, .012, GREY, true); } else put([[x, .05], [x, h - .04]], .024, .024); } });
+function build(ctx) {
+  const F = lineSides(ctx).map(s => even(ctx, s)), AA = F.map((f, k) => arch(mid(f, k))); vault(F[0], F[1], AA[0], AA[1], { foot: -1.2, col: [.25, .2, .15], wall: C.GREY });
+  F.forEach((f, k) => { const { c } = AA[k], Y = segment(AA[k]), N = 40, top = s => f.h(s) - .14;
+    for (let i = 0; i < N; i++) { const u = -A + 2 * A * i / N, v = -A + 2 * A * (i + 1) / N, s = c + u, t = c + v, line = (x, w) => min(back(Y, x), top(c + x) - w); if (!f.own((s + t) / 2)) continue; // blocks stand upright in the band, brick-like courses above it
+      const y0 = line(u, .04), y1 = line(v, .04); f.block(s, t, Y(u), y0, -.2, .05, BAND.map(q => q * (i % 2 ? 1 : .95)), M.STONE, 'blrt', Y(v), y1); f.block(s, t, y0, y0 + .035, -.2, .065, RED, M.PLASTER, 'blr', y1, y1 + .035); if (top(s) - y0 > .05 || top(t) - y1 > .05) f.wall(s, t, y0, top(s), TAN, M.STONE, 0, y1, top(t)); }
+    for (const [a, b] of [[0, c - A], [c + A, f.L]]) f.run(a, b, 1.6, (p, q, y, z) => { const e = min(f.low(p), f.low(q), f.low(p, -.3), f.low(q, -.3)) - .7; f.wall(p, q, e, y - .14, TAN, M.STONE, 0, e, z - .14); });
+    border(f, 0, f.L, { inn: .3, out: .12, up: .06, down: .16, col: C.PALE }); const g = .42; rail(f, g + .3, f.L - g - .3);
+    for (const s of [g, f.L - g]) { const p = panelPost(f, s, -.08, { col: [.43, .41, .36], below: 1.1 }); if (f.own(s)) lanternPost(ctx, p, f.A.dir(s), 1, 2.35); }
+    if (!k) locks(f, 26, R => { const s = 2.6 + R() * R() * 5; return [s, f.h(s) + .04 + .91 - .03 - R() * .05, -.1]; }, 7); });
+}
+function far(ctx) { const S = lineSides(ctx); farDeck(ctx, S, .3); S.forEach((s, k) => { const f = new Side({ ...ctx, mesh: ctx.far }, ...s), c = mid(f, k), Y = segment(arch(c)); if (!f.own(f.L / 2)) return; for (let i = 0; i < 10; i++) { const u = -A + 2 * A * i / 10, v = u + A / 5; f.block(c + u, c + v, Y(u), f.h(c + u) - .1, -1.7, 0, TAN, M.FAR, 'lrt', Y(v), f.h(c + v) - .1); } for (const [a, b] of [[0, c - A], [c + A, f.L]]) f.block(a, b, -1, f.h(a) - .1, -1.7, 0, TAN, M.FAR, 'tu', -1, f.h(b) - .1); for (const s of [.42, f.L - .42]) f.block(s - .3, s + .3, f.h(s), f.h(s) + 1.45, -.38, .22, C.PALE, M.FAR, 'u'); }); }
+export default { slab: false, soffit: false, sides: false, rails: false, lamps: false, build, far };

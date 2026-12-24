@@ -158,7 +158,7 @@ function deck(F) {
   const clear = d => s => F.ctx.onRoad(...F.A.at(s, d)) <= .1; // never on a carriageway
   // central reservation and kerbs
   // (on the last 97 m the deck and the reservation are narrower)
-  const steel = { col: C.GUARD, post: C.POST }; for (const e of [-1, 1]) for (const [a, b, m0, m1, k] of [[-29, 566, 1.4, 2, 10.35], [566, 646, .8, 566, 9.5]]) { guardRail(F, e * m0, a, b, e, { ...steel, free: clear(e * (m0 + .12)) }); guardRail(F, e * k, m1, min(b, 662) === 646 ? 662 : b, -e, { ...steel, gap: 2.35, free: clear(e * (k - .12)) }); }
+  const steel = { col: C.GUARD, post: C.POST }; for (const e of [-1, 1]) for (const [a, b, m0, m1, k] of [[-29, 566, 1.4, 2, 10.35], [566, 640, .8, 566, 9.5]]) { guardRail(F, e * m0, a, b, e, { ...steel, free: clear(e * (m0 + .12)) }); guardRail(F, e * k, m1, b === 640 ? 662 : b, -e, { ...steel, gap: 2.35, free: clear(e * (k - .12)) }); }
   // lamps, which also carry the trolleybus wires
   const S = Array.from({ length: 26 }, (_, k) => 15.8 + 24.93 * k), wireY = 5.75, W = [5.2, 5.8];
   for (const e of [-1, 1]) S.forEach((s, k) => { const D = (d, y) => [s, e * d, h + y], h = F.floor(s, e * 11); if (F.own(s, e * 11)) {
@@ -177,6 +177,7 @@ function distant(F) {
   const con = [.33, .31, .275], web = [.17, .165, .15]; for (const e of [-1, 1]) if (F.own(PY, e * 8)) F.loft([0, 13.5, 38, 67.5, 78, 107.6].map(y => { const [a, b, c, , , f] = legRing(y, e); return [a, b, [c[0], table(OUT, y) * e, y], [f[0], table(OUT, y) * e, y]]; }), con, M.FAR);
   if (F.own(PY)) { F.box(PY - 1.2, PY + 1.2, -1.3, 1.3, 70, 105.6, [.12, .115, .105], M.FAR); F.box(PY - 3.6, PY + 3.6, -15, 15, -.5, 8.2, con, M.FAR); F.tube([PY + .5, 0, 105], [PY + .5, 0, 114], .16, web, 3, M.FAR); }
   for (const [s, w, t, y] of [[PIER, 8.6, 1.3, 0], [535.1, 8.2, .8, 2.4], [501, 11.4, 1, 2.2]]) if (F.own(s)) F.box(s - t, s + t, -w, w, y - .5, F.h(s) - 3.6, con, M.FAR); for (const s of [569.9, 586, 603, 618.6]) if (F.own(s)) F.box(s - .5, s + .5, -9.6, 9.6, 3.6, F.h(s) - 2.3, con, M.FAR);
+  for (const [a, b] of [[1, STEEL0], [EAST, EAST + 13], [EAST + 13, END]]) if (F.own((a + b) / 2)) F.box(a, b, -12.7, 12.4, 2.5, F.h(b) - 2.3, con, M.FAR);
   F.run(STEEL0, STEEL1, 16, (a, b) => F.box(a, b, -WEBD, WEBD, s => F.h(s) - depth(s), s => F.h(s) - 2.35, web, M.FAR, 'sSY'));
 }
 
