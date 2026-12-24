@@ -775,6 +775,9 @@
 200
 ],
 "bg": "#1f4fa8",
+"inks": [
+"#ffffff"
+],
 "items": [
 {
 "shape": "lanes"
