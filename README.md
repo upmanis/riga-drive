@@ -32,6 +32,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `…/detailed/apsara` | The Apsara tea house (now Tējo) by the canal, Krišjāņa Barona iela 2A: glass octagon, timber frame, slatted pagoda roof, as in photographs from about 2013. `BRANDS=0 npm run cities` builds it without the signs |
 | `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
 | `…/detailed/opera` | The National Opera: columned portico, old house, stage house and the new hall of 2001 |
+| `…/detailed/national-theatre` | The Latvian National Theatre: front with the two atlases and the arms of Riga, curved terraces, cupolas and stage house. The park side mirrors the Kronvalda bulvāris side, and the low wing at the back is a guess: no open photograph shows it |
 | `…/detailed/radisson` | The Radisson Blu Latvija at Elizabetes iela 55: 27-storey tower, Skyline bar, roof sign, outside stair, podium and the glass house on the corner. The Baznīcas iela side of the podium is a guess: no open photograph shows it. The name is a trademark of its owner, shown only because it is on the real building; `BRANDS=0 npm run cities` builds it without |
 | `…/detailed/nativity-cathedral`, `art-museum`, `art-academy`, `powder-tower`, `cat-house` | The Nativity Cathedral, the National Museum of Art, the Art Academy, the Powder Tower and the Cat House. Each `model.mjs` says at its top what was measured and what is a guess |
 | `tools/draw-building.mjs` | Draws a whole building without the game |
