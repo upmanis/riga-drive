@@ -21,6 +21,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/detailed.mjs`, `tools/face.mjs` | Loads these folders for the tiles that see them; the facade kit the models use |
 | `…/detailed/brivibas-19`, `-21`, `-30`, `-32`, `raina-11` | The five Brīvības bulvāris buildings, modelled one by one from photographs |
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
+| `tools/kit-more.mjs` | Variety for the kit: which door, gate, shopfront, awning, railing, dormer, chimney, flower box, cellar window and wall panels a house gets, and the models of those parts. Picked by chance to suit the style, not from real data, and the same in every build; a record can fix some of it with `look` (`docs/building-format.md`) |
 | `tools/car.mjs` | Your car, see [Car models](#car-models) |
 | `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, bus stop signs, planters |
 | `tools/street-models.mjs` | Bins, bollards, bicycle stands and bicycles, and the parked cars: the cars in traffic without what cannot be seen from outside, in three levels of detail. Those take some seconds to work out and are kept in `node_modules/.cache/parked` |

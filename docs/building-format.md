@@ -22,6 +22,7 @@
 | `cornice` | `none`, `string`, `band`, `heavy`, `deep` |
 | `gable` | `{shape, count, w, h}`; `shape`: `triangle`, `stepped`, `curved`, `round`, `scroll` |
 | `roof` | `{shape, material, colour, dormers, chimneys}`; `shape`: `flat`, `gabled`, `hipped`, `mansard`, `pyramid`, `dome`; `material`: `tile`, `metal`, `slate`, `copper`, `bitumen`; `dormers` per street front |
+| `look` | Optional, only what is known: `{door, door_colour, rail, relief}`. `door`: `panel`, `glazed`, `planks`, `oval`, `steel`; `door_colour`: `#rrggbb`, no lighter than about `#cbcbcb`; `rail` (iron balconies): `hoops`, `lattice`, `curls`, `bars`; `relief` (upper floors): `none`, `panels` between the windows, `strips` between the columns, `both`. What is missing is picked by chance to suit the style; `relief` only when `source` is `typical` |
 | `source` | `photo` (looked at), `text` (reliable description), `map` (tags only), `typical` (guess from street, date and use) |
 | `refs` | Page addresses of the photos or texts, with licence for photos |
 | `confidence`, `notes` | 0 to 1; what is unsure |
