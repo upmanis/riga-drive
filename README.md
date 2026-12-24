@@ -276,7 +276,7 @@ Each file starts with a comment on its method, and comments such as `// headlamp
 
 1. Edit `tools/traffic/<id>.mjs`. Keep `SPEC` in step with the shape: the preview compares them, and `src/traffic.ts` uses `SPEC` for collisions, wheel places and driving.
 2. `node tools/traffic/preview.mjs <id> out.png front34` draws one view, which is quicker than the six it draws without a view. Close-ups: `yaw,pitch,distance,x,y,z`. Pink is a face seen from behind. The size and triangle checks run every time.
-3. `npm run cars` puts it into a finished city, parked cars included. Reload the page.
+3. `npm run cars` puts it into a finished city, parked cars included. Reload the page. If the length or width in `SPEC` changed, run `npm run cities` instead: `npm run cars` leaves parked cars and their collision boxes where they were.
 
 Things that go wrong:
 
@@ -290,8 +290,8 @@ Things that go wrong:
 
 1. `tools/traffic/<id>.mjs`, with `SPEC.id` the same as the file name.
 2. A number plate `plate_<id>` in `src/signs.json`, in a free place of the picture.
-3. `tools/traffic/index.mjs`: import it and add it to `CARS`. The order is the right of way.
-4. `FLEET` in `src/traffic.ts`: which cars drive. 20 at most, so replace one, or raise `CARS` in `src/renderer.ts` and the size of `dynPrev` in `src/common.wgsl`.
+3. `tools/traffic/index.mjs`: import it and add it to `CARS`.
+4. `FLEET` in `src/traffic.ts`: which cars drive. The order is the right of way, first before next. 20 at most, so replace one, or raise `CARS` in `src/renderer.ts` and the size of `dynPrev` in `src/common.wgsl`.
 5. `FLEET` in `tools/street-objects.mjs`: how often it is parked, and whether in different colours.
 6. `npm run cities`. `npm run cars` is not enough here, because parked cars have to be placed.
 
