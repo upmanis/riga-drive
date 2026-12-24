@@ -76,7 +76,6 @@ Ground heights © Latvian Geospatial Information Agency, [CC BY 4.0](https://cre
 
 The game never holds the whole city. `base.pack` has the shared models; everything else is loaded around the car:
 
-- `doors.pack` has the cars with open front doors (5 MB). It is fetched once the game runs (`late` in `src/world.ts`), so that nobody waits for it; until it is there, doors stay shut.
 | Distance from the car | What is shown |
 |---|---|
 | up to 520 m | whole tiles (`t_I_J.pack`): ground, houses, models, colliders, lamps. Dropped again beyond 630 m, so at most 6 x 6 are loaded |
@@ -86,6 +85,7 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 - The game starts once the tiles within 230 m are there. If the ground under the car is missing, the car waits for it.
 - Each loaded tile has its own fixed place in the ground texture, the lamp grid, the list of models and the colliders (`slot` in `src/stream.ts`), so nothing is moved when tiles come and go.
 - `?repeat=11x10` sets the city down 110 times (173 km²) from the same files, to test a large map. `window.game.stream` shows what is loaded.
+- `doors.pack` has the cars with open front doors (5 MB). It is fetched once the game runs (`late` in `src/world.ts`), so that nobody waits for it; until it is there, doors stay shut.
 - The list of files comes in blocks of 16 x 16 tiles (`l_I_J.json`, 4 x 4 km), loaded when the car is within 4 km. `base.pack` only names the blocks. Where the list is not there yet, the car waits as it does for a tile. `LIST=4 npm run city` makes small blocks, to test this.
 - Signs belong to their tile: the tile loader paints them in the background, and `src/signstore.ts` finds each design a place in one shared picture. A design shown in several tiles is kept once; its place is free again when the last of these tiles is dropped. The build makes the picture as high as the busiest 6 x 6 tiles need.
 - Street plates, house numbers and business signs are kept as the distance to the edges of their lettering (`outline()` in `src/citysigns.ts`), and `letters()` in `src/scene.wgsl` draws the edges from it. They stay sharp at any distance with a small picture.
