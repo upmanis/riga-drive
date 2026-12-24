@@ -86,4 +86,3 @@ export function chimneyMore(m, v, l) {
   box5(m, 0, 0, 1.5, -1.6, 1.5, .6, c, M.BRICK); box5(m, 0, 0, 1.34, 1.5, 2.2, .5, mul(c, 1.08), M.BRICK); if (l) return; for (const [y, g] of [[1.42, .1], [2.02, .1], [2.12, .2]]) box5(m, 0, 0, 1.38 + g, y, y + .1, .54 + g, mul(c, 1.2), M.BRICK, NO, 'xXzZYy'); for (let k = 0; k < 4; k++) m.lathe([-.48 + k * .32, 2.22, 0], [[.1, 0], [.085, .3 + k % 2 * .12], [.11, .34 + k % 2 * .12], [.06, .36 + k % 2 * .12]], 7, k % 3 ? [.36, .16, .09] : [.2, .19, .18], M.BRICK);
 }
 export const CFG = { kLeaf: { far: 40, mid: 110, max: 360, shadow: false }, kGLeaf: { far: 40, mid: 0, max: 500, shadow: false }, kAwn: { far: 45, mid: 100, max: 420, shadow: true }, kFlow: { far: 30, mid: 0, max: 130, shadow: false, trim: true }, kCel: { far: 28, mid: 0, max: 120, shadow: false, trim: true }, kPlant: { far: 40, mid: 0, max: 160, shadow: false, trim: true } };
-
