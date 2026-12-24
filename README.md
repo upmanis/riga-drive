@@ -112,7 +112,7 @@ Twenty cars of today drive around, six models in different colours: a green Bolt
 
 Drag the upper slider in the top right corner, or hold `[` or `]`, to set any time from 00:00 to 23:59. Sun, shadows, sky, street lamps, lit windows and headlights follow. `?time=18:30` starts at that time. The clock does not run by itself.
 
-The sun follows its real path over Riga in late April, (`src/daytime.ts`, which gives the light of a clear day). Moving the clock leaves the weather as it is.
+The sun follows its real path over Riga in late April (`src/daytime.ts`, which gives the light of a clear day). Moving the clock leaves the weather as it is.
 
 ## Weather
 
