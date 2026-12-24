@@ -30,9 +30,9 @@ const LOW = [[.205, .06], [.225, .036], [.262, .02], [.335, .006], [.43, .001], 
 const MIDY = [.56, .585, .604, .622, .636, .644, .652, .69, .73, .775, .79, .797, .805, .828], TOPF = [.1, .22, .34, .46, .58, .69, .79, .88, .95, 1];
 const smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 function tail(i) {
-  const [x, z] = PLAN[i], n = PN[i], e = Math.abs(n[1]), lo = TLO[i], up = TUP[i], yb = deck(...up) - .026 * smooth(-2.215, -1.95, up[1]), y0 = .83, lean = y => .07 * (y - .55) * e; // the boot leans forward, so that it mirrors the sky and not only the road
+  const [x, z] = PLAN[i], n = PN[i], e = Math.abs(n[1]), lo = TLO[i], up = TUP[i], yb = deck(...up) - .022 * smooth(.42, .69, up[0]), y0 = .83, lean = y => .07 * (y - .55) * e; // the boot leans forward, so that it mirrors the sky and not only the road
   const cut = .04 * smooth(.7, .44, x) * smooth(-2.1, -2.25, z), L = LOW.map(([y, q]) => [Math.max(0, x - n[0] * q), y + cut * sat((.335 - y) / .11), z - n[1] * q]); L.push([lo[0], .554, lo[1]]); // the valance is cut out for the exhaust
-  const dent = (x, y) => .017 * smooth(.302, .278, x) * smooth(.618, .656, y) * smooth(.803, .793, y); // sunken panel for the number plate
+  const dent = (x, y) => .017 * smooth(.352, .272, x) * smooth(.612, .658, y) * smooth(.803, .793, y); // sunken panel for the number plate
   const slim = .026 * smooth(-1.6, -2.1, lo[1]), wx = y => lo[0] * (1 - slim * sat((y - .56) / .27)); // a little narrower towards the top of the lamps
   for (const y of MIDY) L.push([wx(y), y, lo[1] - .004 * Math.sin(Math.PI * sat((y - .55) / .27)) * e + lean(y) + dent(lo[0], y)]);
   const bend = 1.4 + .7 * smooth(-1.6, -2.1, lo[1]); for (const f of TOPF) L.push([wx(y0) + (up[0] - wx(y0)) * f ** bend, y0 + (yb - y0) * f, lo[1] + lean(y0) + (up[1] - lo[1] - lean(y0)) * f + .007 * sat((f - .86) / .14) ** 2 * e]);
