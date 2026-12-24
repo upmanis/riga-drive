@@ -32,6 +32,8 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
 | `…/detailed/opera` | The National Opera: columned portico, old house, stage house and the new hall of 2001 |
 | `…/detailed/radisson` | The Radisson Blu Latvija at Elizabetes iela 55: 27-storey tower, Skyline bar, roof sign, outside stair, podium and the glass house on the corner. The Baznīcas iela side of the podium is a guess: no open photograph shows it. The name is a trademark of its owner, shown only because it is on the real building; `BRANDS=0 npm run cities` builds it without |
+| `…/detailed/nativity-cathedral`, `art-museum`, `art-academy`, `powder-tower`, `cat-house` | The Nativity Cathedral, the National Museum of Art, the Art Academy, the Powder Tower and the Cat House. Each `model.mjs` says at its top what was measured and what is a guess |
+| `tools/draw-building.mjs` | Draws a whole building without the game |
 | `…/detailed/opera/figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre |
 | `tools/fronts.mjs` | What hand-modelled house fronts share: shopfronts, number plates, and the code that puts fronts in place of plain walls |
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
@@ -109,7 +111,7 @@ Read this before adding or changing a building. Models are made in code from des
 | 1. Record | Every building. Style, floors, colours, windows, roof; the building kit (`tools/detail.mjs`) does the rest | `data/buildings/<district>.json`, format: `docs/building-format.md` | all 1,272 |
 | 2. Described front | A street front that must look like the real one | `data/buildings/detailed/<name>/front.json`, format: `docs/facade-format.md` | Alberta iela |
 | 3. Hand-coded fronts | Fronts the format cannot describe. The kit still makes the other walls and the roof | `data/buildings/detailed/<name>/model.mjs` with `replaces: 'fronts'` | Brīvības bulvāris 19 to 32 |
-| 4. Whole model | A landmark whose shape is not an outline with walls and a roof | the same, with `replaces: 'building'` | Opera, Radisson, Apsara |
+| 4. Whole model | A landmark whose shape is not an outline with walls and a roof | the same, with `replaces: 'building'` | Opera, Radisson, Apsara, Cat House |
 
 - Each level still needs the record of level 1. For levels 2 and 3 the side walls and roof do not use it yet.
 - For levels 2 to 4, the record names the folder: `"detail": "opera"`. Folder names use small letters, digits and hyphens: street and number, or the name of a landmark.
@@ -160,7 +162,8 @@ For `'building'` (follow `radisson`). These get no signs from `tools/signage.mjs
 
 | Field | Meaning |
 |---|---|
-| `build({ mesh, put, ground })` | Builds into the mesh of the tile. The outline becomes a collider by itself. Returns the parts below |
+| `foot` | Colour of the wall between the pavement and lower ground around the building; grey if left out |
+| `build({ mesh, put, ground, rings })` | Builds into the mesh of the tile. `rings` is the outline from the map, the outer one first. The outline becomes a collider by itself. Returns the parts below |
 | `place({ at, put, groundH })` | Instead of `build`, for a model that is only placed, on the ground as it is (follow `apsara`). `at` is the middle of its outline. May return `walls` and `circles` |
 | `meshes()` | Shared models that `place` or `build` puts, by name: `[near, far]` |
 | `barrier(p)` | Height of a wall on the map that starts at `p`, where the map has none; otherwise nothing |
@@ -180,6 +183,7 @@ The rules under [Tiles](#tiles) apply: a model may read only its imports and JSO
     node tools/check-buildings.mjs                                # records: fields, values, map IDs
     node tools/photo/preview.mjs front.json out.png               # level 2: draws the front; magenta = inside out
     python3 tools/photo/compare.py front.json photo.jpg out.jpg   # level 2: next to the straightened photo
+    node tools/draw-building.mjs cat-house out.png 45 20          # level 4: draws the model, turned 45 and tilted 20 degrees
     npm run cities && node tools/check-signs.mjs
     BRANDS=0 npm run cities                                       # only if it has brands; run `npm run cities` again after it
     npm run build
