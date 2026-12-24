@@ -26,7 +26,8 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
 | `tools/opera.mjs` | The National Opera: columned portico, old house, stage house and the new hall of 2001 |
 | `tools/radisson.mjs` | The Radisson Blu Latvija at Elizabetes iela 55: 27-storey tower, Skyline bar, roof sign, outside stair, podium and the glass house on the corner. The Baznīcas iela side of the podium is a guess: no open photograph shows it. The name is a trademark of its owner, shown only because it is on the real building; `BRANDS=0 npm run cities` builds it without |
-| `tools/opera-figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre |
+| `tools/opera-figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre. `opera.mjs` adds them to the carvings (`addCarvings`) |
+| `tools/fronts.mjs` | What hand-modelled house fronts share: shopfronts, number plates, and the code that puts fronts in place of plain walls |
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
@@ -119,7 +120,8 @@ Read this before adding or changing a building. Models are made in code from des
 - Colours are `hex('#rrggbb')` as in neutral daylight, without the light or shade of the photo. Materials come from `M`; use an existing one before adding a new one to `src/scene.wgsl`. Painted plaster is `M.PLASTER`: `M.STONE` draws block joints.
 - Windows use `M.GLASS` or `M.WINDOW`, so that rooms light up in the evening. Vary the seed from window to window, or all light up at once.
 - Anything random uses a fixed seed (`rng`). Two builds of the same input must give the same files.
-- Sculpture and ornament come from `tools/carvings.mjs`. Add an entry there if one is missing.
+- Sculpture and ornament come from `tools/carvings.mjs`. Add an entry there if one is missing. Carvings only one building uses go in a file of their own that the building adds with `addCarvings`, as `tools/opera.mjs` does.
+- Shopfronts, number plates and other parts that several fronts share are in `tools/fronts.mjs`.
 - Spend triangles where the driver sees them: the street side up to about the second floor, and the outline against the sky. Leave out hidden faces. Parts that repeat are placed with `put(...)` as shared models, not written into the mesh again and again. A model that is placed needs a coarser version for the distance (`teaHouse(1)`).
 - Lettering and logos of real companies only if they are on the real building, in our own drawing, switched off by `BRANDS=0`, with a trademark note in the file and in this README. Painted signs are entries in `src/signs.json`.
 

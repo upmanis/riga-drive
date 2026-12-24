@@ -2,7 +2,6 @@
 // Every entry: f = distance function, box = [x0, x1, y0, y1, z0, z1] in its own units (z = 0 is the wall), cell = grid step of the finest version.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { createHash } from 'node:crypto'; import { spawn } from 'node:child_process'; import { cpus } from 'node:os'; import { Mesh } from './geom.mjs';
 import { ell, ball, cap, box, disc, ring, curve, spiral, leaf, fan, flower, U, move, both, mesh, mix, clamp, smin, smax } from './sculpt.mjs';
-import { OPERA_FIGURES } from './opera-figures.mjs';
 const { abs, sin, cos, PI, hypot, max, min } = Math, D = PI / 180;
 
 // ---------- faces ---------- head height = 1, eyes at y = 0, chin at -.5
@@ -72,7 +71,6 @@ const flutes = (n, x0, x1, y0, y1, z, r) => Array.from({ length: n }, (_, i) => 
 
 const calm = headWith({}, scalp(), S([wavy(7, .16, 1, .036)], .014)), cry = headWith({ open: 1, frown: -1 }, scalp(.08), S([wild(11, .76, .034, 1), wild(10, .63, .034, 3)], .006));
 export const CARVINGS = {
-  ...OPERA_FIGURES,
   // faces
   calm: { f: calm, box: [-.62, .62, -.72, .62, -.02, .56], cell: .0165, head: 1 },
   cry: { f: cry, box: [-.86, .86, -.72, .98, -.02, .56], cell: .019, head: 1 },
@@ -119,11 +117,15 @@ export const CARVINGS = {
   fanleaf: { f: S([fan(0, -.3, 8 * D, 90 * D, 7, .62, .055, .06, .02, t => .78 + .22 * t), ball(0, -.28, .07, .08), spiral(.17, -.3, .05, .09, 1.3, 180 * D, -1, .03)], .01), box: [-.64, .64, -.42, .36, -.02, .14], cell: .0155 },
   console: { f: U([(() => { const p = curve([[0, -.48, .05], [0, -.3, .12], [0, -.05, .16], [0, .2, .28], [0, .4, .5]], .085, .12, 4); return p; })(), ...[-.13, 0, .13].map(x => curve([[x, -.44, .13], [x, -.26, .21], [x, -.02, .26], [x, .22, .42], [x, .38, .68]], .045, .05, 4)), box(0, .45, .38, .23, .055, .42, .015), box(0, .2, .1, .17, .3, .12, .02), box(0, -.2, .05, .15, .28, .08, .02), cap([-.17, .32, .62], [.17, .32, .62], .085), cap([-.15, -.42, .1], [.15, -.42, .1], .07)], .025), box: [-.24, .24, -.5, .51, -.02, .82], cell: .0175 }
 };
-const cache = new Map(), HERE = fileURLToPath(import.meta.url), KEY = createHash('sha1').update(readFileSync(HERE)).update(readFileSync(new URL('./sculpt.mjs', import.meta.url))).update(readFileSync(new URL('./opera-figures.mjs', import.meta.url))).digest('hex').slice(0, 12), DIR = new URL('../node_modules/.cache/carvings/', import.meta.url), file = n => new URL(`${n.replace('~', 'mirror-')}.${KEY}.json`, DIR);
+const cache = new Map(), HERE = fileURLToPath(import.meta.url), keyOf = (...own) => { const h = createHash('sha1'); for (const f of [HERE, new URL('./sculpt.mjs', import.meta.url), ...own]) h.update(readFileSync(f)); return h.digest('hex').slice(0, 12); }, KEY = keyOf(), DIR = new URL('../node_modules/.cache/carvings/', import.meta.url);
+/** carvings that came with a building: name -> { url: the module they are in, key } */
+const brought = new Map(), from = n => brought.get(n.replace('~', '')), file = n => new URL(`${n.replace('~', 'mirror-')}.${from(n)?.key || KEY}.json`, DIR);
+/** Adds the carvings of one building. url: the module that has them as its default export; it may import only sculpt.mjs, or changes to the rest go unnoticed. */
+export function addCarvings(url, list) { const key = keyOf(new URL(url)); for (const [n, c] of Object.entries(list)) { if (Object.hasOwn(CARVINGS, n)) throw new Error(`carving ${n} exists twice (${url})`); CARVINGS[n] = c; brought.set(n, { url: String(url), key }); } }
 /** the three versions of a carving, finest first; '~' in front of a name is the mirrored one */
 export function carving(name) { let r = cache.get(name); if (r) return r; const flip = name[0] === '~', c = CARVINGS[flip ? name.slice(1) : name]; if (!c) throw new Error('unknown carving ' + name); if (existsSync(file(name))) r = JSON.parse(readFileSync(file(name))).map(q => Object.assign(new Mesh(), q)); else { const b = c.box, f = flip ? (x, y, z) => c.f(-x, y, z) : c.f, B = flip ? [-b[1], -b[0], ...b.slice(2)] : b; r = [1.4, 2.6, 4.6].map(k => mesh(f, B, c.cell * k, c.cell * (k > 1 ? .7 : .35))); mkdirSync(DIR, { recursive: true }); writeFileSync(file(name), JSON.stringify(r.map(m => ({ v: m.v.map((v, i) => i % 14 < 3 ? Math.round(v * 1024) / 1024 : +v.toFixed(4)), i: m.i })))); } cache.set(name, r); return r; }
 /** computes missing carvings on all processor cores but two; results are kept in node_modules/.cache */
-export async function prepare(names) { const todo = [...new Set(names)].filter(n => !existsSync(file(n))); const run = n => new Promise((ok, no) => spawn(process.execPath, [HERE, n], { stdio: 'inherit' }).on('exit', c => c ? no(new Error('carving failed: ' + n)) : ok())); await Promise.all(Array.from({ length: Math.max(1, cpus().length - 2) }, async () => { while (todo.length) await run(todo.shift()); })); }
+export async function prepare(names) { const todo = [...new Set(names)].filter(n => !existsSync(file(n))); const run = n => new Promise((ok, no) => spawn(process.execPath, [HERE, n, ...(from(n) ? [from(n).url] : [])], { stdio: 'inherit' }).on('exit', c => c ? no(new Error('carving failed: ' + n)) : ok())); await Promise.all(Array.from({ length: Math.max(1, cpus().length - 2) }, async () => { while (todo.length) await run(todo.shift()); })); }
 export const sizeOf = name => { const c = CARVINGS[name.replace('~', '')], b = c.box; return { w: c.size?.[0] || b[1] - b[0] - .02, h: c.size?.[1] || b[3] - b[2] - .02, d: c.size?.[2] || b[5] - .02, cx: c.keep && c.size ? 0 : (b[0] + b[1]) / 2 * (name[0] === '~' ? -1 : 1), cy: (b[2] + b[3]) / 2, y0: b[2], z0: b[4], free: c.free, head: c.head, keep: c.keep }; };
 export const known = n => typeof n === 'string' && Object.hasOwn(CARVINGS, n.replace('~', ''));
 /** a sensible design when a form only says "a face here" */
@@ -134,4 +136,4 @@ export function fit(name, u, v, w, h, dep, onRoof) {
   if (S.keep) { sx = sy = sz = sy; } else { if (sx > sy * lim) sx = sy * lim; if (sy > sx * lim) sy = sx * lim; const g = Math.sqrt(sx * sy); sz = S.head ? clamp(dep ? dep / S.d : .9 * g, .65 * g, 1.1 * g) : clamp(dep ? dep / S.d : 1.2 * g, .8 * g, 1.7 * g); }
   return { u: u - S.cx * sx, v: S.keep ? v - h / 2 - S.y0 * sy : v - S.cy * sy, z: S.free ? onRoof ? -.3 : -S.z0 * sz : 0, s: [sx, sy, sz] };
 }
-if (process.argv[1] === HERE) for (const n of process.argv.slice(2)) carving(n);
+if (process.argv[1] === HERE) { const [n, url] = process.argv.slice(2); if (url) addCarvings(url, (await import(url)).default); carving(n); } // one carving, for prepare
