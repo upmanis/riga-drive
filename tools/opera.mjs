@@ -2,7 +2,8 @@
 // The plan is the OpenStreetMap outline. Storeys, openings and ornament were measured by eye from open photographs (data/photo-credits.json).
 // The house has its own axes: x to the right along the front (towards Aspazijas bulvāris), w into the house. The columns stand on w = 0.95.
 import { readFileSync } from 'node:fs';
-import { M, hex, mul, norm } from './geom.mjs'; import { Face } from './face.mjs'; import { carve } from './described.mjs';
+import { M, hex, mul, norm } from './geom.mjs'; import { Face } from './face.mjs'; import { carve } from './described.mjs'; import { addCarvings } from './carvings.mjs'; import FIGURES from './opera-figures.mjs';
+addCarvings(new URL('./opera-figures.mjs', import.meta.url), FIGURES);
 export const OPERA = 87180030;
 const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 const WALL = hex('#d9d2c4'), LOWER = hex('#cfc8bc'), TRIM = hex('#eee9dd'), SHADE = hex('#bdb6a9'), PLINTH = hex('#8b8987'), STATUE = hex('#dedacf'), ROOF = hex('#717b77'), NEW = hex('#d3cfc9'), DARK = [.03, .027, .026], OAK = [.045, .02, .014], STEEL = [.42, .43, .44];
