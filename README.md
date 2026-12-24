@@ -19,6 +19,8 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
 | `tools/car.mjs` | The car, see below |
 | `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, bus stop signs, planters |
+| `tools/street-models.mjs` | Bins, bollards, bicycle stands and bicycles, and the parked cars: the cars in traffic without what cannot be seen from outside, in three levels of detail. Those take some seconds to work out and are kept in `node_modules/.cache/parked` |
+| `tools/street-objects.mjs` | Where those stand, all from the map: mapped bins, bicycle parkings and bollards, and cars in mapped parking places and along streets marked for parking. Everything keeps clear of walls, posts, trees, tram tracks, crossings, junctions and the lanes other cars drive on |
 | `tools/monument.mjs` | The Freedom Monument: puts stone, letters and sculptures together at measured sizes, three levels of detail |
 | `tools/monument/` | Its sculptures, made in code after photographs: body parts, faces and cloth (`kit`), the four corner groups, the figures, the reliefs, and the thinning of their surfaces |
 | `tools/mcdonalds.mjs` | The house at Meierovica bulvāris 18 with McDonald's. The names and arches are trademarks of McDonald's Corporation, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without them |
@@ -37,7 +39,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `src/car.ts` | Tyre physics, suspension, collisions |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crowd.ts`, `src/body.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
-| `src/loose.ts` | Signs on posts, bus stop signs and benches: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down until the page is reloaded. Lamps, traffic lights and trees stay solid |
+| `src/loose.ts` | Signs on posts, bus stop signs, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down until the page is reloaded. Lamps, traffic lights, trees, bollards and parked cars stay solid |
 | `src/main.ts` | Controls, cameras, ready-made pairs of hour and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
@@ -117,7 +119,7 @@ A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without b
 
 Twenty cars of today drive around, six models in different colours: a green Bolt taxi (Toyota Corolla Touring Sports), Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without makers' badges. The name Bolt is a trademark of its owner, shown only because such taxis are part of the streets of Riga; `BRANDS=0 npm run cities` leaves it off. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you however fast you drive: a car left behind is moved to a street around you, mostly up ahead, where you cannot see it appear. `?traffic=0` empties the streets. Key V hides or shows them. They stop at red lights and for people on the road, and make no engine sound.
 
-- `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds
+- `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds, parked ones too
 - `tools/traffic/bolt.mjs`: the Bolt taxi's colour, lettering and roof sign; the estate body comes from `build({ estate: true })` in `corolla.mjs`
 - `tools/traffic/roads.mjs`: the lanes, from the map. Dead ends, narrow two-way streets and lanes that touch a wall are left out
 - `tools/traffic/signals.mjs`: the traffic lights, from the map: a post and a stopping place for every road into a junction with signals, in two groups that are never green together
