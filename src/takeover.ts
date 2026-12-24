@@ -31,7 +31,7 @@ export class Takeover {
   /** walks there; true on arrival */
   private walk(dt: number, [a, b]: [number, number], near: number, run: boolean, top: number) { const w = this.walker, [x, z] = from(this.car, a, b), dx = x - w.x, dz = z - w.z, d = Math.hypot(dx, dz); if (d < near) return true; w.step(dt, dx / Math.max(d, .4), dz / Math.max(d, .4), run, top); return false; }
   /** Stops halfway: the player stands where they are, and the door falls shut (Traffic.step). */
-  cancel() { this.over = 'no'; this.car.held = false; this.crowd.me.act = null; const d = this.driver; if (d) this.letGo(d); }
+  cancel() { this.over = 'no'; this.car.held = false; this.crowd.me.act = null; const d = this.driver; if (!d) return; if (this.part === 'pull') { this.traffic.empty(this.car); this.letGo(d); } else { this.driver = null; d.act = null; d.here = false; } /* not touched yet: they drive on */ }
   /** straight out to the side, and away from a door that is not wide open */
   private letGo(d: Person) { this.driver = null; d.act = null; const s = Math.sin(this.car.yaw), k = Math.cos(this.car.yaw), a = this.side * 1.9, f = this.wide > 1 ? 0 : -.5; this.crowd.release(d, a * k + f * s, -a * s + f * k); }
   step(dt: number) {
