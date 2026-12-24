@@ -57,6 +57,7 @@ export async function joinCity({ pool, map, built, frame, signs, about, folders,
   const bringing = []; for (const [n, h] of folders) { const m = await load(n); if (m.meshes || m.carvings) bringing.push([n, h]); }
   const models = (await pool.run('models', ['models'], () => ({ names, detailed: bringing }))).get('models'), designs = new Map([...signed].map(([k, r]) => [k, get(r.parts.designs)]));
   const head = { origin: [X0, Z0], size: [WX, WZ], field: [WX * 2, WZ * 2], spawn: { ...spawn, sc }, spawns, tile: TILE, region: REGION, ...models.meta, signs: { ...LOOK, w: SIGNS_W, h: signRoom(designs, NX, NZ) }, names, unit: NEAR.unit, kerb: KERB, monument: PL.monument, rim: rimV, max, ...world.lists() };
+  head.late.v = world.put('doors', 'doors.pack', get((await pool.run('pack-base', ['doors'], () => ({ head: {}, models: models.parts.doors, level: !!process.env.RELEASE }))).get('doors').parts.file)); // see World.late in src/world.ts
   world.put('base', 'base.pack', get((await pool.run('pack-base', ['base'], () => ({ head, models: models.parts.data, level: !!process.env.RELEASE }))).get('base').parts.file)); world.tidy();
   log('packed MB', Object.entries(world.sizes).map(([k, v]) => k + ' ' + (v / 1e6).toFixed(1)).join(', '), 'triangles', [0, 1].map(n => [...built.values()].reduce((s, r) => s + r.meta.tris[n], 0)).join(' and far '), 'most in one tile', JSON.stringify(max));
   return { placed: () => [...signed.values()].flatMap(r => get(r.parts.done).placed), designs };

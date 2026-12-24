@@ -1,6 +1,7 @@
 // XC60, second generation (2017 on). The skin is one half of the car, lofted from a plan outline (sill to shoulder) and a second loop (shoulder to roof),
 // then cut and coloured by outlines drawn on it: windows, lamps, gaps and arches are parts of the same surface, so nothing can flicker or float.
 import { Mesh, Soup, MAT, box, cr, cross, curve, hex, mir, mix, mixv, norm, plate, sat, smooth, sub, wheelFrom } from './kit.mjs';
+import { openDoors } from './doors.mjs';
 export const SPEC = { id: 'xc60', name: 'XC60', length: 4.688, width: 1.902, height: 1.658, front: 2.3025, rear: 2.3855, axle: 1.4325, track: 1.63, wheelR: .37, mass: 1900 };
 const AX = SPEC.axle, WR = SPEC.wheelR, BLUE = MAT.paint(hex('#1c3a5e')), CLAD = [MAT.black[0], [.03, .031, .033], [0, 0]], GAP = MAT.dark, N = 5, ARCH = .408, LIP = .505;
 
@@ -172,3 +173,30 @@ export function wheel() { // 18 inch rim with five double spokes on a 235/60 tyr
   for (let g = 0; g < 5; g++) { const a = (g + .5) / 5 * 6.2832 + Math.PI / 2; t.lathe([Math.cos(a) * .05, 0, Math.sin(a) * .05], [[.008, .06], [.008, .074], [0, .074]], 6, GAP[1], GAP[0], GAP[2]); }
   return wheelFrom(t);
 }
+
+// ---- front doors ----
+// upper edge of the door: just outside the chrome line round the side windows, from the door post to the mirror corner
+const RIM = cr([[-1.25, 1.546], [-.8, 1.558], [-.4, 1.553], [-.14, 1.528], [.05, 1.455], [.3, 1.337], [.54, 1.205], [.70, 1.086]], 2).map((p, i, l) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - (b[1] - a[1]) / d * .012, p[1] + (b[0] - a[0]) / d * .012]; }).filter(p => p[0] > -.34);
+const rubber = f => f[0][11] === GAP[0], SEAT = [.42, .62, .21], SOFT = [MAT.black[0], [.05, .05, .054], [0, 0]], FLOOR = .38;
+const foot = x => curve([...SCR].reverse())(Math.min(Math.abs(x), .84)), bonnet = v => v[11] === BLUE[0] && v[4] > .9 && v[1] < 1.25 && v[2] > .5; // where the windscreen stands on the bonnet, which runs on a little way underneath
+export const DOORS = {
+  outline: [...cr([[.80, .272], [.845, .55], [.845, .9], [.775, 1.06]], 3), ...RIM.reverse(), [-.358, 1.565], [-.29, 1.13], [-.285, .8], [-.28, .272]],
+  window: [[.63, 1.112], [.54, 1.186], [.3, 1.318], [.05, 1.436], [-.14, 1.509], [-.3, 1.532], [-.226, 1.142], [.3, 1.114]],
+  mirror: { z: [.44, .68], y: [1.068, 1.24], x: .862 }, also: f => rubber(f) && f.every(v => Math.abs(v[0]) > .844 && Math.abs(v[0]) < .946 && v[1] > 1.044 && v[1] < 1.096 && v[2] > .534 && v[2] < .596), // the second is the foot of the mirror
+  min: (y, z) => y < .32 ? .905 : y < 1.06 ? .84 : (z > .5 ? .8 : .835) - .38 * (y - 1.06), hinge: [.9, .8], paint: BLUE,
+  cabin: { floor: FLOOR, roof: 1.6, dash: .66, back: -.98, half: .8, top: .55, belt: 1.1, front: 1.0, seat: SEAT, wheel: [SEAT[0], 1.02, .53],
+    line: f => f.every(v => Math.abs(v[3]) < 1e-4) || f.every(v => v[1] < 1 && v[2] < -.4) || f.every(bonnet) ? false /* the door frame itself, the back doors (they get a flat panel), the bonnet */ : rubber(f) ? f.every(v => v[1] > 1) && !f.every(v => v[1] > 1.17 && v[1] < 1.24 && v[2] > .77 && Math.abs(v[0]) < .64) /* wipers */ || f.every(v => Math.abs(v[0]) > .86 && v[2] > -1) : !(f[0][11] === MAT.alloy[0] && f.some(v => v[1] > 1.57)) },
+  more({ open, left, right, skinX, quad }) {
+    for (const m of [open, left, right]) for (let k = 0; k < m.i.length; k += 6) { const n = m.i[k], q = [0, 14, 28, 42].map(j => n * 14 + j); if (m.i[k + 1] !== n + 1 || m.i[k + 2] !== n + 2 || m.i[k + 3] !== n || m.i[k + 5] !== n + 3) { k -= 3; continue; } const X = q.map(o => Math.abs(m.v[o])), far = Math.max(...X); if (m.v[q[0] + 11] === BLUE[0] && q.every(o => Math.abs(m.v[o + 3]) < 1e-9 && m.v[o + 1] < 1.135 && m.v[o + 2] > -.4 && m.v[o + 2] < .9) && q.some(o => m.v[o + 1] > .273) && far - Math.min(...X) > .05) q.forEach((o, j) => { if (X[j] > far - .045) m.v[o] -= Math.sign(m.v[o]) * .004; }); } // door edge and frame a little inwards: straight between their corners, they would stand out where the side is hollow
+    DOORS.outline.forEach((p, i, l) => { const q = l[(i + 1) % l.length]; if (Math.max(p[1], q[1]) > 1.14 || Math.abs(p[1] - q[1]) < .01 || p[0] < .7 && p[0] > -.2) return; const n = Math.ceil(Math.abs(p[1] - q[1]) / .022), P = Array.from({ length: n + 1 }, (_, k) => { const [z, y] = mixv(p, q, k / n); return [skinX(z, y), y, z]; }), in_ = v => [v[0] - .02, v[1], v[2]]; for (let k = 0; k < n; k++) { const [a, b] = [P[k], P[k + 1]]; quad(left, right, [b, in_(b), in_(a), a], BLUE); quad(open, open, [in_(a), in_(b), b, a], BLUE); } }); // and a narrow strip that follows it closely
+    const b = (o, s, q) => open.box(o, s, q[1], q[0], q[2]); for (const g of [-1, 1]) b([g > 0 ? .74 : -.84, .3, -.98], [.1, FLOOR - .295, 1.94], CLAD); // step from the sill up to the floor
+    const top = Array.from({ length: 17 }, (_, i) => { const x = (i / 8 - 1) * .83, z = foot(x), Y = deck(Math.abs(x), z); return [[x, SEAT[1] + .358, .67], [x, Y + .006, Math.max(.675, z - .1)], [x, Y + .004, z - .02]]; }); for (let i = 0; i < 16; i++) for (const j of [0, 1]) { const q = [top[i][j], top[i][j + 1], top[i + 1][j + 1], top[i + 1][j]]; open.quad(...q, null, CLAD[1], CLAD[0], CLAD[2]); if (i < 2 || i > 13) open.quad(...[q[0], q[3], q[2], q[1]].map(([x, y, z]) => [x, y - .002, z]), null, CLAD[1], CLAD[0], CLAD[2]); } // top of the dashboard, up to the foot of the windscreen
+    for (let k = 0, end = open.i.length; k < end; k += 3) { const t = open.i.slice(k, k + 3), f = t.map(i => open.v.slice(i * 14, i * 14 + 14)); if (f.every(v => v[11] === GAP[0] && v[4] < -.2 && Math.abs(v[0]) > .56 && v[1] > 1.03 && v[2] > -.42 && v[2] < .85) && f.some(v => RIM.some(p => Math.hypot(p[0] - v[2], p[1] - v[1]) < (v[2] > .55 ? .12 : .07)))) { const n = open.n; for (const v of f) open.vert([0, 1, 2].map(j => v[j] - v[j + 3] * .002), [-v[3], -v[4], -v[5]], [v[2], v[1]], CLAD[1], CLAD[0], CLAD[2]); open.tri(n, n + 2, n + 1); } } // the lining hangs a little below the frame: its outer side
+    const [wx, wy, wz] = DOORS.cabin.wheel; b([wx - .065, wy - .05, wz - .03], [.13, .1, .045], CLAD); quad(open, open, [[.8, FLOOR, -.288], [.8, 1.04, -.288], [.8, 1.04, -.98], [.8, FLOOR, -.98]], CLAD);
+    quad(open, open, [[.8, 1.04, -.291], [.875, 1.04, -.291], [.875, 1.04, -.98], [.8, 1.04, -.98]], CLAD); quad(open, open, [[.8, FLOOR, -.291], [.845, FLOOR, -.291], [.845, 1.04, -.291], [.8, 1.04, -.291]], CLAD); // hub of the wheel, back doors inside
+    b([-.7, FLOOR, -.97], [1.4, .24, .5], SOFT); b([-.7, FLOOR + .24, -.97], [1.4, .62, .14], SOFT); }, // back seat
+};
+/** the finished body without what is hidden inside it and would stand in the cabin: the upright board in the middle; the hidden end of the bonnet; the block underneath is made lower */
+function hollow(m) { const o = new Mesh(); o.v = [...m.v]; const near = (a, b) => Math.abs(a - b) < 1e-6; for (let k = 0; k < o.v.length; k += 14) if (near(Math.abs(o.v[k]), .51) && near(o.v[k + 1], .492) && (near(o.v[k + 2], -2.08) || near(o.v[k + 2], 2))) o.v[k + 1] = FLOOR - .02;
+  for (let k = 0; k < m.i.length; k += 3) { const t = m.i.slice(k, k + 3); if (!t.every(i => { const v = m.v.slice(i * 14, i * 14 + 14); return bonnet(v) && Math.abs(v[0]) < .85 && v[2] < foot(v[0]) - .01; }) && !t.every(i => near(Math.abs(m.v[i * 14]), .02) && (near(m.v[i * 14 + 1], .45) || near(m.v[i * 14 + 1], 1.5)) && (near(m.v[i * 14 + 2], -.9) || near(m.v[i * 14 + 2], 0)))) o.i.push(...t); } return o; }
+export const doors = () => openDoors(hollow(body()), DOORS);

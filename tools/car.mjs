@@ -1,7 +1,8 @@
 // The player's car: a BMW E36 saloon (4.43 x 1.70 x 1.39 m, wheelbase 2.70 m), without badges. Length along z, front = +z, origin midway between the axles.
 // Built from longitudinal feature lines, like a clay model. Lamps, grille and panel gaps are drawn in src/scene.wgsl (material 13).
 import { Mesh, M, add, cross, mul, norm, sub } from './geom.mjs';
-import { readFileSync } from 'node:fs';
+import { cutFace, openDoors } from './traffic/doors.mjs';
+import { readFileSync } from 'node:fs'; import { drawn } from './drawn.mjs';
 const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 const cr = (p, n) => { const out = []; for (let i = 0; i + 1 < p.length; i++) for (let k = 0, q = typeof n === 'function' ? n(i) : n; k < q; k++) { const t = k / q, a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)]; out.push(b.map((_, j) => b[j] + .5 * t * (c[j] - a[j] + t * (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j] + t * (3 * (b[j] - c[j]) + d[j] - a[j]))))); } out.push([...p.at(-1)]); return out; };
 const curve = t => { const n = t.length, d = t.slice(1).map((q, i) => (q[1] - t[i][1]) / (q[0] - t[i][0])), m = t.map((_, i) => i === 0 ? d[0] : i === n - 1 ? d[n - 2] : (d[i - 1] + d[i]) / 2); // smooth line through [z, value] points
@@ -107,8 +108,8 @@ export function carBody() {
   m.box([.06, .2, -2.2], [.54, .1, .3], [.03, .03, .032], M.METAL); for (const X of [.4, .463]) m.tube([X, .235, -2.1], [X, .2215, -2.26], .021, .021, 14, [.05, .05, .052], M.METAL); // silencer and its two pipes
   for (const X of [.4, .463]) { const t = new Mesh(); t.lathe([0, 0, 0], [[.021, 0], [.0265, .003], [.028, .01], [.028, .2]], 28, [.3, .3, .31], M.CHROME); t.lathe([0, 0, 0], [[0, .07], [.0215, .07], [.0215, .001]], 28, [.006, .006, .006], M.RUBBER); const b0 = m.n; for (let k = 0; k < t.v.length; k += 14) { const v = t.v.slice(k, k + 14); m.v.push(X + v[0], .2165 - v[2] + v[1] * .08, -2.322 + v[1], v[3], -v[5], v[4], ...v.slice(6)); } m.i.push(...t.i.map(i => i + b0)); } // twin exhaust on the left
   const uv = r => { const [x, y, w, h] = r, k = 2048; return [[x / k, (y + h) / k], [(x + w) / k, (y + h) / k], [(x + w) / k, y / k], [x / k, y / k]]; }; // plates with the LV strip
-  m.box([-.268, .318, 2.06], [.536, .122, .036], K, M.RUBBER); m.quad([-.26, .323, 2.0975], [.26, .323, 2.0975], [.26, .435, 2.0975], [-.26, .435, 2.0975], uv(S.plate), W, M.SIGNTEX, [0, 0, 0, 0]);
-  const back = y => cx(C[0], y)[2]; { const [a, b] = [back(.666) - .0125, back(.778) - .0125]; for (const [x, w, y, h] of [[-.265, .53, .661, .122]]) { const z = (a + b) / 2; m.box([x, y, z + .003], [w, h, .02], K, M.RUBBER); } m.quad([.26, .666, a - .003], [-.26, .666, a - .003], [-.26, .778, b - .003], [.26, .778, b - .003], uv(S.plate), W, M.SIGNTEX, [0, .06, 0, 0]); }
+  m.box([-.268, .318, 2.06], [.536, .122, .036], K, M.RUBBER); m.quad([-.26, .323, 2.0975], [.26, .323, 2.0975], [.26, .435, 2.0975], [-.26, .435, 2.0975], uv(S.plate), drawn(S.plate), M.SIGNTEX, [0, 0, 0, 0]);
+  const back = y => cx(C[0], y)[2]; { const [a, b] = [back(.666) - .0125, back(.778) - .0125]; for (const [x, w, y, h] of [[-.265, .53, .661, .122]]) { const z = (a + b) / 2; m.box([x, y, z + .003], [w, h, .02], K, M.RUBBER); } m.quad([.26, .666, a - .003], [-.26, .666, a - .003], [-.26, .778, b - .003], [.26, .778, b - .003], uv(S.plate), drawn(S.plate), M.SIGNTEX, [0, .06, 0, 0]); }
   { const g = new Soup(), H = .335, U = 40, prof = [[0, .012], [.0, -.012], [.06, -.021], [.2, -.026], [.7, -.026], [.88, -.022], [1, -.012], [1, .012]], at = (u, k) => { const x = -H + 2 * H * u / U, r = Math.sqrt(1 - sat((Math.abs(x) - (H - .034)) / .034) ** 2), [f, o] = prof[k], y1 = .8 + .034 * r, y0 = .797 - .012 * smooth(H - .05, H - .01, Math.abs(x)), y = u % U ? y0 + (y1 - y0) * f : .793; return [x, y, back(.83) + (o < 0 ? o * (.45 + .55 * r) : o)]; }; // grip on the boot lid with rounded ends
     for (let u = 0; u < U; u++) for (let k = 0; k + 1 < prof.length; k++) g.quad(at(u + 1, k), at(u, k), at(u, k + 1), at(u + 1, k + 1), M.RUBBER, K); g.into(m, 40);
     const l = new Mesh(), z = back(.83) - .0255; l.lathe([0, 0, 0], [[.0135, 0], [.0135, .003], [.0115, .0045], [.0095, .003], [0, .003]], 20, [.42, .43, .45], M.CHROME); const b0 = m.n; for (let k = 0; k < l.v.length; k += 14) { const v = l.v.slice(k, k + 14); m.v.push(v[0], .8165 + v[2], z - v[1], v[3], v[5], -v[4], ...v.slice(6)); } m.i.push(...l.i.map(i => i + b0)); m.box([-.0012, .811, z - .0036], [.0024, .011, .001], [.01, .01, .01], M.RUBBER); } // lock
@@ -142,3 +143,39 @@ export function wheelMesh() { // axle along x, outer face +x; 16 inch rim with s
     for (let j = 0; j < J; j++) for (let q = 0; q + 1 < Q.length; q++) { const g = q === 0 ? -1 : q === Q.length - 2 ? 1 : 0; s.face([at(j, Q[q]), at(j + 1, Q[q]), at(j + 1, Q[q + 1]), at(j, Q[q + 1])], g ? [0, n[0] * g, n[1] * g] : [1, 0, 0], M.CHROME, A, [0, 0, 0, 0]); } }
   s.into(m, 38); return m;
 }
+/** the finished body, made ready for a real cabin: the bonnet surface runs on through the whole car below the windows, and the floor is a thick block */
+function hollow() {
+  const m = carBody(), v = m.v, ix = m.i, W = [[0, .828], [.22, .815], [.42, .77], [.56, .705], [.687, .62], [.735, .42], [.758, .1], [.758, -.45], [.74, -1.0], [.68, -1.38], [.57, -1.56], [-.57, -1.56], [-.68, -1.38], [-.74, -1.0], [-.758, -.45], [-.758, .1], [-.735, .42], [-.687, .62], [-.56, .705], [-.42, .77], [-.22, .815]]; m.i = [];
+  const at = p => [p[0], p[2]], fan = l => l.slice(1, -1).map((p, k) => [l[0], p, l[k + 2]]).map(t => (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]) > 0 ? t : t.reverse()), clip = (z, up) => W.flatMap((p, k) => { const q = W[(k + 1) % W.length], a = up ? p[1] >= z : p[1] <= z, b = up ? q[1] >= z : q[1] <= z; return [...a ? [p] : [], ...a !== b ? [mixv(p, q, (z - p[1]) / (q[1] - p[1]))] : []]; });
+  const dash = fan(clip(DASH, true)), hole = fan(W), shelf = fan(clip(BACK, false));
+  const put = (l, dark) => { const s = m.n; for (const p of l) m.v.push(...dark ? [...p.slice(0, 8), .022, .022, .024, M.RUBBER, 0, 0] : p); for (let k = 1; k + 1 < l.length; k++) m.tri(s, s + k, s + k + 1); };
+  for (let k = 0; k < ix.length; k += 3) { const t = [ix[k], ix[k + 1], ix[k + 2]], f = t.map(i => v.slice(i * 14, i * 14 + 14));
+    if (f.every(p => Math.abs(Math.abs(p[0]) - .57) < 1e-6 && (p[2] === -2.05 || Math.abs(p[2] - 1.85) < 1e-6))) continue; // the floor
+    if (f[0][11] !== M.PAINT || !f.every(p => p[4] > .7 && p[1] > .87 && p[1] < 1.03 && p[2] < .86 && p[2] > -1.75 && Math.abs(p[0]) < .8)) { m.tri(...t); continue; }
+    const [inn, out] = cutFace(f, hole, at); if (!inn.length) { m.tri(...t); continue; } for (const g of out) put(g); for (const g of inn) for (const part of [dash, shelf]) for (const h of cutFace(g, part, at)[0]) put(h, true); } // what is left inside is the top of the dashboard and the shelf behind the seats
+  const K = [.02, .021, .023]; for (const [a, b, h] of [[-2.05, BACK, .3], [BACK, .95, .08], [.95, 1.85, .3]]) m.box([-.57, .2, a], [1.14, h, b - a], K, M.RUBBER); return m;
+}
+const DASH = .42, BACK = -1.0, DARK = [M.RUBBER, [.022, .022, .024], [0, 0]], SEAT = [M.RUBBER, [.05, .05, .054], [0, 0]];
+/** what the shared cabin lacks: the face of the dashboard up to its top, the hood over the dials, and the back seat */
+function fittings({ open: m, skinX, quad }) {
+  const path = [[-.37, .925], ...[.86, .8, .74, .68, .62, .56, .5, .44, .38, .33, .3].map(y => [-.37, y]), ...[-.2, 0, .2, .4, .55].map(z => [z, .3]), ...[.3, .33, .38, .44, .5, .56, .62, .68, .74, .8, .885].map(y => [.695, y])], at = path.map(([z, y]) => skinX(z, y));
+  for (let k = 0; k + 1 < path.length; k++) { const [z, y] = path[k], [Z, Y] = path[k + 1], a = at[k], b = at[k + 1]; quad(m, m, [[a - .11, y, z], [b - .11, Y, Z], [b - .029, Y, Z], [a - .029, y, z]], DARK); } // the frame is deeper below the windows
+  const q = (p, mat) => m.quad(...p, null, mat[1], mat[0], mat[2]), n = 16, X = k => -.742 + 1.484 * k / n, y = x => deck(Math.abs(x), DASH);
+  for (const s of [1, -1]) { const x = s * .741, p = [[x, .64, .7], [x, .64, DASH + .06], [x, .8, DASH - .03], [x, y(x), DASH], [x, .905, .7]]; for (let k = 1; k < 4; k++) { const t = [p[0], p[k], p[k + 1]], b = m.n; for (const v of t) m.vert(v, [s, 0, 0], [v[2], v[1]], DARK[1], DARK[0], DARK[2]); s > 0 ? m.tri(b, b + 1, b + 2) : m.tri(b, b + 2, b + 1); } } // its ends
+  for (let k = 0; k < n; k++) { const a = X(k), b = X(k + 1); q([[b, y(b), DASH], [b, .8, DASH - .03], [a, .8, DASH - .03], [a, y(a), DASH]], DARK); q([[b, .8, DASH - .03], [b, .64, DASH + .06], [a, .64, DASH + .06], [a, .8, DASH - .03]], DARK); }
+  for (let k = 0, end = m.i.length; k < end; k += 3) { const f = [0, 1, 2].map(j => m.v.slice(m.i[k + j] * 14, m.i[k + j] * 14 + 14)); if (f.some(v => v[2] < BACK - .1) && f.every(v => v[2] < -.8 && v[2] > -1.75 && v[1] > .97 && Math.abs(v[0]) < .75 && Math.abs(v[6] - v[2]) < 1e-6) && (f[0][11] === M.CARGLASS || f.some(v => v[1] > 1.06))) m.tri(...[0, 2, 1].map(j => { const v = f[j]; return m.vert([0, 1, 2].map(i => v[i] - v[i + 3] * .006), [-v[3], -v[4], -v[5]], [v[2], v[1]], DARK[1], DARK[0], DARK[2]); })); } // the back window and its pillars from inside
+  for (const x of [-.822, .74]) q([[x, .288, -.36], [x + .082, .288, -.36], [x + .082, .288, BACK], [x, .288, BACK]], DARK); // between the floor and the sill, behind the doors
+  m.box([.17, .86, .33], [.34, .125, .14], DARK[1], DARK[0], DARK[2]); m.box([-.13, .7, .36], [.26, .2, .1], [.03, .03, .032], M.RUBBER, [0, 0]); // dials, middle of the dashboard
+  m.box([-.7, .28, -.98], [1.4, .2, .5], SEAT[1], SEAT[0], SEAT[2]); for (const s of [1, -1]) { const x0 = s > 0 ? .02 : -.66, slab = (x, w, y0, y1, z0, z1, d) => { const A = [[x, y0, z0], [x + w, y0, z0], [x + w, y1, z1], [x, y1, z1]], B = A.map(p => [p[0], p[1], p[2] - d]); q(A, SEAT); for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; q([A[j], A[k], B[k], B[j]], SEAT); } }; slab(x0, .64, .48, 1.0, -.74, -.88, .1); slab(x0 + .21, .22, 1.02, 1.12, -.9, -.92, .05); }
+}
+/** the left front door, for openDoors in traffic/doors.mjs: below the windows the gap that scene.wgsl draws, above them the edge of the black window frame */
+export const DOORS = {
+  outline: [[.695, .3], [.695, .85], [.695, .885], [.541, .89], [.539, .909], [.522, .925], [.423, 1.026], [.33, 1.115], [.238, 1.202], [.15, 1.28], [.115, 1.3105], [-.05, 1.3155], [-.309, 1.3175], [-.32, 1.125], [-.335, .965], [-.37, .93], [-.37, .922], [-.37, .91], [-.37, .88], [-.37, .85], [-.37, .3]],
+  window: [[.507, .925], [.41, 1.026], [.32, 1.115], [.229, 1.202], [.123, 1.3], [-.023, 1.305], [-.283, 1.306], [-.28, 1.08], [-.278, .937], [.2, .928]],
+  mirror: { z: [.3, .56], y: [.88, 1.03], x: .79 }, also: f => f[0][11] === M.RUBBER && f.every(v => (Math.abs(Math.abs(v[0]) - .735) < 1e-6 || Math.abs(Math.abs(v[0]) - .835) < 1e-6) && v[2] > .4 && v[2] < .47), // the mirror and its foot
+  min: (y, z) => y < .6 ? .7 : y < .985 && z > .35 ? .734 - Math.max(0, y - .91) * .35 : .45, hinge: [.832, .7], jamb: .03, paint: [M.PAINT, [.0065, .0066, .007], [0, 0]],
+  cabin: { floor: .29, roof: 1.285, dash: DASH + .02, back: BACK, front: .95, half: .75, top: .42, belt: .95, seat: [.34, .5, .1], wheel: [.34, .92, .22], cloth: SEAT, gap: .002, line: f => f.every(v => v[1] < .31 || v[1] < 1.03 && v[4] > .85) ? false : f[0][11] === M.PAINT ? f[0][12] > .5 /* not the new door frame */ : f[0][11] !== M.RUBBER || f.every(v => v[1] > .9 && v[4] < .85 && Math.abs(v[0]) < .8 && Math.abs(v[6] - v[2]) < 1e-6 /* not the wipers */) },
+  more: fittings,
+};
+/** The glass that moves is plain dark glass: the shader traces the inside of the car behind CARGLASS, which only fits a window in its place. */
+export const doors = () => { const d = openDoors(hollow(), DOORS); for (const m of [d.left, d.right]) for (let k = 0; k < m.v.length; k += 14) if (m.v[k + 11] === M.CARGLASS) { m.v[k + 8] = .02; m.v[k + 9] = .023; m.v[k + 10] = .025; m.v[k + 11] = M.TGLASS; } return d; };

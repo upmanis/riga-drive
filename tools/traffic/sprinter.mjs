@@ -2,6 +2,7 @@
 // The skin is one half shell of loops around the van (rear centre -> side -> nose or windscreen centre). Windows, lamps, seams and wheel openings
 // are then cut into its triangles as flat outlines, so that their edges are exact and nothing lies on top of anything else.
 import { Mesh, Soup, MAT, box, tube, plate, wheelFrom, cr, curve, mir, mix, mixv, sat, smooth, norm, cross, sub, add, mul, hex } from './kit.mjs';
+import { openDoors } from './doors.mjs';
 
 const AX = 1.8325, R = .356;
 export const SPEC = { id: 'sprinter', name: 'Sprinter', length: 5.932, width: 2.02, height: 2.62, front: 2.8325, rear: 3.0995, axle: AX, track: 1.7, wheelR: R, mass: 2300 };
@@ -97,6 +98,8 @@ const stamp = (T, g, o, w, deep, axis) => { const q = grow(o, -w); cut(T, g, o, 
 
 const emit = (m, T, g) => { const seen = new Map(); for (const t of T) { const [mat, c, e] = t.mat, ix = t.v.map(v => { const k = [...v.p.map(q => Math.round(q * 1e5)), ...v.n.map(q => Math.round(q * 60)), mat, c, e].join(); let i = seen.get(k); if (i === undefined) seen.set(k, i = m.vert([g * (v.p[0] < 1e-6 ? -2e-4 : v.p[0]), v.p[1], v.p[2]], [g * v.n[0], v.n[1], v.n[2]], [v.p[2], v.p[1]], c, mat, e)); return i; }); g > 0 ? m.tri(ix[0], ix[1], ix[2]) : m.tri(ix[0], ix[2], ix[1]); } };
 
+/** the front door from the side: middle of the gap */
+const DOOR = round([[1.27, .34], [.345, .34], [.345, 2.11], [.92, 2.11], [1.585, 1.36], [1.565, .98], [1.40, .76]], [0, .04, .06, .08, .12, .1, .1]);
 export function body() {
   const m = new Mesh(), T = mk(), base = [...T], s = new Soup();
   /** point and normal of the untouched skin at flat coordinate (u, v) of a group */
@@ -140,7 +143,7 @@ export function body() {
   for (const g of [1, -1]) {
     const S = T.map(t => ({ ...t })), W = round([[1.60, 1.29], [1.42, 1.262], [.66, 1.345], [.41, 1.475], [.40, 2.045], [.95, 2.045]].reverse(), [.02, .02, .14, .10, .07, .05].reverse());
     cut(S, 'side', grow(W, .018), BLACK); cut(S, 'side', W, MAT.glass); seam(S, 'side', [[1.09, 1.31], [1.09, 1.91]], .035, BLACK); cut(S, 'side', [[1.30, 1.275], [1.42, 1.262], [1.60, 1.29], [1.30, 1.70]], BLACK); // foot of the mirror
-    const door = round([[1.27, .34], [.345, .34], [.345, 2.11], [.92, 2.11], [1.585, 1.36], [1.565, .98], [1.40, .76]], [0, .04, .06, .08, .12, .1, .1]); seam(S, 'side', [...door, door[0]], .007);
+    const door = DOOR; seam(S, 'side', [...door, door[0]], .007);
     const zd = -.985; if (g < 0) seam(S, 'side', [...round([[.285, .34], [.285, 2.20], [zd, 2.20], [zd, .34]], [0, .05, .05, 0]), [.285, .34]], .007); else for (const z of [.285, zd]) seam(S, 'side', [[z, .34], [z, 2.2]], .005);
     stamp(S, 'side', rect(-.93, .215, 1.31, 2.13, .09), .026, .015, 0);
     stamp(S, 'side', rect(-2.80, -1.05, 1.43, 2.13, .09), .026, .015, 0);
@@ -208,3 +211,65 @@ export function wheel() {
     const c = [d[0] * .147, .0535, d[1] * .147], n = 10, i0 = t.vert(c, [0, 1, 0], [0, 0], DARK[1], DARK[0], DARK[2]); for (let j = 0; j < n; j++) t.vert(q(j / n * 6.2832), [0, 1, 0], [0, 0], DARK[1], DARK[0], DARK[2]); for (let j = 0; j < n; j++) t.tri(i0, i0 + 1 + (j + 1) % n, i0 + 1 + j); }
   return wheelFrom(t);
 }
+
+/* ---------- the cab, seen while a front door is open ---------- */
+const BACK = .3, FLOOR = .65, TREAD = .44, WELL = .66, CEIL = 2.12, FIRE = 1.49, WRAP = .05; // wall behind the seats, floor, step and how far in it reaches, ceiling, bulkhead; the lining lies WRAP inside the skin
+/** an outline with fewer corners, nowhere further than `d` from the old one */
+const fewer = (p, d) => { const thin = l => { const a = l[0], b = l.at(-1), w = Math.hypot(b[0] - a[0], b[1] - a[1]); let k = 0, far = d; l.forEach((o, i) => { const q = Math.abs((o[0] - a[0]) * (b[1] - a[1]) - (o[1] - a[1]) * (b[0] - a[0])) / w; if (q > far) { far = q; k = i; } }); return k ? [...thin(l.slice(0, k + 1)).slice(0, -1), ...thin(l.slice(k))] : [a, b]; }, h = p.length >> 1; return [...thin(p.slice(0, h + 1)).slice(0, -1), ...thin([...p.slice(h), p[0]]).slice(0, -1)]; };
+const EDGE = fewer(DOOR, .003), PANE = fewer(round([[1.32, 1.30], [.66, 1.345], [.41, 1.475], [.40, 2.045], [.95, 2.045], [1.32, 1.615]], [.02, .14, .10, .07, .05, .02]), .004);
+const GREY = [MAT.black[0], [.045, .046, .05], [0, 0]], LIGHT = [MAT.black[0], [.13, .128, .122], [0, 0]], TRIM = [MAT.black[0], [.03, .031, .034], [0, 0]], SEAT = [MAT.black[0], [.055, .058, .066], [0, 0]], MAT_F = [MAT.black[0], [.022, .022, .024], [0, 0]];
+function cab({ open: m, left, right }) {
+  // inner side of the doors: the shared cutter lays it out in small squares; the skin itself, moved in, does with a tenth of the triangles. Its last 24 triangles are arm rest and handle
+  { const P = cut(mk(), 'side', EDGE).map(t => ({ ...t, mat: TRIM })), out = [left, right]; cut(P, 'side', PANE, MAT.glass);
+    out.forEach((d, k) => { const g = k ? -1 : 1, n = d.i.length - 72, keep = []; for (let q = 0; q < d.i.length; q += 3) { const o = d.i[q] * 14; if (q >= n || d.v[o + 3] * g > -.5 || d.v[o + 11] !== MAT.glass[0] && d.v[o + 10] !== TRIM[1][2]) keep.push(d.i[q], d.i[q + 1], d.i[q + 2]); } d.i = keep;
+      for (const t of P) { const [mat, c, e] = t.mat, deep = mat === MAT.glass[0] ? .03 : .07, ix = t.v.map(v => d.vert([g * (v.p[0] - deep), v.p[1], v.p[2]], [-g * v.n[0], -v.n[1], -v.n[2]], [v.p[2], v.p[1]], c, mat, e)); g > 0 ? d.tri(ix[0], ix[2], ix[1]) : d.tri(...ix); }
+      box(d, [g > 0 ? .85 : -.91, .43, .5], [.06, .16, .62], GREY); }); } // pocket
+  /** a flat piece that faces the direction d */
+  const face = (p, d, [mat, c, e]) => { let n = [0, 0, 0]; for (let k = 1; k + 1 < p.length; k++) n = add(n, cross(sub(p[k], p[0]), sub(p[k + 1], p[0]))); if (Math.hypot(...n) < 1e-9) return; if (n[0] * d[0] + n[1] * d[1] + n[2] * d[2] < 0) { p = [...p].reverse(); n = mul(n, -1); } n = norm(n); const s = m.n; for (const v of p) m.vert(v, n, [v[0] + v[2], v[1]], c, mat, e); for (let k = 1; k + 1 < p.length; k++) m.tri(s, s + k, s + k + 1); };
+  const pair = (p, d, mat) => { face(p, d, mat); face(p.map(mir), mir(d), mat); };
+  const T = mk(), sides = T.filter(t => t.g === 'side'), at = (z, y) => { for (const t of sides) { const [a, b, c] = t.v.map(v => v.a), d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(d) < 1e-12) continue; const k = ((z - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / d, l = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (z - a[0])) / d; if (k > -1e-6 && l > -1e-6 && k + l < 1 + 1e-6) return t.v[0].p[0] * (1 - k - l) + t.v[1].p[0] * k + t.v[2].p[0] * l - WRAP; } return .85; };
+  // lining: the skin itself from behind, round the doors, on the pillars and the windscreen
+  const inward = v => { const k = v.g === 'side' ? 0 : sat(v.a[0] / .12); return [Math.max(0, v.p[0] - WRAP * (1 - k) - v.n[0] * .03 * k), v.p[1] - v.n[1] * .03 * k, v.p[2] - v.n[2] * .03 * k]; };
+  const L = T.filter(t => (t.g === 'side' || t.g === 'screen') && t.v.some(v => v.p[2] > BACK)), put = (v, g, mat) => { const p = v.map(o => inward({ ...o, g })); pair(p, mul(v[0].n, -1), mat); };
+  cut(L, 'side', EDGE, null); cut(L, 'side', [[-4, 0], [BACK, 0], [BACK, 3], [-4, 3]], null); cut(L, 'side', [[-4, 0], [3, 0], [3, .34], [-4, .34]], null); cut(L, 'side', [[FIRE, 0], [3, 0], [3, .775], [FIRE, .775]], null); cut(L, 'side', [[1.36, 0], [FIRE, 0], [FIRE, FLOOR], [1.36, FLOOR]], null); cut(L, 'side', [[-4, CEIL], [3, CEIL], [3, 3], [-4, 3]], null); cut(L, 'screen', [[-1, 1], [2, 1], [2, 9], [-1, 9]], null);
+  cut(L, 'side', [[-4, 1.25], [3, 1.25], [3, 3], [-4, 3]], LIGHT); cut(L, 'screen', [[-1, -1], [2, -1], [2, 2], [-1, 2]], LIGHT); cut(L, 'screen', rect(.075, .95, .035, .925, .05), MAT.glass);
+  for (const t of L) put(t.v, t.g, t.mat[0] === MAT.paint([0, 0, 0])[0] ? GREY : t.mat);
+  // ceiling, wall behind the seats
+  const rim = [[at(BACK, CEIL - .001), CEIL, BACK], ...up[6].slice(NR + NC).filter(p => p[2] > BACK && p[0] > .8).map(p => [p[0] - WRAP, CEIL, p[2]]), ...up[6].slice(A + 1).map((_, i) => { for (const t of T) if (t.g === 'screen') for (const v of t.v) if (Math.abs(v.a[1] - 1) < 1e-9 && Math.abs(v.a[0] - (i + 1) / NF * .9) < 1e-9) return inward({ ...v, g: 'screen' }); })]; for (let i = 0; i + 1 < rim.length; i++) pair([rim[i], rim[i + 1], [rim[i + 1][0], CEIL, BACK], [rim[i][0], CEIL, BACK]], [0, -1, 0], LIGHT);
+  { const y = [FLOOR, .85, 1.05, 1.25, 1.45, 1.7, 1.9, CEIL]; for (let k = 0; k + 1 < y.length; k++) { const a = at(BACK, y[k]), b = at(BACK, y[k + 1] - .001); face([[-a, y[k], BACK], [a, y[k], BACK], [b, y[k + 1], BACK], [-b, y[k + 1], BACK]], [0, 0, 1], y[k] < 1.2 ? GREY : LIGHT); } }
+  // floor with a step in each doorway; its front follows the slanting edge of the door
+  const zf = y => 1.27 + (y - .34) * .3095, zr = .345, e = z => at(z, FLOOR);
+  face([[-WELL, FLOOR, BACK], [WELL, FLOOR, BACK], [WELL, FLOOR, FIRE], [-WELL, FLOOR, FIRE]], [0, 1, 0], MAT_F);
+  pair([[WELL, FLOOR, BACK], [e(BACK), FLOOR, BACK], [e(zr), FLOOR, zr], [WELL, FLOOR, zr]], [0, 1, 0], MAT_F); pair([[WELL, FLOOR, zf(FLOOR)], [e(zf(FLOOR)), FLOOR, zf(FLOOR)], [e(FIRE), FLOOR, FIRE], [WELL, FLOOR, FIRE]], [0, 1, 0], MAT_F);
+  pair([[WELL, TREAD, zr], [WELL, TREAD, zf(TREAD)], [WELL, FLOOR, zf(FLOOR)], [WELL, FLOOR, zr]], [1, 0, 0], GREY);
+  { const n = 6, z = (k, y) => mix(zr, zf(y), k / n); for (let k = 0; k < n; k++) { const [a, b, c, d] = [z(k, TREAD), z(k + 1, TREAD), z(k, .34), z(k + 1, .34)]; pair([[WELL, TREAD, a], [WELL, TREAD, b], [at(b, TREAD), TREAD, b], [at(a, TREAD), TREAD, a]], [0, 1, 0], MAT_F); pair([[at(c, .34), .34, c], [at(d, .34), .34, d], [at(b, TREAD), TREAD, b], [at(a, TREAD), TREAD, a]], [1, 0, 0], GREY); }
+    for (const [f, d] of [[() => zr, 1], [zf, -1]]) pair([[WELL, TREAD, f(TREAD)], [at(f(TREAD), TREAD), TREAD, f(TREAD)], [at(f(FLOOR), FLOOR), FLOOR, f(FLOOR)], [WELL, FLOOR, f(FLOOR)]], [0, 0, d], GREY);
+    for (const g of [1, -1]) for (let k = 0; k < 6; k++) box(m, [g * .8 - .1, TREAD, .5 + k * .11], [.2, .006, .03], BLACK); } // ribs of the tread
+  // bulkhead and dashboard: a high, deep shelf from door to door, joined to the foot of the windscreen
+  { const a = at(FIRE, FLOOR), b = at(FIRE, 1.02); face([[-a, FLOOR, FIRE], [a, FLOOR, FIRE], [b, 1.02, FIRE], [-b, 1.02, FIRE]], [0, 0, -1], MAT_F); }
+  const DW = .862, prof = [[1.50, .97], [1.37, 1.0], [1.25, 1.09], [1.205, 1.19], [1.215, 1.265], [1.27, 1.305], [1.42, 1.305], [1.66, 1.255]], c0 = [1.45, 1.15];
+  for (let k = 0; k + 1 < prof.length; k++) { const [a, b] = [prof[k], prof[k + 1]]; face([[-DW, a[1], a[0]], [DW, a[1], a[0]], [DW, b[1], b[0]], [-DW, b[1], b[0]]], [0, (a[1] + b[1]) / 2 - c0[1], (a[0] + b[0]) / 2 - c0[0]], k > 3 ? BLACK : GREY); }
+  for (const o of [[...prof, [1.66, .97]], [[FIRE, .775], [1.66, .775], [1.66, .97], [FIRE, .97]]]) pair(o.map(([z, y]) => [DW, y, z]), [1, 0, 0], GREY);
+  { const P = [...up[0].slice(A)].map((p, i) => inward({ p, n: [0, 0, 1], a: [i / NF * .9], g: 'screen' })), Q = P.map((p, i) => [i ? Math.min(p[0], DW) : DW, 1.255, 1.66]); for (let i = 0; i + 1 < P.length; i++) pair([Q[i], Q[i + 1], P[i + 1], P[i]], [0, 1, 0], BLACK); // shelf under the glass
+    pair([[DW, .775, FIRE], [at(FIRE, .78), .775, FIRE], [at(1.66, .78), .775, 1.66], [DW, .775, 1.66]], [0, 1, 0], GREY); for (const y of [.775, .93, 1.09]) pair([[.8, y, 1.66], [at(1.66, y) + .004, y, 1.66], [at(1.66, y + .17) + .004, y + .17, 1.66], [.8, y + .17, 1.66]], [0, 0, -1], GREY); }
+  // centre of the dashboard: screen, switches, gear lever; a hood over the instruments
+  box(m, [-.17, .80, 1.17], [.34, .42, .32], GREY); box(m, [-.13, 1.115, 1.163], [.26, .09, .012], BLACK); box(m, [-.13, 1.03, 1.163], [.26, .05, .012], DARK); tube(m, [.07, 1.0, 1.2], [.08, 1.07, 1.10], .012, BLACK); box(m, [.055, 1.06, 1.075], [.05, .06, .045], BLACK);
+  box(m, [.40, 1.27, 1.215], [.36, .075, .2], BLACK); box(m, [.42, 1.28, 1.209], [.32, .055, .01], DARK); for (const x of [.79, -.79]) box(m, [x - .05, 1.195, 1.196], [.1, .055, .02], DARK); // air vents at the ends
+  // the wheel lies flat, like a bus's
+  { const c = [.58, 1.2, 1.03], r = .205, k = [.53, .85], P = a => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r * k[0], c[2] + Math.sin(a) * r * k[1]], n = 24, s0 = m.n, up2 = [0, k[1], -k[0]]; for (let i = 0; i < n; i++) for (let j = 0; j < 7; j++) { const a = i / n * 2 * Math.PI, b = j / 7 * 2 * Math.PI, N = add(mul([Math.cos(a), Math.sin(a) * k[0], Math.sin(a) * k[1]], Math.cos(b)), mul(up2, Math.sin(b))); m.vert(add(P(a), mul(N, .016)), N, [a, b], BLACK[1], BLACK[0], BLACK[2]); } for (let i = 0; i < n; i++) for (let j = 0; j < 7; j++) { const q = (i, j) => s0 + i % n * 7 + j % 7; m.tri(q(i, j), q(i + 1, j + 1), q(i + 1, j)); m.tri(q(i, j), q(i, j + 1), q(i + 1, j + 1)); }
+    for (const a of [0, Math.PI, Math.PI * 1.5]) tube(m, c, P(a), .017, BLACK, 6); const d = [0, -k[1], k[0]]; m.tube(add(c, mul(d, -.012)), add(c, mul(d, .05)), .062, .05, 14, GREY[1], GREY[0], GREY[2]); face(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 2 * Math.PI; return add(add(c, mul(d, -.012)), [Math.cos(a) * .062, Math.sin(a) * .062 * k[0], Math.sin(a) * .062 * k[1]]); }), mul(d, -1), GREY); tube(m, c, [c[0], 1.02, 1.3], .036, GREY); }
+  // seats: one for the driver, a bench for two; upright backs
+  const seat = (x, w) => { const slab = (o, mat) => { const [a, b] = o; for (let k = 0; k < a.length; k++) { const j = (k + 1) % a.length, mid = a.reduce((s, p) => add(s, p), [0, 0, 0]).map(v => v / a.length), q = [a[k], a[j], b[j], b[k]], h = [0, 1, 2].map(i => (a[k][i] + a[j][i]) / 2 - mid[i]); face(q, h, mat); } face(a, sub(a[0], b[0]), mat); face(b, sub(b[0], a[0]), mat); }; // a side outline drawn across the seat
+    const across = (l, w, mat, x0 = x) => slab([w, -w].map(d => l.map(([z, y]) => [x0 + d, y, z])), mat), h = w / 2;
+    box(m, [x - h + .04, FLOOR, .50], [w - .08, .14, .44], MAT_F); across([[.46, .79], [.96, .79], [1.03, .83], [1.03, .895], [1.0, .925], [.80, .922], [.46, .90]], h, SEAT);
+    const n = w > .6 ? 2 : 1, b = w / n; for (let k = 0; k < n; k++) { const X = x - h + b * (k + .5); across([[.60, .90], [.615, 1.08], [.565, 1.30], [.525, 1.48], [.49, 1.515], [.445, 1.50], [.435, 1.44], [.475, .90]], b / 2 - .012, SEAT, X); across([[.53, 1.55], [.52, 1.71], [.495, 1.735], [.455, 1.73], [.45, 1.56]], .125, SEAT, X); for (const g of [-.06, .06]) tube(m, [X + g, 1.48, .48], [X + g, 1.57, .485], .007, MAT.grey, 5); } };
+  seat(.565, .49); seat(-.39, .84);
+}
+const PLAS = PLASTIC[1].join(), GLINT = [.5, .52, .55].join();
+export const DOORS = {
+  outline: EDGE, window: PANE,
+  /** the mirror with its arms: by colour, because the skin runs through the same box */
+  also: f => f.every(v => Math.abs(v[0]) > .85 && v[1] > 1.28 && v[1] < 1.68 && v[2] > 1.3 && v[2] < 1.6) && ([PLAS, GLINT].includes(f[0].slice(8, 11).join()) || f.every(v => Math.abs(v[0]) > 1.03)),
+  min: (y, z) => z < .3452 && y > .66 && y < .71 ? 9 : .8 /* not the end of the marker lamp on the pillar */, hinge: [.93, 1.555], paint: PAINT, jamb: WRAP, more: cab,
+};
+export const doors = () => openDoors(body(), DOORS);
