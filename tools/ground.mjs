@@ -9,7 +9,7 @@ export function groundOf(tiles) {
   const samp = (n, x, z) => { const u = Math.min(WX * 2 - 1.001, Math.max(0, (x - X0) * 2 - .5)), v = Math.min(WZ * 2 - 1.001, Math.max(0, (z - Z0) * 2 - .5)), i = u | 0, j = v | 0, a = u - i, b = v - j; return (cell(n, i, j) * (1 - a) + cell(n, i + 1, j) * a) * (1 - b) + (cell(n, i, j + 1) * (1 - a) + cell(n, i + 1, j + 1) * a) * b; };
   /** is there a building */ const built = (x, z) => { const u = (x - X0) * RES | 0, v = (z - Z0) * RES | 0; if (u < 0 || v < 0 || u >= WX * RES || v >= WZ * RES) return 0; const a = u / Q | 0, b = v / Q | 0, t = at(a, b); return t.mBld[(v - b * Q) * t.core[2] * RES + u - a * Q]; };
   /** as the game sees it, metres inside: 0 road, 1 grass, 2 water, 3 cobbles; 4: is there a building */ const field = (c, x, z) => { const u = Math.floor((x - X0) * 2), v = Math.floor((z - Z0) * 2); if (u < 0 || v < 0 || u >= WX * 2 || v >= WZ * 2) return -4; const a = u / S | 0, b = v / S | 0, t = at(a, b); return t.fields[((v - b * S) * t.core[2] * 2 + u - a * S) * 5 + c] * 4 / 127; };
-  return { samp, built, field, ...heights(samp, WATER, ROAD) };
+  return { samp, built, field, ...heights(samp, ROAD) };
 }
 /** Walls and posts. tiles: Map of 'i,j' → the part `near` of step solid. near(x, z): what is within 4 m, [x0, z0, x1, z1] or [x, z, radius]. */
 export function solidsOf(tiles) {

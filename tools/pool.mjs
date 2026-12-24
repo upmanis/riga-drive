@@ -1,8 +1,8 @@
 // Runs one step of the build for many tiles, side by side, and only where something it depends on has changed.
 import { readFileSync } from 'node:fs'; import { availableParallelism } from 'node:os'; import { Worker } from 'node:worker_threads'; import { FORMAT, find, sha, use } from './store.mjs';
-/** Everything a step's code reads: the modules it imports at the top, and the JSON files these name in a plain new URL('...json', import.meta.url). */
+/** Everything a step's code reads: the modules it imports at the top, and the data these name in a plain new URL('...json', import.meta.url), or .bin. */
 const codes = new Map(); function codeOf(step) {
-  let c = codes.get(step); if (c) return c; const files = new Set(), follow = u => { if (files.has(u.href)) return; files.add(u.href); if (!u.href.endsWith('.mjs')) return; const s = readFileSync(u, 'utf8'); for (const m of s.matchAll(/from '(\.[^']+)'|new URL\('([^'`]+\.json)', import\.meta\.url\)/g)) follow(new URL(m[1] || m[2], u)); };
+  let c = codes.get(step); if (c) return c; const files = new Set(), follow = u => { if (files.has(u.href)) return; files.add(u.href); if (!u.href.endsWith('.mjs')) return; const s = readFileSync(u, 'utf8'); for (const m of s.matchAll(/from '(\.[^']+)'|new URL\('([^'`]+\.(?:json|bin))', import\.meta\.url\)/g)) follow(new URL(m[1] || m[2], u)); };
   follow(new URL(`./steps/${step}.mjs`, import.meta.url)); codes.set(step, c = sha(step, ...[...files].sort().map(f => readFileSync(new URL(f))), readFileSync(new URL('../node_modules/earcut/package.json', import.meta.url)), process.env.BRANDS ?? '', process.version, FORMAT)); return c;
 }
 export class Pool {

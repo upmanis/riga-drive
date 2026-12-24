@@ -1,5 +1,5 @@
 // Step 4: traffic lights. A junction can lie on the edge of a tile: every tile that has a part of it works out the whole, and keeps the lights that stand in the tile.
-import { ROAD, BUILDING, groundOf } from '../ground.mjs'; import { readOsm } from '../osm.mjs'; import { inside, ownerOf, roadW } from '../shared.mjs'; import { trafficSignals } from '../traffic/signals.mjs';
+import { ROAD, BUILDING, groundOf } from '../ground.mjs'; import { readOsm } from '../osm.mjs'; import { inside, ownerOf } from '../shared.mjs'; import { roadW } from '../roads-width.mjs'; import { trafficSignals } from '../traffic/signals.mjs';
 /** job: { tile, osm, groups, near: { 'i,j': ground } } */
 export function run(job, get) {
   const { N, roads } = readOsm(job.osm), key = job.tile.join(), lights = trafficSignals({ roads, N, roadW, inside, groups: job.groups }).filter(q => ownerOf(...q.p).join() === key), { samp, groundH } = groundOf(new Map(Object.entries(job.near).map(([k, f]) => [k, get(f)]))), insts = {}, circles = [];
