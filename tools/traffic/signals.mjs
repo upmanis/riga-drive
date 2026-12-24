@@ -1,7 +1,7 @@
 // Traffic lights, from the map: one post and one stopping place for every road that leads into a junction with signals.
 // Phase = 2 * offset of the junction (0 to 3) + group; the two groups of a junction are never green together. src/traffic.ts runs the clock.
 import { hash } from '../shared.mjs';
-const WIDE = new Set(['trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street']);
+const WIDE = new Set(['trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'residential', 'unclassified', 'living_street']);
 const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), END = 40 /* metres of road looked at before a junction */;
 const forLights = w => WIDE.has(w.tags.highway) && !w.tags.tunnel;
 /** Sorts the points with signals into junctions, each a chain of points less than 50 m apart, by ascending number of the point. */

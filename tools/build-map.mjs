@@ -3,7 +3,7 @@
 // Usage: node tools/build-map.mjs. Coordinates are decimetres in the game's own axes (x east, z south); classes match tools/build-city.mjs.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { PLACE as P } from './places.mjs';
-const CAR = new Set(['trunk', 'trunk_link', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'unclassified', 'living_street', 'busway']);
+const CAR = new Set(['trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'residential', 'service', 'unclassified', 'living_street', 'busway']);
 const roadW = t => { if (+t.width) return Math.min(24, +t.width); const l = +t.lanes, h = t.highway; if (h === 'service') return l ? l * 3 : 3.6; if (h === 'living_street') return 5; if (h === 'residential') return l ? Math.max(5.5, l * 3) : 6.5; return (l || 2) * 3.15 + .7; };
 {
   const KX = 111320 * Math.cos(P.lat * Math.PI / 180), KZ = 111132, N = new Map(), W = new Map(), rel = [];
