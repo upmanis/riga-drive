@@ -24,8 +24,8 @@ const BELT = curve([[-2.343, .968], [-2.2, .972], [-1.6, .962], [-1.0, .938], [0
 const rib = (x, z) => sat((z - .7) / .4) * (t => t * t * (3 - 2 * t))(sat((1.98 - z) / .6)) * .01 * Math.exp(-(((x - (.335 + .15 * sat((2.05 - z) / 1.2))) / .062) ** 2)); // the two folds running from the grille to the windscreen
 const deck = (x, z) => BELT(z) + (CTR(z) - BELT(z)) * (1 - sat(x / .8) ** 2.6) + rib(x, z); // bonnet and boot as one smooth surface
 const bump = z => z > 0 ? sat((z - 1.6) / .06) : sat((-1.6 - z) / .06), bumpTop = z => z > 0 ? .525 : .55;
-// the tail above the bumper: outline at lamp height and along the edge of the boot; between them the corners sweep in over the lamps and then rise to the boot lid
-const TLO = cr([[0, -2.302], [.42, -2.29], [.675, -2.238], [.754, -2.15], [.786, -1.93], [.822, -1.4], [.84, -.6], ...Array(8).fill([.84, 0])], NN), TUP = cr([[0, -2.262], [.3, -2.256], [.522, -2.224], [.556, -2.19], [.65, -1.94], [.782, -1.4], [.79, -.6], ...Array(8).fill([.79, 0])], NN);
+// the tail above the bumper: outline at lamp height and along the edge of the boot; between them the wings rise from the lamps and roll over softly to the boot lid
+const TLO = cr([[0, -2.302], [.42, -2.29], [.675, -2.238], [.754, -2.15], [.786, -1.93], [.822, -1.4], [.84, -.6], ...Array(8).fill([.84, 0])], NN), TUP = cr([[0, -2.262], [.36, -2.254], [.6, -2.222], [.67, -2.15], [.718, -1.92], [.785, -1.4], [.79, -.6], ...Array(8).fill([.79, 0])], NN);
 const LOW = [[.205, .06], [.225, .036], [.262, .02], [.335, .006], [.43, .001], [.44, .001], [.4435, -.009], [.4925, -.009], [.496, .001], [.516, .003], [.536, .011], [.549, .026]]; // rear bumper [height, inset]: valance, body, slim rubbing strip, painted ledge
 const MIDY = [.56, .585, .604, .622, .636, .644, .652, .69, .73, .775, .79, .797, .805, .828], TOPF = [.1, .22, .34, .46, .58, .69, .79, .88, .95, 1];
 const smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -33,8 +33,9 @@ function tail(i) {
   const [x, z] = PLAN[i], n = PN[i], e = Math.abs(n[1]), lo = TLO[i], up = TUP[i], yb = deck(...up) - .026 * smooth(-2.215, -1.95, up[1]), y0 = .83, lean = y => .07 * (y - .55) * e; // the boot leans forward, so that it mirrors the sky and not only the road
   const cut = .04 * smooth(.7, .44, x) * smooth(-2.1, -2.25, z), L = LOW.map(([y, q]) => [Math.max(0, x - n[0] * q), y + cut * sat((.335 - y) / .11), z - n[1] * q]); L.push([lo[0], .554, lo[1]]); // the valance is cut out for the exhaust
   const dent = (x, y) => .017 * smooth(.302, .278, x) * smooth(.618, .656, y) * smooth(.803, .793, y); // sunken panel for the number plate
-  for (const y of MIDY) L.push([lo[0], y, lo[1] - .004 * Math.sin(Math.PI * sat((y - .55) / .27)) * e + lean(y) + dent(lo[0], y)]);
-  const bend = 1.4 - .62 * smooth(-1.6, -2.15, lo[1]); for (const f of TOPF) L.push([lo[0] + (up[0] - lo[0]) * f ** bend, y0 + (yb - y0) * f, lo[1] + lean(y0) + (up[1] - lo[1] - lean(y0)) * f + .007 * sat((f - .86) / .14) ** 2 * e]);
+  const slim = .026 * smooth(-1.6, -2.1, lo[1]), wx = y => lo[0] * (1 - slim * sat((y - .56) / .27)); // a little narrower towards the top of the lamps
+  for (const y of MIDY) L.push([wx(y), y, lo[1] - .004 * Math.sin(Math.PI * sat((y - .55) / .27)) * e + lean(y) + dent(lo[0], y)]);
+  const bend = 1.4 + .7 * smooth(-1.6, -2.1, lo[1]); for (const f of TOPF) L.push([wx(y0) + (up[0] - wx(y0)) * f ** bend, y0 + (yb - y0) * f, lo[1] + lean(y0) + (up[1] - lo[1] - lean(y0)) * f + .007 * sat((f - .86) / .14) ** 2 * e]);
   return L;
 }
 // the nose above the bumper: outline at the foot of the lamps and along the front edge of the bonnet; the grille panel bulges forward between the lamps
@@ -102,7 +103,7 @@ export function carBody() {
     { const S = [[.093, -.02], [.093, .03], [.1, .04], [.142, .04], [.152, .03], [.152, -.02]], c = [.07, .07, .073], u = 14, q = (k, l) => { const a = 2.62 + k / u * 1.04, e = Math.sin(Math.PI * sat(Math.min(k, u - k) / 2) / 2) * .3 + .7, [r, y] = S[l], R = .122 + (r - .122) * e; return [.712 + y * (y > 0 ? e : 1), WHEEL_R + Math.sin(a) * R, -AXLE + Math.cos(a) * R]; }; // rear brake calipers, fixed to the car so that they do not turn with the wheels
       for (let k = 0; k < u; k++) for (let l = 0; l + 1 < S.length; l++) { const a = 2.62 + (k + .5) / u * 1.04, dr = l < 2 ? -1 : l > 2 ? 1 : 0; w.face([q(k, l), q(k + 1, l), q(k + 1, l + 1), q(k, l + 1)], [dr ? .3 : 1, dr * Math.sin(a), dr * Math.cos(a)], M.METAL, c, [0, 0, 0, 0], mir); } for (const k of [0, u]) { const a = 2.62 + k / u * 1.04, g = k ? 1 : -1; w.face([q(k, 0), q(k, 1), q(k, 4), q(k, 5)], [0, g * Math.cos(a), -g * Math.sin(a)], M.METAL, c, [0, 0, 0, 0], mir); } }
     w.into(m, 40); }
-  m.box([-.57, .2, -2.05], [1.14, .3, 3.9], K, M.RUBBER);
+  m.box([-.57, .2, -2.05], [1.14, .3, 3.9], K, M.RUBBER); m.box([-.62, .262, -2.255], [1.24, .1, .3], [.012, .012, .013], M.RUBBER); // floor, and what closes the rear bumper from below
   m.box([.06, .2, -2.2], [.54, .1, .3], [.03, .03, .032], M.METAL); for (const X of [.4, .463]) m.tube([X, .235, -2.1], [X, .2215, -2.26], .021, .021, 14, [.05, .05, .052], M.METAL); // silencer and its two pipes
   for (const X of [.4, .463]) { const t = new Mesh(); t.lathe([0, 0, 0], [[.021, 0], [.0265, .003], [.028, .01], [.028, .2]], 28, [.3, .3, .31], M.CHROME); t.lathe([0, 0, 0], [[0, .07], [.0215, .07], [.0215, .001]], 28, [.006, .006, .006], M.RUBBER); const b0 = m.n; for (let k = 0; k < t.v.length; k += 14) { const v = t.v.slice(k, k + 14); m.v.push(X + v[0], .2165 - v[2] + v[1] * .08, -2.322 + v[1], v[3], -v[5], v[4], ...v.slice(6)); } m.i.push(...t.i.map(i => i + b0)); } // twin exhaust on the left
   const uv = r => { const [x, y, w, h] = r, k = 2048; return [[x / k, (y + h) / k], [(x + w) / k, (y + h) / k], [(x + w) / k, y / k], [x / k, y / k]]; }; // plates with the LV strip
