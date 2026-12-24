@@ -1,5 +1,5 @@
 // Facade modelling kit. A Face is a flat wall seen from the street: u runs left to right, v up, d outwards, all in metres.
-import { M, add, mul } from './geom.mjs';
+import { M, add, mul } from './geom.mjs'; import { drawn } from './drawn.mjs';
 export class Face {
   constructor(mesh, a, b, y = 0) { this.m = mesh; this.a = a; const dx = b[0] - a[0], dz = b[1] - a[1]; this.L = Math.hypot(dx, dz); this.ux = [dx / this.L, 0, dz / this.L]; this.n = [-this.ux[2], 0, this.ux[0]]; this.y = y; this.seed = Math.abs(a[0] * 7.13 + a[1] * 3.71) % 1; }
   P(u, v, d) { return [this.a[0] + this.ux[0] * u + this.n[0] * d, this.y + v, this.a[1] + this.ux[2] * u + this.n[2] * d]; }
@@ -48,7 +48,7 @@ export class Face {
   shell(c, y, w, rise, d, col) { // fluted relief that fills an arch head
     const n = 20, a = this.arc(c, y, w, rise, n); for (let k = 0; k < n; k++) { const z = k % 2 ? 1 : 0; this.quad([c, y + .04, d + .05], [...a[k + 1], d + .07 * (1 - z)], [...a[k], d + .07 * z], [...a[k], d + .07 * z], null, col, M.STONE); } this.box(c - w / 2, y - .1, c + w / 2, y + .02, d, d + .1, col); }
   sign(u0, v0, u1, v1, d, r, glow = 0, depth = .1, edge = [.05, .05, .055]) { this.box(u0, v0, u1, v1, d, d + depth - .004, edge, M.METAL); this.decal(u0, v0, u1, v1, d + depth, r, glow); }
-  decal(u0, v0, u1, v1, d, r, glow = 0) { const S = 2048, [x, y, w, h] = r, p = .75; this.quad([u0, v0, d], [u1, v0, d], [u1, v1, d], [u0, v1, d], [[(x + p) / S, (y + h - p) / S], [(x + w - p) / S, (y + h - p) / S], [(x + w - p) / S, (y + p) / S], [(x + p) / S, (y + p) / S]], [1, 1, 1], M.SIGNTEX, [0, glow, 0, 0]); }
+  decal(u0, v0, u1, v1, d, r, glow = 0) { const S = 2048, [x, y, w, h] = r, p = .75; this.quad([u0, v0, d], [u1, v0, d], [u1, v1, d], [u0, v1, d], [[(x + p) / S, (y + h - p) / S], [(x + w - p) / S, (y + h - p) / S], [(x + w - p) / S, (y + p) / S], [(x + p) / S, (y + p) / S]], drawn(r), M.SIGNTEX, [0, glow, 0, 0]); }
   pipe(u, v0, v1, d = .12) { this.m.tube(this.P(u, v0, d), this.P(u, v1, d), .06, .06, 7, [.4, .41, .42], M.METAL); }
 }
 void add;

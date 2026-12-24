@@ -3,7 +3,7 @@
 // McDonald's, McCafé and the golden arches are trademarks of McDonald's Corporation, shown only because they are on the real building.
 // `BRANDS=0 npm run cities` builds the same house without them.
 import { readFileSync } from 'node:fs';
-import { M, hex, mul } from '../../../../tools/geom.mjs'; import { shopfront, plate } from '../../../../tools/fronts.mjs'; import { carve } from '../../../../tools/described.mjs';
+import { M, hex, mul } from '../../../../tools/geom.mjs'; import { drawn } from '../../../../tools/drawn.mjs'; import { shopfront, plate } from '../../../../tools/fronts.mjs'; import { carve } from '../../../../tools/described.mjs';
 const BRANDS = process.env.BRANDS !== '0', S = Object.fromEntries(JSON.parse(readFileSync(new URL('../../../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 const WALL = hex('#c9b1a8'), TRIM = hex('#eee7d8'), SLATE = hex('#83838d'), BLUE = hex('#75838f'), FRAME = [.028, .02, .018], DARK = [.03, .032, .035], IRON = [.02, .021, .023], ROD = [0, .55, 0, 0];
 const EAVE = 19.9, PIL = .74;
@@ -70,7 +70,7 @@ function base(f, holes, grooved = []) {
 const glass = (f, n, tr) => (a, b, v0, v1, D) => shopfront(f, a, b, v0 - .02, v1, n, tr, FRAME, 2, D + .02);
 const door = f => (a, b, v0, v1, D) => { const h = 2.55, m = (a + b) / 2, d = D + .02; f.quad([a, h, d], [b, h, d], [b, v1, d], [a, v1, d], [[0, 0], [1, 0], [1, 1], [0, 1]], [(b - a) / 8, (v1 - h) / 8, .5], M.GLASS, [0, .31, 0, 0]); f.box(a, h - .06, b, h + .06, d, d + .1, FRAME, M.METAL); for (const [x, y] of [[a, m], [m, b]]) { f.quad([x, v0, d], [y, v0, d], [y, h, d], [x, h, d], [[0, 0], [1, 0], [1, 1], [0, 1]], [(y - x) / 8, h / 8, .5], M.GLASS, [0, .72, 0, 0]); for (const e of [x, y - .09]) f.box(e, v0, e + .09, h, d, d + .08, FRAME, M.METAL); f.box(x, v0, y, v0 + .2, d, d + .08, FRAME, M.METAL); } for (const s of [-1, 1]) f.m.tube(f.P(m + s * .16, .85, d + .13), f.P(m + s * .16, 1.75, d + .13), .018, .018, 6, [.6, .6, .6], M.CHROME); f.box(a, v1 - .08, b, v1, d, d + .1, FRAME, M.METAL); };
 /** a square sign on a bracket, seen from both ends of the street */
-function blade(f, u, v, s, id, D = .25) { const t = .07; f.box(u - t, v, u + t, v + s, D, D + s, FRAME, M.METAL); for (const y of [v + .12, v + s - .12]) f.box(u - .02, y - .02, u + .02, y + .02, 0, D, IRON, M.METAL); const [x, y, w, h] = S[id], q = [[x + 1, y + h - 1], [x + w - 1, y + h - 1], [x + w - 1, y + 1], [x + 1, y + 1]].map(p => p.map(k => k / 2048)); for (const e of [-1, 1]) { const a = e < 0 ? D : D + s, b = e < 0 ? D + s : D, k = u + e * (t + .004); f.quad([k, v, a], [k, v, b], [k, v + s, b], [k, v + s, a], q, [1, 1, 1], M.SIGNTEX, [0, .6, 0, 0]); } }
+function blade(f, u, v, s, id, D = .25) { const t = .07; f.box(u - t, v, u + t, v + s, D, D + s, FRAME, M.METAL); for (const y of [v + .12, v + s - .12]) f.box(u - .02, y - .02, u + .02, y + .02, 0, D, IRON, M.METAL); const [x, y, w, h] = S[id], q = [[x + 1, y + h - 1], [x + w - 1, y + h - 1], [x + w - 1, y + 1], [x + 1, y + 1]].map(p => p.map(k => k / 2048)); for (const e of [-1, 1]) { const a = e < 0 ? D : D + s, b = e < 0 ? D + s : D, k = u + e * (t + .004); f.quad([k, v, a], [k, v, b], [k, v + s, b], [k, v + s, a], q, drawn(S[id]), M.SIGNTEX, [0, .6, 0, 0]); } }
 
 function boulevard(f) { // left end is the corner
   const { G } = front(f, [1, 3, 1, 3, 1]), [a, b, c, d, e] = G, x = .25;

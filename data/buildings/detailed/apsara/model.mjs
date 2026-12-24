@@ -3,7 +3,7 @@
 // Shapes, proportions and colours were read by eye from open photographs (see data/photo-credits.json), so expect small errors. The state shown
 // is that of about 2013. The name was the sign of the real tea house; `BRANDS=0 npm run cities` builds it without the signs.
 // Local metres: x east, y up, z south; the middle of the house is the origin. Angles: 0 = south, 90 = east, as Math.atan2(x, z).
-import { readFileSync } from 'node:fs'; import { Mesh, M, hex, add, sub, mul, norm, cross, len, rng } from '../../../../tools/geom.mjs';
+import { readFileSync } from 'node:fs'; import { Mesh, M, hex, add, sub, mul, norm, cross, len, rng } from '../../../../tools/geom.mjs'; import { drawn } from '../../../../tools/drawn.mjs';
 const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../../../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect])), BRANDS = process.env.BRANDS !== '0';
 /** The middle of the regular octagon, measured from the mean of its mapped corners. */
 const OFF = [.2, -.5];
@@ -61,7 +61,7 @@ function teaHouse(lod = 0) {
     if (BENCHES.includes(a)) { const w = post + .02; block(P(-w, .4, .36), mul(u, 2 * w), [0, .05, 0], mul(n, .5), DARK); block(P(-w, .3, .8), mul(u, 2 * w), [0, .1, 0], mul(n, .06), DARK);
       for (const x of [-w * .55, w * .55]) block(P(x - .04, 0, .5), mul(u, .08), [0, .4, 0], mul(n, .1), DARK);
       const N = lod ? 1 : 30, g = 2 * w / N, k = lod ? g : g * .6; for (let i = 0; i < N; i++) beam(P(-w + g * (i + .5), .42, .42), P(-w + g * (i + .5), .92, .17), k, .03, mul(TIMBER, .8 + R() * .3), n); }
-    if (BRANDS && SIGNS.includes(a)) { const d = RP * C8 - D + .1, w = post - .01, y = 5.14, Y = 5.56, pic = (id, pts, dd) => { const [x, z, X, Z] = S[id], s = m.n; pts.forEach(([px, py, a1, b1]) => m.vert(P(px, py, dd), n, [(x + 2 + a1 * (X - 4)) / 2048, (z + 2 + b1 * (Z - 4)) / 2048], WHITE, M.SIGNTEX, [0, .1, 0, 0])); m.tri(s, s + 1, s + 2); m.tri(s, s + 2, s + 3); };
+    if (BRANDS && SIGNS.includes(a)) { const d = RP * C8 - D + .1, w = post - .01, y = 5.14, Y = 5.56, pic = (id, pts, dd) => { const [x, z, X, Z] = S[id], s = m.n; pts.forEach(([px, py, a1, b1]) => m.vert(P(px, py, dd), n, [(x + 2 + a1 * (X - 4)) / 2048, (z + 2 + b1 * (Z - 4)) / 2048], drawn(S[id]), M.SIGNTEX, [0, .1, 0, 0])); m.tri(s, s + 1, s + 2); m.tri(s, s + 2, s + 3); };
       block(P(-w, y, d - .05), mul(u, 2 * w), [0, Y - y, 0], mul(n, .05), hex('#b3202c'), M.METAL, 'C'); pic('ap_sign', [[-w, y, 0, 1], [w, y, 1, 1], [w, Y, 1, 0], [-w, Y, 0, 0]], d);
       const c = (y + Y) / 2, q = [[-.82, c, 0, .5], [0, c - .41, .5, 1], [.82, c, 1, .5], [0, c + .41, .5, 0]]; pic('ap_diamond', q, d + .05); q.forEach((p, i) => { const e = q[(i + 1) % 4]; m.quad(P(p[0], p[1], d), P(e[0], e[1], d), P(e[0], e[1], d + .05), P(p[0], p[1], d + .05), null, CREAM, M.METAL); });
       if (!lod) { const s = m.n, r = .11, o = c - .43; m.vert(P(0, o, d + .062), n, [0, 0], CREAM, M.METAL); for (let i = 0; i <= 20; i++) m.vert(P(Math.cos(i * Math.PI / 10) * r, o + Math.sin(i * Math.PI / 10) * r, d + .062), n, [0, 0], CREAM, M.METAL); for (let i = 1; i <= 20; i++) m.tri(s, s + i, s + i + 1); } }
@@ -75,7 +75,7 @@ function teaHouse(lod = 0) {
     beam(Q(RP + .1, 4.72), Q(6.5, 6.0), .125, .15, TIMBER);
     if (!lod) for (const s of [-1, 1]) for (const [r, y] of [[RP - .07, 5.33], [RP + .07, 5.2], [RP - .07, 6.05], [RP + .07, 5.93]]) { const o = Q(r, y, s * .182), d = mul(u, s); m.tube(o, add(o, mul(d, .015)), .022, .016, 6, STEEL, M.METAL); } // bolts
   }
-  if (BRANDS) { const n = at(-45, 1, 0), u = [n[2], 0, -n[0]], [x, z, w, h] = S.ap_2a, q = (s, y) => add(add(mul(n, RP + .16), mul(u, s)), [0, y, 0]), uv = (a, b) => [(x + a * w) / 2048, (z + b * h) / 2048]; m.quad(q(-.13, 3.75), q(.13, 3.75), q(.13, 4.1), q(-.13, 4.1), [uv(0, 1), uv(1, 1), uv(1, 0), uv(0, 0)], WHITE, M.SIGNTEX, [0, .1, 0, 0]); }
+  if (BRANDS) { const n = at(-45, 1, 0), u = [n[2], 0, -n[0]], [x, z, w, h] = S.ap_2a, q = (s, y) => add(add(mul(n, RP + .16), mul(u, s)), [0, y, 0]), uv = (a, b) => [(x + a * w) / 2048, (z + b * h) / 2048]; m.quad(q(-.13, 3.75), q(.13, 3.75), q(.13, 4.1), q(-.13, 4.1), [uv(0, 1), uv(1, 1), uv(1, 0), uv(0, 0)], drawn(S.ap_2a), M.SIGNTEX, [0, .1, 0, 0]); }
 
   // ---- the pagoda roof: open slats on curved hips. r = distance of the corner from the middle, t = -1..1 along one side
   const RE = 5.42, height = r => EAVE + (TOP - EAVE) * Math.pow(Math.max(0, 1 - r / RE), 1.85), skin = (k, r, t, dy = 0) => { const p = at(k * 45, r, 0), q = at(k * 45 + 45, r, 0), f = (t + 1) / 2, sag = .17 * (r / RE) ** 2 * (1 - t * t); return [p[0] + (q[0] - p[0]) * f, height(r) - sag + dy, p[2] + (q[2] - p[2]) * f]; };
