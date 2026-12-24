@@ -25,7 +25,7 @@ Several sessions work on this repository at once.
     npm ci
     npm run cities
 
-Rebuild with `npm run cities` after merging `main` if `tools/`, `data/` or the pack format changed. Do not copy or link `public/world` from another worktree: it must match the code. `public/city.pack` and `public/city.map.json` are left over from older versions and can be deleted.
+Rebuild with `npm run cities` after merging `main` if `tools/`, `data/` or the pack format changed. Do not copy or link `public/world` from another worktree: it must match the code.
 
 Preview with the `riga` entry in `.claude/launch.json`; it takes a free port when 5210 is busy.
 
