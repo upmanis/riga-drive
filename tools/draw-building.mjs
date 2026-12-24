@@ -1,7 +1,7 @@
 // Draws a whole building with a model.mjs, without the game. usage: node tools/draw-building.mjs powder-tower out.png [turn=0] [pitch=0] [pixels per metre=16] [x0,y0,x1,y1 = crop in metres of the picture]
 // turn: degrees; 0 looks north, 90 looks east, 180 looks south, 270 looks west. Faces seen from behind are magenta: in the game they are invisible. Shared models set with put() are only counted.
-import { readFileSync, writeFileSync } from 'node:fs'; import { Mesh, area } from './geom.mjs'; import { render, png } from './photo/preview.mjs'; import { readOsm } from './osm.mjs'; import * as OSM from './osm.mjs';
-const [, , name, out, turn = 0, pitch = 0, k = 16, crop] = process.argv, L = (await import(`../data/buildings/detailed/${name}/model.mjs`)).default;
+import { readFileSync, writeFileSync } from 'node:fs'; import { Mesh, area } from './geom.mjs'; import { render, png } from './photo/preview.mjs'; import { addCarvings } from './carvings.mjs'; import { readOsm } from './osm.mjs'; import * as OSM from './osm.mjs';
+const [, , name, out, turn = 0, pitch = 0, k = 16, crop] = process.argv, L = (await import(`../data/buildings/detailed/${name}/model.mjs`)).default; if (L.carvings) addCarvings(...L.carvings);
 let els = JSON.parse(readFileSync(new URL('../data/osm.json', import.meta.url))).elements; if (OSM.mergeOsm) els = OSM.mergeOsm(els);
 const b = readOsm(els).areas.find(a => a.id === L.id), clean = r => { const o = r.filter((p, i) => { const q = r[(i + 1) % r.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > .15; }); return area(o) < 0 ? o.reverse() : o; }, rings = b.rings.map(clean);
 if (!L.build || process.env.OUTLINE) { console.log(JSON.stringify(rings.map(r => r.map(p => p.map(v => +v.toFixed(2)))))); if (!L.build) process.exit(); }

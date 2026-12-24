@@ -6,12 +6,13 @@ interface Head {
   names: string[]; meshes: Record<string, MeshRef[]>; signs?: Look; /** the other cars */ traffic?: { cars: Spec[] };
   /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean; trim?: boolean }>;
 }
-const CELL = 8;
+const CELL = 8; /** a car or a person this far below the deck of a bridge is under it, not on it */ export const UNDER = 1.6;
 /** ground points along one side of the loaded square of 6 x 6 tiles; a tile always lies at its own place in it, counted round and round */
-export const FIELD = 3072; /** the same for the heights */ export const LAND = 1536;
+export const FIELD = 3072; /** the same for the heights */ export const LAND = 1536; const NONE = -32768;
 /** City data plus the ground and collision queries the car needs. */
 export class World {
   segGrid = new Map<number, number[]>(); cirGrid = new Map<number, number[]>(); segs: Float32Array; circles: Float32Array; kinds: { segs: Uint8Array; circles: Uint8Array }; fields = new Int8Array(FIELD * FIELD * 4); /** height of the road surface above sea level, one point per metre, laid out like the fields */ terrain = new Int16Array(LAND * LAND); T: number; private put_ = new Map<string, [Map<number, number[]>, number, number][]>(); private period: [number, number]; /** lanes and footpaths */ streets = new Streets(); private there = new Set<number>();
+  /** What lies under the bridges, by tile: height of the ground there, one point per metre (NONE where no deck is above), and metres inside a road, two points per metre */ private low = new Map<number, { land: Int16Array; road: Int8Array }>(); /** walls and posts that only count on a deck (1) or only under it (2), and the height of that deck */ private levels = { segs: new Map<number, [number, number]>(), circles: new Map<number, [number, number]>() };
   /** repeat: for tests, the city set down again and again in both directions */
   constructor(public head: Head, public buf: ArrayBuffer, public base: number, public repeat?: [number, number]) {
     const m = head.max; this.T = head.tile; this.segs = new Float32Array(36 * m.segs * 4); this.circles = new Float32Array(36 * m.circles * 3); this.kinds = { segs: new Uint8Array(36 * m.segs), circles: new Uint8Array(36 * m.circles) };
@@ -30,37 +31,47 @@ export class World {
     const s = new Float32Array(buf, base + h.segs, h.ns * 4), S = this.segs, s0 = t.slot * M.segs; for (let k = 0; k < h.ns; k++) { const o = (s0 + k) * 4; for (let j = 0; j < 4; j++) S[o + j] = s[k * 4 + j] + (j % 2 ? t.oz : t.ox); this.kinds.segs[s0 + k] = +h.segK[k]; add(this.segGrid, S[o], S[o + 1], S[o + 2], S[o + 3], s0 + k); }
     const c = new Float32Array(buf, base + h.circles, h.nc * 3), C = this.circles, c0 = t.slot * M.circles; for (let k = 0; k < h.nc; k++) { const o = (c0 + k) * 3, r = c[k * 3 + 2]; C[o] = c[k * 3] + t.ox; C[o + 1] = c[k * 3 + 1] + t.oz; C[o + 2] = r; this.kinds.circles[c0 + k] = +h.cirK[k]; add(this.cirGrid, C[o] - r, C[o + 1] - r, C[o] + r, C[o + 1] + r, c0 + k); }
     const f = new Int8Array(buf, base + h.fields, 512 * 512 * 4), x = t.slot % 6 * 512, z = Math.floor(t.slot / 6) * 512; for (let j = 0; j < 512; j++) this.fields.set(f.subarray(j * 2048, j * 2048 + 2048), ((z + j) * FIELD + x) * 4); const l = new Int16Array(buf, base + h.land, 256 * 256); for (let j = 0; j < 256; j++) this.terrain.set(l.subarray(j * 256, j * 256 + 256), (z / 2 + j) * LAND + x / 2); this.put_.set(t.key, put); this.loose?.add(t, h, buf, base); this.streets.add(t, this.T, h); this.there.add(t.i * 65536 + t.j);
+    if (h.low !== undefined) this.low.set(t.i * 65536 + t.j, { land: new Int16Array(buf, base + h.low, 256 * 256), road: new Int8Array(buf, base + h.lowRoad!, 512 * 512) }); for (const [k, v, y] of h.segL ?? []) this.levels.segs.set(s0 + k, [v, y]); for (const [k, v, y] of h.cirL ?? []) this.levels.circles.set(c0 + k, [v, y]);
   }
-  dropTile(t: Tile) { for (const [g, k, i] of this.put_.get(t.key) ?? []) { const l = g.get(k); if (!l) continue; const n = l.indexOf(i); if (n >= 0) l.splice(n, 1); if (!l.length) g.delete(k); } this.put_.delete(t.key); this.loose?.remove(t.key); this.streets.drop(t.key); this.there.delete(t.i * 65536 + t.j); }
+  dropTile(t: Tile) { for (const [g, k, i] of this.put_.get(t.key) ?? []) { const l = g.get(k); if (!l) continue; const n = l.indexOf(i); if (n >= 0) l.splice(n, 1); if (!l.length) g.delete(k); } this.put_.delete(t.key); this.loose?.remove(t.key); this.streets.drop(t.key); this.there.delete(t.i * 65536 + t.j); this.low.delete(t.i * 65536 + t.j); const M = this.head.max; for (const [m, n] of [[this.levels.segs, M.segs], [this.levels.circles, M.circles]] as const) for (const k of [...m.keys()]) if (Math.floor(k / n) === t.slot) m.delete(k); }
   /** whether the tile with this point is loaded: only there is the ground known */
   here(x: number, z: number) { const [X, Z] = this.head.origin; return this.there.has(Math.floor((x - X) / this.T) * 65536 + Math.floor((z - Z) / this.T)); }
-  /** Signed distance in metres to a ground class (0 road, 1 grass, 2 water, 3 cobbles); positive inside, clamped to 4 m. */
-  field(ch: number, x: number, z: number) {
+  /** The ground under a bridge for something at height y: undefined unless a deck is above it. */
+  private below(x: number, z: number, y: number | undefined) {
+    if (y === undefined || !this.low.size) return; const { origin: [X, Z] } = this.head, T = this.T, u = x - X, v = z - Z, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; if (!this.low.has(Math.floor(i / T) * 65536 + Math.floor(j / T))) return;
+    const at = (i: number, j: number) => { const t = this.low.get(Math.floor(i / T) * 65536 + Math.floor(j / T)); return t ? t.land[(j - Math.floor(j / T) * T) * T + i - Math.floor(i / T) * T] : NONE; }, p = at(i, j), q = at(i + 1, j), r = at(i, j + 1), s = at(i + 1, j + 1); if (p === NONE || q === NONE || r === NONE || s === NONE) return;
+    return y < this.land(x, z) - UNDER ? ((p * (1 - a) + q * a) * (1 - b) + (r * (1 - a) + s * a) * b) / this.head.unit : undefined;
+  }
+  private lowRoad(x: number, z: number) { const { origin: [X, Z] } = this.head, u = (x - X) * 2 - .5, v = (z - Z) * 2 - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, S = this.T * 2, at = (i: number, j: number) => { const t = this.low.get(Math.floor(i / S) * 65536 + Math.floor(j / S)); return t ? t.road[(j - Math.floor(j / S) * S) * S + i - Math.floor(i / S) * S] : -127; }; return ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b) * 4 / 127; }
+  /** Signed distance in metres to a ground class (0 road, 1 grass, 2 water, 3 cobbles); positive inside, clamped to 4 m. y: height of whoever asks, to tell a bridge from the street under it. */
+  field(ch: number, x: number, z: number, y?: number) {
+    const deep = this.below(x, z, y); if (deep !== undefined) return ch === 0 ? this.lowRoad(x, z) : -4;
     const { origin: [X, Z], size: [W, H] } = this.head, u = clamp((x - X) * 2 - .5, 0, W * 2 - 1.001), v = clamp((z - Z) * 2 - .5, 0, H * 2 - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, f = this.fields, i0 = i % FIELD, i1 = (i + 1) % FIELD, j0 = j % FIELD * FIELD, j1 = (j + 1) % FIELD * FIELD;
     return ((f[(j0 + i0) * 4 + ch] * (1 - a) + f[(j0 + i1) * 4 + ch] * a) * (1 - b) + (f[(j1 + i0) * 4 + ch] * (1 - a) + f[(j1 + i1) * 4 + ch] * a) * b) * 4 / 127;
   }
   /** Height of the road surface above sea level; everything beside a road lies a kerb higher. */
-  land(x: number, z: number) {
+  land(x: number, z: number, y?: number): number {
+    const deep = this.below(x, z, y); if (deep !== undefined) return deep;
     const { origin: [X, Z], size: [W, H] } = this.head, u = clamp(x - X, 0, W - .001), v = clamp(z - Z, 0, H - .001), i = u | 0, j = v | 0, a = u - i, b = v - j, t = this.terrain, i0 = i % LAND, i1 = (i + 1) % LAND, j0 = j % LAND * LAND, j1 = (j + 1) % LAND * LAND;
     return ((t[j0 + i0] * (1 - a) + t[j0 + i1] * a) * (1 - b) + (t[j1 + i0] * (1 - a) + t[j1 + i1] * a) * b) / this.head.unit;
   }
   /** Mirrors groundH in tools/shared.mjs; the kerb is ramped so wheels climb it. */
-  groundH(x: number, z: number) { const t = clamp((this.field(0, x, z) + .12) / .24, 0, 1); return this.land(x, z) + this.head.kerb * (1 - t * t * (3 - 2 * t)); }
+  groundH(x: number, z: number, y?: number) { const t = clamp((this.field(0, x, z, y) + .12) / .24, 0, 1); return this.land(x, z, y) + this.head.kerb * (1 - t * t * (3 - 2 * t)); }
   /** signs and benches that can be knocked over */ loose?: Loose;
   /** Takes away a post that no longer stands. */
   drop(i: number) { const C = this.circles, o = i * 3; for (let a = Math.floor((C[o] - C[o + 2]) / CELL); a <= Math.floor((C[o] + C[o + 2]) / CELL); a++) for (let b = Math.floor((C[o + 1] - C[o + 2]) / CELL); b <= Math.floor((C[o + 1] + C[o + 2]) / CELL); b++) { const l = this.cirGrid.get(a * 4096 + b), k = l?.indexOf(i) ?? -1; if (k >= 0) l!.splice(k, 1); } }
-  near(g: Map<number, number[]>, x: number, z: number, rad: number, out: Set<number>) { for (let a = Math.floor((x - rad) / CELL); a <= Math.floor((x + rad) / CELL); a++) for (let b = Math.floor((z - rad) / CELL); b <= Math.floor((z + rad) / CELL); b++) g.get(a * 4096 + b)?.forEach(i => out.add(i)); return out; }
+  near(g: Map<number, number[]>, x: number, z: number, rad: number, out: Set<number>, y?: number) { for (let a = Math.floor((x - rad) / CELL); a <= Math.floor((x + rad) / CELL); a++) for (let b = Math.floor((z - rad) / CELL); b <= Math.floor((z + rad) / CELL); b++) g.get(a * 4096 + b)?.forEach(i => out.add(i)); const L = g === this.segGrid ? this.levels.segs : this.levels.circles; if (L.size && y !== undefined) for (const i of out) { const l = L.get(i); if (l && l[0] === (y < l[1] - UNDER ? 1 : 2)) out.delete(i); } return out; }
   /** Whether a car fits here: on the road over its whole length and clear of walls and posts. */
   fits(x: number, z: number, yaw: number) {
     const fx = Math.sin(yaw), fz = Math.cos(yaw), S = this.segs, C = this.circles, clear = 1.2;
     for (const l of [-2, -1, 0, 1, 2]) { const px = x + fx * l, pz = z + fz * l; if (this.field(0, px, pz) < 1 || this.field(2, px, pz) > -.5) return false;
-      for (const i of this.near(this.segGrid, px, pz, clear, new Set())) { const o = i * 4, ex = S[o + 2] - S[o], ez = S[o + 3] - S[o + 1], t = clamp(((px - S[o]) * ex + (pz - S[o + 1]) * ez) / (ex * ex + ez * ez || 1), 0, 1); if (Math.hypot(px - S[o] - ex * t, pz - S[o + 1] - ez * t) < clear) return false; }
-      for (const i of this.near(this.cirGrid, px, pz, clear, new Set())) { const o = i * 3; if (Math.hypot(px - C[o], pz - C[o + 1]) < clear + C[o + 2]) return false; } }
+      for (const i of this.near(this.segGrid, px, pz, clear, new Set(), 1e9)) { const o = i * 4, ex = S[o + 2] - S[o], ez = S[o + 3] - S[o + 1], t = clamp(((px - S[o]) * ex + (pz - S[o + 1]) * ez) / (ex * ex + ez * ez || 1), 0, 1); if (Math.hypot(px - S[o] - ex * t, pz - S[o + 1] - ez * t) < clear) return false; }
+      for (const i of this.near(this.cirGrid, px, pz, clear, new Set(), 1e9)) { const o = i * 3; if (Math.hypot(px - C[o], pz - C[o + 1]) < clear + C[o + 2]) return false; } }
     return true;
   }
   /** Distance along a 2D ray to the first wall, or max. */
-  ray(x: number, z: number, dx: number, dz: number, max: number) {
-    const set = new Set<number>(); for (let t = 0; t <= max; t += 4) this.near(this.segGrid, x + dx * t, z + dz * t, 4, set); let best = max; const s = this.segs;
+  ray(x: number, z: number, dx: number, dz: number, max: number, y?: number) {
+    const set = new Set<number>(); for (let t = 0; t <= max; t += 4) this.near(this.segGrid, x + dx * t, z + dz * t, 4, set, y); let best = max; const s = this.segs;
     for (const i of set) { const o = i * 4, ex = s[o + 2] - s[o], ez = s[o + 3] - s[o + 1], d = dx * ez - dz * ex; if (Math.abs(d) < 1e-9) continue; const qx = s[o] - x, qz = s[o + 1] - z, t = (qx * ez - qz * ex) / d, u = (qx * dz - qz * dx) / d; if (t > 0 && t < best && u >= 0 && u <= 1) best = t; }
     return best;
   }

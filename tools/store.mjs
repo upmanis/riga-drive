@@ -1,7 +1,7 @@
 // Keeps the results of the build steps in node_modules/.cache/tiles. A result has one or more parts. Each part is a file named after what is in it, so two steps with the same
 // result share it, and a step whose inputs come out the same as last time is not run again. NAME.json: the parts of one result, under the hash of everything that went into it.
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { deflateRawSync, inflateRawSync } from 'node:zlib'; import { threadId } from 'node:worker_threads';
-const DIR = fileURLToPath(new URL('../node_modules/.cache/tiles/', import.meta.url)), KEEP = 1e9; /** raise it when the parts are written differently */ 
+const DIR = fileURLToPath(new URL('../node_modules/.cache/tiles/', import.meta.url)), KEEP = 3e9; /** raise it when the parts are written differently */ 
 export const FORMAT = '3'; mkdirSync(DIR, { recursive: true });
 export const sha = (...a) => { const h = createHash('sha1'); a.forEach(q => h.update(q).update('\0')); return h.digest('hex'); };
 const write = (name, data) => { const tmp = `${DIR}${name}.${process.pid}.${threadId}`; writeFileSync(tmp, data); renameSync(tmp, DIR + name); };
