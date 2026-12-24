@@ -21,7 +21,7 @@ export function lookOf(S, rec, id) {
     relief: at(RELIEFS, own.relief) ?? (guess && l > .05 && /plaster|brick/.test(S.material) ? rel : 0), panel, brick: ART.test(q) && R() < .3,
     dormer: ART.test(q) ? pick(R, ['round', 'oval', 'round', 'pair']) : q === 'interwar' ? 'flat' : q === 'baroque' ? pick(R, ['round', 'gable', 'oval']) : pick(R, ['gable', 'gable', 'pair', 'round']), chimney: R() < .45 ? pick(R, [3, 4]) : undefined,
     box: R() < .3, flowers: !/glass|utility|church/.test(q) && R() < .16 ? tint(pick(R, BLOOMS)) : null, cellar: !/glass|modern|utility|church|wooden|soviet/.test(q) && R() < .6 ? (R() * 2) | 0 : -1, plant: R() < (NEW.test(q) ? .5 : .28) ? pick(R, [0, 0, 1]) : -1,
-    shop: () => { const v = NEW.test(q) ? pick(R, [4, 0, 6, 4]) : pick(R, [0, 1, 2, 3, 5, 5, 6]), cloth = R() < (NEW.test(q) ? .12 : .34) ? { kind: pick(R, [0, 0, 1, 2]), col: tint(pick(R, CLOTH)) } : null; return { v, col: tint(v === 4 ? pick(R, [...METALS, ...C('9a978f b5b1a6')]) : pick(R, SHOPS)), cloth, run: 2 + ((R() * 3) | 0), other: v === 4 ? 4 : v === 5 ? 8 : 7 }; } // other: the bays of the same shop that have no door
+    shop: () => { const v = NEW.test(q) ? pick(R, [4, 0, 6, 4]) : pick(R, [0, 1, 2, 3, 5, 5, 6]), cloth = R() < (NEW.test(q) ? .12 : .34) ? { kind: pick(R, [0, 0, 1, 2]), col: tint(pick(R, CLOTH)) } : null; return { v: v === 4 ? 0 : v, col: tint(v === 4 ? pick(R, [...METALS, ...C('9a978f b5b1a6')]) : pick(R, SHOPS)), cloth, run: 2 + ((R() * 3) | 0), other: v === 4 ? 4 : v === 5 ? 8 : 7 }; } // v: the first bay, always with a door (4 has none, 0 is the same metal front with one); other: the bays of the same shop that have no door
   };
 }
 // ---------- models ----------
