@@ -24,12 +24,12 @@ function parts(g: G, x: number, y: number, w: number, h: number, paint: (k: numb
   for (const k of [1, 2, 3]) { paint(k); const e = edges(g.getImageData(x, y, w, h).data, w, h); for (let i = 0; i < w * h; i++) all.data[i * 4 + k - 1] = e[i]; }
   g.putImageData(all, x, y);
 }
-/** the places within reach of an edge: x, y and the squared distance */
-const NEAR: [number, number, number][] = []; for (let y = -REACH - 1; y <= REACH + 1; y++) for (let x = -REACH - 1; x <= REACH + 1; x++) if (x * x + y * y <= (REACH + 1) ** 2) NEAR.push([x, y, x * x + y * y]);
+/** the places within reach of an edge: x, y and the squared distance, one after another */
+const NEAR = new Int32Array(Array.from({ length: (2 * REACH + 3) ** 2 }, (_, k) => [k % (2 * REACH + 3) - REACH - 1, Math.floor(k / (2 * REACH + 3)) - REACH - 1]).filter(([x, y]) => x * x + y * y <= (REACH + 1) ** 2).flatMap(([x, y]) => [x, y, x * x + y * y]));
 /** Distance to the nearest edge of what is painted white on black in p (rgba): 0 and 255 are REACH texels outside and inside. Only the points at an edge count, and only as far as they reach, because most of a sign is empty. */
 export function edges(p: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
   const n = w * h, out = new Float32Array(n).fill(FAR), inn = new Float32Array(n).fill(FAR), e = new Uint8ClampedArray(n); // squared distances to the white and to the black
-  const from = (d: Float32Array, x: number, y: number, f: number) => { for (const [i, j, q] of NEAR) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < w && Y < h && f + q < d[Y * w + X]) d[Y * w + X] = f + q; } };
+  const from = (d: Float32Array, x: number, y: number, f: number) => { for (let k = 0; k < NEAR.length; k += 3) { const X = x + NEAR[k], Y = y + NEAR[k + 1]; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const at = Y * w + X, v = f + NEAR[k + 2]; if (v < d[at]) d[at] = v; } };
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     const a = p[i * 4]; if (a > 0 && a < 255) { const d = .5 - a / 255; from(out, x, y, Math.max(0, d) ** 2); from(inn, x, y, Math.max(0, -d) ** 2); continue; } // half covered points tell where in them the edge runs
     (a ? out : inn)[i] = 0; if (x && p[i * 4 - 4] !== a || x < w - 1 && p[i * 4 + 4] !== a || y && p[(i - w) * 4] !== a || y < h - 1 && p[(i + w) * 4] !== a) from(a ? out : inn, x, y, 0);
