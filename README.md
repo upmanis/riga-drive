@@ -165,8 +165,8 @@ For `'building'` (follow `radisson`). These get no signs from `tools/signage.mjs
 
 | Field | Meaning |
 |---|---|
-| `foot` | Colour of the wall between the pavement and lower ground around the building; grey if left out |
-| `build({ mesh, put, ground, rings })` | Builds into the mesh of the tile. `rings` is the outline from the map, the outer one first. The outline becomes a collider by itself. Returns the parts below |
+| `ownFoot` | `true`: the model builds the wall between the pavement and lower ground around the building itself, down to `lo`; otherwise it is plain grey |
+| `build({ mesh, put, ground, rings, lo })` | Builds into the mesh of the tile. `rings` is the outline from the map, the outer one first; `lo` is the lowest ground around it, usually below 0. The outline becomes a collider by itself. Returns the parts below |
 | `place({ at, put, groundH })` | Instead of `build`, for a model that is only placed, on the ground as it is (follow `apsara`). `at` is the middle of its outline. May return `walls` and `circles` |
 | `meshes()` | Shared models that `place` or `build` puts, by name: `[near, far]` |
 | `barrier(p)` | Height of a wall on the map that starts at `p`, where the map has none; otherwise nothing |
