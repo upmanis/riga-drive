@@ -47,7 +47,8 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `src/grass.ts`, `src/grass.wgsl` | Grass blades (to 26 m) and fallen leaves (to 30 m) around the camera. The graphics card makes up each one from its number and the ground map, so nothing is stored or loaded; the TypeScript half picks the square metres in view. Leaves lie under trees and along kerbs. They cast no shadow and are left out of the road mirror |
 | `src/streets.ts`, `tools/streets.mjs` | Lanes and footpaths, cut by tile and joined again in the game |
 | `src/stream.ts`, `src/tile-worker.ts` | Loads and drops tiles around the car; fetching and unpacking happen in two background workers |
-| `src/car.ts` | Tyre physics, suspension, collisions |
+| `src/car.ts`, `src/vehicles.ts` | Tyre physics, suspension, collisions; and how each of the seven models drives, see [Driving other cars](#on-foot-and-driving-other-cars) |
+| `src/player.ts`, `src/walker.ts`, `src/takeover.ts`, `src/parked.ts`, `src/focus.ts` | The player on foot, getting in and out, taking over cars, parked cars that can be taken; see [On foot](#on-foot-and-driving-other-cars) |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crowd.ts`, `src/body.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
 | `src/loose.ts` | Signs on posts, bus stop signs, traffic lights, tall and old-style lamp posts, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down, with their lamps off, until the page is reloaded. Trees, bollards and parked cars stay solid |
@@ -224,7 +225,17 @@ The plates follow the drawings of [Riga council regulation RD-24-289-sn](https:/
 
 ## Car
 
-A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`), lamps, panel gaps and paint in `src/scene.wgsl` (material 13), size and handling in `src/car.ts`. The number plate's text is the entry `plate` in `src/signs.json`. How to change it: [Car models](#car-models).
+A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`), lamps, panel gaps and paint in `src/scene.wgsl` (material 13), size and handling in `src/vehicles.ts` (the row `E36`). The number plate's text is the entry `plate` in `src/signs.json`. How to change it: [Car models](#car-models).
+
+## On foot and driving other cars
+
+Key `E` (`Y` on a gamepad) gets you out of a car that stands still, and into the nearest one within 1.3 m: your own, one you left, a parked one, or one in traffic that stands or nearly stands. If somebody sits at the wheel, you open the door and pull them out; they fall, get up and run. Walk with W A S D, run with Shift; `R` puts you back at the wheel of the car you drove last. How it was planned, and its limits: `docs/on-foot-plan.md`.
+
+- `src/player.ts`: driving, on foot or busy, and which car `E` would take. More things to do on foot begin in `use()`.
+- `src/takeover.ts`: the sequence of getting in and out, with the time each part takes. The poses are in `act()` in `src/body.ts`.
+- `src/vehicles.ts`: one row per model with weight, engine, gears, brakes, grip, steering, suspension and cameras. A new model needs a row here.
+- `src/traffic.ts`: cars without a driver (`left`), six at most besides the E36, and how far their doors are open (`open`).
+- Front doors: `tools/traffic/doors.mjs` cuts them out of the finished body of each car when the city is built. The models with open doorways are drawn only while a door moves. See `docs/traffic-car-format.md`.
 
 ## Other cars
 
@@ -298,6 +309,7 @@ Things that go wrong:
 3. `tools/traffic/index.mjs`: import it and add it to `CARS`.
 4. `FLEET` in `src/traffic.ts`: which cars drive. The order is the right of way, first before next. 20 at most, so replace one, or raise `CARS` in `src/renderer.ts` and the size of `dynPrev` in `src/common.wgsl`.
 5. `FLEET` in `tools/street-objects.mjs`: how often it is parked, and whether in different colours.
+6. A row in `src/vehicles.ts`: how it drives. And `DOORS` in its file, so that its front doors open.
 6. `npm run cities`. `npm run cars` is not enough here, because parked cars have to be placed.
 
 ### Changing your car
@@ -310,11 +322,12 @@ Some sizes are repeated by hand. Change them together:
 
 | Size | Places |
 |---|---|
-| Half the wheelbase, 1.35 | `AXLE` in `tools/car.mjs`; `A`, `B` in `src/car.ts`; `arch()` in `src/scene.wgsl`; wheels over people in `src/crowd.ts` |
-| Wheel radius, 0.316 | `WHEEL_R` in `tools/car.mjs`; `WR` in `src/car.ts`; `arch()` in `src/scene.wgsl` |
-| Wheel centre to the middle of the car, 0.712 | `TR` in `src/car.ts`; `src/crowd.ts`; brake calipers in `tools/car.mjs` |
-| Body length and width | `PLAN` in `tools/car.mjs`; `HL`, `HW`, `ZC` in `src/car.ts` |
-| Seats, dashboard, steering wheel | only in `cabin()` in `src/scene.wgsl`: they are not geometry |
+| Half the wheelbase, 1.35 | `AXLE` in `tools/car.mjs`; `a`, `b` in `src/vehicles.ts`; `arch()` in `src/scene.wgsl` |
+| Wheel radius, 0.316 | `WHEEL_R` in `tools/car.mjs`; `wr` in `src/vehicles.ts`; `arch()` in `src/scene.wgsl` |
+| Wheel centre to the middle of the car, 0.712 | `tr` in `src/vehicles.ts`; brake calipers in `tools/car.mjs` |
+| Body length and width | `PLAN` in `tools/car.mjs`; `body` in `src/vehicles.ts` |
+| Seats, dashboard, steering wheel | `cabin()` in `src/scene.wgsl`, seen through the windows, and `DOORS.cabin` in `tools/car.mjs`, seen through an open door |
+| Edges of the front doors | drawn in `src/scene.wgsl` (material 13), cut along the same lines by `DOORS` in `tools/car.mjs` |
 
 The wheel arches are holes made by `arch()` in the shader; `tools/car.mjs` only adds their edge and liner. Then run `npm run city` for a changed shape, or just reload for a changed shader, and look at it in the game from all sides, by day and at night with the lamps on.
 
@@ -355,7 +368,7 @@ The menu in the top right corner, or key `G`, switches the interface between Eng
 
 Everything is calculated while you play; there are no recordings. Key `N` switches it off. Browsers allow sound only after a key press or, on a touch screen, once a finger lifts; every touch therefore asks again. On an iPad or iPhone it also plays in silent mode.
 
-- `src/engine.ts`: a straight-six like the BMW M50. Six cylinders fire in the order 1-5-3-6-2-4 into two exhaust branches, a pipe and a silencer; the intake opens up with the throttle.
+- `src/engine.ts`: four kinds of engine (`engine` in `src/vehicles.ts`): six cylinders, four, diesel and electric. The E36 has a straight-six like the BMW M50. Six cylinders fire in the order 1-5-3-6-2-4 into two exhaust branches, a pipe and a silencer; the intake opens up with the throttle.
 - `src/impact.ts`: collisions as short bursts of noise (weight, folding metal, plastic, glass) with nothing that rings, from the speed of the blow and what was hit (stone, metal, wood or hedge), and scraping along walls.
 - `src/audio.ts`: revs, gear changes, tyres, wind, rain, volume and direction. What things are made of is stored in the city file (`kinds`).
 

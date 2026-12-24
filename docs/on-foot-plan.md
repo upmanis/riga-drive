@@ -12,7 +12,7 @@ Branch `on-foot`. To be built by several agents, merged to `main` and released.
 - All seven models drive differently: E36, Octavia, Corolla, Bolt estate, XC60, Model 3, Sprinter.
 - The round map shows the car you left. Keyboard, touch and gamepad; English and Latvian.
 
-Limits: a car must be standing or nearly so (below 1.5 m/s). Step in front of one and it brakes for you. Bicycles cannot be taken. Doors do not open: no model has separate doors or an interior, so people pass through the closed door side, hidden as well as the timing allows. Nobody on foot can be run over as the player yet.
+Limits: a car must be standing or nearly so (below 1.5 m/s). Step in front of one and it brakes for you. Bicycles cannot be taken. Only front doors open, and only for the player. People walking by do not walk round an open door. Nobody on foot can be run over as the player yet.
 
 ## Main idea
 
@@ -53,20 +53,22 @@ Built like `loose.ts`: knows the parked cars of each loaded tile. Taking one hid
 
 - Place 0 of the 256 is the player, places 1 to 7 are thrown-out drivers, the rest the crowd. So people walk around the player and drivers brake for them without extra code. Place 0 is `here` only on foot, or traffic would stop for nobody, and starts `fresh` each time. The walker is also pushed gently out of people.
 - `Crowd.solid` moves to `World.solid`.
-- New poses beside `pose()`: sitting, reaching for the door, pulling, being pulled out, getting in.
+- New poses beside `pose()`: sitting, holding the handle, reaching in, pulling, being pulled out, getting in.
 - From the moment of letting go, the driver uses what exists: falling body, lying, getting up, running away. Speeds are kept low enough not to injure.
 
 ### Takeover: `src/takeover.ts` (new)
 
-| Seconds | Player | Driver |
-|---|---|---|
-| up to 1.2 | walks to the driver's door | car is held still |
-| 0.4 | reaches in | appears seated at the door side |
-| 0.7 | pulls, steps back | dragged out, bent, arms up |
-| then | lets go, turns to the car | thrown 2 m/s away from the car: stumbles, falls, gets up, runs |
-| 0.6 | gets in | |
+| Seconds | Player | Door | Driver |
+|---|---|---|---|
+| up to 1.2 | walks to the end of the driver's door | | car is held still |
+| 0.5 | takes the handle, pulls | swings open | sits at the wheel |
+| 0.35 | steps into the doorway, reaches in | open | |
+| 0.7 | pulls, steps back | open | dragged out, bent, arms up |
+| then | lets go, turns to the car | open | thrown 2 m/s away from the car: stumbles, falls, gets up, runs |
+| 0.6 | gets in | open | |
+| 0.34 | sits | falls shut | |
 
-About 2.5 s in all. Cancelled if the door cannot be reached. If the driver's side is blocked, the other side is used. A car without a driver uses only the first and last rows.
+About 3.5 s in all. A car without a driver leaves out the driver's rows. Getting out is the same backwards: the door opens, the player steps out, round the end of the door, and shuts it. The door opens as wide as there is room (0.65 to 1.1 radians); with no room on the left, the other front door is used and the player climbs across. If a takeover is broken off, the door falls shut by itself.
 
 ### Walking: `src/walker.ts` (new)
 
@@ -78,7 +80,7 @@ State `drive`, `foot` or `busy` (in a takeover), key `E`, focus, foot camera (ne
 
 ### Drawing: `src/renderer.ts`, `src/scene.wgsl`, `src/rain.wgsl`, `src/common.wgsl`
 
-- The E36 keeps its own model, places 1 to 6 and `F.car`, driven or left. Other cars, driven or left, are drawn as traffic, with room for 7 more (35 matrices; `dynPrev` 446 to 481).
+- The E36 keeps its own model, places 1 to 6 and `F.car`, driven or left. Other cars, driven or left, are drawn as traffic, with room for 7 more (35 matrices) and for the doors of 4 (8 more; `dynPrev` 446 to 489).
 - New `focus: vec4f` at the end of `Frame` for the blood area, the splash guess and the height of distant ground, which use `F.car` today.
 - Through the eyes, the player's body is left out of the picture but keeps its shadow (`people.ts`).
 - Blood stains on paint only while driving the E36.
@@ -123,6 +125,6 @@ Decided after review, because the parts depend on it:
 | Risk | Answer |
 |---|---|
 | E36 handling changes | exact comparison |
-| Passing through a closed door looks odd | quick timing and camera; opening doors would mean remodelling seven cars, a separate job |
+| An opening door looks different from the closed car | the doors are cut out of the finished body (`tools/traffic/doors.mjs`), compared shut against the plain car |
 | Drivers wait forever for a player standing in the road | accepted for now |
 | Agents get in each other's way | separate files, interfaces fixed first |
