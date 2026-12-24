@@ -2,7 +2,7 @@ import type { World } from './world';
 import type { Renderer } from './renderer';
 import type { Tile } from './stream'; import type { TileFile } from './tile-worker';
 import { clamp, cross, dot, type V3 } from './math'; import { KNOCKABLE, knockable, type Knockable, type Physics } from './knockable';
-/** Sign posts, traffic lights, lamp posts, benches, bins and bicycles; how heavy each is stands in knockable.ts. They are solid until something drives into them, then small rigid bodies that fall, slide and can be pushed again. */
+/** Sign posts, traffic lights, tall and old-style lamp posts, benches, bins and bicycles; how heavy each is stands in knockable.ts. They are solid until something drives into them, then small rigid bodies that fall, slide and can be pushed again. */
 export interface Pusher { x: number; y: number; z: number; yaw: number; vx: number; vz: number; w: number; hw: number; hl: number; zc: number }
 /** n: its number among the models of its tile */
 interface Thing { kind: string; is: Knockable; k: Physics; tile: string; n: number; x: number; y: number; z: number; yaw: number; strain: number }
@@ -14,8 +14,10 @@ interface Shape { com: V3; size: V3; reach: number; pts: V3[] }
 const bench: V3[] = [], bin: V3[] = [], BIKE: Shape = { com: [0, .5, 0], size: [.45, 1, 1.7], reach: 1.1, pts: [[0, 0, .54], [0, 0, -.54], [0, .34, .87], [0, .34, -.87], [0, .66, .54], [0, .66, -.54], [.28, 1.05, .2], [-.28, 1.05, .2], [.06, .97, -.38], [-.06, .97, -.38], [.16, .12, -.05], [-.16, .44, -.05]] };
 for (const x of [-.9, 0, .9]) bench.push([x, 0, -.22], [x, 0, .24], [x, .46, .24], [x, .46, -.2], [x, .9, -.32]); for (let k = 0; k < 6; k++) { const x = Math.cos(k * 1.0472), z = Math.sin(k * 1.0472); bin.push([x * .13, 0, z * .13], [x * .23, .5, z * .23], [x * .24, 1.05, z * .24]); }
 const SHAPES: Partial<Record<Knockable, Shape>> = { bench: { com: [0, .42, -.05], size: [1.8, .9, .55], reach: 1.1, pts: bench }, bin: { com: [0, .5, 0], size: [.48, 1.1, .48], reach: .9, pts: bin }, bicycle: BIKE };
-/** posts: the points of what sits at the top, on a post of height h; a plate on a sign, the box with the lamps, the arm of a street lamp */
-const plate = (h: number): V3[] => [h - .62, h].flatMap(y => [-.3, .3].map((x): V3 => [x, y, .045])), HEADS: Partial<Record<Knockable, (h: number) => V3[]>> = { trafficLight: h => [[0, h, .05], ...[2.3, 3.35].flatMap(y => [-.2, .2].flatMap((x): V3[] => [[x, y, .05], [x, y, .38]]))], lampPost: h => [[0, 8.1, 0], [0, 8.35, .85], [-.14, h, 1.6], [.14, h, 1.6], [-.14, h, 2.35], [.14, h, 2.35]] };
+/** posts: the points of what sits at the top, on a post of height h; a plate on a sign, the box with the lamps, the arm of a street lamp, a lantern and the thick foot below it */
+const plate = (h: number): V3[] => [h - .62, h].flatMap(y => [-.3, .3].map((x): V3 => [x, y, .045])), HEADS: Partial<Record<Knockable, (h: number) => V3[]>> = { trafficLight: h => [[0, h, .05], ...[2.3, 3.35].flatMap(y => [-.2, .2].flatMap((x): V3[] => [[x, y, .05], [x, y, .38]]))], lampPost: h => [[0, 8.1, 0], [0, 8.35, .85], [-.14, h, 1.6], [.14, h, 1.6], [-.14, h, 2.35], [.14, h, 2.35]], lanternPost: h => [[0, h, 0], ...[0, 1, 2, 3, 4, 5].flatMap((k): V3[] => [[.2, 0], [.2, .25], [.22, h - .35]].map(([r, y]): V3 => [Math.cos(k * 1.0472) * r, y, Math.sin(k * 1.0472) * r]))] };
+/** how far in front of its post the light of a street lamp hangs, as in tools/steps/furnish.mjs */
+const LIGHT: Partial<Record<Knockable, number>> = { lampPost: 1.95, lanternPost: 0 };
 const out = (R: number[], a: V3): V3 => [R[0] * a[0] + R[3] * a[1] + R[6] * a[2], R[1] * a[0] + R[4] * a[1] + R[7] * a[2], R[2] * a[0] + R[5] * a[1] + R[8] * a[2]];
 const into = (R: number[], a: V3): V3 => [R[0] * a[0] + R[1] * a[1] + R[2] * a[2], R[3] * a[0] + R[4] * a[1] + R[5] * a[2], R[6] * a[0] + R[7] * a[1] + R[8] * a[2]];
 const sum = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -32,7 +34,7 @@ export class Loose {
   remove(tile: string) { this.loaded.delete(tile); for (const [i, t] of this.things) if (t.tile === tile) this.things.delete(i); }
   /** Something moves into collider `i` at `v` m/s in the direction dx, dz. Returns the push (N s) it costs to bring the thing down, or 0 if it is solid or still holds. */
   strike(i: number, v: number, dx: number, dz: number) {
-    const t = this.things.get(i); if (!t || v <= 0) return 0; const k = t.k, M = k.mass; t.strain = k.shove ? t.strain + v : v; if (t.strain < k.breaksAt) return 0; this.things.delete(i); this.W.drop(i); if (t.is === 'lampPost') this.dark.push([t.x + Math.sin(t.yaw) * 1.95, t.z + Math.cos(t.yaw) * 1.95]); /* as in tools/steps/furnish.mjs */
+    const t = this.things.get(i); if (!t || v <= 0) return 0; const k = t.k, M = k.mass; t.strain = k.shove ? t.strain + v : v; if (t.strain < k.breaksAt) return 0; this.things.delete(i); this.W.drop(i); const arm = LIGHT[t.is]; if (arm !== undefined) this.dark.push([t.x + Math.sin(t.yaw) * arm, t.z + Math.cos(t.yaw) * arm]);
     const side = Math.random() < .5 ? -1 : 1, C = Math.cos(t.yaw), S = Math.sin(t.yaw), R = [C, 0, -S, 0, 1, 0, S, 0, C], p: V3 = [t.x, t.y, t.z];
     const free = SHAPES[t.is]; if (!free) { const h = this.tops[t.kind], pts: V3[] = []; for (let y = 0; y < h - .6; y += .4) pts.push([0, y, 0]); pts.push(...(HEADS[t.is] ?? plate)(h)); const spin = clamp(v / .5, 1, Math.min(12, k.fall ?? 12)); this.bodies.push({ t, held: true, im: 0, I: [M * h * h / 3, M / 22, M * h * h / 3], c: [0, 0, 0], com: [0, h * .55, 0], pts, p, v: [0, 0, 0], w: [dz * spin, (Math.random() - .5) * 2, -dx * spin], R, still: 0, age: 0, asleep: false, fresh: true, reach: h }); }
     else { const { size: [a, b, d], com, pts, reach } = free; this.bodies.push({ t, held: false, im: 1 / M, I: [M * (b * b + d * d) / 12, M * (a * a + d * d) / 12, M * (a * a + b * b) / 12], c: com, com, pts, p: sum(p, out(R, com)), v: [(dx + dz * side * .45) * v * .6, Math.min(2.4, v * .2), (dz - dx * side * .45) * v * .6], w: [dz * Math.min(6, v * .4), side * Math.min(5, v * .25), -dx * Math.min(6, v * .4)], R, still: 0, age: 0, asleep: false, fresh: true, reach }); }
