@@ -583,7 +583,11 @@
 244,
 244
 ],
-"bg": "#8d9194",
+"bg": "#f3f3f0",
+"inks": [
+"#c1121f",
+"#ffffff"
+],
 "items": [
 {
 "shape": "noentry"
@@ -598,7 +602,11 @@
 244,
 244
 ],
-"bg": "#8d9194",
+"bg": "#c1121f",
+"inks": [
+"#1f4fa8",
+"#c1121f"
+],
 "items": [
 {
 "shape": "nostop"
@@ -613,7 +621,10 @@
 244,
 244
 ],
-"bg": "#8d9194",
+"bg": "#1f4fa8",
+"inks": [
+"#ffffff"
+],
 "items": [
 {
 "shape": "oneway"
@@ -628,7 +639,11 @@
 244,
 244
 ],
-"bg": "#8d9194",
+"bg": "#1f4fa8",
+"inks": [
+"#ffffff",
+"#111111"
+],
 "items": [
 {
 "shape": "crossing"
@@ -643,7 +658,10 @@
 244,
 244
 ],
-"bg": "#8d9194",
+"bg": "#f3f3f0",
+"inks": [
+"#f2b90f"
+],
 "items": [
 {
 "shape": "priority"
@@ -658,7 +676,12 @@
 244,
 244
 ],
-"bg": "#8d9194",
+"bg": "#1f4fa8",
+"inks": [
+"#ffffff",
+"#111111",
+"#dfe5ec"
+],
 "items": [
 {
 "shape": "busstop"
@@ -1083,6 +1106,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Baznīcas",
@@ -1115,6 +1141,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Bruņinieku",
@@ -1147,6 +1176,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Brīvības",
@@ -1179,6 +1211,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Brīvības",
@@ -1211,6 +1246,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Centrālā",
@@ -1243,6 +1281,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Elizabetes",
@@ -1275,6 +1316,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Emiļa",
@@ -1317,6 +1361,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Esplanāde",
@@ -1339,6 +1386,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Hanzas",
@@ -1371,6 +1421,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Inženieru",
@@ -1403,6 +1456,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Krišjāņa",
@@ -1445,6 +1501,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Latvijas",
@@ -1477,6 +1536,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Lāčplēša",
@@ -1509,6 +1571,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Medicīnas",
@@ -1541,6 +1606,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Merķeļa",
@@ -1573,6 +1641,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Mākslas",
@@ -1605,6 +1676,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Nacionālais",
@@ -1637,6 +1711,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Raiņa",
@@ -1669,6 +1746,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Skolas",
@@ -1701,6 +1781,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Stacijas",
@@ -1733,6 +1816,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Tērbatas",
@@ -1765,6 +1851,9 @@
 192
 ],
 "bg": "#e9ebea",
+"inks": [
+"#3a3f45"
+],
 "items": [
 {
 "t": "Ģertrūdes",
@@ -1797,6 +1886,11 @@
 450
 ],
 "bg": "#f1f2f0",
+"inks": [
+"#e0e5ea",
+"#1f4fa8",
+"#6a7077"
+],
 "items": [
 {
 "shape": "timetable"
