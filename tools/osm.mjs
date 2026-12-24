@@ -5,11 +5,12 @@ export const CAR = new Set(['trunk', 'trunk_link', 'primary', 'secondary', 'tert
 export const cen = r => { let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); return [x / r.length, z / r.length]; };
 export const isBuilding = a => a.tags.building && a.tags.building !== 'no' && a.tags.historic !== 'monument', isBarrier = w => ['hedge', 'fence', 'wall', 'city_wall'].includes(w.tags.barrier);
 /** Streets that run through a railway embankment (`under` in data/bridges.json). The map calls them tunnels, but here they are streets under a bridge like any other. */
+/** kinds of building without walls */ const OPEN = new Set(['shelter', 'carport']);
 const SPANS = Object.values(JSON.parse(readFileSync(new URL('../data/bridges.json', import.meta.url)))), UNDER = new Set(SPANS.flatMap(b => b.under || []));
 /** Bridges that the map draws only as a line: number of the way → width in metres. They get an outline here. */
 const LINES = new Map(SPANS.filter(b => b.width).flatMap(b => b.areas.map(a => [+a.slice(1), b.width])));
 /** An element can be listed twice, once with its tags and once without: keep one, in the place of the first. */
-export function mergeOsm(elements) { const seen = new Map(), out = []; for (const e of elements) { const k = e.type + e.id, o = seen.get(k); if (!o) { const c = { ...e }; seen.set(k, c); out.push(c); } else { const tags = e.tags || o.tags; Object.assign(o, e); if (tags) o.tags = tags; } } for (const e of out) if (e.type === 'way' && UNDER.has(e.id) && e.tags?.tunnel) { const { tunnel, layer, ...tags } = e.tags; e.tags = tags; } return out; }
+export function mergeOsm(elements) { const seen = new Map(), out = []; for (const e of elements) { const k = e.type + e.id, o = seen.get(k); if (!o) { const c = { ...e }; seen.set(k, c); out.push(c); } else { const tags = e.tags || o.tags; Object.assign(o, e); if (tags) o.tags = tags; } } for (const e of out) if (OPEN.has(e.tags?.building)) e.tags = { ...e.tags, building: 'roof' }; for (const e of out) if (e.type === 'way' && UNDER.has(e.id) && e.tags?.tunnel) { const { tunnel, layer, ...tags } = e.tags; e.tags = tags; } return out; }
 export function readOsm(osm) {
   const N = new Map(), Wy = new Map(), Rel = [];
   for (const e of osm) if (e.type === 'node') N.set(e.id, { id: e.id, tags: e.tags || {}, p: [(e.lon - PL.lon) * KX, -(e.lat - PL.lat) * KZ] }); else if (e.type === 'way') Wy.set(e.id, { id: e.id, tags: e.tags || {}, nodes: e.nodes }); else if (e.type === 'relation') Rel.push(e);

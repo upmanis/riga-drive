@@ -2,7 +2,7 @@
 //   road: the deck is the ground of the map, with everything that belongs to a street. What lies below (lowT in terrain.mjs) is drawn and driven on as a second level.
 //   rail: the street below is the ground, and the deck above (overT) is only something to look at and to drive under.
 // The deck itself, its sides, underside and a plain railing are made here. Piers, pylons, cables, arches, trusses and real railings come from data/bridges/<name>/model.mjs, if there is one:
-//   export default { soffit, sides, rails: false leaves out that part of the plain deck, build(ctx), far(ctx) }
+//   export default { soffit, sides, rails, slab: false leaves out that part of the plain deck, build(ctx), far(ctx) }
 // A bridge is longer than a tile, so build and far are called once for every tile that sees the bridge, and must only make a thing if ctx.own([x, z]) of its middle is true. Heights are metres above sea level.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'; import { M, area, inPoly, norm } from './geom.mjs'; import { CAR } from './osm.mjs'; import { roadW } from './roads-width.mjs'; import { groundT, lowT, overT, spans, waterLevel } from './terrain.mjs';
 export const BRIDGES = JSON.parse(readFileSync(new URL('../data/bridges.json', import.meta.url))), BRIDGE_FOLDERS = new URL('../data/bridges/', import.meta.url);
