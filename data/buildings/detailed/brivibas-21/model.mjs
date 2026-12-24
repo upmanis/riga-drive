@@ -19,6 +19,6 @@ function nr21(f, pat, o = {}) { // khaki stucco, aedicules with balconies, scrol
 }
 
 export default {
-  id: 1462665, replaces: 'fronts', eave: 20, wall: hex('#b9a67c'),
+  id: 1462665, replaces: 'fronts', eave: 20,
   fronts: [[[54.1, -97.1], [80, -127.3], f => nr21(f, 'AnnnnAnnnnnnA', { arches: .6, num: 'n21', names: [[9, 'gramatas'], [10, 'apavi'], [12, 'optika']] })], [[80, -127.3], [80, -131.1], f => nr21(f, 'A', { arches: 0 })], [[80, -131.1], [58, -149.7], f => nr21(f, 'nnnnAnnnA', { arches: 0, names: [[1, 'audumi']] })]]
 };

@@ -84,6 +84,7 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 - `?repeat=11x10` sets the city down 110 times (173 km²) from the same files, to test a large map. `window.game.stream` shows what is loaded.
 - The list of files comes in blocks of 16 x 16 tiles (`l_I_J.json`, 4 x 4 km), loaded when the car is within 4 km. `base.pack` only names the blocks. Where the list is not there yet, the car waits as it does for a tile. `LIST=4 npm run city` makes small blocks, to test this.
 - Signs belong to their tile: the tile loader paints them in the background, and `src/signstore.ts` finds each design a place in one shared picture. A design shown in several tiles is kept once; its place is free again when the last of these tiles is dropped. The build makes the picture as high as the busiest 6 x 6 tiles need.
+- Blue street plates and house numbers are kept as the distance to the edges of their lettering (`outline()` in `src/citysigns.ts`), and `plate()` in `src/scene.wgsl` draws the edges from it. They stay sharp at any distance with a small picture.
 - Lanes for traffic and paths for people belong to the tile they begin in (`tools/streets.mjs`), and `src/streets.ts` joins them to those of the tiles around. Cars and people are only ever on loaded tiles; after a jump the streets fill up once everything within 115 m is there. `node tools/check-streets.mjs` checks the joints.
 - The build works tile by tile too, from the ground to the signs, lanes and footpaths, so its work grows in step with the area. What still covers the whole map at once is small: the OpenStreetMap extract, which is read whole, and lists such as which lane leads to which. In a test with the same map laid out 2 × 2, a full build took about 5.5 times the computing time, and its peak memory rose from 2.3 to 3.3 GB. What decides the peak is mostly the number of threads (up to six), not the size of the map.
 
@@ -115,7 +116,7 @@ Read this before adding or changing a building. Models are made in code from des
 | 3. Hand-coded fronts | Fronts the format cannot describe. The kit still makes the other walls and the roof | `data/buildings/detailed/<name>/model.mjs` with `replaces: 'fronts'` | Brīvības bulvāris 19 to 32 |
 | 4. Whole model | A landmark whose shape is not an outline with walls and a roof | the same, with `replaces: 'building'` | Opera, Radisson, Apsara, Cat House |
 
-- Each level still needs the record of level 1. For levels 2 and 3 the side walls and roof do not use it yet.
+- Each level still needs the record of level 1. For levels 2 and 3 it gives the colours, windows and roof of everything behind the fronts. Bays, balconies, gables, corner, carvings and dormers count as part of the front, so the kit leaves them out; the roof is always 2.6 m high there, because the fronts are fitted to it, and a front with a mansard draws its slope itself.
 - For levels 2 to 4, the record names the folder: `"detail": "opera"`. Folder names use small letters, digits and hyphens: street and number, or the name of a landmark.
 - `from` and `to` in a `front.json` are metres of the map. With `"area": "alberta"` they count from the origin of that area in `AREAS` (`tools/places.mjs`). A second front of the same house is `front-2.json`.
 - A change in a folder rebuilds only the tiles that see its building. That holds as long as nothing in `tools/` imports from a folder.
@@ -157,15 +158,15 @@ For `'fronts'` (follow `brivibas-30`):
 | Field | Meaning |
 |---|---|
 | `fronts` | `[left, right, f => …]` for each front, `f` being its `Face` |
-| `eave`, `wall` | Height of the roof edge, and the colour of the other walls |
+| `eave` | Height of the roof edge. The colours of the other walls and the roof come from the record |
 | `ownSigns` | `true`: no house number or shop signs from `tools/signage.mjs` |
 
 For `'building'` (follow `radisson`). These get no signs from `tools/signage.mjs`:
 
 | Field | Meaning |
 |---|---|
-| `foot` | Colour of the wall between the pavement and lower ground around the building; grey if left out |
-| `build({ mesh, put, ground, rings })` | Builds into the mesh of the tile. `rings` is the outline from the map, the outer one first. The outline becomes a collider by itself. Returns the parts below |
+| `ownFoot` | `true`: the model builds the wall between the pavement and lower ground around the building itself, down to `lo`; otherwise it is plain grey |
+| `build({ mesh, put, ground, rings, lo })` | Builds into the mesh of the tile. `rings` is the outline from the map, the outer one first; `lo` is the lowest ground around it, usually below 0. The outline becomes a collider by itself. Returns the parts below |
 | `place({ at, put, groundH })` | Instead of `build`, for a model that is only placed, on the ground as it is (follow `apsara`). `at` is the middle of its outline. May return `walls` and `circles` |
 | `meshes()` | Shared models that `place` or `build` puts, by name: `[near, far]` |
 | `barrier(p)` | Height of a wall on the map that starts at `p`, where the map has none; otherwise nothing |

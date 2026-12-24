@@ -5,8 +5,8 @@ export const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 export const width = (t, size, squeeze = 1) => [...plain(t)].reduce((s, c) => s + (W[c] ?? (/\d/.test(c) ? 556 : 700)), 0) / 1000 * size * squeeze;
 /** The council's own sample plate shortens this name; everything else is written out in full. */
 export const plateText = s => s === 'Zigfrīda Annas Meierovica bulvāris' ? 'Z.A. Meierovica bulvāris' : s;
-/** Plate widths in millimetres (annex 2) and tile pixels per millimetre. */
-export const PLATE = { h: 160, w: [450, 600, 900, 1100], px: .4, squeeze: .8, cap: 70 / .716, margin: 40, scale: 1.4 }, HOUSE = { w: 280, h: 320, top: 122, px: 128 / 280, scale: 1.4 };
+/** Plate widths in millimetres (annex 2) and tile pixels per millimetre; fine: those of the small street name on a number plate. The game draws the edges of these letters sharp at any distance, see outline() in src/citysigns.ts. */
+export const PLATE = { h: 160, w: [450, 600, 900, 1100], px: .6, squeeze: .8, cap: 70 / .716, margin: 40, scale: 1.4 }, HOUSE = { w: 280, h: 320, top: 122, px: 128 / 280, fine: 256 / 280, scale: 1.4 };
 export const plateW = t => PLATE.w.find(w => width(t, PLATE.cap, PLATE.squeeze) <= w - 2 * PLATE.margin) || 1100;
 /** Kind of business: [word on the sign, colour scheme names]. */
 const K = {
