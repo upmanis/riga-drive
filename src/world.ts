@@ -1,10 +1,11 @@
 import { clamp } from './math'; import { openPack, type Unpacked } from './tile-worker'; import type { Tile } from './stream'; import type { Look } from './citysigns'; import { Streets } from './streets'; import type { Door, Spec } from './traffic'; import type { Loose } from './loose'; import { Parked } from './parked';
 export interface MeshRef { v: number; nv: number; i: number; ni: number; d?: number }
+interface Late { v: string; meshes: Record<string, MeshRef[]> }
 interface Head {
   origin: [number, number]; size: [number, number]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; /** height steps per metre */ unit: number; monument: [number, number];
   /** metres per tile, tiles per side of a distant region, per side of a block of the list of files, and the blocks there are, each with its version */ tile: number; region: number; block: number; blocks: Record<string, string>; rim: string; /** the most that one tile holds */ max: { inst: number; cells: number; segs: number; circles: number; lights: number; rim: number };
   names: string[]; meshes: Record<string, MeshRef[]>; signs?: Look; /** the other cars */ traffic?: { cars: Spec[]; /** front doors of each model that has them */ doors?: Record<string, Door> };
-  /** models that come after the start, from doors.pack: `v` is its version, the places are those in that file */ late?: { v: string; meshes: Record<string, MeshRef[]> };
+  /** models that come after the start, from doors.pack: `v` is its version, the places are those in that file */ late?: Late; /** the finest version of a model, from monument.pack; `meshes` above has the simpler ones, drawn until it is here */ fine?: Late;
   /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean; trim?: boolean }>;
 }
 const CELL = 8; /** a car or a person this far below the deck of a bridge is under it, not on it */ export const UNDER = 1.6;
@@ -25,9 +26,9 @@ export class World {
     const counted = r.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(c, k) { got += c.length; if (total) progress(Math.min(1, got / total)); k.enqueue(c); } }));
     const p = await openPack(await new Response(counted).arrayBuffer()); return new World(p.head as Head, p.buf, p.base, repeat);
   }
-  /** Fetches the models that can wait: cars with open doors. Until they are here, doors stay shut. */
-  async late(put: (name: string, m: MeshRef, bytes: (o: number, n: number) => Uint8Array) => void) {
-    const L = this.head.late; if (!L) return false; const r = await fetch(`world/doors.pack?v=${L.v}`); if (!r.ok) throw new Error(`Could not load the doors (${r.status})`);
+  /** Fetches the models that can wait: cars with open doors (until they are here, doors stay shut), or the finest version of the monument (until then the next one is drawn). */
+  async late(what: 'doors' | 'monument', put: (name: string, m: MeshRef, bytes: (o: number, n: number) => Uint8Array) => void) {
+    const L = what === 'doors' ? this.head.late : this.head.fine; if (!L) return false; const r = await fetch(`world/${what}.pack?v=${L.v}`); if (!r.ok) throw new Error(`Could not load the ${what} (${r.status})`);
     const p = await openPack(await r.arrayBuffer()); for (const [k, [m]] of Object.entries(L.meshes)) put(k, m, (o, n) => new Uint8Array(p.buf, p.base + o, n)); return true;
   }
   /** where a tile of the world is in the files: the same place, unless the city is repeated */

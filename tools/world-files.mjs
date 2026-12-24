@@ -1,5 +1,6 @@
 // Writes the finished city as separate files, so that the game loads only what is around the car:
 //   public/world/doors.pack   cars with open doors, loaded once the game runs
+//   public/world/monument.pack   the finest version of the Freedom Monument, loaded once the game runs
 //   public/world/base.pack    models, colours of the signs, spawn points and the blocks of the list below
 //   public/world/l_I_J.json   the list of files, for a block of 16 x 16 tiles: which there are, each with its version
 //   public/world/t_I_J.pack   one 256 m tile: geometry, placed models, colliders, lamps, ground, the list of its signs, and the lanes and paths that begin there
