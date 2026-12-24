@@ -1,6 +1,6 @@
 // The Laima clock (Laimas pulkstenis), Riga's meeting place, as rebuilt in 2017. Metres, y up; all four sides are alike except for the bronze plaque.
 // Proportions were measured by eye from a photograph (see data/photo-credits.json); the height of 7.7 m is an estimate.
-import { readFileSync } from 'node:fs'; import earcut from 'earcut'; import { Mesh, M, add, mul, norm } from './geom.mjs';
+import { readFileSync } from 'node:fs'; import earcut from 'earcut'; import { Mesh, M, add, mul, norm } from './geom.mjs'; import { drawn } from './drawn.mjs';
 const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 const BROWN = [.075, .031, .022], DARK = [.014, .012, .013], CREAM = [.86, .82, .7], RED = [.95, .05, .025], STEEL = [.62, .63, .65], BRONZE = [.16, .1, .05], WHITE = [1, 1, 1], GLOW = [0, .6, 0, 0];
 const SIDES = [[[0, 0, 1], [1, 0, 0]], [[1, 0, 0], [0, 0, -1]], [[0, 0, -1], [-1, 0, 0]], [[-1, 0, 0], [0, 0, 1]]]; // outward normal, direction to the right
@@ -31,7 +31,7 @@ export function laimaClock(lod) {
     const P = (x, y, d) => add(add(mul(u, x), mul(n, d)), [0, y, 0]);
     const plate = (x, y, X, Y, d, c, mat, e, uv) => m.quad(P(x, y, d), P(X, y, d), P(X, Y, d), P(x, Y, d), uv, c, mat, e, n);
     const block = (x, y, X, Y, d, D, c) => { plate(x, y, X, Y, D, c, M.METAL); m.quad(P(X, y, D), P(X, y, d), P(X, Y, d), P(X, Y, D), null, c, M.METAL, undefined, u); m.quad(P(x, y, d), P(x, y, D), P(x, Y, D), P(x, Y, d), null, c, M.METAL, undefined, mul(u, -1)); m.quad(P(x, Y, D), P(X, Y, D), P(X, Y, d), P(x, Y, d), null, c, M.METAL, undefined, [0, 1, 0]); m.quad(P(x, y, d), P(X, y, d), P(X, y, D), P(x, y, D), null, c, M.METAL, undefined, [0, -1, 0]); };
-    const picture = (id, x, y, X, Y, d, e) => { const [a, b, w, h] = S[id], L = (a + 2) / 2048, R = (a + w - 2) / 2048, T = (b + 2) / 2048, B = (b + h - 2) / 2048; plate(x, y, X, Y, d, WHITE, M.SIGNTEX, e, [[L, B], [R, B], [R, T], [L, T]]); };
+    const picture = (id, x, y, X, Y, d, e) => { const [a, b, w, h] = S[id], L = (a + 2) / 2048, R = (a + w - 2) / 2048, T = (b + 2) / 2048, B = (b + h - 2) / 2048; plate(x, y, X, Y, d, drawn(S[id]), M.SIGNTEX, e, [[L, B], [R, B], [R, T], [L, T]]); };
 
     // corner posts and name bands stand in front of the lit panels
     block(-COL, Y0, -PW, top, COL - .012, COL, BROWN); block(PW, Y0, COL, top, COL - .012, COL, BROWN);
@@ -49,8 +49,8 @@ export function laimaClock(lod) {
     picture('lc_screen', -.415, led + .015, .415, led + .585, .433, GLOW);
 
     // dial: enamel disc in a steel ring, raised hands at ten past ten
-    const c = box + .48, R = .385, seg = lod ? 20 : 48, [a, b, w, h] = S.lc_dial, face = .482, uv = (x, y) => [(a + (x * .5 + .5) * w) / 2048, (b + (.5 - y * .5) * h) / 2048], mid = m.vert(P(0, c, face), n, uv(0, 0), WHITE, M.SIGNTEX, GLOW), rim = m.n, ang = k => k / seg * Math.PI * 2;
-    for (let k = 0; k < seg; k++) m.vert(P(Math.cos(ang(k)) * R, c + Math.sin(ang(k)) * R, face), n, uv(Math.cos(ang(k)) * .985, Math.sin(ang(k)) * .985), WHITE, M.SIGNTEX, GLOW); for (let k = 0; k < seg; k++) m.tri(mid, rim + k, rim + (k + 1) % seg);
+    const c = box + .48, R = .385, seg = lod ? 20 : 48, [a, b, w, h] = S.lc_dial, face = .482, uv = (x, y) => [(a + (x * .5 + .5) * w) / 2048, (b + (.5 - y * .5) * h) / 2048], mid = m.vert(P(0, c, face), n, uv(0, 0), drawn(S.lc_dial), M.SIGNTEX, GLOW), rim = m.n, ang = k => k / seg * Math.PI * 2;
+    for (let k = 0; k < seg; k++) m.vert(P(Math.cos(ang(k)) * R, c + Math.sin(ang(k)) * R, face), n, uv(Math.cos(ang(k)) * .985, Math.sin(ang(k)) * .985), drawn(S.lc_dial), M.SIGNTEX, GLOW); for (let k = 0; k < seg; k++) m.tri(mid, rim + k, rim + (k + 1) % seg);
     const ring = (r0, d0, r1, d1) => { const s = m.n, L = Math.hypot(r1 - r0, d1 - d0), nr = (d0 - d1) / L, nd = (r1 - r0) / L; for (let k = 0; k <= seg; k++) { const x = Math.cos(ang(k)), y = Math.sin(ang(k)), N = norm(add(add(mul(u, x * nr), [0, y * nr, 0]), mul(n, nd))); m.vert(P(x * r0, c + y * r0, d0), N, [0, 0], STEEL, M.METAL); m.vert(P(x * r1, c + y * r1, d1), N, [0, 0], STEEL, M.METAL); } for (let k = 0; k < seg; k++) { const q = s + k * 2; m.tri(q, q + 1, q + 3); m.tri(q, q + 3, q + 2); } };
     ring(R - .008, face, R, .515); ring(R, .515, R + .022, .515); ring(R + .022, .515, R + .03, .474);
     const hand = (t, L, w0, w1, d) => { const s = Math.sin(t), k = Math.cos(t), H = (x, y) => P(x * k + y * s, c - x * s + y * k, d); m.quad(H(-w0, -.06), H(w0, -.06), H(w1, L), H(-w1, L), null, DARK, M.METAL, undefined, n); };
