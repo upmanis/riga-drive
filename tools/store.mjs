@@ -1,0 +1,29 @@
+// Keeps the results of the build steps in node_modules/.cache/tiles. A result has one or more parts. Each part is a file named after what is in it, so two steps with the same
+// result share it, and a step whose inputs come out the same as last time is not run again. NAME.json: the parts of one result, under the hash of everything that went into it.
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { deflateRawSync, inflateRawSync } from 'node:zlib'; import { threadId } from 'node:worker_threads';
+const DIR = fileURLToPath(new URL('../node_modules/.cache/tiles/', import.meta.url)), KEEP = 1e9; /** raise it when the parts are written differently */ 
+export const FORMAT = '1'; mkdirSync(DIR, { recursive: true });
+export const sha = (...a) => { const h = createHash('sha1'); a.forEach(q => h.update(q).update('\0')); return h.digest('hex'); };
+const write = (name, data) => { const tmp = `${DIR}${name}.${process.pid}.${threadId}`; writeFileSync(tmp, data); renameSync(tmp, DIR + name); };
+/** A part as bytes: length of the JSON, JSON, then the plain arrays. The same content always gives the same bytes; with node:v8 it does not, as that writes a number in more than one way. */
+function serialize(part) {
+  const arrays = []; let at = 0; const json = Buffer.from(JSON.stringify(part, (_, v) => { if (!ArrayBuffer.isView(v)) return v; const a = { $: [v.constructor.name, at, v.length] }; arrays.push([v, at]); at = Math.ceil((at + v.byteLength) / 8) * 8; return a; })), from = Math.ceil((json.length + 8) / 8) * 8, out = Buffer.alloc(from + at);
+  out.writeUInt32LE(json.length); json.copy(out, 8); for (const [v, o] of arrays) out.set(new Uint8Array(v.buffer, v.byteOffset, v.byteLength), from + o); return out;
+}
+const KINDS = { Uint8Array, Int8Array, Uint16Array, Uint32Array, Int32Array, Float32Array };
+function deserialize(b) { if (b.byteOffset % 8) b = Buffer.from(new Uint8Array(b).buffer); const n = b.readUInt32LE(), from = Math.ceil((n + 8) / 8) * 8; return JSON.parse(b.toString('utf8', 8, 8 + n), (_, v) => v?.$ ? new KINDS[v.$[0]](b.buffer, b.byteOffset + from + v.$[1], v.$[2]) : v); }
+/** Stores one part and returns its name. Buffers (finished files) are kept as they are. */
+export function put(part) { const raw = Buffer.isBuffer(part), b = raw ? part : serialize(part), name = sha(b) + (raw ? '.raw' : '.bin'); if (!existsSync(DIR + name)) write(name, raw ? b : deflateRawSync(b, { level: 1 })); return name; }
+const recent = new Map(), ROOM = 200e6; let full = 0; // parts are shared by neighbours: keep the last ones, but never the whole map
+export function get(name) {
+  let r = recent.get(name); if (r) { recent.delete(name); recent.set(name, r); return r.part; }
+  const b = readFileSync(DIR + name), raw = name.endsWith('.raw') ? b : inflateRawSync(b); r = { part: raw === b ? b : deserialize(raw), size: raw.length }; recent.set(name, r); full += r.size;
+  for (const [n, q] of recent) { if (full <= ROOM || q === r) break; recent.delete(n); full -= q.size; } return r.part;
+}
+const used = new Set();
+/** → { parts: { name: file }, meta } or nothing if it has to be made */
+export function find(key) { try { const r = JSON.parse(readFileSync(DIR + key + '.json', 'utf8')); return Object.values(r.parts).every(p => existsSync(DIR + p)) ? r : undefined; } catch { /* never made, or cut short */ } }
+export const save = (key, result) => write(key + '.json', JSON.stringify(result));
+export function use(key, { parts }) { for (const f of [key + '.json', ...Object.values(parts)]) used.add(f); }
+/** Throws out the oldest files over a gigabyte, but nothing this build has used. */
+export function prune() { const now = new Date(); for (const f of used) utimesSync(DIR + f, now, now); let sum = 0; for (const { n, s } of readdirSync(DIR).map(n => ({ n, s: statSync(DIR + n) })).sort((a, b) => b.s.mtimeMs - a.s.mtimeMs)) if ((sum += s.size) > KEEP && !used.has(n)) unlinkSync(DIR + n); }
