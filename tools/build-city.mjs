@@ -1,7 +1,7 @@
 // The first step of the city build; tools/city.mjs runs it, tools/join-city.mjs the steps after it.
 // buildTile: OpenStreetMap elements around one tile -> its ground fields, geometry, instances and colliders. Runs in a worker and is cached.
 import { Mesh, M, area, inPoly, norm } from './geom.mjs';
-import * as U from './furniture.mjs'; import { Face } from './face.mjs';
+import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { CARVED } from './sculpt.mjs';
 import { PLACE as PL } from './places.mjs';
 import { readOsm, CAR, cen, isBuilding, isBarrier } from './osm.mjs'; import { KERB, RES, TILE, WX, WZ, X0, Z0, clean, heights, inside, ownerOf, packWorld, sampler, ss } from './shared.mjs';
 import { loadBuildings } from './buildings.mjs'; import { roadW } from './roads-width.mjs'; import { farT, groundT, waterLevel } from './terrain.mjs';
@@ -114,8 +114,9 @@ const KIT = new Kit({ mesh, put, addSeg, ground: groundH, raise, built: (x, z) =
 const houses = allBlds.filter(b => !detailed.skip.has(b.id)), mine = new Set(blds);
 // Whole buildings with a model of their own, see detailed.mjs. build: into the mesh of the tile, seated like the others, with a foundation down to the lowest ground around it; place: puts shared models, which stand on the ground as it is.
 const ownLights = [], collide = ({ walls = [], circles: posts = [] }) => { for (const [p, q, k = 1] of walls) { addSeg(p, q); kind(segs, k); } for (const c of posts) { circles.push(...c); kind(circles, 1); } };
-for (const m of detailed.whole) { const b = m.build && blds.find(b => b.id === m.id); if (!b) continue; const r = clean(b.rings[0]), s = KIT.seat(r);
-  const out = raise(s.base, () => { const out = m.build({ mesh, put, ground: KERB }); for (const l of out.lights ?? []) l[1] += s.base; for (const q of out.shells) KIT.shells.push({ ...q, r: clean(q.r || b.rings[0]), y0: s.base + (q.y0 || s.lo), y1: s.base + q.y1, top: s.base + q.top }); r.forEach((p, i) => { const q = r[(i + 1) % r.length], L = Math.hypot(p[0] - q[0], p[1] - q[1]); new Face(mesh, q, p, 0).quad([0, s.lo, 0], [L, s.lo, 0], [L, KERB, 0], [0, KERB, 0], null, [.3, .29, .28], M.GRANITE); }); return out; });
+for (const m of detailed.whole) { const b = m.build && blds.find(b => b.id === m.id); if (!b) continue; const r = clean(b.rings[0]), s = KIT.seat(r), n0 = mesh.v.length;
+  const out = raise(s.base, () => { const out = m.build({ mesh, put, ground: KERB, rings: b.rings.map(q => clean(q)) }); for (const l of out.lights ?? []) l[1] += s.base; for (const q of out.shells) KIT.shells.push({ ...q, r: clean(q.r || b.rings[0]), y0: s.base + (q.y0 || s.lo), y1: s.base + q.y1, top: s.base + q.top }); r.forEach((p, i) => { const q = r[(i + 1) % r.length], L = Math.hypot(p[0] - q[0], p[1] - q[1]); new Face(mesh, q, p, 0).quad([0, s.lo, 0], [L, s.lo, 0], [L, KERB, 0], [0, KERB, 0], null, m.foot ?? [.3, .29, .28], M.GRANITE); }); return out; });
+  for (let i = n0 + 11, v = mesh.v; i < v.length; i += 14) if (v[i] === CARVED) v[i + 1] = 0; // carved parts take the tint of a placed model; the mesh of a tile has none, which would paint them black
   ownLights.push(...out.lights ?? []); r.forEach((p, i) => addSeg(p, r[(i + 1) % r.length])); collide(out); }
 for (const m of detailed.whole) { const b = m.place && blds.find(b => b.id === m.id); if (b) collide(m.place({ at: cen(clean(b.rings[0])), put, groundH })); }
 /** a wall that a model knows the height of, because the map does not */
