@@ -1,30 +1,12 @@
-// The two halves of the city compiler; tools/city.mjs runs them.
+// The first step of the city build; tools/city.mjs runs it, tools/join-city.mjs the steps after it.
 // buildTile: OpenStreetMap elements around one tile -> its ground fields, geometry, instances and colliders. Runs in a worker and is cached.
-// joinCity: what needs the whole map at once (signs, spacing of trees and lamps) -> public/world/, one file per tile, see world-files.mjs.
-import { writeFileSync } from 'node:fs';
-import { Mesh, M, area, inPoly, inset, rng, hex, mul, norm, packV } from './geom.mjs';
-import * as P from './props.mjs';
-import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { mcdonalds } from './mcdonalds.mjs'; import { APSARA, teaHouse, teaHouseWalls } from './apsara.mjs'; import { OPERA, opera, lowWall } from './opera.mjs'; import { RADISSON, radisson } from './radisson.mjs';
-import * as BR from './brivibas.mjs'; import { PLACE as PL, AREAS, areaAt, scale, toMap } from './places.mjs'; import { loadFacades } from './described.mjs'; import { carving, prepare } from './carvings.mjs';
-import { readOsm, CAR, cen, isBuilding, isBarrier } from './osm.mjs'; import { Pack, REGION, shelve, writeWorld } from './world-files.mjs';
+import { Mesh, M, norm } from './geom.mjs';
+import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { APSARA, teaHouseWalls } from './apsara.mjs'; import { OPERA, opera, lowWall } from './opera.mjs'; import { RADISSON, radisson } from './radisson.mjs';
+import * as BR from './brivibas.mjs'; import { PLACE as PL } from './places.mjs'; import { HAND, heroes } from './by-hand.mjs';
+import { readOsm, CAR, cen, isBuilding, isBarrier } from './osm.mjs'; import { HILL, KERB, RES, TILE, WX, WZ, X0, Z0, clean, heights, inside, ownerOf, packWorld, roadW, sampler } from './shared.mjs';
 import { loadBuildings } from './buildings.mjs';
-import { Kit } from './detail.mjs'; import { isKit, kitCfg, kitModel } from './kit-models.mjs';
-/** modelled by hand with their own signs, so the kit leaves them out */
-const HAND = new Set([APSARA.id, OPERA, RADISSON.id, RADISSON.canopy]);
-const X0 = PL.x0, Z0 = PL.z0, WX = PL.w, WZ = PL.h; // world window in metres; x east, z south
-export const TILE = 256, RES = 4; // metres per tile, raster cells per metre
-const KERB = .12, HILL = PL.hill, MON = PL.monument, DETAIL = loadBuildings(); // one record per building, docs/building-format.md
-const clean = r => { let o = r.filter((p, i) => { const q = r[(i + 1) % r.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > .15; }); return area(o) < 0 ? o.reverse() : o; };
-const inside = (p, m = 0) => p[0] > X0 + m && p[0] < X0 + WX - m && p[1] > Z0 + m && p[1] < Z0 + WZ - m;
-const heroes = put => { const H = { ...BR.HERO, ...mcdonalds(put) }; for (const [k, a] of Object.entries(AREAS)) Object.assign(H, loadFacades(k, put, toMap(a))); return H; };
-/** Reads a 0.5 m field between its cells. IX, IZ: where the field starts, in raster cells. Outside it the answer means nothing: a tile only asks near what it owns. */
-const sampler = (IX, IZ, FW, FH) => (f, x, z) => { const u = Math.min(WX * 2 - 1.001, Math.max(0, (x - X0) * 2 - .5)), v = Math.min(WZ * 2 - 1.001, Math.max(0, (z - Z0) * 2 - .5)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = Math.min(FH - 2, Math.max(0, j - IZ / 2)) * FW + Math.min(FW - 2, Math.max(0, i - IX / 2)); return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + FW] * (1 - a) + f[k + FW + 1] * a) * b; };
-const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** Height of the ground without and with the kerb; must match groundH in src/world.ts. */
-const heights = (samp, sWater, sRoad) => { const smoothH = (x, z) => { const w = samp(sWater, x, z), r = samp(sRoad, x, z); const h = Math.exp(-(((x - HILL[0]) ** 2 + (z - HILL[1]) ** 2) / (HILL[2] ** 2))) * HILL[3] * (1 - ss(-3.9, -1, w)) * (1 - ss(-3.9, -1, r)); return h - ss(-2.6, .8, w) * 2.4; }; return { smoothH, groundH: (x, z) => smoothH(x, z) + (samp(sRoad, x, z) > 0 ? 0 : KERB) }; };
-/** width of a road in metres */ const roadW = t => { if (+t.width) return Math.min(24, +t.width); const l = +t.lanes; const h = t.highway; if (h === 'service') return l ? l * 3 : 3.6; if (h === 'living_street') return 5; if (h === 'residential') return l ? Math.max(5.5, l * 3) : 6.5; return (l || 2) * 3.15 + .7; };
-/** The tile that owns a point. Everything is built by exactly one tile; what lies outside the map belongs to the nearest one. */
-export const ownerOf = (x, z) => [Math.floor((Math.min(X0 + WX - .01, Math.max(X0, x)) - X0) / TILE), Math.floor((Math.min(Z0 + WZ - .01, Math.max(Z0, z)) - Z0) / TILE)];
+import { Kit } from './detail.mjs';
+const MON = PL.monument, DETAIL = loadBuildings(); // one record per building, docs/building-format.md
 
 /** job: { tile: [i, j] or null for the rim around the map, win: raster window [x, z, w, h] in cells, core: [x, z, w, h] in metres, osm, run }.
  *  It may use only the job and the code and files hashed in city.mjs, or the cache would go stale. */
@@ -138,7 +120,7 @@ const wire = (a, b) => own([(a[0] + b[0]) / 2, (a[2] + b[2]) / 2]) && mesh.tube(
 for (const w of Wy.values()) if (w.tags.railway === 'tram') { const l = pts(w); for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1]; if (!inside(a) || !inside(b)) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, v = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; for (const s of [-.762, .762]) strip([a[0] + v[0] * s, a[1] + v[1] * s], [b[0] + v[0] * s, b[1] + v[1] * s], .075, [.5, .5, .52], M.RAIL, .014); wire([a[0], 5.7, a[1]], [b[0], 5.7, b[1]]); } }
 
 // ---------- street furniture and trees ----------
-/** Lamps, trees and benches depend on the ones before them, across tiles: a tile only lists the places, and joinCity decides. Each has [step, map element, n] to restore the order of the map. */
+/** Lamps, trees and benches depend on the ones before them, across tiles: a tile only lists the places, and tools/steps/furnish.mjs decides. Each has [step, map element, n], listed in the order of the map. */
 const lamps = [], trees = [], benches = [], free = (x, z, m = .5) => inside([x, z], 3) && samp(sBld, x, z) < -m && samp(sWater, x, z) < -1 && samp(sRoad, x, z) < -.3;
 const roadDir = (x, z) => { const e = 1; return Math.atan2(samp(sRoad, x + e, z) - samp(sRoad, x - e, z), samp(sRoad, x, z + e) - samp(sRoad, x, z - e)); };
 function lamp(x, z, ...at) { if (!own([x, z]) || !free(x, z, .4) || Math.hypot(x - MON[0], z - MON[1]) < 15) return; const d = samp(sRoad, x, z); lamps.push({ at, x, z, y: groundH(x, z), near: d > -4, yaw: roadDir(x, z) }); }
@@ -193,78 +175,8 @@ const far = new Mesh(); if (job.tile) {
 // ---------- the finished tile ----------
 const fields = new Int8Array(job.core[2] * job.core[3] * 4 * 5), q8 = v => Math.max(-127, Math.min(127, Math.round(v * 127 / 4))); // road, grass, water, cobbles in 4 m steps, and whether there is a building
 { const [cx, cz, cw, ch] = job.core, ox = (cx - X0) * 2 - IX / 2, oz = (cz - Z0) * 2 - IZ / 2; for (let y = 0, o = 0; y < ch * 2; y++) for (let x = 0; x < cw * 2; x++, o += 5) { const i = (oz + y) * FW + ox + x; fields[o] = q8(sRoad[i]); fields[o + 1] = q8(sGrass[i]); fields[o + 2] = q8(sWater[i]); fields[o + 3] = q8(sSett[i]); fields[o + 4] = sBld[i] > 0 ? 1 : 0; } }
-/** for the signs, which look at the whole map: distance to roads, water and buildings in metres, as far as a tile can know it (MARGIN in city.mjs), and the 0.25 m building mask */
+/** for the steps that follow: distance to roads, water and buildings in metres, as far as a tile can know it (MARGIN in city.mjs), and the 0.25 m building mask */
 const exact = [sRoad, sWater, sBld].map(f => { const [cx, cz, cw, ch] = job.core, o = new Float32Array(cw * ch * 4); for (let y = 0, k = 0; y < ch * 2; y++) for (let x = 0; x < cw * 2; x++, k++) o[k] = Math.max(-46, Math.min(46, f[((cz - Z0) * 2 - IZ / 2 + y) * FW + (cx - X0) * 2 - IX / 2 + x])); return o; });
 const bldAt = (() => { const [cx, cz, cw, ch] = job.core, w = cw * RES, o = new Uint8Array(w * ch * RES); for (let y = 0; y < ch * RES; y++) { const at = ((cz - Z0) * RES - IZ + y) * GW + (cx - X0) * RES - IX; o.set(mBld.subarray(at, at + w), y * w); } return o; })();
 return { core: job.core, fields, exact, mBld: bldAt, walls: walls.map(w => ({ ...w, b: w.b.key })), anchors: anchors.map(a => ({ ...a, b: a.b.key })), lights: [...operaLights, ...hotelLights], world: packWorld(mesh, job.core, job.tile ? TILE / 6 : 1024), far: packWorld(far, job.core, 1e4), insts, segs: new Float32Array(segs), circles: new Float32Array(circles), segK: Array.from({ length: segs.length / 4 }, (_, i) => segK[i] ?? 0), cirK: Array.from({ length: circles.length / 3 }, (_, i) => cirK[i] ?? 1), lamps, trees, benches, spawnAt, warn, stats: { buildings: blds.length, houses: KIT.n.houses, windows: KIT.n.windows, crossings: zebras } };
-}
-
-/** Moves a piece of geometry to its tile's own corner, groups the triangles by cells of T metres, the unit the game draws or skips, and packs the vertices. */
-function packWorld(mesh, [ox, oz], T) {
-  const tiles = new Map(), v = mesh.v; for (let k = 0; k < v.length; k += 14) { v[k] -= ox; v[k + 2] -= oz; } for (let k = 0; k < mesh.i.length; k += 3) { const a = mesh.i[k] * 14, b = mesh.i[k + 1] * 14, c = mesh.i[k + 2] * 14; const x = (v[a] + v[b] + v[c]) / 3, z = (v[a + 2] + v[b + 2] + v[c + 2]) / 3, key = Math.floor(x / T) + ',' + Math.floor(z / T); let t = tiles.get(key); if (!t) tiles.set(key, t = []); t.push(mesh.i[k], mesh.i[k + 1], mesh.i[k + 2]); }
-  const idx = new Uint32Array(mesh.i.length), out = []; let o = 0; for (const [key, t] of tiles) { let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const i of t) for (let j = 0; j < 3; j++) { mn[j] = Math.min(mn[j], v[i * 14 + j]); mx[j] = Math.max(mx[j], v[i * 14 + j]); } idx.set(t, o); out.push({ key, o, n: t.length, mn, mx }); o += t.length; }
-  // positions to a millimetre: much smaller once packed
-  const r = mesh.v; for (let k = 0; k < r.length; k += 14) { for (let j = 0; j < 3; j++) r[k + j] = Math.round(r[k + j] * 1024) / 1024; const q = r[k + 11] === M.SIGNTEX ? 4096 : 256; for (const j of [6, 7]) r[k + j] = Math.round(r[k + j] * q) / q; }
-  return { v: packV(mesh), nv: mesh.n, i: idx, cells: out };
-}
-
-/** parts: every finished tile. map: the whole map from readOsm. */
-export async function joinCity(parts, map, log) {
-const { N, Wy, areas, roads, pts } = map, FW = WX * 2, FH = WZ * 2;
-// models that only the join needs are loaded here, so that changing one does not rebuild the tiles
-const [{ carBody, wheelMesh }, { laimaClock }, { monument, prepareMonument }, { placeSigns }, { trafficRoads }, { CARS }, { trafficSignals, stopLanes }, { walkPaths }, { splitStreets }] = await Promise.all([import('./car.mjs'), import('./laima.mjs'), import('./monument.mjs'), import('./signage.mjs'), import('./traffic/roads.mjs'), import('./traffic/index.mjs'), import('./traffic/signals.mjs'), import('./build-walk.mjs'), import('./streets.mjs')]);
-const insts = {}, segs = [], circles = [], segK = [], cirK = [], lights = parts.flatMap(p => p.lights), lampP = [], R = rng(99); const put = (kind, x, y, z, yaw, s = [1, 1, 1], tint = [1, 1, 1], seed = 0) => (insts[kind] ||= []).push({ x, y, z, yaw, s, tint, seed });
-for (const p of parts) { for (const [k, l] of Object.entries(p.insts)) { const to = insts[k] ||= []; for (const q of l) to.push(q); } for (const [from, to] of [[p.segs, segs], [p.circles, circles], [p.segK, segK], [p.cirK, cirK]]) for (const v of from) to.push(v); }
-const circle = (x, z, r, k = 1) => { circles.push(x, z, r); cirK.push(k); };
-const order = new Map(); [...N.keys()].forEach((id, i) => order.set('n' + id, i)); [...Wy.keys()].forEach((id, i) => order.set('w' + id, i));
-/** what the tiles listed, in the order of the map; steps in `nodes` are listed by point, the others by way */
-const inOrder = (name, nodes) => { const o = q => order.get((nodes.includes(q.at[0]) ? 'n' : 'w') + q.at[1]); return parts.flatMap(p => p[name]).sort((a, b) => a.at[0] - b.at[0] || o(a) - o(b) || a.at[2] - b.at[2]); };
-for (const { x, z, y, near, yaw } of inOrder('lamps', [0])) { if (lampP.some(p => Math.hypot(p[0] - x, p[1] - z) < 14)) continue; lampP.push([x, z]); put(near ? 'lampMast' : 'lampHeritage', x, y, z, yaw); circle(x, z, near ? .13 : .16); lights.push(near ? [x + Math.sin(yaw) * 1.95, y + 8.4, z + Math.cos(yaw) * 1.95, 1] : [x, y + 3.75, z, .4]); }
-const onBlvd = (x, z, w = 21) => { const a = [22, -38], u = [.655, -.755], t = (x - a[0]) * u[0] + (z - a[1]) * u[1], d = (x - a[0]) * u[1] - (z - a[1]) * u[0]; return t > -8 && t < 390 && Math.abs(d + 8) < w; };
-const treeL = inOrder('trees', [0]); for (const { x, z, y } of treeL) { const lime = onBlvd(x, z), s = (lime ? .92 + R() * .16 : .75 + R() * .5) * (areaAt(x, z)?.treeScale || 1); put(lime ? 'treeLime' + ((R() * 3) | 0) : 'tree' + ((R() * 4) | 0), x, y, z, R() * 6.28, [s, s * (lime ? 1 : .9 + R() * .25), s]); circle(x, z, .26 * s, 2); }
-for (const { x, z, y, d } of inOrder('benches', [2])) { put('bench', x, y, z, d !== undefined ? Math.PI - d * Math.PI / 180 : R() * 6.28); circle(x, z, .5, 2); }
-log('trees', treeL.length, 'lamps', lampP.length, 'colliders', segs.length / 4, circles.length / 3);
-let spawn = null; for (const { at, ...q } of inOrder('spawnAt', [])) if (!spawn || q.sc < spawn.sc) spawn = q;
-const spawns = {}; for (const [k, A] of Object.entries(AREAS)) { const w = roads.filter(w => w.tags.name === A.street).sort((a, b) => b.nodes.length - a.nodes.length)[0], l = pts(w).filter(p => areaAt(...p) === A), a = l[0], b = l.at(-1), L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = 26 / L; spawns[k] = { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), street: A.street }; }
-log('spawn', spawn.street, Object.keys(spawns).join(' '));
-
-// ---------- pack ----------
-const base = new Pack(), add = a => base.add(a), signsOf = new Map(); let driving = [];
-const head = { origin: [X0, Z0], size: [WX, WZ], field: [FW, FH], spawn, spawns, tile: TILE, region: REGION, meshes: {} };
-{ // street names, house numbers, shop signs and posters look at the whole map: the finished walls, what stands on them, and each other
-  const nv = parts.reduce((s, p) => s + p.world.nv, 0), V = new Uint8Array(nv * 32), I = new Uint32Array(parts.reduce((s, p) => s + p.world.i.length, 0)); { let at = 0, o = 0; const F = new Float32Array(V.buffer); for (const { world: w, core: [ox, oz] } of parts) { V.set(w.v, at * 32); for (let k = at * 8, e = k + w.nv * 8; k < e; k += 8) { F[k] += ox; F[k + 2] += oz; } /* a tile counts from its own corner */ for (let k = 0; k < w.i.length; k++) I[o++] = w.i[k] + at; at += w.nv; } }
-  const [sRoad, sWater, sBld] = [0, 1, 2].map(n => { const f = new Float32Array(FW * FH); for (const { core: [cx, cz, cw, ch], exact } of parts) for (let y = 0; y < ch * 2; y++) f.set(exact[n].subarray(y * cw * 2, (y + 1) * cw * 2), ((cz - Z0) * 2 + y) * FW + (cx - X0) * 2); return f; });
-  const GW = WX * RES, mBld = new Uint8Array(GW * WZ * RES); for (const { core: [cx, cz, cw, ch], mBld: m } of parts) for (let y = 0; y < ch * RES; y++) mBld.set(m.subarray(y * cw * RES, (y + 1) * cw * RES), ((cz - Z0) * RES + y) * GW + (cx - X0) * RES);
-  const samp = sampler(0, 0, FW, FH), { groundH } = heights(samp, sWater, sRoad), maskAt = (m, x, z) => { const i = (x - X0) * RES | 0, j = (z - Z0) * RES | 0; return i >= 0 && j >= 0 && i < GW && j < WZ * RES ? m[j * GW + i] : 0; };
-  const nth = new Map(areas.map((a, i) => [a.key, i])), listed = name => parts.flatMap(p => p[name]).sort((a, b) => nth.get(a.b) - nth.get(b.b)).map(w => ({ ...w, b: areas[nth.get(w.b)] })); // in the order of the map
-  const houses = areas.filter(a => isBuilding(a) && inside(cen(a.rings[0]), -20) && !HAND.has(a.id)), rails = [...Wy.values()].filter(w => w.tags.railway === 'tram').flatMap(w => { const l = pts(w); return l.slice(1).map((p, i) => [l[i], p]); });
-  const mesh = new Mesh(), { tiles: designs, design, ...look } = placeSigns({ areas, mesh, geo: { v: new Float32Array(V.buffer), mat: k => V[k * 32 + 27], i: I }, insts, walls: listed('walls'), anchors: listed('anchors'), blds: houses, roads, N, pts, clean, samp, sRoad, sBld, sWater, maskAt, mBld, groundH, inside, HERO: heroes(() => {}), rails, circles, place: PL, scale, log, addSeg: (a, b) => { segs.push(...a, ...b); segK.push(1); }, addCircle: (x, z, r) => circle(x, z, r) });
-  head.signs = look; // each sign goes to the tile it stands in, together with the designs that are painted there
-  const v = mesh.v, own = new Map(); for (let k = 0; k < mesh.i.length; k += 3) { const t = mesh.i.slice(k, k + 3), key = ownerOf(...[0, 2].map(j => t.reduce((s, i) => s + v[i * 14 + j] / 3, 0))).join(); let s = own.get(key); if (!s) own.set(key, s = { mesh: new Mesh(), at: new Map(), of: [] }); s.mesh.tri(...t.map(i => { let q = s.at.get(i); if (q === undefined) { q = s.mesh.n; s.at.set(i, q); s.of.push(design[i]); for (let j = 0; j < 14; j++) s.mesh.v.push(v[i * 14 + j]); } return q; })); }
-  for (const p of parts) { const s = p.core[2] && own.get(ownerOf(p.core[0], p.core[1]).join()); if (!s) continue; const l = new Map(); for (const d of s.of) if (d !== undefined && !l.has(d)) l.set(d, { ...designs[d] }); const w = 1024, h = shelve([...l.values()], w); s.of.forEach((d, k) => { if (d === undefined) return; const t = l.get(d); s.mesh.v[k * 14 + 6] += t.x / 256; s.mesh.v[k * 14 + 7] += t.y / 256; });
-    signsOf.set(p, { mesh: packWorld(s.mesh, p.core, TILE / 6), w, h, list: [...l.values()].map(({ x, y, w, h, ...o }) => ({ ...o, r: [x, y, w, h] })) }); }
-  const signals = trafficSignals({ roads, N, roadW, inside, log }); for (const { p, d, W, both, phase } of signals) for (const side of both ? [1] : [1, -1]) { // a post at the right-hand kerb, in one-way streets on both sides
-    const v = [-d[1] * side, d[0] * side]; for (let k = 1; k < W + 5; k += .25) { const x = p[0] + v[0] * k + d[0], z = p[1] + v[1] * k + d[1], r = samp(sRoad, x, z); if (r > -.45) continue; if (r > -1.6 && samp(sBld, x, z) < -.4) { put('signal' + phase, x, groundH(x, z), z, Math.atan2(-d[0], -d[1])); circle(x, z, .12); } break; } }
-  { // lanes for the other cars: 1.2 m clear of every wall and post
-    const near = new Map(), put = (x0, z0, x1, z1, f) => { for (let a = Math.floor((Math.min(x0, x1) - 1.5) / 8); a <= (Math.max(x0, x1) + 1.5) / 8; a++) for (let b = Math.floor((Math.min(z0, z1) - 1.5) / 8); b <= (Math.max(z0, z1) + 1.5) / 8; b++) { const k = a * 4096 + b; (near.get(k) ?? near.set(k, []).get(k)).push(f); } };
-    for (let i = 0; i < segs.length; i += 4) { const [a, b, c, d] = segs.slice(i, i + 4), dx = c - a, dz = d - b, l = dx * dx + dz * dz || 1; put(a, b, c, d, (x, z) => { const t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / l)); return Math.hypot(x - a - dx * t, z - b - dz * t); }); } for (let i = 0; i < circles.length; i += 3) { const [a, b, r] = circles.slice(i, i + 3); put(a - r, b - r, a + r, b + r, (x, z) => Math.hypot(x - a, z - b) - r); }
-    const lanes = trafficRoads({ roads, N, roadW, inside, log, free: (x, z) => samp(sRoad, x, z) > .7 && !near.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8))?.some(f => f(x, z) < 1.2) }); stopLanes(lanes, signals, log); head.traffic = { cars: CARS.map(c => c.SPEC) }; driving = lanes; }
-}
-const rail = new Mesh(); { const D = [.05, .055, .055]; rail.box([-.5, .95, -.04], [1, .07, .08], D, M.METAL); rail.box([-.5, .12, -.03], [1, .05, .06], D, M.METAL); for (let k = 0; k < 6; k++) rail.box([-.46 + k / 6, .12, -.012], [.025, .85, .025], D, M.METAL); }
-await prepareMonument(); const kinds = { winPlain: [P.windowMesh('plain'), P.windowMesh('plain', 1)], winPediment: [P.windowMesh('pediment'), P.windowMesh('plain', 1)], winLintel: [P.windowMesh('lintel'), P.windowMesh('plain', 1)], winModern: [P.windowMesh('modern'), P.windowMesh('modern', 1)], shop: [P.shopMesh(), P.shopMesh(1)], door: [P.doorMesh()], lampMast: [P.lampMesh('mast')], lampHeritage: [P.lampMesh('heritage')], bench: [P.benchMesh()], rail: [rail], laima: [laimaClock(), laimaClock(1)], apsara: [teaHouse(), teaHouse(1)], monument: [0, 1, 2].map(monument), carBody: [carBody()], wheel: [wheelMesh()], ...Object.fromEntries(Array.from({ length: 8 }, (_, k) => ['signal' + k, [U.signalMesh(k)]])), sgNoEntry: [U.signMesh([['rs_noentry', true]])], sgNoStop: [U.signMesh([['rs_nostop', true]])], sgOneway: [U.signMesh([['rs_oneway', false], ['rs_nostop', true]])], sgCross: [U.signMesh([['rs_crossing', false]])], planter: [U.planterMesh()] }; for (const c of CARS) { kinds['tr_' + c.SPEC.id] = [c.body()]; kinds['trw_' + c.SPEC.id] = [c.wheel()]; }
-for (const k of Object.keys(insts)) if (k.startsWith('sgBus')) kinds[k] = [U.busStopMesh(k.slice(6))];
-for (let k = 0; k < 3; k++) kinds['treeLime' + k] = [U.limeMesh(k), U.limeMesh(k, 1)];
-for (let k = 0; k < 4; k++) kinds['tree' + k] = [P.treeMesh(k), P.treeMesh(k, 1)];
-for (const k of Object.keys(insts)) if (isKit(k)) { kinds[k] = kitModel(k); (head.cfg ||= {})[k] = kitCfg(k); } else if (k.startsWith('sc_')) (head.cfg ||= {})[k] = { max: 240 }; // a carving further away is a pixel or two
-{ const n = Object.keys(insts).filter(k => k.startsWith('sc_')).sort(); await prepare(n.map(k => k.slice(3))); for (const k of n) kinds[k] = carving(k.slice(3)); }
-// carvings (sc_) store indices as differences, which pack far better
-for (const [k, l] of Object.entries(kinds)) { const sc = k.startsWith('sc_'), df = sc || k === 'monument', step = a => a.map((v, i) => v - (i > 2 ? a[i - 3] : 0)); head.meshes[k] = l.map(m => ({ v: add(packV(sc ? { n: m.n, v: m.v.map((v, i) => i % 14 === 6 || i % 14 === 7 ? 0 : v) } : m)), nv: m.n, i: add(df ? new Int32Array(step(m.i)) : new Uint32Array(m.i)), ni: m.i.length, ...(df ? { d: 1 } : {}) })); }
-const fld = new Int8Array(FW * FH * 4), bld = new Uint8Array(FW * FH); for (const { core: [cx, cz, cw, ch], fields: f } of parts) for (let y = 0, o = 0; y < ch * 2; y++) for (let x = 0, i = ((cz - Z0) * 2 + y) * FW + (cx - X0) * 2; x < cw * 2; x++, i++, o += 5) { for (let k = 0; k < 4; k++) fld[i * 4 + k] = f[o + k]; bld[i] = f[o + 4]; }
-let dense; { const w = FW / 4, h = FH / 4; let a = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a[y * w + x] = bld[(y * 4 + 2) * FW + x * 4 + 2]; const box = (src, st, n, m, sm) => { const o = new Float32Array(src.length), r = 5; for (let j = 0; j < m; j++) { let s = 0; const at = i => src[j * sm + Math.min(n - 1, Math.max(0, i)) * st]; for (let i = -r; i <= r; i++) s += at(i); for (let i = 0; i < n; i++) { o[j * sm + i * st] = s / (2 * r + 1); s += at(i + r + 1) - at(i - r); } } return o; }; for (let k = 0; k < 2; k++) a = box(box(a, 1, w, h, w), w, h, w, 1); const o = new Uint8Array(w * h); a.forEach((v, i) => o[i] = v * 255); dense = o; }
-const streets = splitStreets({ lanes: driving, walk: walkPaths({ F: fld, FW, FH, segs, log }), origin: [X0, Z0], tile: TILE, size: [WX, WZ] });
-head.names = Object.keys(insts); head.hill = HILL; head.kerb = KERB; head.monument = MON;
-const { max, sizes } = await writeWorld({ head, base, tiles: parts.filter(p => p.core[2]).map(p => ({ i: (p.core[0] - X0) / TILE, j: (p.core[1] - Z0) / TILE, meshes: [p.world, signsOf.get(p)?.mesh].filter(Boolean), signs: signsOf.get(p), far: p.far, fields: p.fields, w: p.core[2], h: p.core[3] })), rim: parts.filter(p => !p.core[2]).map(p => p.world), insts, names: head.names, isKit, segs, circles, segK, cirK, lights, streets, dense, FW, FH });
-log('packed MB', Object.entries(sizes).map(([k, v]) => k + ' ' + (v / 1e6).toFixed(1)).join(', '), 'triangles', parts.reduce((s, p) => s + p.world.i.length / 3, 0), 'far', parts.reduce((s, p) => s + p.far.i.length / 3, 0), 'most in one tile', JSON.stringify(max));
-// top-down preview for checking
-if (process.argv[2]) { const s = 2, w = FW / s, h = FH / s, px = Buffer.alloc(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * s * FW + x * s; const c = bld[i] ? [190, 150, 110] : fld[i * 4 + 2] > 0 ? [60, 110, 180] : fld[i * 4 + 0] > 0 ? [60, 60, 65] : fld[i * 4 + 1] > 0 ? [90, 140, 70] : fld[i * 4 + 3] > 0 ? [150, 130, 140] : [205, 205, 200]; px.set(c, (y * w + x) * 3); } writeFileSync(process.argv[2], Buffer.concat([Buffer.from(`P6 ${w} ${h} 255\n`), px])); }
 }
