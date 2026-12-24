@@ -13,13 +13,16 @@ export class Car {
   constructor(private wld: World) { this.reset(true); }
   /** size and weight, as others meet it */ get body() { return this.profile.body; }
   /** Changes into another vehicle that stands at this place. */
-  take(p: Profile, paint: number[] | null, x: number, z: number, yaw: number) { this.profile = p; this.paint = paint; this.ax = this.ay = this.spin = this.spinR = this.slip = this.hit = this.scrape = this.shiftT = 0; this.rpm = p.idle; this.hits.length = 0; this.braking = this.reversing = false; this.teleport(x, z, yaw); this.on = true; }
+  take(p: Profile, paint: number[] | null, x: number, z: number, yaw: number) { this.profile = p; this.paint = paint; this.ax = this.ay = this.spin = this.spinR = this.slip = this.hit = this.scrape = this.shiftT = 0; this.rpm = p.idle; this.hits.length = 0; this.braking = this.reversing = false; this.teleport(x, z, yaw); this.settle(); this.on = true; }
+  /** Rests on the ground under the four wheels at once, instead of dropping into place. */
+  private settle() { const { a, b, tr, pitchSpan, rollSpan } = this.profile, s = Math.sin(this.yaw), c = Math.cos(this.yaw), [fl, fr, rl, rr] = [[-tr, a], [tr, a], [-tr, -b], [tr, -b]].map(([x, z]) => this.wld.groundH(this.x + x * c + z * s, this.z - x * s + z * c)); this.y = (fl + fr + rl + rr) / 4; this.pitch = Math.atan2((rl + rr - fl - fr) / 2, pitchSpan); this.roll = Math.atan2((fr + rr - fl - rl) / 2, rollSpan); }
   get speed() { return this.vx * Math.sin(this.yaw) + this.vz * Math.cos(this.yaw); }
   reset(home = false) { const s = this.wld.head.spawn; this.put(home || !this.safe.length ? [s.x, s.z, s.yaw] : this.safe); }
   /** Jump to another place; from then on that is also where "back to the road" leads. */
   teleport(x: number, z: number, yaw: number) { this.safe = [x, z, yaw]; this.safeT = 0; this.put(this.safe); }
   private put(p: number[]) { [this.x, this.z, this.yaw] = p; this.vx = this.vz = this.w = this.vy = this.vp = this.vr = this.pitch = this.roll = this.steer = this.wetT = 0; this.gear = 1; this.y = this.wld.groundH(this.x, this.z); }
   step(dt: number, i: Input) {
+    if (!this.on) return; // nobody in it
     const P = this.profile, { a: A, b: B, tr: TR, wr: WR, cg: CG } = P, { mass: MASS, iz: IZ } = P.body;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let u = this.vx * s + this.vz * c, v = this.vx * c - this.vz * s; // u forward, v towards local +x
     const au = Math.abs(u), lock = P.lock / (1 + (au / P.lockAt) ** 1.5) + P.lockLeast; this.steer += clamp(i.steer * lock - this.steer, -dt * P.lockRate, dt * P.lockRate);
@@ -31,6 +34,7 @@ export class Car {
     const tq = P.torque(this.rpm); if (i.throttle) { if (u < -1) brake = i.throttle * 12000; else drive = i.throttle * tq * ratio * P.efficiency / WR * (this.shiftT > 0 ? .25 : 1); } if (i.brake) { if (this.reversing) drive = u > -P.reverse[1] ? -i.brake * P.reverse[0] : 0; else brake = i.brake * P.brake; }
     const Fz = MASS * G, dl = this.ax * MASS * CG / (A + B), Nf = Math.max(500, Fz * B / (A + B) - dl), Nr = Math.max(500, Fz * A / (A + B) + dl), k = Math.max(au, 2.2), sg = u < -.3 ? -1 : 1;
     const af = Math.atan2(v + A * this.w, k) - this.steer * sg, ar = Math.atan2(v - B * this.w, k), tyre = (a: number, N: number, m: number, C: number) => -m * N * Math.sin(1.45 * Math.atan(C * a));
+    if (P.traction) drive = Math.min(drive, P.traction * mu * Math.min(P.front ? Nf / P.front : 1e9, P.front < 1 ? Nr / (1 - P.front) : 1e9)) * (1 - .8 * clamp((Math.abs(ar) - .12) / .15, 0, 1)); // traction control; it also takes power away while the tail slides
     const lim = (f: number, m: number) => clamp(f, -m, m), tyreRoll = au > .05 ? Math.sign(u) : 0; let Xf = -tyreRoll * brake * P.brakeFront + drive * P.front, Xr = -tyreRoll * brake * (P.id === 'e36' ? .38 : 1 - P.brakeFront) + drive * (1 - P.front); if (i.hand) Xr = -tyreRoll * mu * Nr * .8; Xf = lim(Xf, mu * Nf); Xr = lim(Xr, mu * Nr);
     const rem = (X: number, N: number) => Math.sqrt(Math.max(.06, 1 - (X / (mu * N)) ** 2)); let Yf = tyre(af, Nf, mu, P.stiff[0]) * rem(Xf, Nf), Yr = tyre(ar, Nr, mu * P.rear, P.stiff[1]) * (i.hand ? P.hand : rem(Xr, Nr));
     const fade = clamp(au / 2.2 + Math.abs(v), 0, 1); const cs = Math.cos(this.steer), sn = Math.sin(this.steer); this.slip = Math.max(Math.abs(ar) * clamp(au / 5, 0, 1), i.hand && au > 3 ? .4 : 0, brake > P.brake * .9 && au > 6 ? .2 : 0);

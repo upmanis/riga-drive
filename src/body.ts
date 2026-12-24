@@ -1,4 +1,4 @@
-import { clamp, cross, dot, mix, norm } from './math';
+import { clamp, cross, dot, mix, norm, type V3 } from './math';
 /** The people of the city: one skeleton for walking and for falling, and their bodies as meshes. All are adults. Metres; a person looks towards +z, their left is +x. */
 export const HEAD = 0, SHL = 1, SHR = 2, ELL = 3, ELR = 4, HAL = 5, HAR = 6, HIL = 7, HIR = 8, KNL = 9, KNR = 10, ANL = 11, ANR = 12, UMB = 13, TOP = 14;
 export const JOINTS = 15, BONES = 15 /* the last two: umbrella and telephone */, VARIANTS = 10, LODS = 3;
@@ -37,10 +37,6 @@ export interface Gait extends Build { x: number; y: number; z: number; yaw: numb
 /** metres covered by a left and a right step */
 export const stride = (v: number, scale: number) => (.75 + .47 * v) * scale;
 const T0 = Math.PI * 2, P = new Float32Array(JOINTS * 3), ease = (t: number) => t * t * (3 - 2 * t);
-/** things done at a car: sitting at the wheel, reaching for the door, dragging somebody out, being dragged out, getting in and out */
-export type Act = 'sit' | 'reach' | 'pull' | 'pulled' | 'in' | 'out';
-/** Like pose(), for one of these; t runs from 0 to 1. The place and yaw are those of the feet. */
-export function act(g: Gait, _kind: Act, _t: number, J: Float32Array, foot: Float32Array) { pose(g, J, foot); }
 export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
   const R = REST[g.variant], v = g.v / g.scale, run = ease(clamp((v - 1.9) / 1.4, 0, 1)), go = clamp(v / .6, 0, 1), T = Math.PI * 2, c = g.crouch, set = (k: number, x: number, y: number, z: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; };
   const still = 1 - go, rest = Math.sin(g.time * .23 + g.scale * 90), lean1 = Math.sign(rest) * Math.min(1, Math.abs(rest) * 2.5) /* standing, the weight goes from one leg to the other */, over = Math.cos((g.phase - .31) * T0) /* 1 when the left foot carries */, sway = (Math.sin(g.time * .9) * .006 + lean1 * .028) * still + over * .016 * go * (1 - run * .6), drop = over * .009 * go + lean1 * .011 * still, half = (.75 + .47 * v) * mix(.62, .36, run) / 2 * go, stance = mix(.62, .36, run), mid = .915 - .05 * run * go - .47 * c + Math.cos(g.phase * T * 2 + .6) * mix(.014, .035, run) * go, twist = Math.cos(g.phase * T) * .1 * go;
@@ -55,14 +51,50 @@ export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
   const C = Math.cos(g.yaw), S = Math.sin(g.yaw), roll = g.limp * Math.sin(g.phase * T) * .05 * go; for (let k = 0; k < JOINTS; k++) { const o = k * 3, x = (P[o] + P[o + 1] * roll) * g.scale, z = P[o + 2] * g.scale; J[o] = g.x + x * C + z * S; J[o + 1] = g.y + P[o + 1] * g.scale; J[o + 2] = g.z - x * S + z * C; } for (const s of [0, 3]) { const x = foot[s], z = foot[s + 2]; foot[s] = x * C + z * S; foot[s + 2] = -x * S + z * C; }
 }
 
+// ---------- at a car ----------
+/** Smooth curve through the rows of a table whose first column rises. */
+const curve = (t: number[][]) => (x: number) => { let k = 0; while (k < t.length - 2 && x > t[k + 1][0]) k++; const a = t[k], b = t[k + 1], h = b[0] - a[0], u = clamp((x - a[0]) / h, 0, 1), p = t[k - 1] ?? a, q = t[k + 2] ?? b;
+  return a.slice(1).map((v, j) => { const w = b[j + 1], m = p === a ? w - v : (w - p[j + 1]) / (b[0] - p[0]) * h, n = q === b ? w - v : (q[j + 1] - v) / (q[0] - a[0]) * h; return v + u * (m + u * (3 * (w - v) - 2 * m - n + u * (2 * (v - w) + m + n))); }); };
+/** things done at a car: sitting at the wheel, reaching for the driver, dragging them out, being dragged out, getting in and out */
+export type Act = 'sit' | 'reach' | 'pull' | 'pulled' | 'in' | 'out';
+const LA = .2936, LB = .254 /* upper arm and forearm */, NK = .191 /* head above the shoulders */;
+/** Bends a limb: joint m is set between a and b with bones l1 and l2, towards the pole (px, py, pz); b is drawn in if it is out of reach. */
+function bend(J: Float32Array, a: number, m: number, b: number, l1: number, l2: number, px: number, py: number, pz: number) {
+  a *= 3; m *= 3; b *= 3; let x = J[b] - J[a], y = J[b + 1] - J[a + 1], z = J[b + 2] - J[a + 2]; const L = Math.hypot(x, y, z) || 1e-6, l = clamp(L, Math.abs(l1 - l2) + .06, (l1 + l2) * .998), q = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, l1 * l1 - q * q)); x /= L; y /= L; z /= L;
+  const t = px * x + py * y + pz * z; px -= x * t; py -= y * t; pz -= z * t; const p = Math.hypot(px, py, pz) || 1; J[b] = J[a] + x * l; J[b + 1] = J[a + 1] + y * l; J[b + 2] = J[a + 2] + z * l; J[m] = J[a] + x * q + px / p * h; J[m + 1] = J[a + 1] + y * q + py / p * h; J[m + 2] = J[a + 2] + z * q + pz / p * h;
+}
+/** Gives all bones their length again after two poses have been mixed. */
+export function mend(J: Float32Array, variant: number, k: number) {
+  const R = REST[variant], v = (a: number, b: number, l: number, q = 1) => { a *= 3; b *= 3; const x = J[a] - J[b], y = J[a + 1] - J[b + 1], z = J[a + 2] - J[b + 2], f = l / (Math.hypot(x, y, z) || 1) * q; return [x * f, y * f, z * f]; }, mid = (a: number, b: number) => [0, 1, 2].map(j => (J[a * 3 + j] + J[b * 3 + j]) / 2);
+  const h = mid(HIL, HIR), s = mid(SHL, SHR), l = .5 * k / (Math.hypot(s[0] - h[0], s[1] - h[1], s[2] - h[2]) || 1), n = h.map((q, j) => q + (s[j] - q) * l), H = v(HIL, HIR, R[HIL * 3] * k), S = v(SHL, SHR, R[SHL * 3] * k), N = [0, 1, 2].map(j => J[j] - s[j]), f = Math.max(1, NK * k / (Math.hypot(N[0], N[1], N[2]) || 1));
+  const pole = (a: number, m: number) => [0, 1, 2].map(j => J[m * 3 + j] - J[a * 3 + j]) as V3, E = [pole(SHL, ELL), pole(SHR, ELR), pole(HIL, KNL), pole(HIR, KNR)]; for (let j = 0; j < 3; j++) { J[j] = n[j] + N[j] * f; J[SHL * 3 + j] = n[j] + S[j]; J[SHR * 3 + j] = n[j] - S[j]; J[HIL * 3 + j] = h[j] + H[j]; J[HIR * 3 + j] = h[j] - H[j]; }
+  bend(J, SHL, ELL, HAL, LA * k, LB * k, ...E[0]); bend(J, SHR, ELR, HAR, LA * k, LB * k, ...E[1]); bend(J, HIL, KNL, ANL, L1 * k, L2 * k, ...E[2]); bend(J, HIR, KNR, ANR, L1 * k, L2 * k, ...E[3]);
+}
+/** One pose in few numbers: hips x, y, z; trunk forwards, to the left, turned; left foot x, y, z, toes up; right foot; left hand x, y, z; right hand; how far the head hangs forwards; elbows outwards */
+const SIT = [0, .5, 0, -.22, 0, 0, /**/ .13, .205, .6, .15, /**/ -.1, .205, .63, .1, /**/ .17, .93, .37, -.17, .93, .37, /**/ 0, .5], HOLD = [0, .86, .1, .5, 0, 0, /**/ .1, .085, .22, 0, /**/ -.12, .1, -.26, -.2, /**/ .13, 1.02, .72, -.13, 1.02, .72, /**/ .35, .7];
+/** after the time: from standing to seated (the first row is put in front), */ const IN = [[.35, 0, .82, -.02, .38, 0, 0, .1, .085, .02, 0, -.13, .3, .22, .1, .25, 1.02, .2, -.22, 1.05, .32, .5, .5], [.7, 0, .57, 0, .38, 0, 0, .12, .25, .24, 0, -.1, .27, .56, .1, .2, .95, .36, -.18, .97, .42, .45, .5], [1, ...SIT]],
+  /** reaching into the car, */ TAKE = [[.5, 0, .885, .05, .2, 0, 0, .1, .16, .14, .1, -.1, .09, -.12, -.1, .16, 1.12, .42, -.16, 1.1, .42, .2, .6], [1, ...HOLD]],
+  /** leaning back and stepping backwards, */ PULL = curve([[0, ...HOLD], [.25, 0, .84, .02, .28, .03, 0, .12, .16, .3, .1, -.12, .085, -.14, 0, .13, 1.04, .58, -.13, 1.04, .58, .2, .7], [.5, 0, .81, -.03, .02, .03, 0, .12, .1, -.08, -.1, -.13, .1, .2, .15, .13, 1.06, .46, -.13, 1.06, .46, .05, .7], [.75, 0, .8, -.06, -.14, -.02, 0, .13, .085, .14, 0, -.13, .17, -.08, -.2, .13, 1.1, .4, -.13, 1.1, .4, .05, .7], [1, 0, .8, -.08, -.2, 0, 0, .13, .085, .26, .1, -.13, .09, -.3, -.1, .13, 1.15, .38, -.13, 1.15, .38, .1, .7]]),
+  /** and dragged out by the collar, feet behind, arms in the air */ OUT = curve([[0, ...SIT], [.25, 0, .55, 0, .25, .06, .1, .13, .22, .5, .1, -.1, .24, .55, 0, .3, 1.05, .38, -.27, .95, .42, .25, .7], [.5, 0, .65, 0, .8, .12, .2, .13, .17, .26, -.1, -.1, .21, .28, -.3, .48, 1.06, .42, -.4, .84, .46, .55, .8], [.75, 0, .73, 0, .95, -.04, 0, .13, .13, .12, 0, -.1, .17, -.14, -.7, .55, 1.12, .56, -.5, 1.05, .6, .6, .9], [1, 0, .84, 0, .6, -.12, -.2, .14, .1, .24, .1, -.1, .175, -.4, -.8, .5, 1.52, .46, -.46, 1.4, .55, .2, .9]]);
+/** Like pose(), for one of these; t runs from 0 to 1. The place is that of the hips on the ground, which standing is also that of the feet; seated, the feet are .6 m in front of it. `seat`: height of the hips on the seat; `grab`: where the hands hold on, a place in the world. */
+export function act(g: Gait, kind: Act, t: number, J: Float32Array, foot: Float32Array, seat = .5, grab?: V3) {
+  t = clamp(t, 0, 1); if (kind === 'out') { kind = 'in'; t = 1 - t; } const up = seat / g.scale - .5, C = Math.cos(g.yaw), S = Math.sin(g.yaw); let v: number[], high = 0, hold = 0, wide = 0;
+  if (kind === 'in' || kind === 'reach') { pose(g, J, foot); /* starts from however they stand */ const a = (k: number) => P[k], m = (a: number, b: number, k: number) => (P[a * 3 + k] + P[b * 3 + k]) / 2, stand = [0, m(HIL, HIR, 0), m(HIL, HIR, 1), m(HIL, HIR, 2), Math.asin(clamp((m(SHL, SHR, 2) - m(HIL, HIR, 2)) / .5, -1, 1)), 0, 0, ...[ANL, ANR].flatMap(k => [a(k * 3), a(k * 3 + 1), a(k * 3 + 2), 0]), ...[HAL, HAR].flatMap(k => [a(k * 3), a(k * 3 + 1), a(k * 3 + 2)]), 0, .5]; v = curve([stand, ...(kind === 'in' ? IN : TAKE)])(kind === 'in' ? t : ease(t)); if (kind === 'in') high = ease(t); else { hold = ease(clamp(t * 2 - 1, 0, 1)); wide = hold; } }
+  else if (kind === 'pull') { v = PULL(t); hold = 1; wide = 1 - ease(t); } else if (kind === 'pulled') { v = OUT(t); high = 1 - ease(t); } else { v = SIT; high = 1; }
+  const [hx, hy, hz, lean, side, turn] = v, R = REST[g.variant], y0 = hy + up * high, set = (k: number, x: number, y: number, z: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; }, hw = R[HIL * 3], sw = R[SHL * 3], cs = Math.cos(side), ux = -Math.sin(side), uy = Math.cos(lean) * cs, uz = Math.sin(lean) * cs, sy = y0 + uy * .5;
+  let ax = Math.cos(turn), ay = 0, az = -Math.sin(turn); { const d = ax * ux + az * uz; ax -= ux * d; ay -= uy * d; az -= uz * d; const l = Math.hypot(ax, ay, az); ax /= l; ay /= l; az /= l; } // the shoulders stand square to the trunk
+  for (const s of [0, 1]) { const d = s ? -1 : 1, f = 6 + s * 4, h = 14 + s * 3; set(HIL + s, hx + d * hw, y0, hz); set(ANL + s, v[f], Math.max(.085, v[f + 1] + up * high), v[f + 2]); bend(P, HIL + s, KNL + s, ANL + s, L1, L2, d * .18, .5, 1); foot[s * 3] = d * .1; foot[s * 3 + 1] = Math.sin(v[f + 3]); foot[s * 3 + 2] = Math.cos(v[f + 3]);
+    let x = v[h], y = v[h + 1] + up * (kind === 'in' || kind === 'pulled' || kind === 'sit' ? high : wide), z = v[h + 2]; if (grab && hold) { const X = grab[0] - g.x, Z = grab[2] - g.z, k = g.scale; x = mix(x, (X * C - Z * S) / k + d * .12, hold); y = mix(y, (grab[1] - g.y) / k + .02, hold); z = mix(z, (X * S + Z * C) / k - .1, hold); }
+    set(SHL + s, hx + ux * .5 + ax * sw * d, sy + ay * sw * d, hz + uz * .5 + az * sw * d); set(HAL + s, x, y, z); bend(P, SHL + s, ELL + s, HAL + s, LA, LB, d * v[21], -.8, -.35); }
+  const n = lean + v[20] * .6; set(HEAD, hx + ux * .5 - Math.sin(side * .6) * .19, sy + Math.cos(n) * .19, hz + uz * .5 + Math.sin(n) * .19 + .02); const h = HAR * 3; set(UMB, P[h], P[h + 1] - .02, P[h + 2] + .03); set(TOP, P[h] + .04, P[h + 1] + .73, P[h + 2] - .06);
+  for (let k = 0; k < JOINTS; k++) { const o = k * 3, x = P[o] * g.scale, z = P[o + 2] * g.scale; J[o] = g.x + x * C + z * S; J[o + 1] = g.y + P[o + 1] * g.scale; J[o + 2] = g.z - x * S + z * C; } for (const s of [0, 3]) { const x = foot[s], z = foot[s + 2]; foot[s] = x * C + z * S; foot[s + 2] = -x * S + z * C; }
+}
+
 // ---------- bodies ----------
 /** colour of a surface: chosen per person, or fixed */ export const SKIN = 0, HAIR = 1, UPPER = 2, LOWER = 3, SHOE = 4, EXTRA = 5, INNER = 6, SOLE = 7, SCREEN = 8;
 /** what the shader draws on a jacket or coat (spare.x) */ const PLAIN = 0, ZIP = 1, BUTTONS = 2, SEAMS = 3;
 type P3 = [number, number, number];
 const sst = (a: number, b: number, x: number) => ease(clamp((x - a) / (b - a), 0, 1)), bell = (x: number, s: number) => Math.exp(-x * x / (s * s));
-/** Smooth curve through the rows of a table whose first column rises. */
-const curve = (t: number[][]) => (x: number) => { let k = 0; while (k < t.length - 2 && x > t[k + 1][0]) k++; const a = t[k], b = t[k + 1], h = b[0] - a[0], u = clamp((x - a[0]) / h, 0, 1), p = t[k - 1] ?? a, q = t[k + 2] ?? b;
-  return a.slice(1).map((v, j) => { const w = b[j + 1], m = p === a ? w - v : (w - p[j + 1]) / (b[0] - p[0]) * h, n = q === b ? w - v : (q[j + 1] - v) / (q[0] - a[0]) * h; return v + u * (m + u * (3 * (w - v) - 2 * m - n + u * (2 * (v - w) + m + n))); }); };
 /** one cross-section: centre, half width and depth, the two bones that move it and the share of the second, tint */
 interface Ring { c: number[]; r: number[]; a: number; b?: number; w?: number; t?: number; pull?: (x: number, z: number) => [number, number] }
 interface How { seg?: number; /** below 1 the section is more like a box */ square?: number; /** left open in front, by this angle to each side */ gap?: (y: number) => number; /** for the shader */ x?: number; y?: number; caps?: boolean }

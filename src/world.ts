@@ -1,4 +1,4 @@
-import { clamp } from './math'; import { openPack, type Unpacked } from './tile-worker'; import type { Tile } from './stream'; import type { Look } from './citysigns'; import { Streets } from './streets'; import type { Spec } from './traffic'; import type { Loose } from './loose';
+import { clamp } from './math'; import { openPack, type Unpacked } from './tile-worker'; import type { Tile } from './stream'; import type { Look } from './citysigns'; import { Streets } from './streets'; import type { Spec } from './traffic'; import type { Loose } from './loose'; import { Parked } from './parked';
 export interface MeshRef { v: number; nv: number; i: number; ni: number; d?: number }
 interface Head {
   origin: [number, number]; size: [number, number]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; /** height steps per metre */ unit: number; monument: [number, number];
@@ -25,13 +25,13 @@ export class World {
   }
   /** where a tile of the world is in the files: the same place, unless the city is repeated */
   home(i: number, j: number): [number, number] | undefined { if (this.repeat) { const [a, b] = this.period; if (i < 0 || j < 0 || i >= a * this.repeat[0] || j >= b * this.repeat[1]) return; i %= a; j %= b; } return [i, j]; }
-  addTile(t: Tile, { head: h, buf, base }: Unpacked) {
+  addTile(t: Tile, u: Unpacked) { const { head: h, buf, base } = u;
     const put: [Map<number, number[]>, number, number][] = [], M = this.head.max, add = (g: Map<number, number[]>, x0: number, z0: number, x1: number, z1: number, i: number) => { for (let a = Math.floor(Math.min(x0, x1) / CELL); a <= Math.floor(Math.max(x0, x1) / CELL); a++) for (let b = Math.floor(Math.min(z0, z1) / CELL); b <= Math.floor(Math.max(z0, z1) / CELL); b++) { const k = a * 4096 + b; let l = g.get(k); if (!l) g.set(k, l = []); l.push(i); put.push([g, k, i]); } };
     const s = new Float32Array(buf, base + h.segs, h.ns * 4), S = this.segs, s0 = t.slot * M.segs; for (let k = 0; k < h.ns; k++) { const o = (s0 + k) * 4; for (let j = 0; j < 4; j++) S[o + j] = s[k * 4 + j] + (j % 2 ? t.oz : t.ox); this.kinds.segs[s0 + k] = +h.segK[k]; add(this.segGrid, S[o], S[o + 1], S[o + 2], S[o + 3], s0 + k); }
     const c = new Float32Array(buf, base + h.circles, h.nc * 3), C = this.circles, c0 = t.slot * M.circles; for (let k = 0; k < h.nc; k++) { const o = (c0 + k) * 3, r = c[k * 3 + 2]; C[o] = c[k * 3] + t.ox; C[o + 1] = c[k * 3 + 1] + t.oz; C[o + 2] = r; this.kinds.circles[c0 + k] = +h.cirK[k]; add(this.cirGrid, C[o] - r, C[o + 1] - r, C[o] + r, C[o + 1] + r, c0 + k); }
-    const f = new Int8Array(buf, base + h.fields, 512 * 512 * 4), x = t.slot % 6 * 512, z = Math.floor(t.slot / 6) * 512; for (let j = 0; j < 512; j++) this.fields.set(f.subarray(j * 2048, j * 2048 + 2048), ((z + j) * FIELD + x) * 4); const l = new Int16Array(buf, base + h.land, 256 * 256); for (let j = 0; j < 256; j++) this.terrain.set(l.subarray(j * 256, j * 256 + 256), (z / 2 + j) * LAND + x / 2); this.put_.set(t.key, put); this.loose?.add(t, h, buf, base); this.streets.add(t, this.T, h); this.there.add(t.i * 65536 + t.j);
+    const f = new Int8Array(buf, base + h.fields, 512 * 512 * 4), x = t.slot % 6 * 512, z = Math.floor(t.slot / 6) * 512; for (let j = 0; j < 512; j++) this.fields.set(f.subarray(j * 2048, j * 2048 + 2048), ((z + j) * FIELD + x) * 4); const l = new Int16Array(buf, base + h.land, 256 * 256); for (let j = 0; j < 256; j++) this.terrain.set(l.subarray(j * 256, j * 256 + 256), (z / 2 + j) * LAND + x / 2); this.put_.set(t.key, put); this.loose?.add(t, h, buf, base); this.parked.addTile(t, u); this.streets.add(t, this.T, h); this.there.add(t.i * 65536 + t.j);
   }
-  dropTile(t: Tile) { for (const [g, k, i] of this.put_.get(t.key) ?? []) { const l = g.get(k); if (!l) continue; const n = l.indexOf(i); if (n >= 0) l.splice(n, 1); if (!l.length) g.delete(k); } this.put_.delete(t.key); this.loose?.remove(t.key); this.streets.drop(t.key); this.there.delete(t.i * 65536 + t.j); }
+  dropTile(t: Tile) { for (const [g, k, i] of this.put_.get(t.key) ?? []) { const l = g.get(k); if (!l) continue; const n = l.indexOf(i); if (n >= 0) l.splice(n, 1); if (!l.length) g.delete(k); } this.put_.delete(t.key); this.loose?.remove(t.key); this.parked.remove(t.key); this.streets.drop(t.key); this.there.delete(t.i * 65536 + t.j); }
   /** whether the tile with this point is loaded: only there is the ground known */
   here(x: number, z: number) { const [X, Z] = this.head.origin; return this.there.has(Math.floor((x - X) / this.T) * 65536 + Math.floor((z - Z) / this.T)); }
   /** Signed distance in metres to a ground class (0 road, 1 grass, 2 water, 3 cobbles); positive inside, clamped to 4 m. */
@@ -46,9 +46,9 @@ export class World {
   }
   /** Mirrors groundH in tools/shared.mjs; the kerb is ramped so wheels climb it. */
   groundH(x: number, z: number) { const t = clamp((this.field(0, x, z) + .12) / .24, 0, 1); return this.land(x, z) + this.head.kerb * (1 - t * t * (3 - 2 * t)); }
-  /** signs and benches that can be knocked over */ loose?: Loose;
+  /** signs and benches that can be knocked over */ loose?: Loose; /** cars that stand at the kerb and can be taken */ parked = new Parked(this);
   /** Takes away a piece of wall. */
-  dropSeg(i: number) { for (const [k, l] of this.segGrid) { const n = l.indexOf(i); if (n >= 0) { l.splice(n, 1); if (!l.length) this.segGrid.delete(k); } } }
+  dropSeg(i: number) { const S = this.segs, o = i * 4, at = (a: number) => Math.floor(a / CELL); for (let a = at(Math.min(S[o], S[o + 2])); a <= at(Math.max(S[o], S[o + 2])); a++) for (let b = at(Math.min(S[o + 1], S[o + 3])); b <= at(Math.max(S[o + 1], S[o + 3])); b++) { const k = a * 4096 + b, l = this.segGrid.get(k), n = l?.indexOf(i) ?? -1; if (n >= 0) { l!.splice(n, 1); if (!l!.length) this.segGrid.delete(k); } } }
   /** Takes away a post that no longer stands. */
   drop(i: number) { const C = this.circles, o = i * 3; for (let a = Math.floor((C[o] - C[o + 2]) / CELL); a <= Math.floor((C[o] + C[o + 2]) / CELL); a++) for (let b = Math.floor((C[o + 1] - C[o + 2]) / CELL); b <= Math.floor((C[o + 1] + C[o + 2]) / CELL); b++) { const l = this.cirGrid.get(a * 4096 + b), k = l?.indexOf(i) ?? -1; if (k >= 0) l!.splice(k, 1); } }
   near(g: Map<number, number[]>, x: number, z: number, rad: number, out: Set<number>) { for (let a = Math.floor((x - rad) / CELL); a <= Math.floor((x + rad) / CELL); a++) for (let b = Math.floor((z - rad) / CELL); b <= Math.floor((z + rad) / CELL); b++) g.get(a * 4096 + b)?.forEach(i => out.add(i)); return out; }
