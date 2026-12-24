@@ -130,7 +130,7 @@ The sun follows its real path over Riga in late April (`src/daytime.ts`, which g
 
 ## Weather
 
-The slider below the clock goes from clear through bright cloud, overcast and rain to rain with fog, and works at every hour. By itself the weather wanders slowly along the same scale: the whole slider takes four minutes, with pauses, and after you set it, it stays for 45 seconds. The slider and the name above it always show the weather of the moment. Streets get wet with the rain and need up to four minutes to dry, so sun after a shower falls on wet asphalt ("After the rain"). `src/weather.ts` holds the kinds of weather and the wandering; falling raindrops are not drawn.
+The slider below the clock goes from clear through bright cloud, overcast and rain to rain with fog, and works at every hour. By itself the weather wanders slowly along the same scale: the whole slider takes four minutes, with pauses, and after you set it, it stays for 45 seconds. The slider and the name above it always show the weather of the moment. Streets get wet with the rain and need up to four minutes to dry, so sun after a shower falls on wet asphalt ("After the rain"). `src/weather.ts` holds the kinds of weather and the wandering. Rain begins a little past Overcast and gets heavier up to the end of the slider: drops slant with the wind and the speed of the camera, splash on whatever is seen below them (road, car roofs, umbrellas) and make rings on puddles (`src/rain.wgsl`). It also falls under bridges and roofs, and has no sound yet.
 
 `?weather=75` starts at that point of the slider (0 to 100). Key `T` steps through six ready-made pairs of hour and weather (`?mood=0..5`).
 

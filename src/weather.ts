@@ -14,11 +14,13 @@ const at = (w: number, k: Exclude<keyof Stop, 'name'>) => { const x = clamp(w, 0
 /** How wet this weather keeps the streets, 0 to 1. */
 export const wetness = (w: number) => at(w, 'wet');
 /** How hard it rains, 0 to 1: decides who opens an umbrella. */
-export const rainfall = (w: number) => clamp((w - .55) / .2, 0, 1);
+export const rainfall = (w: number) => clamp((w - .6) / .15, 0, 1);
+/** How much of the most rain falls, 0 to 1; it still grows when everybody has an umbrella up. */
+const downpour = (w: number) => rainfall(w) * .6 + clamp((w - .75) / .25, 0, 1) * .4;
 /** The light of an hour (daylight) in this weather, on streets that are `wet`. */
 export function inWeather(d: Mood, w: number, wet: number): Mood {
   const grey = at(w, 'grey'), flat = at(w, 'flat'), h = lum(d.horizon) * at(w, 'horizon'), z = h * at(w, 'top'), to = (c: V3, l: number, tint: V3): V3 => [mix(c[0], l * tint[0], grey), mix(c[1], l * tint[1], grey), mix(c[2], l * tint[2], grey)], g = lum(d.glow) * .1;
-  return { ...d, name: wet > .35 && w < .4 ? 'After the rain' : STOPS[Math.round(clamp(w, 0, 1) * LAST)].name, sunI: d.sunI * at(w, 'sun'), cloud: at(w, 'cloud'), zenith: to(d.zenith, z, [.9, 1, 1.15]), horizon: to(d.horizon, h, [.95, 1, 1.06]), glow: to(d.glow, g, [1, 1, 1]), haze: d.haze + at(w, 'haze'), wet, lit: mix(d.lit, Math.max(d.lit, .24), flat),
+  return { ...d, name: wet > .35 && w < .4 ? 'After the rain' : STOPS[Math.round(clamp(w, 0, 1) * LAST)].name, sunI: d.sunI * at(w, 'sun'), cloud: at(w, 'cloud'), zenith: to(d.zenith, z, [.9, 1, 1.15]), horizon: to(d.horizon, h, [.95, 1, 1.06]), glow: to(d.glow, g, [1, 1, 1]), haze: d.haze + at(w, 'haze'), wet, rain: downpour(w), lit: mix(d.lit, Math.max(d.lit, .24), flat),
     exposure: d.exposure * (1.35 / d.exposure) ** flat, contrast: mix(d.contrast ?? 1.05, 1.05, flat) /* above 1, as daytime.ts explains */, colour: mix(d.colour ?? 1.28, 1.28, flat) };
 }
 const SPEED = 1 / 240 /* the whole slider in four minutes */, DRY = 1 / 240 /* a soaked street dries as slowly */, HOLD = 45;
