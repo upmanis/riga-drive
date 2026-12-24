@@ -115,7 +115,7 @@ Read this before adding or changing a building. Models are made in code from des
 | 3. Hand-coded fronts | Fronts the format cannot describe. The kit still makes the other walls and the roof | `data/buildings/detailed/<name>/model.mjs` with `replaces: 'fronts'` | Brīvības bulvāris 19 to 32 |
 | 4. Whole model | A landmark whose shape is not an outline with walls and a roof | the same, with `replaces: 'building'` | Opera, Radisson, Apsara, Cat House |
 
-- Each level still needs the record of level 1. For levels 2 and 3 the side walls and roof do not use it yet.
+- Each level still needs the record of level 1. For levels 2 and 3 it gives the colours, windows and roof of everything behind the fronts. Bays, balconies, gables, corner, carvings and dormers count as part of the front, so the kit leaves them out; the roof is always 2.6 m high there, because the fronts are fitted to it, and a front with a mansard draws its slope itself.
 - For levels 2 to 4, the record names the folder: `"detail": "opera"`. Folder names use small letters, digits and hyphens: street and number, or the name of a landmark.
 - `from` and `to` in a `front.json` are metres of the map. With `"area": "alberta"` they count from the origin of that area in `AREAS` (`tools/places.mjs`). A second front of the same house is `front-2.json`.
 - A change in a folder rebuilds only the tiles that see its building. That holds as long as nothing in `tools/` imports from a folder.
@@ -157,7 +157,7 @@ For `'fronts'` (follow `brivibas-30`):
 | Field | Meaning |
 |---|---|
 | `fronts` | `[left, right, f => …]` for each front, `f` being its `Face` |
-| `eave`, `wall` | Height of the roof edge, and the colour of the other walls |
+| `eave` | Height of the roof edge. The colours of the other walls and the roof come from the record |
 | `ownSigns` | `true`: no house number or shop signs from `tools/signage.mjs` |
 
 For `'building'` (follow `radisson`). These get no signs from `tools/signage.mjs`:
