@@ -1,10 +1,11 @@
 # Facade description, version 0.2
 
-One JSON file describes one flat street front. Left and right are as seen from the street. Files written for version 0.1 still work. The compiler (`tools/described.mjs`) builds a 3D wall from it and knows nothing else about the building.
+One JSON file, `data/buildings/detailed/<name>/front.json`, describes one flat street front. Left and right are as seen from the street. Files written for version 0.1 still work. The compiler (`tools/described.mjs`) builds a 3D wall from it and knows nothing else about the building.
 
 | Field | Meaning |
 |---|---|
 | `building`, `no`, `from`, `to`, `width_m` | Copied from the map: OpenStreetMap ID, address, left end, right end, width |
+| `area` | Area in `tools/places.mjs` whose origin `from` and `to` count from. Without it they are metres of the map |
 | `eave_m` | Height from pavement to the main roof edge, in metres |
 | `wall`, `trim`, `frame` | Main wall, ornament and window-frame colours, `#rrggbb`, as in neutral daylight |
 | `material` | `plaster`, `brick`, `stone`, `rusticated` (blocks with joints), `grooved` (horizontal lines only), `rough` |
@@ -75,4 +76,4 @@ The grid above suits regular windows. Everything irregular goes in the lists bel
 - **Figures:** `lion` (standing, looks right), `griffin` (looks left), `sphinx`, `torch`, `robed`, `bust`, `eagle`
 - **Ornament:** `acanthus`, `scroll`, `wreath`, `tulip`, `festoon`, `drape`, `pendant`, `cartouche`, `crest`, `plaque`, `bouquet`, `daisies`, `tendril`, `plant`, `lyre`, `ankh`, `fanleaf`, `treemask`, `console`, `finial`
 
-A new carving is one entry in `CARVINGS`: soft shapes joined together, with a box and a grid step. The first build computes it; later builds reuse the result until `carvings.mjs` or `sculpt.mjs` changes. A carving that only one building uses can live beside that building's code instead, added with `addCarvings` as in `tools/opera.mjs`; it is then computed again when its own file changes.
+A new carving is one entry in `CARVINGS`: soft shapes joined together, with a box and a grid step. The first build computes it; later builds reuse the result until `carvings.mjs` or `sculpt.mjs` changes. A carving that only one building uses can live in that building's folder instead, named under `carvings` in its `model.mjs` as the Opera does; it is then computed again when its own file changes.
