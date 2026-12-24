@@ -19,7 +19,8 @@ const run = new Map(); { let r = 0; for (const w of roads) if (w.tags.name === '
 /** the square of a tile, and the box of everything it owns */
 function frame(k) { const [i, j] = k.split(',').map(Number), x = X0 + i * TILE, z = Z0 + j * TILE, core = [x, z, Math.min(TILE, X0 + WX - x), Math.min(TILE, Z0 + WZ - z)], inner = [x, z, x + core[2], z + core[3]]; return { core, box: reach.has(k) ? joined(inner, reach.get(k)) : inner }; }
 function jobFor(k) {
-  if (k === 'rim') { const osm = map.pick(new Set([...Wy.values()].filter(isBuilding).map(w => w.id)), new Set(Rel.filter(r => isBuilding({ tags: r.tags || {} })).map(r => r.id))); return { tile: null, core: [X0, Z0, 0, 0], win: [0, 0, 8, 8], run: {}, osm }; }
+  if (k === 'rim') { const lim = wider([X0, Z0, X0 + WX, Z0 + WZ], -8), edge = b => b[0] < lim[0] || b[1] < lim[1] || b[2] > lim[2] || b[3] > lim[3]; // the houses invented outside keep clear of those at the edge; the others do not matter
+    const osm = map.pick(new Set([...Wy.values()].filter(w => isBuilding(w) && edge(map.wayAt.box.get(w.id))).map(w => w.id)), new Set(Rel.filter(r => isBuilding({ tags: r.tags || {} }) && edge(map.relAt.box.get(r.id))).map(r => r.id))); return { tile: null, core: [X0, Z0, 0, 0], win: [0, 0, 8, 8], run: {}, osm }; }
   const { core, box } = frame(k), lim = [X0, Z0, X0 + WX, Z0 + WZ], seen = wider(box, MARGIN), snap = (v, o, f) => o + f((v - o) / 2) * 2;
   const w = [Math.max(lim[0], snap(seen[0], X0, Math.floor)), Math.max(lim[1], snap(seen[1], Z0, Math.floor)), Math.min(lim[2], snap(seen[2], X0, Math.ceil)), Math.min(lim[3], snap(seen[3], Z0, Math.ceil))], osm = map.around(seen);
   return { tile: k.split(',').map(Number), core, win: [(w[0] - X0) * RES, (w[1] - Z0) * RES, (w[2] - w[0]) * RES, (w[3] - w[1]) * RES], osm, run: Object.fromEntries(osm.filter(e => e.type === 'way' && run.has(e.id)).map(e => [e.id, run.get(e.id)])), about: about(osm) };

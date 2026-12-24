@@ -14,7 +14,7 @@ const KINDS = { Uint8Array, Int8Array, Uint16Array, Uint32Array, Int32Array, Flo
 function deserialize(b) { if (b.byteOffset % 8) b = Buffer.from(new Uint8Array(b).buffer); const n = b.readUInt32LE(), from = Math.ceil((n + 8) / 8) * 8; return JSON.parse(b.toString('utf8', 8, 8 + n), (_, v) => v?.$ ? new KINDS[v.$[0]](b.buffer, b.byteOffset + from + v.$[1], v.$[2]) : v); }
 /** Stores one part and returns its name. Buffers (finished files) are kept as they are. */
 export function put(part) { const raw = Buffer.isBuffer(part), b = raw ? part : serialize(part), name = sha(b) + (raw ? '.raw' : '.bin'); if (!existsSync(DIR + name)) write(name, raw ? b : deflateRawSync(b, { level: 1 })); return name; }
-const recent = new Map(), ROOM = 200e6; let full = 0; // parts are shared by neighbours: keep the last ones, but never the whole map
+const recent = new Map(), ROOM = 48e6; let full = 0; // parts are shared by neighbours: keep the last ones, but only a few, as every thread has its own
 export function get(name) {
   let r = recent.get(name); if (r) { recent.delete(name); recent.set(name, r); return r.part; }
   const b = readFileSync(DIR + name), raw = name.endsWith('.raw') ? b : inflateRawSync(b); r = { part: raw === b ? b : deserialize(raw), size: raw.length }; recent.set(name, r); full += r.size;
