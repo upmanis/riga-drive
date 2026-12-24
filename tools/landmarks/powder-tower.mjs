@@ -136,4 +136,4 @@ function build(mesh, { ground, rings }) {
   const circle = r => Array.from({ length: 24 }, (_, k) => [cx + cos(k * PI / 12) * r, cz + sin(k * PI / 12) * r]), wall = mul(BRICK, .92), roof = hex('#6f9a87');
   return { lights: [], walls: [], circles: [], shells: [{ r: circle(7.3), y1: EAVE, top: EAVE + 7.2, wall, roof, point: 1 }, { r: circle(2.75), y0: EAVE + 4.6, y1: EAVE + 5.4, top: EAVE + 12.8, wall: roof, roof, point: 1 }] };
 }
-export const powderTower = { id: 45018613, build };
+export const powderTower = { id: 45018613, foot: [.36, .33, .27], build };
