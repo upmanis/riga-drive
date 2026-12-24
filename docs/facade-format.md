@@ -75,4 +75,4 @@ The grid above suits regular windows. Everything irregular goes in the lists bel
 - **Figures:** `lion` (standing, looks right), `griffin` (looks left), `sphinx`, `torch`, `robed`, `bust`, `eagle`
 - **Ornament:** `acanthus`, `scroll`, `wreath`, `tulip`, `festoon`, `drape`, `pendant`, `cartouche`, `crest`, `plaque`, `bouquet`, `daisies`, `tendril`, `plant`, `lyre`, `ankh`, `fanleaf`, `treemask`, `console`, `finial`
 
-A new carving is one entry in `CARVINGS`: soft shapes joined together, with a box and a grid step. The first build computes it; later builds reuse the result until `carvings.mjs` or `sculpt.mjs` changes.
+A new carving is one entry in `CARVINGS`: soft shapes joined together, with a box and a grid step. The first build computes it; later builds reuse the result until `carvings.mjs` or `sculpt.mjs` changes. A carving that only one building uses can live beside that building's code instead, added with `addCarvings` as in `tools/opera.mjs`; it is then computed again when its own file changes.

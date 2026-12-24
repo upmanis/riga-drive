@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { Mesh, M, area, inPoly, inset, rng, hex, mul, norm, packV } from './geom.mjs';
 import * as P from './props.mjs';
 import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { mcdonalds } from './mcdonalds.mjs'; import { APSARA, teaHouse, teaHouseWalls } from './apsara.mjs'; import { OPERA, opera, lowWall } from './opera.mjs'; import { RADISSON, radisson } from './radisson.mjs';
-import * as BR from './brivibas.mjs'; import { PLACE as PL, AREAS, areaAt, scale, toMap } from './places.mjs'; import { loadFacades } from './described.mjs'; import { carving, prepare } from './carvings.mjs';
+import { HERO as BRIVIBAS } from './brivibas.mjs'; import { PLACE as PL, AREAS, areaAt, scale, toMap } from './places.mjs'; import { loadFacades } from './described.mjs'; import { carving, prepare } from './carvings.mjs';
 import { readOsm, CAR, cen, isBuilding, isBarrier } from './osm.mjs'; import { Pack, REGION, shelve, writeWorld } from './world-files.mjs';
 import { loadBuildings } from './buildings.mjs'; import { roadW } from './roads-width.mjs'; import { NEAR, farT, groundT, waterLevel } from './terrain.mjs';
 import { Kit } from './detail.mjs'; import { isKit, kitCfg, kitModel } from './kit-models.mjs';
@@ -16,7 +16,7 @@ export const TILE = 256, RES = 4; // metres per tile, raster cells per metre
 const KERB = .12, MON = PL.monument, DETAIL = loadBuildings(); // one record per building, docs/building-format.md
 const clean = r => { let o = r.filter((p, i) => { const q = r[(i + 1) % r.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > .15; }); return area(o) < 0 ? o.reverse() : o; };
 const inside = (p, m = 0) => p[0] > X0 + m && p[0] < X0 + WX - m && p[1] > Z0 + m && p[1] < Z0 + WZ - m;
-const heroes = put => { const H = { ...BR.HERO, ...mcdonalds(put) }; for (const [k, a] of Object.entries(AREAS)) Object.assign(H, loadFacades(k, put, toMap(a))); return H; };
+const heroes = put => { const H = { ...BRIVIBAS, ...mcdonalds(put) }; for (const [k, a] of Object.entries(AREAS)) Object.assign(H, loadFacades(k, put, toMap(a))); return H; };
 /** Reads a 0.5 m field between its cells. IX, IZ: where the field starts, in raster cells. Outside it the answer means nothing: a tile only asks near what it owns. */
 const sampler = (IX, IZ, FW, FH) => (f, x, z) => { const u = Math.min(WX * 2 - 1.001, Math.max(0, (x - X0) * 2 - .5)), v = Math.min(WZ * 2 - 1.001, Math.max(0, (z - Z0) * 2 - .5)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = Math.min(FH - 2, Math.max(0, j - IZ / 2)) * FW + Math.min(FW - 2, Math.max(0, i - IX / 2)); return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + FW] * (1 - a) + f[k + FW + 1] * a) * b; };
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -135,7 +135,7 @@ const byHand = (b, make, lightsOf, shellsOf) => { const r = clean(b.rings[0]), s
 let operaLights = []; if (operaAt) { const v = mesh.v, n0 = v.length; operaLights = byHand(operaAt, () => opera(mesh, put, KERB), l => l, () => [{ y0: 0, y1: 15, top: 15.8, wall: [.68, .63, .54], roof: [.16, .2, .18] }]); for (let i = n0 + 11; i < v.length; i += 14) if (v[i] === M.STONE && v[i - 1] > .33) v[i] = M.PLASTER; /* painted mouldings have no stone joints */ for (const q of operaAt.rings.map(q => clean(q))) q.forEach((p, i) => addSeg(p, q[(i + 1) % q.length])); }
 let hotelLights = []; if (hotelAt) { const h = byHand(hotelAt, () => radisson(mesh, KERB), h => h.lights, h => h.shells); hotelLights = h.lights; for (const q of hotelAt.rings.slice(0, 1).map(q => clean(q))) q.forEach((p, i) => addSeg(p, q[(i + 1) % q.length])); for (const [p, q, k = 1] of h.walls) { addSeg(p, q); kind(segs, k); } for (const c of h.circles) { circles.push(...c); kind(circles, 1); } }
 if (teaHouseAt) { const c = cen(clean(teaHouseAt.rings[0])), x = c[0] + APSARA.off[0], z = c[1] + APSARA.off[1]; put('apsara', x, groundH(x, z), z, 0); for (const [p, q] of teaHouseWalls()) { addSeg([x + p[0], z + p[1]], [x + q[0], z + q[1]]); kind(segs, 2); } }
-KIT.city(houses, partsAll, { DETAIL, HERO, BR, KERB, clean, only: b => mine.has(b) }); // the houses next door only count as neighbours
+KIT.city(houses, partsAll, { DETAIL, HERO, KERB, clean, only: b => mine.has(b) }); // the houses next door only count as neighbours
 if (!job.tile) KIT.horizon([X0, Z0, WX, WZ], allBlds, rimT);
 
 // ---------- road markings, rails, wires ----------
