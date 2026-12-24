@@ -4,9 +4,9 @@ import type { V3 } from './math';
 const FAR = 26, LEAVES = 30 /* metres to which they are drawn, the same in grass.wgsl */, MOST = 4096, /** square metres up to this distance get this many blades at most; the shader thins them out evenly in between */ RINGS = [[6, 520], [12, 302], [19, 175], [FAR, 93]], LITTER = 30 /* leaves on a square metre at most */;
 interface Run { leaf: boolean; n: number; first: number; count: number }
 export class GrassDraw {
-  private P: Record<string, GPURenderPipeline> = {}; private group: GPUBindGroup; private layout: GPUBindGroupLayout; private buf: GPUBuffer; private idx: GPUBuffer[]; private data = new ArrayBuffer(MOST * 16); private runs: Run[] = [];
+  /** set as soon as the city is there */ W!: World; private P: Record<string, GPURenderPipeline> = {}; private group: GPUBindGroup; private layout: GPUBindGroupLayout; private buf: GPUBuffer; private idx: GPUBuffer[]; private data = new ArrayBuffer(MOST * 16); private runs: Run[] = [];
   /** what is known about a square metre: 0 nothing grows, 1 grass; and its leaves, one byte per corner */ private known = new Map<number, [number, number]>(); private trees = new Map<number, number[]>();
-  constructor(private d: GPUDevice, private module: GPUShaderModule, private scene: GPUBindGroupLayout, private depth: GPUBindGroupLayout, views: GPUBuffer, field: GPUTexture, land: GPUTexture, sampler: GPUSampler, private W: World) {
+  constructor(private d: GPUDevice, private module: GPUShaderModule, private scene: GPUBindGroupLayout, private depth: GPUBindGroupLayout, views: GPUBuffer, field: GPUTexture, land: GPUTexture, sampler: GPUSampler) {
     this.buf = d.createBuffer({ size: MOST * 16, usage: 136 });
     this.layout = d.createBindGroupLayout({ entries: [{ binding: 0, visibility: 1, buffer: { hasDynamicOffset: true } }, { binding: 5, visibility: 1, texture: {} }, { binding: 6, visibility: 1, texture: {} }, { binding: 7, visibility: 1, sampler: {} }, { binding: 8, visibility: 1, buffer: { type: 'read-only-storage' } }] });
     this.group = d.createBindGroup({ layout: this.layout, entries: [{ binding: 0, resource: { buffer: views, size: 64 } }, { binding: 5, resource: field.createView() }, { binding: 6, resource: land.createView() }, { binding: 7, resource: sampler }, { binding: 8, resource: { buffer: this.buf } }] });
@@ -14,9 +14,9 @@ export class GrassDraw {
   }
   async init() {
     const d = this.d, module = this.module, lay = (g: GPUBindGroupLayout) => d.createPipelineLayout({ bindGroupLayouts: [g, this.layout] });
-    await Promise.all(['Blade', 'Leaf'].map(async k => {
-      this.P['pre' + k] = await d.createRenderPipelineAsync({ layout: lay(this.depth), vertex: { module, entryPoint: `vs${k}Depth` }, depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } });
-      this.P['main' + k] = await d.createRenderPipelineAsync({ layout: lay(this.scene), vertex: { module, entryPoint: 'vs' + k }, fragment: { module, entryPoint: 'fs', constants: { REFL: 0, CAR: 0, ONLY: 40 }, targets: [{ format: 'rgba16float' }, { format: 'rg16float' }] }, depthStencil: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'equal' } }); }));
+    await Promise.all(['Blade', 'Leaf'].flatMap(k => [
+      d.createRenderPipelineAsync({ layout: lay(this.depth), vertex: { module, entryPoint: `vs${k}Depth` }, depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } }).then(p => { this.P['pre' + k] = p; }),
+      d.createRenderPipelineAsync({ layout: lay(this.scene), vertex: { module, entryPoint: 'vs' + k }, fragment: { module, entryPoint: 'fs', constants: { REFL: 0, CAR: 0, ONLY: 40 }, targets: [{ format: 'rgba16float' }, { format: 'rg16float' }] }, depthStencil: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'equal' } }).then(p => { this.P['main' + k] = p; })]));
   }
   /** The loaded tiles changed; `trees` holds x and z of every tree that stands now. */
   reset(trees: number[]) { this.known.clear(); this.trees.clear(); for (let i = 0; i < trees.length; i += 2) { const k = Math.floor(trees[i] / 8) * 8192 + Math.floor(trees[i + 1] / 8), l = this.trees.get(k); if (l) l.push(trees[i], trees[i + 1]); else this.trees.set(k, [trees[i], trees[i + 1]]); } }
