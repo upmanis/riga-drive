@@ -3,7 +3,7 @@
 // The box says BOLT in plain capitals drawn here, not the company's logo; `BRANDS=0` leaves the word off.
 import { MAT, M, Mesh, Soup, add, cross, hex, mix, mixv, mul, norm, sub } from './kit.mjs';
 export const SPEC = { id: 'courier', name: 'Bicycle courier', front: .9, rear: .9, axle: .53, track: 0, width: .66, height: 1.86, wheelR: .35, mass: 105, length: 1.8,
-  /** joints for the game: hip (x, y, z), lengths of thigh and shin, middle of the cranks (y, z) and their length, foot sideways, ankle above and behind the pedal */ cycle: { hip: [.088, 1, -.28], thigh: .45, shin: .43, hub: [.29, -.1], crank: .165, foot: [.135, .1, -.085] } };
+  /** joints for the game: hip (x, y, z), lengths of thigh and shin, middle of the cranks (y, z) and their length, foot sideways, ankle above and behind the pedal. With these legs his knee is still bent by some 35 degrees at the bottom, as on a well set saddle */ cycle: { hip: [.088, 1, -.28], thigh: .415, shin: .39, hub: [.29, -.1], crank: .165, foot: [.135, .1, -.085], /** toes down: on average, and how much more behind than in front */ toe: [.25, .18] } };
 const cloth = c => [M.RUBBER, hex(c).map(v => v * .55), [0, 0]];
 const SKIN = cloth('#87563a'), LIP = cloth('#6b3d30'), BEARD = cloth('#17120f'), EYE = cloth('#f2ece4'), /** white cloth that the game dyes: each courier has colours of his own (src/traffic.ts) */ dyed = v => [M.RUBBER, [v * .55, v * .55, v * .55], [1, 0]], TURBAN = dyed(1), FOLD = dyed(.8), JACKET = dyed(1), COLLAR = dyed(.75), TROUSERS = cloth('#26324a'), SHOE = cloth('#1c1d20'), SOLE = cloth('#e6e4de'), GREEN = cloth('#27c24c'), STRAP = cloth('#4fe07c'), BAND = cloth('#a9aaa6'), WHITE = cloth('#ffffff'), FRAME = MAT.paint(hex('#24272b')), SADDLE = cloth('#7a4526');
 const len = v => Math.hypot(...v), X = [1, 0, 0], at = (o, ...p) => p.reduce((s, [v, k]) => add(s, mul(v, k)), o);
@@ -80,7 +80,7 @@ const made = f => () => { const m = new Mesh(), s = new Soup(); f(s); s.into(m, 
 /** Everything that does not move against the frame: bicycle, rider down to the hips, box. */
 export const body = made(s => { bicycle(s); rider(s, new Soup(), new Soup()); box(s); });
 const jacket = made(s => rider(new Soup(), s, new Soup())), turban = made(s => rider(new Soup(), new Soup(), s));
-const { thigh, shin, crank: CRANK, foot: FOOT, hip: HIP } = SPEC.cycle, down = (l, k) => [0, -l * k, 0];
+const { thigh, shin, crank: CRANK, foot: FOOT, hip: HIP, toe: TOE } = SPEC.cycle, down = (l, k) => [0, -l * k, 0];
 /** Around the middle of the cranks, the left one pointing up. */
 const crank = made(s => { limb(s, [[-.056, 0, 0], [-.05, 0, 0]], [.09], MAT.grey, 24, [0, 0, 1]); limb(s, [[-.09, 0, 0], [.09, 0, 0]], [.015], MAT.alloy, 8); for (const g of [1, -1]) { limb(s, [[g * .08, 0, 0], [g * .088, g * CRANK, 0]], [.011], MAT.alloy, 8); limb(s, [[g * .085, g * CRANK, 0], [g * .12, g * CRANK, 0]], [.007], MAT.alloy, 6); } });
 /** From the hip down, from the knee down, and the shoe around the middle of its pedal. The same for both sides. */
@@ -93,7 +93,7 @@ SPEC.parts = PARTS.map(([name, , n]) => [name, n]);
 export function whole(turn = .9, dye = { jacket: hex('#2b3038'), turban: hex('#e8871e') }) {
   const m = body(), put = (part, o, y, x = X) => { const z = cross(x, y), c = part === jacket ? dye.jacket : part === turban ? dye.turban : [1, 1, 1], t = v => [0, 1, 2].map(k => x[k] * v[0] + y[k] * v[1] + z[k] * v[2]), n0 = m.n, p = part(); for (let k = 0; k < p.v.length; k += 14) { const v = p.v.slice(k, k + 14); m.v.push(...add(o, t(v)), ...t(v.slice(3, 6)), ...v.slice(6, 8), ...c.map((q, k) => q * v[8 + k]), ...v.slice(11)); } m.i.push(...p.i.map(i => i + n0)); };
   put(jacket, [0, 0, 0], [0, 1, 0]); put(turban, [0, 0, 0], [0, 1, 0]); put(crank, BB, [0, Math.cos(turn), Math.sin(turn)]);
-  for (const g of [1, -1]) { const e = [g * FOOT[0], BB[1] + g * Math.cos(turn) * CRANK, BB[2] + g * Math.sin(turn) * CRANK], ankle = add(e, [0, FOOT[1], FOOT[2]]), h = [g * HIP[0], HIP[1], HIP[2]], knee = bend(h, ankle, thigh, shin, [g * .1, .2, 1]), leg = (part, a, b) => { const y = norm(sub(a, b)); put(part, a, y, norm(at(X, [y, -y[0]]))); }; leg(upper, h, knee); leg(lower, knee, ankle); put(shoe, e, [0, 1, 0]); }
+  for (const g of [1, -1]) { const e = [g * FOOT[0], BB[1] + g * Math.cos(turn) * CRANK, BB[2] + g * Math.sin(turn) * CRANK], toe = TOE[0] - g * Math.sin(turn) * TOE[1], sole = [0, Math.cos(toe), Math.sin(toe)], ankle = at(e, [sole, FOOT[1]], [cross(X, sole), FOOT[2]]), h = [g * HIP[0], HIP[1], HIP[2]], knee = bend(h, ankle, thigh, shin, [g * .1, .2, 1]), leg = (part, a, b) => { const y = norm(sub(a, b)); put(part, a, y, norm(at(X, [y, -y[0]]))); }; leg(upper, h, knee); leg(lower, knee, ankle); put(shoe, e, sole); }
   return m;
 }
 export function wheel() {
