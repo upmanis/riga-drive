@@ -76,6 +76,7 @@ Ground heights © Latvian Geospatial Information Agency, [CC BY 4.0](https://cre
 
 The game never holds the whole city. `base.pack` has the shared models; everything else is loaded around the car:
 
+- `doors.pack` has the cars with open front doors (5 MB). It is fetched once the game runs (`late` in `src/world.ts`), so that nobody waits for it; until it is there, doors stay shut.
 | Distance from the car | What is shown |
 |---|---|
 | up to 520 m | whole tiles (`t_I_J.pack`): ground, houses, models, colliders, lamps. Dropped again beyond 630 m, so at most 6 x 6 are loaded |
