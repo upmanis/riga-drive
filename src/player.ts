@@ -1,4 +1,4 @@
-import type { Car } from './car'; import type { Crowd } from './crowd'; import type { Traffic, Vehicle } from './traffic'; import type { World } from './world'; import type { ParkedCar } from './parked'; import { Focus } from './focus'; import { Takeover } from './takeover'; import { Walker, from, gap, seen, type Box } from './walker'; import { profile } from './vehicles';
+import type { Car } from './car'; import type { Crowd } from './crowd'; import type { Traffic, Vehicle } from './traffic'; import type { World } from './world'; import type { ParkedCar } from './parked'; import { Focus } from './focus'; import { Takeover, room } from './takeover'; import { Walker, from, gap, seen, type Box } from './walker'; import { profile } from './vehicles';
 const NEAR = 1.3 /* metres from a car at which it can be taken */, SLOW = 1.5 /* a car in traffic must be no faster, m/s */, STOP = 1 /* and the player's own when getting out */;
 /** a car the player could get into now */
 interface Target { car?: Vehicle; parked?: ParkedCar; /** somebody sits in it */ driver: boolean }
@@ -13,11 +13,12 @@ export class Player {
   private leave() {
     const c = this.car, P = c.profile; if (Math.hypot(c.vx, c.vz) > STOP) return; const me = { x: c.x, z: c.z, yaw: c.yaw, ...P.body }, [hw, hl, zc] = [me.hw + .45, me.hl + .5, me.zc], ok = (a: number, b: number) => { const [x, z] = from(c, a, b); return this.walker.free(x, z, me); };
     const doors = [1, -1].filter(s => ok(s * hw, P.door[1])), spot = doors.length ? null : [[hw, hl + zc], [-hw, hl + zc], [hw, zc - hl], [-hw, zc - hl], [0, zc - hl], [0, zc + hl]].find(([a, b]) => ok(a, b)); if (!doors.length && !spot) return; // walled in on all sides
-    const [x, z] = spot ? from(c, spot[0], spot[1]) : from(c, doors[0] * (P.body.hw - .4), P.door[1]), v = this.vehicle = this.traffic.leave(); this.crowd.appear(this.crowd.me, x, z, c.yaw); this.focus.of = this.walker; this.walker.put(x, z, c.yaw); this.moved(false); if (spot) { this.mode = 'foot'; this.sound('door'); return; } this.mode = 'busy'; this.doing = new Takeover(v, doors[0], true, this.walker, this.crowd, this.traffic, this.sound);
+    const [x, z] = spot ? from(c, spot[0], spot[1]) : from(c, doors[0] * (P.body.hw - .4), P.door[1]), v = this.vehicle = this.traffic.leave(); this.crowd.appear(this.crowd.me, x, z, c.yaw); this.focus.of = this.walker; this.walker.put(x, z, c.yaw); this.moved(false); const side = doors.map(s => [s, this.room(v, s)]).find(q => q[1]); if (spot || !side) { if (!spot) this.walker.put(...from(c, doors[0] * hw, P.door[1]), c.yaw); this.mode = 'foot'; this.sound('door'); return; } this.mode = 'busy'; this.doing = new Takeover(v, side[0], side[1], true, this.walker, this.crowd, this.traffic, this.sound);
   }
+  private room(c: Vehicle, side: number) { return room(c, side, this.walker, this.traffic.doors[c.spec.id]); }
   private enter(t: Target) {
-    let c = t.car; if (!c) { const p = t.parked!; this.W.parked!.take(p); c = this.traffic.stand(p.id, p.paint, p.x, p.z, p.yaw); } const P = profile(c.spec.id), free = [1, -1].filter(s => this.walker.free(...from(c, s * (c.hw + .5), P.door[1]), c)); this.target = null; if (!free.length) { if (c.driverless) this.seat(c, false); return; } // no room at either door: straight in, if nobody has to be pulled out
-    this.mode = 'busy'; this.doing = new Takeover(c, free[0], false, this.walker, this.crowd, this.traffic, this.sound);
+    let c = t.car; if (!c) { const p = t.parked!; this.W.parked!.take(p); c = this.traffic.stand(p.id, p.paint, p.x, p.z, p.yaw); } const car = c, free = [1, -1].map(s => [s, this.room(car, s)]).filter(q => q[1]); this.target = null; if (!free.length) { if (c.driverless) this.seat(c, false); return; } // no room at either door: straight in, if nobody has to be pulled out
+    this.mode = 'busy'; this.doing = new Takeover(c, free[0][0], free[0][1], false, this.walker, this.crowd, this.traffic, this.sound);
   }
   /** Puts the player at the wheel at once: of the car just entered, or of the one last driven. */
   seat(c: Vehicle | null = null, cut = true) {
