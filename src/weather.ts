@@ -1,0 +1,37 @@
+import type { Mood } from './renderer'; import type { Text } from './language'; import { clamp, mix, type V3 } from './math';
+// Weather is one number, 0 to 1, from a clear sky to rain with fog. It changes the light that daytime.ts gives for the hour, so every weather works at every time of day.
+type Stop = { name: Text; cloud: number; /** strength of direct sun */ sun: number; /** how far the sky has lost its own colours */ grey: number; /** brightness of the horizon against a clear one, and of the sky overhead against that horizon */ horizon: number; top: number; /** how far exposure and contrast have moved to those for flat light */ flat: number; /** added to the haze of the hour */ haze: number; wet: number };
+/** Evenly spaced along the slider. Direct sun must be gone before the ground gets wet; only a drying street has both. */
+const STOPS: Stop[] = [
+  { name: 'Clear', cloud: .4, sun: 1, grey: 0, horizon: 1, top: .4, flat: 0, haze: 0, wet: 0 },
+  { name: 'Bright cloud', cloud: .8, sun: .22, grey: .85, horizon: .9, top: .62, flat: .35, haze: .00015, wet: 0 },
+  { name: 'Overcast', cloud: 1, sun: 0, grey: 1, horizon: .72, top: .68, flat: .85, haze: .0007, wet: .05 },
+  { name: 'Rain', cloud: 1, sun: 0, grey: 1, horizon: .655, top: .68, flat: 1, haze: .00155, wet: 1 },
+  { name: 'Rain and fog', cloud: 1, sun: 0, grey: 1, horizon: .62, top: .8, flat: 1, haze: .0065, wet: 1 },
+];
+const LAST = STOPS.length - 1, lum = (c: V3) => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
+const at = (w: number, k: Exclude<keyof Stop, 'name'>) => { const x = clamp(w, 0, 1) * LAST, i = Math.min(LAST - 1, x | 0); return mix(STOPS[i][k], STOPS[i + 1][k], x - i); };
+/** How wet this weather keeps the streets, 0 to 1. */
+export const wetness = (w: number) => at(w, 'wet');
+/** How hard it rains, 0 to 1: decides who opens an umbrella. */
+export const rainfall = (w: number) => clamp((w - .55) / .2, 0, 1);
+/** The light of an hour (daylight) in this weather, on streets that are `wet`. */
+export function inWeather(d: Mood, w: number, wet: number): Mood {
+  const grey = at(w, 'grey'), flat = at(w, 'flat'), h = lum(d.horizon) * at(w, 'horizon'), z = h * at(w, 'top'), to = (c: V3, l: number, tint: V3): V3 => [mix(c[0], l * tint[0], grey), mix(c[1], l * tint[1], grey), mix(c[2], l * tint[2], grey)], g = lum(d.glow) * .1;
+  return { ...d, name: wet > .35 && w < .4 ? 'After the rain' : STOPS[Math.round(clamp(w, 0, 1) * LAST)].name, sunI: d.sunI * at(w, 'sun'), cloud: at(w, 'cloud'), zenith: to(d.zenith, z, [.9, 1, 1.15]), horizon: to(d.horizon, h, [.95, 1, 1.06]), glow: to(d.glow, g, [1, 1, 1]), haze: d.haze + at(w, 'haze'), wet, lit: mix(d.lit, Math.max(d.lit, .24), flat),
+    exposure: d.exposure * (1.35 / d.exposure) ** flat, contrast: mix(d.contrast ?? 1.05, 1.05, flat) /* above 1, as daytime.ts explains */, colour: mix(d.colour ?? 1.28, 1.28, flat) };
+}
+const SPEED = 1 / 240 /* the whole slider in four minutes */, DRY = 1 / 240 /* a soaked street dries as slowly */, HOLD = 45;
+/** The weather now, and its slow wandering from one kind to the next. */
+export class Weather {
+  at = 0; wet = 0; private goal = 0; private rest = 20;
+  /** Sets the weather at once; it stays for a while before it wanders on. `wet` leaves the streets wetter or drier than usual. */
+  set(w: number, wet = wetness(w)) { this.at = this.goal = clamp(w, 0, 1); this.wet = wet; this.rest = HOLD; }
+  /** Returns whether anything changed. */
+  step(dt: number): boolean {
+    const w = this.at, wet = this.wet;
+    if (this.rest > 0) this.rest -= dt; else if (this.at === this.goal) { do this.goal = Math.random(); while (Math.abs(this.goal - this.at) < .25); }
+    else { const left = this.goal - this.at, s = SPEED * dt; if (Math.abs(left) <= s) { this.at = this.goal; this.rest = 15 + Math.random() * 30; } else this.at += Math.sign(left) * s; }
+    this.wet = Math.max(wetness(this.at), this.wet - DRY * dt); return this.at !== w || this.wet !== wet;
+  }
+}

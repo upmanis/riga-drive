@@ -13,6 +13,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 |---|---|
 | `tools/city.mjs` | Builds the city in `public/world/`: cuts the map into 256 m tiles and builds the changed ones side by side, see below |
 | `tools/build-city.mjs` | The two halves of that work. `buildTile` turns map data into ground, kerbs, buildings, markings and colliders; `joinCity` does what needs the whole map at once: lamps, trees, signs, traffic lights, lanes and footpaths |
+| `tools/fetch-terrain.mjs`, `tools/terrain.mjs`, `tools/check-terrain.mjs` | The height of the ground: makes `data/terrain.bin` from the laser scan, reads it, checks the finished city against the scan. See below |
 | `tools/world-files.mjs` | Writes the files in `public/world/`, one per tile, and reads them back for checks |
 | `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
@@ -29,7 +30,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
-| `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure in the two bright moods and whenever the clock is used, temporal anti-aliasing |
+| `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure, temporal anti-aliasing |
 | `src/road.wgsl` | Wear on the streets, drawn by the ground shader without any geometry: cracks, tar seams, repaired patches, manhole covers, drains along the kerb. Places are chosen by chance from the position on the map, not from real data. The crack pattern itself is drawn once at the start (`crackMap` in `src/texgen.wgsl`) |
 | `src/streets.ts`, `tools/streets.mjs` | Lanes and footpaths, cut by tile and joined again in the game |
 | `src/stream.ts`, `src/tile-worker.ts` | Loads and drops tiles around the car; fetching and unpacking happen in two background workers |
@@ -37,11 +38,24 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crowd.ts`, `src/body.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
 | `src/loose.ts` | Signs on posts, bus stop signs and benches: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down until the page is reloaded. Lamps, traffic lights and trees stay solid |
-| `src/main.ts` | Controls, cameras, times of day and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
+| `src/main.ts` | Controls, cameras, ready-made pairs of hour and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
 
 `groundH` in `src/world.ts` must stay in step with `smoothH` in `tools/build-city.mjs`.
+
+## Heights
+
+Every height in the game is in metres above sea level (LAS-2000.5). The ground comes from the airborne laser scan of Latvia by the Latvian Geospatial Information Agency (LĢIA), flown over central Riga in 2016. The city canal lies at 0.44 m, most streets at 3 to 11 m, the top of Bastejkalns at 16 m.
+
+- `data/terrain.bin` holds one height per metre for the map and one per 16 m for the land around it. It is in the repository, so the scan is only needed to change it: `node tools/fetch-terrain.mjs` downloads 1.1 GB once.
+- The height of a place is the road surface; pavements and grass lie a kerb (12 cm) higher.
+- A house stands level at the height of the pavement in front of it, and its walls go down to the lowest ground around it. Models made by hand are lifted the same way (`byHand` in `tools/build-city.mjs`).
+- Not in the scan, so worked out: ground under houses, the bed of canal and ponds. Stairwells and other pits narrower than 6 m are closed, outdoor stairs are ramps. Roof heights still come from the map and the building records.
+- Wet roads and water are reflected in one plane, laid along the road in front of the camera (`level` in `src/renderer.ts`). Where the ground lies far from it, the reflection fades into the sky.
+- `node tools/check-terrain.mjs points.json` compares the built city with points of the scan that were left out of the grid.
+
+Ground heights © Latvian Geospatial Information Agency, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://www.lgia.gov.lv/en/atvertie-dati), evened out and filled in. Keep the on-screen credit when publishing.
 
 ## Streaming
 
@@ -111,9 +125,15 @@ Twenty cars of today drive around, six models in different colours: a green Bolt
 
 ## Time of day
 
-Drag the slider in the top right corner, or hold `[` or `]`, to set any time from 00:00 to 23:59. Sun, shadows, sky, street lamps, lit windows and headlights follow. `?time=18:30` starts at that time. The clock does not run by itself.
+Drag the upper slider in the top right corner, or hold `[` or `]`, to set any time from 00:00 to 23:59. Sun, shadows, sky, street lamps, lit windows and headlights follow. `?time=18:30` starts at that time. The clock does not run by itself.
 
-The sun follows its real path over Riga in late April, on a dry day (`src/daytime.ts`). Key `T` still steps through the six ready-made moods, which also change the weather; each puts the clock at a fitting hour, and moving the clock returns to dry weather.
+The sun follows its real path over Riga in late April (`src/daytime.ts`, which gives the light of a clear day). Moving the clock leaves the weather as it is.
+
+## Weather
+
+The slider below the clock goes from clear through bright cloud, overcast and rain to rain with fog, and works at every hour. By itself the weather wanders slowly along the same scale: the whole slider takes four minutes, with pauses, and after you set it, it stays for 45 seconds. The slider and the name above it always show the weather of the moment. Streets get wet with the rain and need up to four minutes to dry, so sun after a shower falls on wet asphalt ("After the rain"). `src/weather.ts` holds the kinds of weather and the wandering; falling raindrops are not drawn.
+
+`?weather=75` starts at that point of the slider (0 to 100). Key `T` steps through six ready-made pairs of hour and weather (`?mood=0..5`).
 
 ## Small map
 
