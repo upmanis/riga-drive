@@ -561,14 +561,14 @@
 "bg": "#f4f4f2",
 "items": [
 {
-"t": "RD-2026",
+"t": "RIGADRIVE",
 "s": 104,
 "c": "#141414",
-"x": 0.55,
+"x": 0.553,
 "y": 0.5,
 "f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
 "a": "center",
-"fit": null
+"fit": 0.84
 },
 {
 "shape": "lv"
