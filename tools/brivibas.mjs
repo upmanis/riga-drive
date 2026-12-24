@@ -1,11 +1,9 @@
 // Brīvības bulvāris between Raiņa and Kalpaka bulvāris, modelled building by building from photographs (see data/photo-credits.json).
 import { readFileSync } from 'node:fs';
-import { Face } from './face.mjs'; import { M, hex, mul } from './geom.mjs';
+import { Face } from './face.mjs'; import { M, hex, mul } from './geom.mjs'; import { shopfront } from './fronts.mjs';
 const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 const CHAR = hex('#37383a'), DARK = [.03, .032, .035], OCHRE = hex('#a8813f'), IRON = [.03, .03, .032];
 const spread = (L, w) => { const s = w.reduce((a, b) => a + b, 0), out = []; let u = 0; for (const x of w) { const d = x * L / s; out.push([u, u + d]); u += d; } return out; };
-export const shopfront = (f, u0, u1, v0, v1, n, tr, frame = DARK, kind = 2, d = .02) => { const w = u1 - u0; f.wall(u0, v0, u1, v0 + .32, frame, M.METAL, undefined, d + .05); f.box(u0, v0 + .32, u1, v0 + .38, 0, d + .1, frame, M.METAL); const g0 = v0 + .38; f.seed = (f.seed * 5.7 + .31) % 1; for (let k = 0; k < n; k++) { const a = u0 + w * k / n, b = u0 + w * (k + 1) / n; f.quad([a, g0, d], [b, g0, d], [b, v1, d], [a, v1, d], [[0, 0], [1, 0], [1, 1], [0, 1]], [w / n / 8, (v1 - g0) / 8, kind / 4], M.GLASS, [0, (f.seed + k * .137) % 1, 0, 0]); } for (let k = 0; k <= n; k++) { const c = u0 + w * k / n; f.box(c - .045, g0, c + .045, v1, d, d + .09, frame, M.METAL); } if (tr) f.box(u0, tr - .05, u1, tr + .05, d, d + .1, frame, M.METAL); };
-export const plate = (f, u, id) => f.sign(u - .2, 2.55, u + .2, 2.95, .03, S[id], .3, .03); // the fronts here get theirs from tools/signage.mjs
 
 function nr32(f, pattern, o = {}) { // near-black stucco, ochre joinery, modern glazed ground floor under a studded steel canopy
   const W = hex('#4a4746'), T = hex('#5b5755'), eave = 18.6, E = o.end ?? 0; const g = pattern.map(p => p.length * 2.5), G = spread(f.L, g);
@@ -91,5 +89,3 @@ export const HERO = {
   1462665: { h: 20, col: hex('#b9a67c'), walls: [[[54.1, -97.1], [80, -127.3], f => nr21(f, 'AnnnnAnnnnnnA', { arches: .6, num: 'n21', names: [[9, 'gramatas'], [10, 'apavi'], [12, 'optika']] })], [[80, -127.3], [80, -131.1], f => nr21(f, 'A', { arches: 0 })], [[80, -131.1], [58, -149.7], f => nr21(f, 'nnnnAnnnA', { arches: 0, names: [[1, 'audumi']] })]] },
   103112026: { h: 20, col: hex('#a15b45'), walls: [[[28.1, -66.4], [54.1, -97.1], f => nr19(f, 'AAnnnnAnnnnAA', { num: 'n19', names: [[2, 'kafejnica'], [6, 'ziedi'], [9, 'suveniri']] })], [[11.3, -77.5], [24.8, -65.7], f => nr19(f, 'AnnnnA')], [[24.8, -65.7], [28.1, -66.4], f => nr19(f, 'A')]] }
 };
-export function buildHero(mesh, id, y, H = HERO) { const h = H[id]; for (const [a, b, fn] of h.walls) fn(new Face(mesh, a, b, y)); }
-export const onHero = (id, p, q, H = HERO) => H[id]?.walls.some(([a, b]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; return [p, q].every(r => { const x = r[0] - a[0], z = r[1] - a[1], t = x * u[0] + z * u[1]; return t > -.6 && t < L + .6 && Math.abs(x * u[1] - z * u[0]) < 1.1; }); });

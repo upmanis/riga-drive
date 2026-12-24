@@ -1,4 +1,4 @@
-// Step 7: the paths people walk on that begin in one tile, from the map, checked against the walls and kerbs of the city. Coordinates of the result are decimetres in the game's own axes (x east, z south).
+// Step 9: the paths people walk on that begin in one tile, from the map, checked against the walls and kerbs of the city. Coordinates of the result are decimetres in the game's own axes (x east, z south).
 // A stretch belongs to the tile of its first point, which is the more westerly one, and is always measured from there, so that every tile comes to the same answer about it.
 import { inPoly } from '../geom.mjs'; import { groundOf, solidsOf, tileAt } from '../ground.mjs'; import { readOsm } from '../osm.mjs'; import { TILE, X0, Z0, inside } from '../shared.mjs';
 const open = t => t.highway && !t.tunnel && !t.indoor && t.access !== 'private' && !(t.level && +t.level < 0), closed = w => w.nodes.length > 3 && w.nodes[0] === w.nodes.at(-1);

@@ -1,7 +1,7 @@
 // Street name plates, house numbers, business signs, poster columns and boards of one tile (tools/steps/signs.mjs). Places come from OpenStreetMap; the look and the
 // mounting rules of the plates from Riga council regulation RD-24-289-sn of 2024, annexes 1 to 9 (https://likumi.lv/ta/id/353464): RAL 5013 blue,
 // white border and lettering, 2.5 m above ground, 0.3 to 0.5 m from the corner; the number plate also carries the street name, on the right of the front.
-import { Face } from './face.mjs'; import { M, hex, inPoly } from './geom.mjs'; import { onHero } from './brivibas.mjs'; import { groundT } from './terrain.mjs'; import { cen } from './osm.mjs'; import { hash } from './shared.mjs';
+import { Face } from './face.mjs'; import { M, hex, inPoly } from './geom.mjs'; import { onHero } from './fronts.mjs'; import { groundT } from './terrain.mjs'; import { cen } from './osm.mjs'; import { hash } from './shared.mjs';
 import { HOUSE, PLATE, POSTERS, SCHEME, SCHEMES, business, lines, plateText, plateW, width } from './signtext.mjs';
 /** Buildings modelled by hand with their own shop signs and house number: only street names are added here. */
 export const OWN_SIGNS = new Set([93867577]);

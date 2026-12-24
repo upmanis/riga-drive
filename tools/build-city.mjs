@@ -2,7 +2,7 @@
 // buildTile: OpenStreetMap elements around one tile -> its ground fields, geometry, instances and colliders. Runs in a worker and is cached.
 import { Mesh, M, area, inPoly, norm } from './geom.mjs';
 import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { APSARA, teaHouseWalls } from './apsara.mjs'; import { OPERA, opera, lowWall } from './opera.mjs'; import { RADISSON, radisson } from './radisson.mjs';
-import * as BR from './brivibas.mjs'; import { PLACE as PL } from './places.mjs'; import { HAND, heroes } from './by-hand.mjs';
+import { PLACE as PL } from './places.mjs'; import { HAND, heroes } from './by-hand.mjs';
 import { readOsm, CAR, cen, isBuilding, isBarrier } from './osm.mjs'; import { KERB, RES, TILE, WX, WZ, X0, Z0, clean, heights, inside, ownerOf, packWorld, sampler, ss } from './shared.mjs';
 import { loadBuildings } from './buildings.mjs'; import { roadW } from './roads-width.mjs'; import { farT, groundT, waterLevel } from './terrain.mjs';
 import { Kit } from './detail.mjs';
@@ -118,7 +118,7 @@ const byHand = (b, make, lightsOf, shellsOf) => { const r = clean(b.rings[0]), s
 let operaLights = []; if (operaAt) { const v = mesh.v, n0 = v.length; operaLights = byHand(operaAt, () => opera(mesh, put, KERB), l => l, () => [{ y0: 0, y1: 15, top: 15.8, wall: [.68, .63, .54], roof: [.16, .2, .18] }]); for (let i = n0 + 11; i < v.length; i += 14) if (v[i] === M.STONE && v[i - 1] > .33) v[i] = M.PLASTER; /* painted mouldings have no stone joints */ for (const q of operaAt.rings.map(q => clean(q))) q.forEach((p, i) => addSeg(p, q[(i + 1) % q.length])); }
 let hotelLights = []; if (hotelAt) { const h = byHand(hotelAt, () => radisson(mesh, KERB), h => h.lights, h => h.shells); hotelLights = h.lights; for (const q of hotelAt.rings.slice(0, 1).map(q => clean(q))) q.forEach((p, i) => addSeg(p, q[(i + 1) % q.length])); for (const [p, q, k = 1] of h.walls) { addSeg(p, q); kind(segs, k); } for (const c of h.circles) { circles.push(...c); kind(circles, 1); } }
 if (teaHouseAt) { const c = cen(clean(teaHouseAt.rings[0])), x = c[0] + APSARA.off[0], z = c[1] + APSARA.off[1]; put('apsara', x, groundH(x, z), z, 0); for (const [p, q] of teaHouseWalls()) { addSeg([x + p[0], z + p[1]], [x + q[0], z + q[1]]); kind(segs, 2); } }
-KIT.city(houses, partsAll, { DETAIL, HERO, BR, KERB, clean, only: b => mine.has(b) }); // the houses next door only count as neighbours
+KIT.city(houses, partsAll, { DETAIL, HERO, KERB, clean, only: b => mine.has(b) }); // the houses next door only count as neighbours
 if (!job.tile) KIT.horizon([X0, Z0, WX, WZ], allBlds, rimT);
 
 // ---------- road markings, rails, wires ----------

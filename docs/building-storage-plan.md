@@ -1,6 +1,6 @@
 # Plan: one way to store simple and detailed buildings
 
-Status, 24 December 2026: agreed, not started. **Do not start before the `real-terrain` branch is merged**: it changes the same parts of `tools/build-city.mjs` and `tools/detail.mjs`. Line numbers and signatures will have moved by then, so read the code again first.
+Status, 24 December 2026: step 1 is done, steps 2 to 4 are open. Read the code again before each step; it may have moved on.
 
 ## Goal
 
@@ -52,7 +52,7 @@ Problems:
 
 One pull request each. Before each step, keep a copy of `public/world/` built with `FRESH=1 npm run cities` from the commit it starts at.
 
-1. **Shared helpers.** Move `shopfront`, `plate`, `buildHero` and `onHero` out of `brivibas.mjs`; `mcdonalds.mjs`, `detail.mjs` and `signage.mjs` use them. `carvings.mjs` imports `opera-figures.mjs`: let a model bring its own carvings, or leave the figures shared and accept that changing them rebuilds everything.
+1. **Shared helpers. Done.** `shopfront`, `plate`, `buildHero` and `onHero` are in `tools/fronts.mjs`. A model can bring its own carvings with `addCarvings`; the Opera does. The figures still count for every tile until step 3.
 2. **Interface and folders.** Add a loader, then move the 3 whole buildings, the 6 hand-coded fronts and the 14 described fronts. Remove `HAND`, `OWN_SIGNS` and the special cases. Update `check-buildings.mjs` (new field, folder exists, every folder is named by exactly one record, no ID claimed twice), `tools/photo/credits.mjs`, both format documents and the README.
 3. **A hash per folder.** Load models with a dynamic `import()`, so that `follow` in `pool.mjs` does not count them for every tile. Add a hash of the folder's files, and of any shared code only that model imports, to the tiles that see any of its `ids`. Shared code that `build-city.mjs` also imports stays in `CODE`.
 4. **Use the records behind detailed fronts.** Side walls, roof and colours come from the record; the model still decides its fronts and eave height. This is the only step that is meant to change the picture. Check the 20 records first: some are only `typical` or `map`.

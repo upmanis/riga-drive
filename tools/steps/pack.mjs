@@ -1,4 +1,4 @@
-// Step 8: the file of one tile, as the game loads it.
+// Step 10: the file of one tile, as the game loads it.
 import { groundOf } from '../ground.mjs'; import { X0, Z0 } from '../shared.mjs'; import { cutLanes, cutWalk } from '../streets.mjs'; import { packTile } from '../world-files.mjs';
 /** job: { tile, names, geom, signs, here, around: grounds of the tiles around by 'i,j', lights: [lists], lanes, at, walk, keep }. at, keep: which lanes and paths lead somewhere, from tools/streets.mjs */
 export function run({ tile: [i, j], names, geom, signs, here, around, lights, lanes, at, walk, keep }, get) {
