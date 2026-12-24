@@ -31,6 +31,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
 | `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure, temporal anti-aliasing |
+| `src/road.wgsl` | Wear on the streets, drawn by the ground shader without any geometry: cracks, tar seams, repaired patches, manhole covers, drains along the kerb. Places are chosen by chance from the position on the map, not from real data. The crack pattern itself is drawn once at the start (`crackMap` in `src/texgen.wgsl`) |
 | `src/streets.ts`, `tools/streets.mjs` | Lanes and footpaths, cut by tile and joined again in the game |
 | `src/stream.ts`, `src/tile-worker.ts` | Loads and drops tiles around the car; fetching and unpacking happen in two background workers |
 | `src/car.ts` | Tyre physics, suspension, collisions |
@@ -84,6 +85,75 @@ Finished tiles are kept in `node_modules/.cache/tiles` (at most about 1 GB) unde
 
 Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; every building has a record in `data/buildings/` that says where its look comes from: about 470 of 1,272 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
 
+## Building models
+
+Read this before adding or changing a building. Models are made in code from descriptions and measurements: no downloaded models, no photo textures, no mesh files in git.
+
+### Pick the lowest level that is enough
+
+| Level | Use it for | Where | Examples |
+|---|---|---|---|
+| 1. Record | Every building. Style, floors, colours, windows, roof; the building kit (`tools/detail.mjs`) does the rest | `data/buildings/<district>.json`, format: `docs/building-format.md` | all 1,272 |
+| 2. Described front | A street front that must look like the real one | `data/facades/<area>/<number>.json`, format: `docs/facade-format.md` | Alberta iela |
+| 3. Hand-coded fronts | Fronts the format cannot describe. The kit still makes the other walls and the roof | a function per front, listed in `HERO` in `tools/brivibas.mjs`, or a file such as `tools/mcdonalds.mjs` | Brīvības bulvāris 19 to 32 |
+| 4. Whole model | A landmark whose shape is not an outline with walls and a roof | its own file in `tools/` | Opera, Radisson, Apsara |
+
+- Each level still needs the record of level 1. For levels 2 and 3 the side walls and roof do not use it yet.
+- Fronts of level 2 are read from the areas in `AREAS` (`tools/places.mjs`). A street elsewhere needs its own area there first; `from` and `to` are metres from that area's origin.
+- `docs/building-storage-plan.md` describes a planned move to one folder per detailed building. It is not built yet: check there and in `tools/build-city.mjs` which way applies before starting level 3 or 4.
+
+### Research first
+
+1. Find the OpenStreetMap ID, outline and tags: `node tools/list-buildings.mjs centre` (or `old-town`, `north`). The outline decides position and width; do not move it to fit a photo.
+2. Use only photos with an open licence, such as those on Wikimedia Commons. Look at them for shapes, sizes and colours; never copy pixels into the game, and do not commit the photos.
+3. Measure instead of guessing. `tools/photo/straighten.py` works out the height of a front from its known width.
+4. Write down every photo used: `refs` in the record (level 1), `source` in the description (level 2), `data/photo-credits.json` (levels 3 and 4).
+5. Be honest about gaps. A guess is `typical`, never `photo`; sides no photo shows stay plain and are named in `notes` or in the comment at the top of the file.
+
+### Rules for the geometry
+
+- Metres; x east, y up, z south. Use the `Mesh` tools in `tools/geom.mjs`, and `Face` in `tools/face.mjs` for walls: `u` runs left to right as seen from the street, `v` up from the pavement, `d` out of the wall. `new Face(mesh, left, right)` with the ends swapped builds the wall inside out.
+- Corners run counter-clockwise seen from outside. Faces seen from behind are invisible in the game.
+- Model heights from the pavement, not from sea level. `byHand` (level 4) or the kit lifts the building onto the terrain and closes the gap down to the lowest ground.
+- Give openings real depth: a hole, a reveal, a frame and glass (`Face.bay`), not a window painted on the wall. Cornices, sills, balconies and bays stand out from the wall. Surfaces must not lie in the same plane, or they flicker; keep them about 1 cm apart.
+- Colours are `hex('#rrggbb')` as in neutral daylight, without the light or shade of the photo. Materials come from `M`; use an existing one before adding a new one to `src/scene.wgsl`. Painted plaster is `M.PLASTER`: `M.STONE` draws block joints.
+- Windows use `M.GLASS` or `M.WINDOW`, so that rooms light up in the evening. Vary the seed from window to window, or all light up at once.
+- Anything random uses a fixed seed (`rng`). Two builds of the same input must give the same files.
+- Sculpture and ornament come from `tools/carvings.mjs`. Add an entry there if one is missing.
+- Spend triangles where the driver sees them: the street side up to about the second floor, and the outline against the sky. Leave out hidden faces. Parts that repeat are placed with `put(...)` as shared models, not written into the mesh again and again. A model that is placed needs a coarser version for the distance (`teaHouse(1)`).
+- Lettering and logos of real companies only if they are on the real building, in our own drawing, switched off by `BRANDS=0`, with a trademark note in the file and in this README. Painted signs are entries in `src/signs.json`.
+
+### Adding a whole model (level 4)
+
+Follow `tools/radisson.mjs`. It exports the map ID and a function that builds into the tile's mesh and returns:
+
+| Part | Meaning |
+|---|---|
+| `lights` | Lamps: `[x, y, z, strength]` |
+| `walls`, `circles` | Extra colliders, `[from, to, kind]` and `[x, z, radius]`, for columns, stairs and walls outside the outline. Kinds: 0 stone, 1 metal, 2 wood, 3 hedge |
+| `shells` | The simple shape seen from far away: `{r, y0, y1, top, wall, roof}`; without `r` it takes the map outline. Without shells the building vanishes in the distance |
+
+Then, in `tools/build-city.mjs`:
+
+1. Import it and add its ID to `HAND`, with the IDs of any canopy or part it also stands for, so that the kit does not build them too.
+2. Build it next to the other landmarks through `byHand`, only if it is in `blds` (the houses this tile owns).
+3. Add the outline as colliders (`addSeg`), then `walls` and `circles`, and add its `lights` to those the tile returns.
+
+Houses in `HAND` get no signs from `tools/signage.mjs`; the model brings its own. A level 3 house with its own signs is listed in `OWN_SIGNS` there. The rules under [Tiles](#tiles) apply: a model may read only its imports and JSON files named in a plain `new URL(...)`.
+
+### Check before the pull request
+
+    node tools/check-buildings.mjs                                # records: fields, values, map IDs
+    node tools/photo/preview.mjs front.json out.png               # level 2: draws the front; magenta = inside out
+    python3 tools/photo/compare.py front.json photo.jpg out.jpg   # level 2: next to the straightened photo
+    npm run cities && node tools/check-signs.mjs
+    BRANDS=0 npm run cities                                       # only if it has brands; run `npm run cities` again after it
+    npm run build
+
+Then look at it in the game, beside the photos: from the street, from the side, from above and from far away (the simple version), by day and at night. Drive into it: the car must stop at the wall, not before it or inside it. Doors must meet the pavement. The console must be free of errors. For a large model compare `game.R.prof` and `game.R.count` with and without it (see [Finding what is slow](#finding-what-is-slow)).
+
+Add a line for a new file to the table at the top, and say in the pull request what was measured, what was guessed, and that others need `npm run cities` after merging.
+
 ## Alberta iela
 
 Part of the same map, 900 m north of the monument; `?place=alberta` starts there. All 14 house fronts come from descriptions in `data/facades/alberta/`, written automatically from open photos and map data. The format is in `docs/facade-format.md`.
@@ -130,7 +200,7 @@ The sun follows its real path over Riga in late April (`src/daytime.ts`, which g
 
 ## Weather
 
-The slider below the clock goes from clear through bright cloud, overcast and rain to rain with fog, and works at every hour. By itself the weather wanders slowly along the same scale: the whole slider takes four minutes, with pauses, and after you set it, it stays for 45 seconds. The slider and the name above it always show the weather of the moment. Streets get wet with the rain and need up to four minutes to dry, so sun after a shower falls on wet asphalt ("After the rain"). `src/weather.ts` holds the kinds of weather and the wandering. Rain begins a little past Overcast and gets heavier up to the end of the slider: drops slant with the wind and the speed of the camera, splash on whatever is seen below them (road, car roofs, umbrellas) and make rings on puddles (`src/rain.wgsl`). It also falls under bridges and roofs, and has no sound yet.
+The slider below the clock goes from clear through bright cloud, overcast and rain to rain with fog, and works at every hour. By itself the weather wanders slowly along the same scale: the whole slider takes four minutes, with pauses, and after you set it, it stays for 45 seconds. The slider and the name above it always show the weather of the moment. Streets get wet with the rain and need up to four minutes to dry, so sun after a shower falls on wet asphalt ("After the rain"). `src/weather.ts` holds the kinds of weather and the wandering. Rain begins a little past Overcast and gets heavier up to the end of the slider: drops slant with the wind and the speed of the camera, splash on whatever is seen below them (road, car roofs, umbrellas) and make rings on puddles (`src/rain.wgsl`). It also falls under bridges and roofs. Its sound (`src/rainsound.ts`) grows with it, from single drops to a steady wash, with drumming on the roof in the camera inside the car.
 
 `?weather=75` starts at that point of the slider (0 to 100). Key `T` steps through six ready-made pairs of hour and weather (`?mood=0..5`).
 
@@ -160,7 +230,7 @@ Everything is calculated while you play; there are no recordings. Key `N` switch
 
 - `src/engine.ts`: a straight-six like the BMW M50. Six cylinders fire in the order 1-5-3-6-2-4 into two exhaust branches, a pipe and a silencer; the intake opens up with the throttle.
 - `src/impact.ts`: collisions as short bursts of noise (weight, folding metal, plastic, glass) with nothing that rings, from the speed of the blow and what was hit (stone, metal, wood or hedge), and scraping along walls.
-- `src/audio.ts`: revs, gear changes, tyres, wind, volume and direction. What things are made of is stored in the city file (`kinds`).
+- `src/audio.ts`: revs, gear changes, tyres, wind, rain, volume and direction. What things are made of is stored in the city file (`kinds`).
 
 ## Picture quality
 
