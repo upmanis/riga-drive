@@ -1,0 +1,16 @@
+{
+  "wine": ["#5a1a26", "#f3e6d2"],
+  "night": ["#1c1e24", "#f1ede4"],
+  "olive": ["#4a4a2a", "#f2ecd6"],
+  "brown": ["#3d2a1f", "#f0dfbd"],
+  "cream": ["#e9dfc8", "#3a2c22"],
+  "green": ["#23402f", "#f0ebd8"],
+  "red": ["#a8262a", "#ffffff"],
+  "mustard": ["#d9a521", "#2a2118"],
+  "blue": ["#1f3a66", "#ffffff"],
+  "grey": ["#3a3d42", "#ffffff"],
+  "leaf": ["#1f7a45", "#ffffff"],
+  "pale": ["#e6eaec", "#1f3f5c"],
+  "rose": ["#e3cdca", "#5b2f3a"],
+  "plaque": ["#d8d3c6", "#26282b"]
+}
