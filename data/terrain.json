@@ -1,0 +1,33 @@
+{
+ "source": "Latvian Geospatial Information Agency (LĢIA), airborne laser scan of 2016, open data, CC BY 4.0, https://www.lgia.gov.lv/en/atvertie-dati",
+ "heights": "metres above sea level, LAS-2000.5",
+ "unit": 256,
+ "near": {
+  "x": -568,
+  "z": -1116,
+  "step": 1,
+  "w": 1129,
+  "h": 1609
+ },
+ "far": {
+  "x": -876,
+  "z": -1424,
+  "step": 16,
+  "w": 110,
+  "h": 140
+ },
+ "water": {
+  "w39236603": 1.89,
+  "w84910407": 0.44,
+  "w162592788": 4.32,
+  "w168118378": 6.19,
+  "w168118380": 7.7,
+  "w168118382": 2.52,
+  "w183393558": 5.69,
+  "w218703137": 4.39,
+  "w690315402": 6.52,
+  "w690315403": 6.45,
+  "w1058077724": 2.65,
+  "w1173131866": 3.85
+ }
+}

@@ -33,8 +33,8 @@ export class Car {
     const g = this.wld, h = (x: number, z: number) => g.groundH(x, z), wheel = (lx: number, lz: number) => h(this.x + lx * c + lz * s, this.z - lx * s + lz * c); const hfl = wheel(-TR, A), hfr = wheel(TR, A), hrl = wheel(-TR, -B), hrr = wheel(TR, -B);
     Fu -= MASS * G * clamp(((hfl + hfr) - (hrl + hrr)) / 5.4, -.6, .6); Fv -= MASS * G * clamp(((hfr + hrr) - (hfl + hrl)) / 2.85, -.6, .6) * .6;
     const au2 = Fu / MASS, av2 = Fv / MASS; this.ax += (clamp(au2, -11, 11) - this.ax) * Math.min(1, dt * 9); this.ay += (clamp(av2, -11, 11) - this.ay) * Math.min(1, dt * 9);
-    const u0 = u; u += (au2 + v * this.w * 0) * dt; v += av2 * dt; this.w += Mz / IZ * dt; if (!drive && Math.abs(u) < .25 && (brake || !i.throttle)) u *= 1 - Math.min(1, dt * 8); if (u0 * u < 0 && !drive) u = 0;
-    if (fade < 1) { const kill = Math.min(1, dt * 9 * (1 - fade)); v *= 1 - kill; this.w += ((u * Math.tan(this.steer) / (A + B)) - this.w) * kill; }
+    const u0 = u; u += (au2 + v * this.w * 0) * dt; v += av2 * dt; this.w += Mz / IZ * dt; if (!drive && Math.abs(u) < .25 && (brake || !i.throttle)) u *= 1 - Math.min(1, dt * 8); if (!drive && (u0 * u < 0 || !i.throttle && Math.abs(u) < .06)) u = 0; /* a parked car stays where it is, also on a slope */
+    if (fade < 1) { const kill = Math.min(1, dt * 9 * (1 - fade)); v *= 1 - kill; if (!u && Math.abs(v) < .03) v = 0; this.w += ((u * Math.tan(this.steer) / (A + B)) - this.w) * kill; }
     this.vx = u * s + v * c; this.vz = u * c - v * s; this.x += this.vx * dt; this.z += this.vz * dt; this.yaw += this.w * dt; this.spin += u / WR * dt; this.spinR += (i.hand ? 0 : u / WR) * dt;
     // sprung body
     const ty = (hfl + hfr + hrl + hrr) / 4, spring = (x: number, t: number, vel: number, K: number, D: number) => (t - x) * K - vel * D; this.vy += spring(this.y, ty, this.vy, 260, 24) * dt; this.y += this.vy * dt; if (this.y < ty - .09) { this.y = ty - .09; this.vy = Math.max(0, this.vy); }

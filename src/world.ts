@@ -1,21 +1,21 @@
 import { clamp } from './math'; import { openPack, type Unpacked } from './tile-worker'; import type { Tile } from './stream'; import type { Look } from './citysigns'; import { Streets } from './streets'; import type { Spec } from './traffic'; import type { Loose } from './loose';
 export interface MeshRef { v: number; nv: number; i: number; ni: number; d?: number }
 interface Head {
-  origin: [number, number]; size: [number, number]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; hill: number[]; monument: [number, number];
+  origin: [number, number]; size: [number, number]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; /** height steps per metre */ unit: number; monument: [number, number];
   /** metres per tile, tiles per side of a distant region, per side of a block of the list of files, and the blocks there are, each with its version */ tile: number; region: number; block: number; blocks: Record<string, string>; rim: string; /** the most that one tile holds */ max: { inst: number; cells: number; segs: number; circles: number; lights: number; rim: number };
   names: string[]; meshes: Record<string, MeshRef[]>; signs?: Look; /** the other cars */ traffic?: { cars: Spec[] };
   /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean; trim?: boolean }>;
 }
 const CELL = 8;
 /** ground points along one side of the loaded square of 6 x 6 tiles; a tile always lies at its own place in it, counted round and round */
-export const FIELD = 3072;
+export const FIELD = 3072; /** the same for the heights */ export const LAND = 1536;
 /** City data plus the ground and collision queries the car needs. */
 export class World {
-  segGrid = new Map<number, number[]>(); cirGrid = new Map<number, number[]>(); segs: Float32Array; circles: Float32Array; kinds: { segs: Uint8Array; circles: Uint8Array }; fields = new Int8Array(FIELD * FIELD * 4); T: number; private put_ = new Map<string, [Map<number, number[]>, number, number][]>(); private period: [number, number]; private from: [number, number]; /** lanes and footpaths */ streets = new Streets(); private there = new Set<number>();
+  segGrid = new Map<number, number[]>(); cirGrid = new Map<number, number[]>(); segs: Float32Array; circles: Float32Array; kinds: { segs: Uint8Array; circles: Uint8Array }; fields = new Int8Array(FIELD * FIELD * 4); /** height of the road surface above sea level, one point per metre, laid out like the fields */ terrain = new Int16Array(LAND * LAND); T: number; private put_ = new Map<string, [Map<number, number[]>, number, number][]>(); private period: [number, number]; /** lanes and footpaths */ streets = new Streets(); private there = new Set<number>();
   /** repeat: for tests, the city set down again and again in both directions */
   constructor(public head: Head, public buf: ArrayBuffer, public base: number, public repeat?: [number, number]) {
     const m = head.max; this.T = head.tile; this.segs = new Float32Array(36 * m.segs * 4); this.circles = new Float32Array(36 * m.circles * 3); this.kinds = { segs: new Uint8Array(36 * m.segs), circles: new Uint8Array(36 * m.circles) };
-    this.from = head.origin; this.period = [Math.floor(head.size[0] / this.T), Math.floor(head.size[1] / this.T)]; if (repeat) { const s = this.period.map(n => n * this.T); head.origin = [head.origin[0] - (repeat[0] >> 1) * s[0], head.origin[1] - (repeat[1] >> 1) * s[1]]; head.size = [s[0] * repeat[0], s[1] * repeat[1]]; }
+    this.period = [Math.floor(head.size[0] / this.T), Math.floor(head.size[1] / this.T)]; if (repeat) { const s = this.period.map(n => n * this.T); head.origin = [head.origin[0] - (repeat[0] >> 1) * s[0], head.origin[1] - (repeat[1] >> 1) * s[1]]; head.size = [s[0] * repeat[0], s[1] * repeat[1]]; }
   }
   static async load(url: string, progress: (f: number) => void, repeat?: [number, number]): Promise<World> {
     const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok || !r.body) throw new Error(`Could not load the city (${r.status})`);
@@ -29,7 +29,7 @@ export class World {
     const put: [Map<number, number[]>, number, number][] = [], M = this.head.max, add = (g: Map<number, number[]>, x0: number, z0: number, x1: number, z1: number, i: number) => { for (let a = Math.floor(Math.min(x0, x1) / CELL); a <= Math.floor(Math.max(x0, x1) / CELL); a++) for (let b = Math.floor(Math.min(z0, z1) / CELL); b <= Math.floor(Math.max(z0, z1) / CELL); b++) { const k = a * 4096 + b; let l = g.get(k); if (!l) g.set(k, l = []); l.push(i); put.push([g, k, i]); } };
     const s = new Float32Array(buf, base + h.segs, h.ns * 4), S = this.segs, s0 = t.slot * M.segs; for (let k = 0; k < h.ns; k++) { const o = (s0 + k) * 4; for (let j = 0; j < 4; j++) S[o + j] = s[k * 4 + j] + (j % 2 ? t.oz : t.ox); this.kinds.segs[s0 + k] = +h.segK[k]; add(this.segGrid, S[o], S[o + 1], S[o + 2], S[o + 3], s0 + k); }
     const c = new Float32Array(buf, base + h.circles, h.nc * 3), C = this.circles, c0 = t.slot * M.circles; for (let k = 0; k < h.nc; k++) { const o = (c0 + k) * 3, r = c[k * 3 + 2]; C[o] = c[k * 3] + t.ox; C[o + 1] = c[k * 3 + 1] + t.oz; C[o + 2] = r; this.kinds.circles[c0 + k] = +h.cirK[k]; add(this.cirGrid, C[o] - r, C[o + 1] - r, C[o] + r, C[o + 1] + r, c0 + k); }
-    const f = new Int8Array(buf, base + h.fields, 512 * 512 * 4), x = t.slot % 6 * 512, z = Math.floor(t.slot / 6) * 512; for (let j = 0; j < 512; j++) this.fields.set(f.subarray(j * 2048, j * 2048 + 2048), ((z + j) * FIELD + x) * 4); this.put_.set(t.key, put); this.loose?.add(t, h, buf, base); this.streets.add(t, this.T, h); this.there.add(t.i * 65536 + t.j);
+    const f = new Int8Array(buf, base + h.fields, 512 * 512 * 4), x = t.slot % 6 * 512, z = Math.floor(t.slot / 6) * 512; for (let j = 0; j < 512; j++) this.fields.set(f.subarray(j * 2048, j * 2048 + 2048), ((z + j) * FIELD + x) * 4); const l = new Int16Array(buf, base + h.land, 256 * 256); for (let j = 0; j < 256; j++) this.terrain.set(l.subarray(j * 256, j * 256 + 256), (z / 2 + j) * LAND + x / 2); this.put_.set(t.key, put); this.loose?.add(t, h, buf, base); this.streets.add(t, this.T, h); this.there.add(t.i * 65536 + t.j);
   }
   dropTile(t: Tile) { for (const [g, k, i] of this.put_.get(t.key) ?? []) { const l = g.get(k); if (!l) continue; const n = l.indexOf(i); if (n >= 0) l.splice(n, 1); if (!l.length) g.delete(k); } this.put_.delete(t.key); this.loose?.remove(t.key); this.streets.drop(t.key); this.there.delete(t.i * 65536 + t.j); }
   /** whether the tile with this point is loaded: only there is the ground known */
@@ -39,11 +39,13 @@ export class World {
     const { origin: [X, Z], size: [W, H] } = this.head, u = clamp((x - X) * 2 - .5, 0, W * 2 - 1.001), v = clamp((z - Z) * 2 - .5, 0, H * 2 - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, f = this.fields, i0 = i % FIELD, i1 = (i + 1) % FIELD, j0 = j % FIELD * FIELD, j1 = (j + 1) % FIELD * FIELD;
     return ((f[(j0 + i0) * 4 + ch] * (1 - a) + f[(j0 + i1) * 4 + ch] * a) * (1 - b) + (f[(j1 + i0) * 4 + ch] * (1 - a) + f[(j1 + i1) * 4 + ch] * a) * b) * 4 / 127;
   }
-  groundH(x: number, z: number) { // mirrors smoothH/groundH in tools/build-city.mjs; the kerb is ramped so wheels climb it
-    const ss = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, w = this.field(2, x, z), r = this.field(0, x, z), H = this.head.hill; if (this.repeat) { const home = (v: number, k: 0 | 1) => { const s = this.period[k] * this.T, d = (v - this.from[k]) % s; return this.from[k] + (d < 0 ? d + s : d); }; x = home(x, 0); z = home(z, 1); }
-    const hill = Math.exp(-(((x - H[0]) ** 2 + (z - H[1]) ** 2) / H[2] ** 2)) * H[3] * (1 - ss(-3.9, -1, w)) * (1 - ss(-3.9, -1, r));
-    return hill - ss(-2.6, .8, w) * 2.4 + this.head.kerb * (1 - ss(-.12, .12, r));
+  /** Height of the road surface above sea level; everything beside a road lies a kerb higher. */
+  land(x: number, z: number) {
+    const { origin: [X, Z], size: [W, H] } = this.head, u = clamp(x - X, 0, W - .001), v = clamp(z - Z, 0, H - .001), i = u | 0, j = v | 0, a = u - i, b = v - j, t = this.terrain, i0 = i % LAND, i1 = (i + 1) % LAND, j0 = j % LAND * LAND, j1 = (j + 1) % LAND * LAND;
+    return ((t[j0 + i0] * (1 - a) + t[j0 + i1] * a) * (1 - b) + (t[j1 + i0] * (1 - a) + t[j1 + i1] * a) * b) / this.head.unit;
   }
+  /** Mirrors groundH in tools/build-city.mjs; the kerb is ramped so wheels climb it. */
+  groundH(x: number, z: number) { const t = clamp((this.field(0, x, z) + .12) / .24, 0, 1); return this.land(x, z) + this.head.kerb * (1 - t * t * (3 - 2 * t)); }
   /** signs and benches that can be knocked over */ loose?: Loose;
   /** Takes away a post that no longer stands. */
   drop(i: number) { const C = this.circles, o = i * 3; for (let a = Math.floor((C[o] - C[o + 2]) / CELL); a <= Math.floor((C[o] + C[o + 2]) / CELL); a++) for (let b = Math.floor((C[o + 1] - C[o + 2]) / CELL); b <= Math.floor((C[o + 1] + C[o + 2]) / CELL); b++) { const l = this.cirGrid.get(a * 4096 + b), k = l?.indexOf(i) ?? -1; if (k >= 0) l!.splice(k, 1); } }
