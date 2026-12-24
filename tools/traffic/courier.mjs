@@ -5,7 +5,7 @@ import { MAT, M, Mesh, Soup, add, cross, hex, mix, mixv, mul, norm, sub } from '
 export const SPEC = { id: 'courier', name: 'Bicycle courier', front: .9, rear: .9, axle: .53, track: 0, width: .66, height: 1.86, wheelR: .35, mass: 105, length: 1.8,
   /** joints for the game: hip (x, y, z), lengths of thigh and shin, middle of the cranks (y, z) and their length, foot sideways, ankle above and behind the pedal */ cycle: { hip: [.088, 1, -.28], thigh: .45, shin: .43, hub: [.29, -.1], crank: .165, foot: [.135, .1, -.085] } };
 const cloth = c => [M.RUBBER, hex(c).map(v => v * .55), [0, 0]];
-const SKIN = cloth('#87563a'), LIP = cloth('#6b3d30'), BEARD = cloth('#17120f'), EYE = cloth('#f2ece4'), TURBAN = cloth('#e8871e'), FOLD = cloth('#cf7114'), JACKET = cloth('#2b3038'), TROUSERS = cloth('#26324a'), SHOE = cloth('#1c1d20'), SOLE = cloth('#e6e4de'), GREEN = cloth('#27c24c'), STRAP = cloth('#4fe07c'), BAND = cloth('#a9aaa6'), WHITE = cloth('#ffffff'), FRAME = MAT.paint(hex('#24272b')), SADDLE = cloth('#7a4526');
+const SKIN = cloth('#87563a'), LIP = cloth('#6b3d30'), BEARD = cloth('#17120f'), EYE = cloth('#f2ece4'), /** white cloth that the game dyes: each courier has colours of his own (src/traffic.ts) */ dyed = v => [M.RUBBER, [v * .55, v * .55, v * .55], [1, 0]], TURBAN = dyed(1), FOLD = dyed(.8), JACKET = dyed(1), COLLAR = dyed(.75), TROUSERS = cloth('#26324a'), SHOE = cloth('#1c1d20'), SOLE = cloth('#e6e4de'), GREEN = cloth('#27c24c'), STRAP = cloth('#4fe07c'), BAND = cloth('#a9aaa6'), WHITE = cloth('#ffffff'), FRAME = MAT.paint(hex('#24272b')), SADDLE = cloth('#7a4526');
 const len = v => Math.hypot(...v), X = [1, 0, 0], at = (o, ...p) => p.reduce((s, [v, k]) => add(s, mul(v, k)), o);
 /** Closed skin through rings [centre, half axis a, half axis b]. */
 function skin(s, rings, mat, seg = 16) {
@@ -38,17 +38,17 @@ function bicycle(s) {
   limb(s, [[.02, 1.02, .35], [.05, .98, .43], [.02, .84, .42], [.03, .72, .4]], [.0035], MAT.black, 5);
 }
 const U = norm([0, .86, .5]), O = [0, U[2], -U[1]]; // up along his back, and out of it
-function rider(s) {
+function rider(s, jacket, turban) {
   const hip = [0, 1.0, -.3], up = k => at(hip, [U, k]);
   for (const g of [1, -1]) {
     const m = (a, b, t) => mixv(a, b, t);
     const sh = at(up(.5), [X, g * .175]), wrist = [g * .262, 1.075, .245], elbow = bend(sh, wrist, .3, .275, [g * .7, -.7, -.2]);
-    limb(s, [at(sh, [X, -g * .05], [U, .005]), at(sh, [X, g * .01]), m(sh, elbow, .35), m(sh, elbow, .8), elbow, m(elbow, wrist, .4), m(elbow, wrist, .95)], [.06, .068, .06, .052, .051, .046, .036], JACKET, 14);
+    limb(jacket, [at(sh, [X, -g * .05], [U, .005]), at(sh, [X, g * .01]), m(sh, elbow, .35), m(sh, elbow, .8), elbow, m(elbow, wrist, .4), m(elbow, wrist, .95)], [.06, .068, .06, .052, .051, .046, .036], JACKET, 14);
     limb(s, [m(elbow, wrist, .9), wrist, [g * .262, 1.062, .28]], [.026, .029, .034], SKIN, 10); ball(s, [g * .26, 1.043, .305], [.045, 0, -g * .012], [0, .026, 0], [0, 0, .035], SKIN, 12); // fist on the grip
     for (let k = 0; k < 4; k++) { const x = g * (.228 + k * .021), z = .322 - k * .006; limb(s, [[x, 1.055, z], [x, 1.04, z + .018], [x, 1.015, z + .01], [x, 1.01, z - .01]], [.0105], SKIN, 7); } limb(s, [[g * .232, 1.045, .285], [g * .212, 1.03, .3], [g * .205, 1.015, .315]], [.012], SKIN, 7);
   }
-  const body = [[-.09, .13, .1], [-.03, .16, .125], [.06, .158, .122], [.2, .16, .116], [.34, .182, .122], [.45, .182, .11], [.52, .14, .085], [.565, .07, .062]]; skin(s, body.map(([k, a, b]) => [at(up(k), [O, -.01]), [a, 0, 0], mul(O, b)]), JACKET, 24);
-  limb(s, [at(up(.55), [O, -.01]), at(up(.59), [O, -.02])], [.069, .064], cloth('#3a414b'), 16); // collar
+  const body = [[-.09, .13, .1], [-.03, .16, .125], [.06, .158, .122], [.2, .16, .116], [.34, .182, .122], [.45, .182, .11], [.52, .14, .085], [.565, .07, .062]]; skin(jacket, body.map(([k, a, b]) => [at(up(k), [O, -.01]), [a, 0, 0], mul(O, b)]), JACKET, 24);
+  limb(jacket, [at(up(.55), [O, -.01]), at(up(.59), [O, -.02])], [.069, .064], COLLAR, 16);
   const H = [0, 1.665, .075], nod = .12, hy = [0, Math.cos(nod), Math.sin(nod)], hz = [0, -Math.sin(nod), Math.cos(nod)], q = (x, y, z) => at(H, [X, x], [hy, y], [hz, z]);
   limb(s, [up(.53), at(up(.6), [O, -.02]), q(0, -.05, -.015)], [.055, .052, .052], SKIN, 14);
   skin(s, [[-.112, .03, .03, .035], [-.095, .05, .055, .025], [-.06, .064, .078, .013], [-.02, .072, .09, .004], [.03, .076, .096, 0], [.075, .072, .092, -.002], [.11, .05, .07, -.004]].map(([y, a, b, z]) => [q(0, y, z), [a, 0, 0], mul(hz, b)]), SKIN, 22);
@@ -59,8 +59,8 @@ function rider(s) {
   skin(s, [[-.165, .018, .02, .052], [-.145, .042, .042, .045], [-.115, .061, .064, .033], [-.085, .072, .079, .019], [-.062, .0755, .08, .011]].map(([y, a, b, z]) => [q(0, y, z), [a, 0, 0], mul(hz, b)]), BEARD, 20);
   for (const g of [1, -1]) limb(s, [q(g * .069, .035, .02), q(g * .0715, .0, .024), q(g * .07, -.035, .028), q(g * .064, -.07, .035)], [.006, .009, .013, .016], BEARD, 10);
   // turban: a full crown, then long folds that rise from the ears and cross over the forehead
-  ball(s, q(0, .095, -.016), [.108, 0, 0], mul(hz, .122), mul(hy, .1), TURBAN, 26, -.5, 1, 12);
-  for (let k = 0; k < 6; k++) for (const g of [1, -1]) { const n = 34, tilt = g * (.34 - k * .035), y0 = .052 + k * .02, r = [1.0, 1.04, 1.03, .97, .87, .72][k] * (g > 0 ? 1 : .975), p = [], w = []; for (let j = 0; j <= n; j++) { const t = -Math.PI / 2 + j / n * 2 * Math.PI, c = Math.cos(t), d = Math.sin(t); p.push(q(.102 * r * c, y0 + tilt * .115 * c + .012 * d, -.014 + .117 * r * d)); w.push(.0165); } limb(s, p, w, (k + (g > 0)) % 2 ? TURBAN : FOLD, 10, hy); }
+  ball(turban, q(0, .095, -.016), [.108, 0, 0], mul(hz, .122), mul(hy, .1), TURBAN, 26, -.5, 1, 12);
+  for (let k = 0; k < 6; k++) for (const g of [1, -1]) { const n = 34, tilt = g * (.34 - k * .035), y0 = .052 + k * .02, r = [1.0, 1.04, 1.03, .97, .87, .72][k] * (g > 0 ? 1 : .975), p = [], w = []; for (let j = 0; j <= n; j++) { const t = -Math.PI / 2 + j / n * 2 * Math.PI, c = Math.cos(t), d = Math.sin(t); p.push(q(.102 * r * c, y0 + tilt * .115 * c + .012 * d, -.014 + .117 * r * d)); w.push(.0165); } limb(turban, p, w, (k + (g > 0)) % 2 ? TURBAN : FOLD, 10, hy); }
 }
 function box(s) {
   const c = at([0, 1.0, -.3], [U, .335], [O, .325]), W = .215, H = .225, D = .19, a = [W, 0, 0], b = mul(U, H), d = mul(O, D); block(s, c, a, b, d, GREEN);
@@ -78,7 +78,8 @@ function box(s) {
 }
 const made = f => () => { const m = new Mesh(), s = new Soup(); f(s); s.into(m, 42); return m; };
 /** Everything that does not move against the frame: bicycle, rider down to the hips, box. */
-export const body = made(s => { bicycle(s); rider(s); box(s); });
+export const body = made(s => { bicycle(s); rider(s, new Soup(), new Soup()); box(s); });
+const jacket = made(s => rider(new Soup(), s, new Soup())), turban = made(s => rider(new Soup(), new Soup(), s));
 const { thigh, shin, crank: CRANK, foot: FOOT, hip: HIP } = SPEC.cycle, down = (l, k) => [0, -l * k, 0];
 /** Around the middle of the cranks, the left one pointing up. */
 const crank = made(s => { limb(s, [[-.056, 0, 0], [-.05, 0, 0]], [.09], MAT.grey, 24, [0, 0, 1]); limb(s, [[-.09, 0, 0], [.09, 0, 0]], [.015], MAT.alloy, 8); for (const g of [1, -1]) { limb(s, [[g * .08, 0, 0], [g * .088, g * CRANK, 0]], [.011], MAT.alloy, 8); limb(s, [[g * .085, g * CRANK, 0], [g * .12, g * CRANK, 0]], [.007], MAT.alloy, 6); } });
@@ -86,12 +87,12 @@ const crank = made(s => { limb(s, [[-.056, 0, 0], [-.05, 0, 0]], [.09], MAT.grey
 const upper = made(s => limb(s, [[0, .03, 0], down(thigh, .1), down(thigh, .35), down(thigh, .7), down(thigh, 1), down(thigh, 1.05)], [.075, .098, .09, .072, .061, .04], TROUSERS, 16)), lower = made(s => { limb(s, [[0, .035, 0], down(shin, .03), down(shin, .3), down(shin, .7), down(shin, .92)], [.042, .06, .06, .048, .047], TROUSERS, 16); limb(s, [down(shin, .88), down(shin, 1.03)], [.036, .038], SOLE, 10); });
 const shoe = made(s => { block(s, [0, 0, 0], [.045, 0, 0], [0, .011, 0], [0, 0, .04], MAT.black); const f = [0, .02, 0]; skin(s, [[-.125, .03, .03, .03], [-.1, .04, .045, .042], [-.04, .042, .048, .047], [.04, .046, .034, .032], [.1, .046, .026, .024], [.145, .022, .014, .014]].map(([z, a, b, y]) => [at(f, [[0, 1, 0], y + .012], [[0, 0, 1], z]), [a, 0, 0], [0, b, 0]]), SHOE, 14); skin(s, [[-.13, .028], [-.1, .042], [.05, .049], [.11, .045], [.15, .018]].map(([z, a]) => [at(f, [[0, 1, 0], .003], [[0, 0, 1], z]), [a, 0, 0], [0, .012, 0]]), SOLE, 14); });
 /** [name of the model in the game, its shape, how many], in the order in which src/traffic.ts places them */
-export const PARTS = [['trw_', () => wheel(), 2], ['trc_', crank, 1], ['trt_', upper, 2], ['trs_', lower, 2], ['trf_', shoe, 2]];
+export const PARTS = [['trj_', jacket, 1], ['tru_', turban, 1], ['trw_', () => wheel(), 2], ['trc_', crank, 1], ['trt_', upper, 2], ['trs_', lower, 2], ['trf_', shoe, 2]];
 SPEC.parts = PARTS.map(([name, , n]) => [name, n]);
 /** The whole of him in one piece, for the preview. */
-export function whole(turn = .9) {
-  const m = body(), put = (part, o, y, x = X) => { const z = cross(x, y), t = v => [0, 1, 2].map(k => x[k] * v[0] + y[k] * v[1] + z[k] * v[2]), n0 = m.n, p = part(); for (let k = 0; k < p.v.length; k += 14) { const v = p.v.slice(k, k + 14); m.v.push(...add(o, t(v)), ...t(v.slice(3, 6)), ...v.slice(6)); } m.i.push(...p.i.map(i => i + n0)); };
-  put(crank, BB, [0, Math.cos(turn), Math.sin(turn)]);
+export function whole(turn = .9, dye = { jacket: hex('#2b3038'), turban: hex('#e8871e') }) {
+  const m = body(), put = (part, o, y, x = X) => { const z = cross(x, y), c = part === jacket ? dye.jacket : part === turban ? dye.turban : [1, 1, 1], t = v => [0, 1, 2].map(k => x[k] * v[0] + y[k] * v[1] + z[k] * v[2]), n0 = m.n, p = part(); for (let k = 0; k < p.v.length; k += 14) { const v = p.v.slice(k, k + 14); m.v.push(...add(o, t(v)), ...t(v.slice(3, 6)), ...v.slice(6, 8), ...c.map((q, k) => q * v[8 + k]), ...v.slice(11)); } m.i.push(...p.i.map(i => i + n0)); };
+  put(jacket, [0, 0, 0], [0, 1, 0]); put(turban, [0, 0, 0], [0, 1, 0]); put(crank, BB, [0, Math.cos(turn), Math.sin(turn)]);
   for (const g of [1, -1]) { const e = [g * FOOT[0], BB[1] + g * Math.cos(turn) * CRANK, BB[2] + g * Math.sin(turn) * CRANK], ankle = add(e, [0, FOOT[1], FOOT[2]]), h = [g * HIP[0], HIP[1], HIP[2]], knee = bend(h, ankle, thigh, shin, [g * .1, .2, 1]), leg = (part, a, b) => { const y = norm(sub(a, b)); put(part, a, y, norm(at(X, [y, -y[0]]))); }; leg(upper, h, knee); leg(lower, knee, ankle); put(shoe, e, [0, 1, 0]); }
   return m;
 }
