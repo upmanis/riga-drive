@@ -11,8 +11,10 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 
 | Path | What it does |
 |---|---|
-| `tools/city.mjs` | Builds the city in `public/world/`: cuts the map into 256 m tiles and builds the changed ones side by side, see below |
-| `tools/build-city.mjs` | The two halves of that work. `buildTile` turns map data into ground, kerbs, buildings, markings and colliders; `joinCity` does what needs the whole map at once: lamps, trees, signs, traffic lights, lanes and footpaths |
+| `tools/city.mjs` | Builds the city in `public/world/`: cuts the map into 256 m tiles and works out the changed ones side by side, step by step, see below |
+| `tools/build-city.mjs` | The first step, `buildTile`: turns map data into the ground, kerbs, buildings, markings and colliders of one tile |
+| `tools/join-city.mjs`, `tools/steps/` | The steps after it, also one tile at a time: lamps and trees, signs, traffic lights, colliders, lanes, things that stand in the streets, footpaths, and the files themselves |
+| `tools/pool.mjs`, `tools/store.mjs` | Runs the steps in several threads, and keeps their results so that only what changed is worked out again |
 | `tools/fetch-terrain.mjs`, `tools/terrain.mjs`, `tools/check-terrain.mjs` | The height of the ground: makes `data/terrain.bin` from the laser scan, reads it, checks the finished city against the scan. See below |
 | `tools/world-files.mjs` | Writes the files in `public/world/`, one per tile, and reads them back for checks |
 | `tools/brivibas.mjs`, `tools/face.mjs` | The five Brīvības bulvāris buildings (19, 21, 30, 32 and Raiņa 11), modelled one by one from photographs, and the facade kit they use |
@@ -45,7 +47,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
 
-`groundH` in `src/world.ts` must stay in step with `smoothH` in `tools/build-city.mjs`.
+`groundH` in `src/world.ts` must stay in step with `heights` in `tools/shared.mjs`.
 
 ## Heights
 
@@ -76,15 +78,18 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 - The list of files comes in blocks of 16 x 16 tiles (`l_I_J.json`, 4 x 4 km), loaded when the car is within 4 km. `base.pack` only names the blocks. Where the list is not there yet, the car waits as it does for a tile. `LIST=4 npm run city` makes small blocks, to test this.
 - Signs belong to their tile: the tile loader paints them in the background, and `src/signstore.ts` finds each design a place in one shared picture. A design shown in several tiles is kept once; its place is free again when the last of these tiles is dropped. The build makes the picture as high as the busiest 6 x 6 tiles need.
 - Lanes for traffic and paths for people belong to the tile they begin in (`tools/streets.mjs`), and `src/streets.ts` joins them to those of the tiles around. Cars and people are only ever on loaded tiles; after a jump the streets fill up once everything within 115 m is there. `node tools/check-streets.mjs` checks the joints.
-- The build is not ready for a much larger map. The ground, houses and colliders are built tile by tile, but `joinCity` then loads all finished tiles into memory and works out lamps, trees, signs, traffic lights, lanes and footpaths for the whole map in one step, on every build. Only the results are cut into tiles.
+- The build works tile by tile too, from the ground to the signs, lanes and footpaths, so its work grows in step with the area. What still covers the whole map at once is small: the OpenStreetMap extract, which is read whole, and lists such as which lane leads to which. In a test with the same map laid out 2 × 2, a full build took 4.2 times the computing time, but memory still rose, from 3.3 to 5.6 GB at its peak. A map far larger than that needs a look at memory first.
 
 ## Tiles
 
-Finished tiles are kept in `node_modules/.cache/tiles` (at most about 1 GB) under a hash of everything that goes into them: the map data around the tile, the code, and the descriptions of the houses in it. After an edit only the tiles around it are built again; signs and packing always run, which takes most of a small rebuild. `FRESH=1 npm run city` ignores them. Rules for `buildTile`:
+The build is a row of steps, and each runs for one tile at a time: `tile`, `furnish` (lamps, trees), `signs`, `lights` (traffic lights), `solid` (colliders), `lanes`, `things` (bins, bollards, bicycles), `parked` (cars), `walk` (footpaths) and `pack` (the files). A step gets the results of earlier steps for its own tile and the ones it needs around it. Where neighbours have to agree, as with the spacing of lamps or parked cars, the tiles take turns in four rounds, so that two neighbours never decide at once.
 
-- It may read only its `job`, the modules imported at the top of `build-city.mjs`, and JSON files those modules name in a plain `new URL('...json', import.meta.url)`. `data/facades/` and `data/buildings/` are counted per building. Any other input must be added to the hash in `city.mjs`, or old tiles are used after it changes.
-- Build a thing only if `own(point)` is true, so that no two tiles build it. Houses next door are only claimed, so that shared walls stay hidden. Ground fields are right only near what the tile owns.
-- Anything that depends on its neighbours across the map (spacing, a shared random sequence, every sign and poster) belongs in `joinCity`. What only `joinCity` uses, such as `data/osm-signs.json`, is read fresh each time and needs no hash.
+Results are kept in `node_modules/.cache/tiles` (at most about 1 GB) under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept. Rules for a step:
+
+- It may read only its `job`, the results named in it, the modules it imports, and data files those modules name in a plain `new URL('...json', import.meta.url)` or `.bin`. `data/facades/` and `data/buildings/` are counted per building. Anything else must go into the job in `tools/join-city.mjs` or `tools/city.mjs`, or old results are used after it changes.
+- Build a thing only if the tile owns its place (`own(point)`, `ownerOf`), so that no two tiles build it. Houses next door are only claimed, so that shared walls stay hidden. Ground fields are right only near what the tile owns; `tools/ground.mjs` puts neighbouring tiles together and stops with an error where one is missing.
+- For chance, use `hash` of the map element (`tools/shared.mjs`), never one random sequence for the whole city: a change in one street would then change all the others.
+- The same job must always give the same result, down to the byte.
 
 Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; every building has a record in `data/buildings/` that says where its look comes from: about 470 of 1,272 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
 
@@ -218,7 +223,7 @@ Key `M`, or a click on the round map, opens the whole area with street names and
 
 About 150 people at a time walk the real footpaths, pavements, squares and crossings within 115 m of the car, fewer at night and in rain (then some carry umbrellas). All of them are adults, in six builds of clothing with random colours.
 
-- `tools/build-walk.mjs` works out the network they walk on from the saved OpenStreetMap extract and the finished walls and kerbs, as a step of the city build. Each tile carries the stretches that begin in it.
+- `tools/steps/walk.mjs` works out the network they walk on from the saved OpenStreetMap extract and the finished walls and kerbs, as a step of the city build. Each tile carries the stretches that begin in it.
 - They wait at the kerb for a car that is coming, and run when it comes at them, but late and not very fast, so they are easy to hit (`NOTICE`, `DASH` and `nerve` in `src/crowd.ts`).
 - The 13 joints that make them walk are the same ones that fall: from the moment of the blow a person is a set of weighted points held together by bones, with limits for knees, elbows, hips and neck, stepped 120 times a second (`fall` in `src/crowd.ts`). The bodywork, walls, posts and ground push them, and the push goes back into the car. Wheels go over people who lie on the road, which bumps the car.
 - Below roughly 22 km/h most people get up again and limp away; harder blows kill.

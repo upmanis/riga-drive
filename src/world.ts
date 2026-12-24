@@ -44,7 +44,7 @@ export class World {
     const { origin: [X, Z], size: [W, H] } = this.head, u = clamp(x - X, 0, W - .001), v = clamp(z - Z, 0, H - .001), i = u | 0, j = v | 0, a = u - i, b = v - j, t = this.terrain, i0 = i % LAND, i1 = (i + 1) % LAND, j0 = j % LAND * LAND, j1 = (j + 1) % LAND * LAND;
     return ((t[j0 + i0] * (1 - a) + t[j0 + i1] * a) * (1 - b) + (t[j1 + i0] * (1 - a) + t[j1 + i1] * a) * b) / this.head.unit;
   }
-  /** Mirrors groundH in tools/build-city.mjs; the kerb is ramped so wheels climb it. */
+  /** Mirrors groundH in tools/shared.mjs; the kerb is ramped so wheels climb it. */
   groundH(x: number, z: number) { const t = clamp((this.field(0, x, z) + .12) / .24, 0, 1); return this.land(x, z) + this.head.kerb * (1 - t * t * (3 - 2 * t)); }
   /** signs and benches that can be knocked over */ loose?: Loose;
   /** Takes away a post that no longer stands. */

@@ -1,6 +1,5 @@
-// Builds the tiles city.mjs hands out and leaves each in the cache.
-import { parentPort } from 'node:worker_threads'; import { renameSync, writeFileSync } from 'node:fs'; import { serialize } from 'node:v8'; import { deflateRawSync } from 'node:zlib';
-import { buildTile } from './build-city.mjs';
-parentPort.on('message', ({ job, file }) => {
-  const tmp = file + '.' + process.pid; writeFileSync(tmp, deflateRawSync(serialize(buildTile(job)), { level: 1 })); renameSync(tmp, file); parentPort.postMessage('done');
+// Runs the steps that tools/pool.mjs hands out: tools/steps/STEP.mjs, for one tile at a time. The results go to the cache; only their names go back.
+import { parentPort } from 'node:worker_threads'; import { get, put, save } from './store.mjs';
+parentPort.on('message', async ({ step, key, job }) => {
+  const { run } = await import(`./steps/${step}.mjs`), { parts, meta } = await run(job, get), r = { parts: Object.fromEntries(Object.entries(parts).map(([k, p]) => [k, put(p)])), meta }; save(key, r); parentPort.postMessage(r);
 });
