@@ -21,7 +21,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/detailed.mjs`, `tools/face.mjs` | Loads these folders for the tiles that see them; the facade kit the models use |
 | `…/detailed/brivibas-19`, `-21`, `-30`, `-32`, `raina-11` | The five Brīvības bulvāris buildings, modelled one by one from photographs |
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
-| `tools/car.mjs` | The car, see below |
+| `tools/car.mjs` | Your car, see [Car models](#car-models) |
 | `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, bus stop signs, planters |
 | `tools/street-models.mjs` | Bins, bollards, bicycle stands and bicycles, and the parked cars: the cars in traffic without what cannot be seen from outside, in three levels of detail. Those take some seconds to work out and are kept in `node_modules/.cache/parked` |
 | `tools/street-objects.mjs` | Where those stand, all from the map: mapped bins, bicycle parkings and bollards, and cars in mapped parking places and along streets marked for parking. Everything keeps clear of walls, posts, trees, tram tracks, crossings, junctions and the lanes other cars drive on |
@@ -220,17 +220,98 @@ The plates follow the drawings of [Riga council regulation RD-24-289-sn](https:/
 
 ## Car
 
-A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`), lamps, panel gaps and paint in `src/scene.wgsl` (material 13), size and handling in `src/car.ts`. The number plate's text is the entry `plate` in `src/signs.json`.
+A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`), lamps, panel gaps and paint in `src/scene.wgsl` (material 13), size and handling in `src/car.ts`. The number plate's text is the entry `plate` in `src/signs.json`. How to change it: [Car models](#car-models).
 
 ## Other cars
 
 Twenty cars of today drive around, six models in different colours: a green Bolt taxi (Toyota Corolla Touring Sports), Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without makers' badges. The name Bolt is a trademark of its owner, shown only because such taxis are part of the streets of Riga; `BRANDS=0 npm run cities` leaves it off. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you however fast you drive: a car left behind is moved to a street around you, mostly up ahead, where you cannot see it appear. `?traffic=0` empties the streets. Key V hides or shows them. They stop at red lights and for people on the road, and make no engine sound.
 
-- `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds, parked ones too
+- `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds, parked ones too. How they are built: [Car models](#car-models)
 - `tools/traffic/bolt.mjs`: the Bolt taxi's colour, lettering and roof sign; the estate body comes from `build({ estate: true })` in `corolla.mjs`
 - `tools/traffic/roads.mjs`: the lanes, from the map. Dead ends, narrow two-way streets and lanes that touch a wall are left out
 - `tools/traffic/signals.mjs`: the traffic lights, from the map: a post and a stopping place for every road into a junction with signals, in two groups that are never green together
 - `src/traffic.ts`: which cars are out and in what colour (`FLEET`), driving, giving way, collisions, and the clock of the traffic lights (`lightsAt`). Each tile carries the lanes that begin in it. A car whose road leads out of what is loaded, or whose tile is dropped, is moved to a street that is loaded
+
+## Car models
+
+How the shapes are made and what to touch for a change. Everything is code: there are no model files. All sizes are metres; +x is the car's left, y up, +z forwards, and the origin is on the road midway between the axles. The full rules for the cars in traffic (axes, `SPEC`, surfaces, triangle limits) are in `docs/traffic-car-format.md`; read that first when changing one.
+
+There are two separate systems. Do not mix them up:
+
+| | Your car (E36) | Cars in traffic and parked cars |
+|---|---|---|
+| Shape | `carBody()`, `wheelMesh()` in `tools/car.mjs` | `SPEC`, `body()`, `wheel()` in `tools/traffic/<id>.mjs` |
+| Helpers | its own copies of `cr`, `curve`, `Soup` in that file, on `tools/geom.mjs` | `tools/traffic/kit.mjs`, plus cutting tools inside each file |
+| Lamps and panel gaps | drawn by position in `src/scene.wgsl`, `case 13u` | geometry, with a lamp material from `MAT` |
+| Paint | black, set in the same shader block | `MAT.paint(hex(...))` in the file, other colours in `FLEET` |
+| Triangles now, body / wheel | 53,286 / 13,028 | 23,700 to 29,000 / 2,400 to 4,500 (limits 30,000 / 5,000) |
+| Names in `base.pack` | `carBody`, `wheel` | `tr_<id>`, `trw_<id>`, parked `pk_<id>` |
+| Check without the game | none | `node tools/traffic/preview.mjs <id> out.png` |
+| Into the game | `npm run city` | `npm run cars` |
+
+### How a body is made
+
+1. **Feature lines.** A few control points give the outline from above and the heights of sill, bumper, shoulder and roof. `cr(points, n)` draws a smooth line through points, `curve([[z, value], ...])` is a smooth function of one number.
+2. **Skin.** The lines are joined into a grid of four-cornered faces, for one half of the car only, and mirrored. The cabin is a second grid between a loop at the waist and one at the roof. Bonnet and boot are `deck(x, z)`, a height for each place.
+3. **Details.** Windows, lamps, grille, gaps and wheel arches are cut into the skin or laid on it. This differs per car, see below.
+4. **Parts.** Mirrors, handles, wipers, plates and underbody are added with `box`, `tube`, `plate` and small grids.
+5. **Normals.** `Soup.into(mesh, deg)` smooths across folds flatter than `deg` and keeps sharper ones.
+
+Wheels are made once, with the outer face towards +x. The game places four; those on the right are turned round, not mirrored.
+
+### Where things are in each traffic car
+
+| File | How details get onto the skin | To move or reshape something |
+|---|---|---|
+| `octavia.mjs` | Cuts: `s.paint` (new material), `s.sink` (sunken area), `line` (gap 6 mm wide) | `ST` is the outline from above, `LINES` the feature lines. Outlines are given in `zy` (side), `nose` and `tail` coordinates, the last two measured along the bumper. Also has `roofSign`, which the Bolt taxi uses |
+| `corolla.mjs` | Patches laid on top: `sheet` and `line`, a few mm above the skin | `NET` is the grid of control points. `F`, `R`, `S`, `T` place a patch from the front, rear, side and top, `G` on the glass. "patch misses the skin" means a point lies outside the body. `build({ estate: true })` makes the estate |
+| `bolt.mjs` | The Corolla estate, with lettering added in `extra` | Colour, lettering and roof sign only. A change to `corolla.mjs` changes this car too |
+| `xc60.mjs` | Cuts: `k.fill(view, outline, material)`, where `null` makes a hole, and `k.line` | `PLAN` is the outline from above. `view` is `side`, `front`, `top`, `back` or `nose` (`VIEW`) |
+| `model3.mjs` | Cuts: regions `{ f, m, in }`, inside where every function in `f` is below 0 | `ROWS` are the feature lines, `BELT` and `CTR` the heights, `FOOT`, `RX`, `RY`, `TOP` the cabin |
+| `sprinter.mjs` | Cuts: `cut(T, group, outline, material)`, `seam` (gap), `stamp` (pressed panel) | `LW`, `WA` and the tables after them are the outlines. `group` is the part of the van, such as `'side'` or `'bonnet'` |
+
+Each file starts with a comment on its method, and comments such as `// headlamps` or `// mirrors` mark the parts: search for those instead of reading the whole file.
+
+### Changing a traffic car
+
+1. Edit `tools/traffic/<id>.mjs`. Keep `SPEC` in step with the shape: the preview compares them, and `src/traffic.ts` uses `SPEC` for collisions, wheel places and driving.
+2. `node tools/traffic/preview.mjs <id> out.png front34` draws one view, which is quicker than the six it draws without a view. Close-ups: `yaw,pitch,distance,x,y,z`. Pink is a face seen from behind. The size and triangle checks run every time.
+3. `npm run cars` puts it into a finished city, parked cars included. Reload the page. If the length or width in `SPEC` changed, run `npm run cities` instead: `npm run cars` leaves parked cars and their collision boxes where they were.
+
+Things that go wrong:
+
+- The limit of 30,000 triangles is near: the Bolt taxi has 28,978, the Sprinter 28,875 and the Octavia 28,865. Take some away before adding detail, and check `bolt` after changing `corolla`.
+- A colour in `FLEET` replaces **all** `MAT.paint` surfaces, white lettering too. That is why the two taxis have no colour there.
+- Paint looks darker in the preview than in the game: `MAT.paint` stores 0.45 of the colour. The same factor is in the vertex shader in `src/scene.wgsl`; change both or neither.
+- The kind of a lamp is the second number of its `extra`, 0.1 to 0.7. `case 35u` in `src/scene.wgsl` reads it. A new kind needs both.
+- Parked cars are worked out from the same files (`tools/street-models.mjs`): unseen faces removed, three levels of detail, lamps off. There is no separate model to edit.
+
+### Adding a traffic car
+
+1. `tools/traffic/<id>.mjs`, with `SPEC.id` the same as the file name.
+2. A number plate `plate_<id>` in `src/signs.json`, in a free place of the picture.
+3. `tools/traffic/index.mjs`: import it and add it to `CARS`.
+4. `FLEET` in `src/traffic.ts`: which cars drive. The order is the right of way, first before next. 20 at most, so replace one, or raise `CARS` in `src/renderer.ts` and the size of `dynPrev` in `src/common.wgsl`.
+5. `FLEET` in `tools/street-objects.mjs`: how often it is parked, and whether in different colours.
+6. `npm run cities`. `npm run cars` is not enough here, because parked cars have to be placed.
+
+### Changing your car
+
+In `tools/car.mjs`, `PLAN` is the outline from above, `BELT` and `CTR` the heights of shoulder and centre line, `tail()` and `nose()` the two ends, `base` and `roof` the loops of the cabin, and `edges` the borders between glass and pillars. Rubbing strips, handles, mirrors, arches, exhaust, plates, grille and wipers follow in `carBody()`, each with a comment.
+
+Faces with `P = [1, 0, 0, 0]` as their extra numbers get the drawn details of `case 13u`. These use the place on the body in metres (`l.x`, `l.y`, `l.z`), so **moving the shape does not move the lamps, gaps or bumper strips**: change the numbers in the shader too.
+
+Some sizes are repeated by hand. Change them together:
+
+| Size | Places |
+|---|---|
+| Half the wheelbase, 1.35 | `AXLE` in `tools/car.mjs`; `A`, `B` in `src/car.ts`; `arch()` in `src/scene.wgsl`; wheels over people in `src/crowd.ts` |
+| Wheel radius, 0.316 | `WHEEL_R` in `tools/car.mjs`; `WR` in `src/car.ts`; `arch()` in `src/scene.wgsl` |
+| Wheel centre to the middle of the car, 0.712 | `TR` in `src/car.ts`; `src/crowd.ts`; brake calipers in `tools/car.mjs` |
+| Body length and width | `PLAN` in `tools/car.mjs`; `HL`, `HW`, `ZC` in `src/car.ts` |
+| Seats, dashboard, steering wheel | only in `cabin()` in `src/scene.wgsl`: they are not geometry |
+
+The wheel arches are holes made by `arch()` in the shader; `tools/car.mjs` only adds their edge and liner. Then run `npm run city` for a changed shape, or just reload for a changed shader, and look at it in the game from all sides, by day and at night with the lamps on.
 
 ## Time of day
 
@@ -252,9 +333,10 @@ Key `M`, or a click on the round map, opens the whole area with street names and
 
 ## People
 
-About 150 people at a time walk the real footpaths, pavements, squares and crossings within 115 m of the car, fewer at night and in rain (then some carry umbrellas). All of them are adults, in six builds of clothing with random colours.
+About 150 people at a time walk the real footpaths, pavements, squares and crossings within 115 m of the car, fewer at night and in rain (then some carry umbrellas). All of them are adults, in ten builds (`LOOKS` in `src/body.ts`) with random colours, skin, stoutness and cloth.
 
 - `tools/steps/walk.mjs` works out the network they walk on from the saved OpenStreetMap extract and the finished walls and kerbs, as a step of the city build. Each tile carries the stretches that begin in it.
+- `src/body.ts` makes the bodies from code, in three levels of detail (about 11,000, 4,000 and 1,000 triangles; the finest only within 11 m): heads with a modelled face, hair, hands with fingers, clothes in layers, shoes with soles, bags, telephones and umbrellas. A new build is a new line in `LOOKS`, plus `VARIANTS` and the first woman's number in `REST`. `person` in `src/people.wgsl` paints what is too fine to model: eyes, lips, beards, weave, seams, zips and buttons.
 - They wait at the kerb for a car that is coming, and run when it comes at them, but late and not very fast, so they are easy to hit (`NOTICE`, `DASH` and `nerve` in `src/crowd.ts`).
 - The 13 joints that make them walk are the same ones that fall: from the moment of the blow a person is a set of weighted points held together by bones, with limits for knees, elbows, hips and neck, stepped 120 times a second (`fall` in `src/crowd.ts`). The bodywork, walls, posts and ground push them, and the push goes back into the car. Wheels go over people who lie on the road, which bumps the car.
 - Below roughly 22 km/h most people get up again and limp away; harder blows kill.
