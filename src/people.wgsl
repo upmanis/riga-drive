@@ -17,9 +17,10 @@ fn bead(k: u32, d: u32) -> vec3f { let a = drops[d * 2u]; let v = drops[d * 2u +
 @vertex fn vsDrop(@builtin(vertex_index) k: u32, @builtin(instance_index) d: u32) -> VO { var o: VO; let w = bead(k, d); let v = drops[d * 2u + 1u].xyz; o.pos = V.m * vec4f(w, 1.); o.w = w; o.n = normalize(w - drops[d * 2u].xyz + vec3f(0., 1e-5, 0.)); o.c = vec3f(.2, .008, .008); o.mat = 36u; o.l = w; o.xn = vec2f(-1.); o.scl = vec2f(1.); o.cur = (F.vpNJ * vec4f(w, 1.)).xyw; o.prev = (F.prevVP * vec4f(w - v / 60., 1.)).xyw; return o; }
 @vertex fn vsDropDepth(@builtin(vertex_index) k: u32, @builtin(instance_index) d: u32) -> @builtin(position) @invariant vec4f { return V.m * vec4f(bead(k, d), 1.); }
 @fragment fn fsP(i: VO, @builtin(front_facing) ff: bool) -> FO {
-  if (i.xn.x < 0.) { gore = 1.; } else { let n = vnoise(vec2f(i.l.x * 31. + i.l.z * 23., i.l.y * 27.)) * .65 + vnoise(vec2f(i.l.x * 90. - i.l.z * 70., i.l.y * 60.)) * .35; for (var k = 0; k < 4; k++) { let w = folk[u32(i.xn.x + .5)].wound[k]; if (w.w > 0.) { gore = max(gore, sst(1., .78, distance(i.l * vec3f(1., .75, 1.), w.xyz * vec3f(1., .75, 1.)) / w.w + (n - .5) * 1.1)); } } }
+  if (i.xn.x < 0.) { gore = 1.; } else { hair = folk[u32(i.xn.x + .5)].col[1].rgb; let n = vnoise(vec2f(i.l.x * 31. + i.l.z * 23., i.l.y * 27.)) * .65 + vnoise(vec2f(i.l.x * 90. - i.l.z * 70., i.l.y * 60.)) * .35; for (var k = 0; k < 4; k++) { let w = folk[u32(i.xn.x + .5)].wound[k]; if (w.w > 0.) { gore = max(gore, sst(1., .78, distance(i.l * vec3f(1., .75, 1.), w.xyz * vec3f(1., .75, 1.)) / w.w + (n - .5) * 1.1)); } } }
   return shade(i, ff); }
 
+var<private> hair: vec3f; // of this person; set in fsP, because the pipelines of the city also contain `person` but have no `folk`
 // what people are made of, called by `shade`; everything is painted by its place on the body in the rest pose (l). slots and uv as in body.ts
 fn stroke(d: f32, half: f32, px: f32) -> f32 { return sst(half + px, max(0., half - px), abs(d)) * min(1., half * 2. / max(px, 1e-5)); }
 fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf {
@@ -27,7 +28,7 @@ fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf
   if (k == 0u) { // skin; uv.y: 0 man, 1 woman, 2 bearded man
     s.r = .5; s.a *= mix(1., .94 + .12 * vnoise(vec2f(l.x * 260. + l.z * 190., l.y * 240.)), near);
     if (l.y > 1.49 && l.z > .03) {
-      let woman = sst(.8, 1., i.uv.y) * sst(1.2, 1., i.uv.y); let hair = folk[id].col[1].rgb; let warm = i.c * vec3f(.95, .55, .47);
+      let woman = sst(.8, 1., i.uv.y) * sst(1.2, 1., i.uv.y); let warm = i.c * vec3f(.95, .55, .47);
       s.a = mix(s.a, warm, .3 * sst(.024, .004, length(vec2f(ax - .043, (l.y - 1.597) * 1.1))) + .22 * sst(.014, .004, length(vec2f(l.x, l.y - 1.6)))); // cheeks and nose
       let beard = i.e.y * (1. - woman); if (beard > .02) { let jaw = max(sst(1.578, 1.556, l.y + sst(.035, .062, ax) * -.022), sst(.0, .006, .007 - abs(l.y - 1.571 + ax * .25)) * sst(.034, .026, ax)); let grain = vnoise(vec2f(l.x * 900., l.y * 700. + l.z * 500.)); s.a = mix(s.a, mix(hair, i.c * .3, .25) * (.7 + .6 * grain), jaw * beard * mix(.85, 1., grain)); }
       let m = l.y - 1.5525 - ax * ax * 3.; let lip = sst(1., .8, length(vec2f(ax / .0235, m / select(.0085, .0075, m > 0.)))); s.a = mix(s.a, i.c * mix(vec3f(.78, .5, .46), vec3f(.72, .28, .28), woman), lip * .9); s.a *= 1. - .6 * stroke(m, .0007, px) * sst(.024, .018, ax); s.r = mix(s.r, .35, lip);
