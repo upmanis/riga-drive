@@ -130,7 +130,7 @@ The sun follows its real path over Riga in late April (`src/daytime.ts`, which g
 
 ## Weather
 
-The slider below the clock goes from clear through bright cloud, overcast and rain to rain with fog, and works at every hour. By itself the weather wanders slowly along the same scale: the whole slider takes four minutes, with pauses, and after you set it, it stays for 45 seconds. The slider and the name above it always show the weather of the moment. Streets get wet with the rain and need up to four minutes to dry, so sun after a shower falls on wet asphalt ("After the rain"). `src/weather.ts` holds the kinds of weather and the wandering. Rain begins a little past Overcast and gets heavier up to the end of the slider: drops slant with the wind and the speed of the camera, splash on whatever is seen below them (road, car roofs, umbrellas) and make rings on puddles (`src/rain.wgsl`). It also falls under bridges and roofs, and has no sound yet.
+The slider below the clock goes from clear through bright cloud, overcast and rain to rain with fog, and works at every hour. By itself the weather wanders slowly along the same scale: the whole slider takes four minutes, with pauses, and after you set it, it stays for 45 seconds. The slider and the name above it always show the weather of the moment. Streets get wet with the rain and need up to four minutes to dry, so sun after a shower falls on wet asphalt ("After the rain"). `src/weather.ts` holds the kinds of weather and the wandering. Rain begins a little past Overcast and gets heavier up to the end of the slider: drops slant with the wind and the speed of the camera, splash on whatever is seen below them (road, car roofs, umbrellas) and make rings on puddles (`src/rain.wgsl`). It also falls under bridges and roofs. Its sound (`src/rainsound.ts`) grows with it, from single drops to a steady wash, with drumming on the roof in the camera inside the car.
 
 `?weather=75` starts at that point of the slider (0 to 100). Key `T` steps through six ready-made pairs of hour and weather (`?mood=0..5`).
 
@@ -160,7 +160,7 @@ Everything is calculated while you play; there are no recordings. Key `N` switch
 
 - `src/engine.ts`: a straight-six like the BMW M50. Six cylinders fire in the order 1-5-3-6-2-4 into two exhaust branches, a pipe and a silencer; the intake opens up with the throttle.
 - `src/impact.ts`: collisions as short bursts of noise (weight, folding metal, plastic, glass) with nothing that rings, from the speed of the blow and what was hit (stone, metal, wood or hedge), and scraping along walls.
-- `src/audio.ts`: revs, gear changes, tyres, wind, volume and direction. What things are made of is stored in the city file (`kinds`).
+- `src/audio.ts`: revs, gear changes, tyres, wind, rain, volume and direction. What things are made of is stored in the city file (`kinds`).
 
 ## Picture quality
 
