@@ -14,6 +14,7 @@ export class Pool {
   }
   /** Runs a step for each name in `names` and returns a Map of name → { parts, meta }. jobOf(name) is asked for late, a few at a time, so that the jobs of a large map are never all in memory. */
   async run(step, names, jobOf) {
+    if (step !== this.step) { await this.close(); this.all = []; this.idle = []; this.step = step; } // new threads for each step: old ones never give back the memory they once needed
     const out = new Map(names.map(n => [n, undefined])), todo = names.values(); this.made[step] ??= [0, 0];
     await Promise.all(Array.from({ length: this.size * 2 }, async () => { for (const n of todo) { const job = jobOf(n), key = sha(codeOf(step), JSON.stringify(job)); let r = process.env.FRESH ? undefined : find(key); if (!r) { this.made[step][0]++; r = await this.one({ step, key, job }).catch(e => { e.message = `${step} ${n}: ${e.message}`; throw e; }); } this.made[step][1]++; use(key, r); out.set(n, r); } }));
     return out;

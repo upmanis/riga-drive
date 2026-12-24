@@ -2,7 +2,7 @@
 // result share it, and a step whose inputs come out the same as last time is not run again. NAME.json: the parts of one result, under the hash of everything that went into it.
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { deflateRawSync, inflateRawSync } from 'node:zlib'; import { threadId } from 'node:worker_threads';
 const DIR = fileURLToPath(new URL('../node_modules/.cache/tiles/', import.meta.url)), KEEP = 1e9; /** raise it when the parts are written differently */ 
-export const FORMAT = '1'; mkdirSync(DIR, { recursive: true });
+export const FORMAT = '3'; mkdirSync(DIR, { recursive: true });
 export const sha = (...a) => { const h = createHash('sha1'); a.forEach(q => h.update(q).update('\0')); return h.digest('hex'); };
 const write = (name, data) => { const tmp = `${DIR}${name}.${process.pid}.${threadId}`; writeFileSync(tmp, data); renameSync(tmp, DIR + name); };
 /** A part as bytes: length of the JSON, JSON, then the plain arrays. The same content always gives the same bytes; with node:v8 it does not, as that writes a number in more than one way. */
@@ -12,12 +12,15 @@ function serialize(part) {
 }
 const KINDS = { Uint8Array, Int8Array, Uint16Array, Uint32Array, Int32Array, Float32Array };
 function deserialize(b) { if (b.byteOffset % 8) b = Buffer.from(new Uint8Array(b).buffer); const n = b.readUInt32LE(), from = Math.ceil((n + 8) / 8) * 8; return JSON.parse(b.toString('utf8', 8, 8 + n), (_, v) => v?.$ ? new KINDS[v.$[0]](b.buffer, b.byteOffset + from + v.$[1], v.$[2]) : v); }
+/** The length comes first, so that unpacking takes one piece of memory of the right size. In small pieces, as zlib does it by itself, the process ends up twice as large as what it holds. */
+function pack(b) { const n = Buffer.alloc(4); n.writeUInt32LE(b.length); return Buffer.concat([n, deflateRawSync(b, { level: 1, chunkSize: 1 << 20 })]); }
+const unpack = b => inflateRawSync(b.subarray(4), { chunkSize: b.readUInt32LE() + 64 });
 /** Stores one part and returns its name. Buffers (finished files) are kept as they are. */
-export function put(part) { const raw = Buffer.isBuffer(part), b = raw ? part : serialize(part), name = sha(b) + (raw ? '.raw' : '.bin'); if (!existsSync(DIR + name)) write(name, raw ? b : deflateRawSync(b, { level: 1 })); return name; }
+export function put(part) { const raw = Buffer.isBuffer(part), b = raw ? part : serialize(part), name = raw ? sha(b) + '.raw' : sha(b, FORMAT) + '.bin' /* never the name of a part from before the format changed */; if (!existsSync(DIR + name)) write(name, raw ? b : pack(b)); return name; }
 const recent = new Map(), ROOM = 48e6; let full = 0; // parts are shared by neighbours: keep the last ones, but only a few, as every thread has its own
 export function get(name) {
   let r = recent.get(name); if (r) { recent.delete(name); recent.set(name, r); return r.part; }
-  const b = readFileSync(DIR + name), raw = name.endsWith('.raw') ? b : inflateRawSync(b); r = { part: raw === b ? b : deserialize(raw), size: raw.length }; recent.set(name, r); full += r.size;
+  const b = readFileSync(DIR + name), raw = name.endsWith('.raw') ? b : unpack(b); r = { part: raw === b ? b : deserialize(raw), size: raw.length + (raw === b ? 0 : raw.readUInt32LE() * 2) /* objects take more room than their text */ }; recent.set(name, r); full += r.size;
   for (const [n, q] of recent) { if (full <= ROOM || q === r) break; recent.delete(n); full -= q.size; } return r.part;
 }
 const used = new Set();
