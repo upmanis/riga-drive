@@ -1,7 +1,6 @@
-// Builds a facade from a plain description (data/facades/*.json, format in docs/facade-format.md). Knows nothing about any particular building.
+// Builds a facade from a plain description (data/buildings/detailed/*/front.json, format in docs/facade-format.md). Knows nothing about any particular building.
 // The wall is cut into thin vertical slices. A slice only needs three things: how far the wall stands out there, where it ends, and which openings cross it.
 // That is why any outline, any bulge and any roofline can be combined.
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { M, hex, mul } from './geom.mjs';
 import { outline, gableProfile } from './shapes.mjs';
 import { carving, fit, known, motifFor } from './carvings.mjs';
@@ -134,10 +133,4 @@ export function buildDescribed(f, d) {
   for (const t of list(d.turrets)) { const c = num(t.u, 0) * k0, r = clamp(num(t.w, 2), .3, 9) / 2, v = num(t.v, topAt(clamp(c, 0, L))), z = num(t.z_m, depth(clamp(c, 0, L), Math.min(v, maxTop) - .1) - r); turret(c, r, z, v, clamp(num(t.base_m, 0), 0, 8), clamp(num(t.h, 3), .3, 20), t.shape, H(t.wall, W0), H(t.colour, [.16, .19, .19])); }
   for (const c of list(d.canopies)) { const [a, b] = span([c.u?.[0] * k0, c.u?.[1] * k0], L), v = num(c.v, 5), dp = clamp(num(c.depth_m, 1), .2, 3), cu = num(c.curve_m, 0), n = cu ? 16 : 1, y = u => v + cu * (1 - ((u - (a + b) / 2) / ((b - a) / 2)) ** 2), z = depth((a + b) / 2, v), col = H(c.colour, [.1, .11, .11]); if (b - a < .3) continue; for (let i = 0; i < n; i++) { const p = a + (b - a) * i / n, q = a + (b - a) * (i + 1) / n; f.quad([p, y(p) - .18, z + dp], [q, y(q) - .18, z + dp], [q, y(q) + .1, z], [p, y(p) + .1, z], null, col, M.METAL); f.quad([p, y(p) + .04, z], [q, y(q) + .04, z], [q, y(q) - .24, z + dp], [p, y(p) - .24, z + dp], null, col, M.METAL); f.quad([p, y(p) - .3, z + dp], [q, y(q) - .3, z + dp], [q, y(q) - .15, z + dp], [p, y(p) - .15, z + dp], null, col, M.METAL); } for (let i = 0; i <= Math.round((b - a) / .6); i++) { const u = a + (b - a) * i / Math.round((b - a) / .6); lift(z, () => f.bracket(clamp(u, a + .03, b - .03), y(u) - .55, y(u) - .05, .05, dp * .8, IRON)); } }
   return { openings: O.map(o => ({ type: o.type, shape: o.shape || (num(o.arch, 0) ? 'arch' : 'rect'), u: o.c, v: o.v, w: o.w, h: o.h, path: o.path.map(([x, y]) => [o.c + x, o.v + y]) })), masses: mass.filter(m => m.dep > .3).map(m => [m.u, m.v]) };
-}
-/** Reads data/facades/<place>/*.json into the same table shape the compiler uses for hand-modelled buildings. */
-export function loadFacades(place, put, at = p => p) {
-  const dir = new URL(`../data/facades/${place}/`, import.meta.url), T = {}; if (!existsSync(dir)) return T;
-  for (const n of readdirSync(dir).filter(n => n.endsWith('.json')).sort()) { const d = JSON.parse(readFileSync(new URL(n, dir))); const t = T[d.building] ||= { h: 0, col: hex(d.wall), walls: [] }; t.h = Math.max(t.h, d.eave_m); t.walls.push([at(d.from), at(d.to), f => { f.put = put; buildDescribed(f, d); }]); }
-  return T;
 }

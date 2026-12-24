@@ -1,4 +1,4 @@
-// Collects the credits for the photos named in data/facades/alberta/*.json into data/facades/alberta-credits.json.
+// Collects the credits for the photos named in data/buildings/detailed/alberta-*/front.json into data/facades/alberta-credits.json.
 // Usage: node tools/photo/credits.mjs <path to meta.json>
 // Facts come from meta.json only; where a description says something else, that is listed under `problems`.
 // The licence address is worked out from the licence name, as meta.json does not hold one.
@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const metaPath = process.argv[2];
 if (!metaPath) { console.error('usage: node credits.mjs <path to meta.json>'); process.exit(1); }
-const dir = new URL('../../data/facades/alberta/', import.meta.url);
+const dir = new URL('../../data/buildings/detailed/', import.meta.url);
 const out = new URL('../../data/facades/alberta-credits.json', import.meta.url);
 
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -31,11 +31,11 @@ const meta = JSON.parse(readFileSync(metaPath, 'utf8')), byTitle = new Map();
 for (const [id, m] of Object.entries(meta)) byTitle.set(titleKey(m.title), id);
 
 const used = new Map(), problems = [], houses = [];
-for (const file of readdirSync(dir).filter(n => n.endsWith('.json')).sort(natural)) {
+for (const file of readdirSync(dir).filter(n => n.startsWith('alberta-')).sort(natural).map(n => n + '/front.json')) {
   let d;
   try { d = JSON.parse(readFileSync(new URL(file, dir), 'utf8')); }
   catch (e) { problems.push({ file, problem: 'description cannot be read', detail: e.message }); continue; }
-  const house = d.no ?? file.replace(/\.json$/, '');
+  const house = d.no ?? file.replace('/front.json', '');
   houses.push(house);
   if (!Array.isArray(d.source) || !d.source.length) { problems.push({ file, house, problem: 'no photos in source list' }); continue; }
   for (const s of d.source) {
