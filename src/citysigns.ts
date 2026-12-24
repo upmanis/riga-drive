@@ -14,11 +14,17 @@ const REACH = 4, FAR = 1e10;
 /** Plates and business signs have two colours, which the shader knows (inks below). They are painted white on black, and this turns the picture into two: red stays the painted white, for signs far away, and green
  *  becomes the distance to the nearest edge of the lettering (.5 on the edge), from which scene.wgsl draws edges that stay sharp however close one stands. */
 function outline(g: G, x: number, y: number, w: number, h: number) {
-  const pic = g.getImageData(x, y, w, h), p = pic.data, n = w * h, out = new Float64Array(n), inn = new Float64Array(n); // squared distances to the white and to the black
+  const pic = g.getImageData(x, y, w, h), p = pic.data, e = edges(p, w, h);
+  for (let i = 0; i < w * h; i++) { p[i * 4 + 1] = e[i]; p[i * 4 + 2] = 0; }
+  g.putImageData(pic, x, y);
+}
+/** Distance to the nearest edge of what is painted white on black in p (rgba): 0 and 255 are REACH texels outside and inside. */
+export function edges(p: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
+  const n = w * h, out = new Float64Array(n), inn = new Float64Array(n), e = new Uint8ClampedArray(n); // squared distances to the white and to the black
   for (let i = 0; i < n; i++) { const a = p[i * 4] / 255, d = .5 - a; out[i] = a >= 1 ? 0 : a <= 0 ? FAR : Math.max(0, d) ** 2; inn[i] = a <= 0 ? 0 : a >= 1 ? FAR : Math.max(0, -d) ** 2; } // half covered points tell where in them the edge runs
   spread(out, w, h); spread(inn, w, h);
-  for (let i = 0; i < n; i++) { p[i * 4 + 1] = 255 * Math.min(1, Math.max(0, .5 + (Math.sqrt(inn[i]) - Math.sqrt(out[i])) / (2 * REACH))); p[i * 4 + 2] = 0; }
-  g.putImageData(pic, x, y);
+  for (let i = 0; i < n; i++) e[i] = 255 * (.5 + (Math.sqrt(inn[i]) - Math.sqrt(out[i])) / (2 * REACH));
+  return e;
 }
 /** Exact distance transform (Felzenszwalb and Huttenlocher): down every column, then along every row. */
 function spread(d: Float64Array, w: number, h: number) {
@@ -41,9 +47,11 @@ export function paintCitySigns(S: Look, W: number, H: number, list: Design[]): O
     else poster(g, t.i!, S.posters[t.i!], w, h); g.restore(); if (letters) outline(g, x - 4, y - 4, w + 8, h + 8); }
   return c;
 }
+/** #rrggbb for the shader */
+export const rgb = (h: string) => `vec3f(${[1, 3, 5].map(k => (parseInt(h.slice(k, k + 2), 16) / 255).toFixed(4)).join(', ')})`;
 /** The colours of plates and business signs, lettering and ground, as a function for scene.wgsl. */
 export function inks(S?: Look): string {
-  const rgb = (h: string) => `vec3f(${[1, 3, 5].map(k => (parseInt(h.slice(k, k + 2), 16) / 255).toFixed(4)).join(', ')})`, pair = ([bg, ink]: [string, string]) => `return mat2x3f(${rgb(bg)}, ${rgb(ink)});`;
+  const pair = ([bg, ink]: [string, string]) => `return mat2x3f(${rgb(bg)}, ${rgb(ink)});`;
   return `fn inks(k: u32) -> mat2x3f { switch k { ${(S?.schemes ?? []).map((s, k) => `case ${k + 1}u: { ${pair(s)} }`).join(' ')} default: { ${pair(['#232a68', '#ffffff'])} } } }\n`;
 }
 const frame = (g: G, p: number, w: number, h: number) => { g.lineWidth = Math.max(1.5, 5 * p); g.beginPath(); g.roundRect(12 * p, 12 * p, w - 24 * p, h - 24 * p, 18 * p); g.stroke(); };
