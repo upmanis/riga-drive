@@ -3,6 +3,7 @@ import type { Hit } from './impact';
 import { clamp, cross, norm, type M4, type V3 } from './math';
 export interface Input { throttle: number; brake: number; steer: number; hand: boolean }
 const MASS = 1450, IZ = 2300, A = 1.35, B = 1.35, HL = 2.217, HW = .85, ZC = -.127 /* the body reaches further behind the axles than in front */, TR = .712, G = 9.81, WR = .316, CG = .5;
+/** sideways grip the rear tyres keep under the handbrake */ const HAND = .6, /** how fast a slide is calmed, per second */ CALM = 6;
 /** the car as others meet it */ export const BODY = { hw: HW, hl: HL, zc: ZC, mass: MASS, iz: IZ };
 /** Planar rigid body with slip-angle tyres and load transfer, plus sprung ride height, pitch and roll. */
 export const EDGE = 5; // the car is stopped this many metres inside the end of the map
@@ -17,19 +18,20 @@ export class Car {
   private put(p: number[]) { [this.x, this.z, this.yaw] = p; this.vx = this.vz = this.w = this.vy = this.vp = this.vr = this.pitch = this.roll = this.steer = this.wetT = 0; this.gear = 1; this.y = this.wld.groundH(this.x, this.z); }
   step(dt: number, i: Input) {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let u = this.vx * s + this.vz * c, v = this.vx * c - this.vz * s; // u forward, v towards local +x
-    const au = Math.abs(u), lock = .62 / (1 + (au / 11) ** 1.5) + .035; this.steer += clamp(i.steer * lock - this.steer, -dt * 2.6, dt * 2.6);
+    const au = Math.abs(u), lock = .62 / (1 + (au / 11) ** 1.5) + .035; this.steer += clamp(i.steer * lock - this.steer, -dt * 3, dt * 3);
     // surface grip under the car
-    const grass = this.wld.field(1, this.x, this.z) > 0, sett = this.wld.field(3, this.x, this.z) > 0, mu = grass ? .55 : sett ? .8 : .92;
+    const grass = this.wld.field(1, this.x, this.z) > 0, sett = this.wld.field(3, this.x, this.z) > 0, mu = grass ? .57 : sett ? .85 : .98;
     let drive = 0, brake = 0; this.reversing = u < .5 && i.brake > 0 && i.throttle === 0; this.braking = !this.reversing && i.brake > 0 || i.hand;
     const ratios = [3.7, 2.3, 1.62, 1.24, 1, .82], ratio = ratios[this.gear - 1] * 3.6; this.rpm = Math.max(900, Math.min(6800, au / WR * ratio * 9.549)) + (i.throttle && au < 4 ? 1500 * i.throttle * (1 - au / 4) : 0);
     this.shiftT -= dt; if (this.shiftT <= 0) { if (this.rpm > 5900 && this.gear < 6) { this.gear++; this.shiftT = .22; } else if (this.rpm < 2100 && this.gear > 1) { this.gear--; this.shiftT = .12; } }
     const tq = 330 * (.62 + .38 * Math.sin(clamp(this.rpm / 6500, .1, 1) * 2.6)); if (i.throttle) { if (u < -1) brake = i.throttle * 12000; else drive = i.throttle * tq * ratio * .88 / WR * (this.shiftT > 0 ? .25 : 1); } if (i.brake) { if (this.reversing) drive = u > -9 ? -i.brake * 5200 : 0; else brake = i.brake * 14500; }
     const Fz = MASS * G, dl = this.ax * MASS * CG / (A + B), Nf = Math.max(500, Fz * B / (A + B) - dl), Nr = Math.max(500, Fz * A / (A + B) + dl), k = Math.max(au, 2.2), sg = u < -.3 ? -1 : 1;
     const af = Math.atan2(v + A * this.w, k) - this.steer * sg, ar = Math.atan2(v - B * this.w, k), tyre = (a: number, N: number, m: number, C: number) => -m * N * Math.sin(1.45 * Math.atan(C * a));
-    const lim = (f: number, m: number) => clamp(f, -m, m), tyreRoll = au > .05 ? Math.sign(u) : 0; let Xf = -tyreRoll * brake * .62 + drive * .35, Xr = -tyreRoll * brake * .38 + drive * .65; if (i.hand) Xr = -tyreRoll * mu * Nr * .92; Xf = lim(Xf, mu * Nf); Xr = lim(Xr, mu * Nr);
-    const rem = (X: number, N: number) => Math.sqrt(Math.max(.06, 1 - (X / (mu * N)) ** 2)); let Yf = tyre(af, Nf, mu, 9.5) * rem(Xf, Nf), Yr = tyre(ar, Nr, mu * 1.03, 11.5) * rem(Xr, Nr) * (i.hand ? .55 : 1);
+    const lim = (f: number, m: number) => clamp(f, -m, m), tyreRoll = au > .05 ? Math.sign(u) : 0; let Xf = -tyreRoll * brake * .62 + drive * .35, Xr = -tyreRoll * brake * .38 + drive * .65; if (i.hand) Xr = -tyreRoll * mu * Nr * .8; Xf = lim(Xf, mu * Nf); Xr = lim(Xr, mu * Nr);
+    const rem = (X: number, N: number) => Math.sqrt(Math.max(.06, 1 - (X / (mu * N)) ** 2)); let Yf = tyre(af, Nf, mu, 10.5) * rem(Xf, Nf), Yr = tyre(ar, Nr, mu * 1.07, 13) * (i.hand ? HAND : rem(Xr, Nr));
     const fade = clamp(au / 2.2 + Math.abs(v), 0, 1); const cs = Math.cos(this.steer), sn = Math.sin(this.steer); this.slip = Math.max(Math.abs(ar) * clamp(au / 5, 0, 1), i.hand && au > 3 ? .4 : 0, brake > 13000 && au > 6 ? .2 : 0);
     let Fu = Xf * cs - Yf * sn + Xr - .42 * u * au - (grass ? 520 : 190) * tyreRoll, Fv = Yf * cs + Xf * sn + Yr; let Mz = A * (Yf * cs + Xf * sn) - B * Yr;
+    { const out = i.hand || this.w * v > 0 ? 0 : clamp((Math.atan2(Math.abs(v), au) - .3) / .5, 0, 1), most = mu * G / Math.max(au, 4) * (1.15 - out * 1.15) /* with the handbrake off, a wide slide may not grow: the car straightens */, over = this.w - clamp(this.w, -most, most); Mz -= over * IZ * CALM; } // turning faster than the tyres could hold is a slide: calm it, so the tail steps out but does not spin round
     const g = this.wld, h = (x: number, z: number) => g.groundH(x, z), wheel = (lx: number, lz: number) => h(this.x + lx * c + lz * s, this.z - lx * s + lz * c); const hfl = wheel(-TR, A), hfr = wheel(TR, A), hrl = wheel(-TR, -B), hrr = wheel(TR, -B);
     Fu -= MASS * G * clamp(((hfl + hfr) - (hrl + hrr)) / 5.4, -.6, .6); Fv -= MASS * G * clamp(((hfr + hrr) - (hfl + hrl)) / 2.85, -.6, .6) * .6;
     const au2 = Fu / MASS, av2 = Fv / MASS; this.ax += (clamp(au2, -11, 11) - this.ax) * Math.min(1, dt * 9); this.ay += (clamp(av2, -11, 11) - this.ay) * Math.min(1, dt * 9);
