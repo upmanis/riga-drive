@@ -118,7 +118,7 @@ for (const m of detailed.whole) { const b = m.build && blds.find(b => b.id === m
   const out = raise(s.base, () => { const out = m.build({ mesh, put, ground: KERB, rings: b.rings.map(q => clean(q)) }); for (const l of out.lights ?? []) l[1] += s.base; for (const q of out.shells) KIT.shells.push({ ...q, r: clean(q.r || b.rings[0]), y0: s.base + (q.y0 || s.lo), y1: s.base + q.y1, top: s.base + q.top }); r.forEach((p, i) => { const q = r[(i + 1) % r.length], L = Math.hypot(p[0] - q[0], p[1] - q[1]); new Face(mesh, q, p, 0).quad([0, s.lo, 0], [L, s.lo, 0], [L, KERB, 0], [0, KERB, 0], null, m.foot ?? [.3, .29, .28], M.GRANITE); }); return out; });
   for (let i = n0 + 11, v = mesh.v; i < v.length; i += 14) if (v[i] === CARVED) v[i + 1] = 0; // carved parts take the tint of a placed model; the mesh of a tile has none, which would paint them black
   ownLights.push(...out.lights ?? []); r.forEach((p, i) => addSeg(p, r[(i + 1) % r.length])); collide(out); }
-for (const m of detailed.whole) { const b = m.place && blds.find(b => b.id === m.id); if (b) collide(m.place({ at: cen(clean(b.rings[0])), put, groundH })); }
+for (const m of detailed.whole) { const b = m.place && blds.find(b => b.id === m.id); if (b) collide(m.place({ at: cen(clean(b.rings[0])), put, groundH }) ?? {}); }
 /** a wall that a model knows the height of, because the map does not */
 const lowWall = p => { for (const m of detailed.whole) { const h = m.barrier?.(p); if (h !== undefined) return h; } };
 KIT.city(houses, partsAll, { DETAIL, HERO: detailed.HERO, KERB, clean, only: b => mine.has(b) }); // the houses next door only count as neighbours
