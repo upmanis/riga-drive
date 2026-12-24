@@ -50,7 +50,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `src/car.ts`, `src/vehicles.ts` | Tyre physics, suspension, collisions; and how each of the seven models drives, see [Driving other cars](#on-foot-and-driving-other-cars) |
 | `src/player.ts`, `src/walker.ts`, `src/takeover.ts`, `src/parked.ts`, `src/focus.ts` | The player on foot, getting in and out, taking over cars, parked cars that can be taken; see [On foot](#on-foot-and-driving-other-cars) |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
-| `src/crowd.ts`, `src/body.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
+| `src/crowd.ts`, `src/body.ts`, `src/outfit.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
 | `src/loose.ts` | Signs on posts, bus stop signs, traffic lights, tall and old-style lamp posts, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down, with their lamps off, until the page is reloaded. Trees, bollards and parked cars stay solid |
 | `src/knockable.ts` | How heavy each of those things is: one row of numbers per object (weight, speed that breaks it, what it costs the car) |
 | `src/main.ts` | Controls, cameras, ready-made pairs of hour and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
@@ -232,6 +232,9 @@ A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without b
 Key `E` (`Y` on a gamepad) gets you out of a car that stands still, and into the nearest one within 1.3 m: your own, one you left, a parked one, or one in traffic that stands or nearly stands. If somebody sits at the wheel, you open the door and pull them out; they fall, get up and run. Walk with W A S D, run with Shift; `R` puts you back at the wheel of the car you drove last. How it was planned, and its limits: `docs/on-foot-plan.md`.
 
 - `src/player.ts`: driving, on foot or busy, and which car `E` would take. More things to do on foot begin in `use()`.
+- `src/outfit.ts`: what the player looks like, all in one place (`PLAYER`): build, skin, beard, hair, top, trousers with or without stripes, shoes, hat, scarf and bags. `game.player.wear({ ...outfit, ... })` changes any of it while the game runs; `src/people.ts` then builds the body anew.
+- The walk and the run are `pose` in `src/body.ts`, shared with everybody else in the city.
+- Drivers watch the player closely: whoever is on their lane, or will be within `WATCH` seconds (`src/traffic.ts`) if they walk on like this, is let across.
 - `src/takeover.ts`: the sequence of getting in and out, with the time each part takes. The poses are in `act()` in `src/body.ts`.
 - `src/vehicles.ts`: one row per model with weight, engine, gears, brakes, grip, steering, suspension and cameras. A new model needs a row here.
 - `src/traffic.ts`: cars without a driver (`left`), six at most besides the E36, and how far their doors are open (`open`).
