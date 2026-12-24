@@ -15,6 +15,7 @@ export const KNOCKABLE = {
   busStop:      { model: /^sgBus/,              mass: 22,  breaksAt: 1.2, shove: true,  slows: 420,   fall: 14 },
   trafficLight: { model: /^signal\d$/,          mass: 90,  breaksAt: 5,   shove: false, slows: 3500,  fall: 7 },
   lampPost:     { model: /^lampMast$/,          mass: 220, breaksAt: 10,  shove: false, slows: 10000, fall: 3.5 },
+  lanternPost:  { model: /^lampHeritage$/,      mass: 220, breaksAt: 10,  shove: false, slows: 10000, fall: 3.5 },
   bench:        { model: /^bench$/,             mass: 55,  breaksAt: 1.2, shove: true,  slows: 380 },
   bin:          { model: /^bin$/,               mass: 28,  breaksAt: 1.2, shove: true,  slows: 300 },
   bicycle:      { model: /^bike(Town|Sport)$/,  mass: 15,  breaksAt: 1.2, shove: true,  slows: 90 },
