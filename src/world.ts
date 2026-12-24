@@ -4,6 +4,7 @@ interface Head {
   origin: [number, number]; size: [number, number]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; /** height steps per metre */ unit: number; monument: [number, number];
   /** metres per tile, tiles per side of a distant region, per side of a block of the list of files, and the blocks there are, each with its version */ tile: number; region: number; block: number; blocks: Record<string, string>; rim: string; /** the most that one tile holds */ max: { inst: number; cells: number; segs: number; circles: number; lights: number; rim: number };
   names: string[]; meshes: Record<string, MeshRef[]>; signs?: Look; /** the other cars */ traffic?: { cars: Spec[]; /** front doors of each model that has them */ doors?: Record<string, Door> };
+  /** models that come after the start, from doors.pack: `v` is its version, the places are those in that file */ late?: { v: string; meshes: Record<string, MeshRef[]> };
   /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean; trim?: boolean }>;
 }
 const CELL = 8;
@@ -22,6 +23,11 @@ export class World {
     const total = +(r.headers.get('content-length') || 0); let got = 0;
     const counted = r.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(c, k) { got += c.length; if (total) progress(Math.min(1, got / total)); k.enqueue(c); } }));
     const p = await openPack(await new Response(counted).arrayBuffer()); return new World(p.head as Head, p.buf, p.base, repeat);
+  }
+  /** Fetches the models that can wait: cars with open doors. Until they are here, doors stay shut. */
+  async late(put: (name: string, m: MeshRef, bytes: (o: number, n: number) => Uint8Array) => void) {
+    const L = this.head.late; if (!L) return false; const r = await fetch(`world/doors.pack?v=${L.v}`); if (!r.ok) throw new Error(`Could not load the doors (${r.status})`);
+    const p = await openPack(await r.arrayBuffer()); for (const [k, [m]] of Object.entries(L.meshes)) put(k, m, (o, n) => new Uint8Array(p.buf, p.base + o, n)); return true;
   }
   /** where a tile of the world is in the files: the same place, unless the city is repeated */
   home(i: number, j: number): [number, number] | undefined { if (this.repeat) { const [a, b] = this.period; if (i < 0 || j < 0 || i >= a * this.repeat[0] || j >= b * this.repeat[1]) return; i %= a; j %= b; } return [i, j]; }

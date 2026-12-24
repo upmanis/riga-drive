@@ -1,7 +1,8 @@
 // Model 3 in traffic (2017 to 2023 shape), without badges.
 // The body is a net of feature lines running from the middle of the tail to the middle of the nose. Everything drawn on it (arches, lamps, windows, gaps)
 // is cut out of that one surface with exact edges, so nothing lies on top of anything else and nothing can flicker.
-import { MAT, Mesh, add, box, cr, cross, curve, hex, mir, mix, mixv, norm, plate, sat, smooth, sub, wheelFrom } from './kit.mjs';
+import { M, MAT, Mesh, add, box, cr, cross, curve, hex, mir, mix, mixv, norm, plate, sat, smooth, sub, wheelFrom } from './kit.mjs';
+import { openDoors } from './doors.mjs';
 const AXLE = 1.4375, FRONT = 2.2785, REAR = 2.4155, R = .335, ARCH = .384;
 export const SPEC = { id: 'model3', name: 'Model 3', length: 4.694, width: 1.849, height: 1.443, front: FRONT, rear: REAR, axle: AXLE, track: 1.58, wheelR: R, mass: 1750 };
 const PAINT = MAT.paint(hex('#565b65')), REDGLASS = [MAT.tail[0], [.1, .006, .007], [0, 0]], DARKLENS = [MAT.lens[0], [.012, .013, .015], [0, 0]], SMOKE = [MAT.lens[0], [.06, .045, .047], [0, 0]];
@@ -50,6 +51,9 @@ const footX = z => { for (let i = 0; i + 1 < FOOT.length; i++) if (z >= FOOT[i][
 const edgeX = z => { const l = C.map(c => c.at(-1)); for (let i = 0; i + 1 < l.length; i++) if (z >= l[i][2] && z <= l[i + 1][2]) return mix(l[i][0], l[i + 1][0], (z - l[i][2]) / (l[i + 1][2] - l[i][2])); return .5; };
 const RX = curve([[-1.96, .56], [-1.75, .565], [-1.4, .572], [-1, .58], [-.5, .59], [-.1, .598], [.2, .624], [.45, .662], [.65, .7], [.86, .742]]), RY = curve([[-1.96, 1.068], [-1.7, 1.17], [-1.5, 1.243], [-1.32, 1.3], [-1.125, 1.343], [-.88, 1.374], [-.64, 1.388], [-.4, 1.386], [-.2, 1.374], [0, 1.346], [.18, 1.286], [.42, 1.186], [.66, 1.063], [.86, .925]]);
 const TOP = curve([[-2.03, 1.115], [-1.9, 1.176], [-1.71, 1.246], [-1.43, 1.332], [-1.18, 1.382], [-.93, 1.416], [-.68, 1.436], [-.42, 1.443], [-.2, 1.43], [-.05, 1.405], [.18, 1.338], [.43, 1.256], [.68, 1.16], [.936, 1.034], [1.125, .936]]);
+// lower and upper edge of the side windows, front edge of the front door
+const wLow = curve([[-1.64, 1.2], [-1.585, 1.169], [-1.48, 1.118], [-1.38, 1.075], [-1.3, 1.052], [-1.15, 1.034], [-.875, 1.012], [-.395, .98], [-.066, .96], [.41, .932], [.82, .915]]), wTop = curve([[-1.64, 1.143], [-1.585, 1.171], [-1.49, 1.212], [-1.32, 1.268], [-1.125, 1.31], [-.88, 1.339], [-.64, 1.352], [-.4, 1.35], [-.2, 1.339], [0, 1.312], [.176, 1.25], [.42, 1.148], [.66, 1.026], [.82, .922]]);
+const doorFront = curve([[.2, .875], [.5, .89], [.78, .897], [.95, .84]]);
 
 export function body() {
   const m = new Mesh(), s = new Skin(), v = (p, a) => ({ p, a });
@@ -58,7 +62,7 @@ export function body() {
   // lamps: w runs round the corner, from the inner end
   const hw = c => X(c) - .48 + 2.175 - Z(c), hTop = curve([[.17, .628], [.27, .68], [.4, .737], [.55, .784], [.72, .822], [.86, .846]]), hBot = curve([[.17, .622], [.24, .606], [.36, .603], [.5, .618], [.62, .662], [.75, .748], [.86, .842]]);
   const tw = c => X(c) - .37 + Z(c) + 2.345, tTop = curve([[0, .848], [.05, .89], [.12, .927], [.22, .954], [.4, .968], [.9, .97]]), tBot = curve([[0, .838], [.1, .832], [.22, .82], [.5, .815], [.62, .824], [.76, .89], [.9, .966]]);
-  const doorBack = curve([[.29, -.78], [.32, -.81], [.384, -.908], [.585, -1.098], [.845, -1.287], [.97, -1.35], [1.03, -1.32]]), doorFront = curve([[.2, .875], [.5, .89], [.78, .897], [.95, .84]]);
+  const doorBack = curve([[.29, -.78], [.32, -.81], [.384, -.908], [.585, -1.098], [.845, -1.287], [.97, -1.35], [1.03, -1.32]]);
   const slot = (g, h) => [c => g(c) - h, c => -h - g(c)], handle = (z, y) => ({ f: [...slot(c => Z(c) - z, .108), ...slot(c => Y(c) - y, .0115), c => .7 - X(c)], m: MAT.black, in: [{ f: [...slot(c => Z(c) - z, .104), ...slot(c => Y(c) - y, .0082)], m: MAT.alloy }] });
   const flank = [
     { f: [arch, c => .6 - X(c)], m: null },
@@ -107,7 +111,6 @@ export function body() {
   const g = new Skin(), SV = [0, .06, .16, .3, .45, .6, .75, .87, .95, 1], TV = [.03, .07, .13, .22, .34, .5, .66, .83, 1];
   const G = FOOT.map(([x, z]) => { const y0 = deck(x, z, edgeX(z)) - .012, w = Math.max(+(z > .861), smooth(-1.86, -1.99, z)), rx = mix(RX(z), x, w), ry = mix(RY(z), y0, z > 0 ? smooth(.76, .86, z) : w), c = Math.max(TOP(z), y0), h = sat((ry - y0) / .3);
     return [...SV.map(t => v([mix(x, rx, t) + .03 * h * Math.sin(Math.PI * t ** .9), mix(y0, ry, t), z], [t, rx])), ...TV.map(t => v([rx * (1 - t), ry + (c - ry) * (1 - (1 - t) ** 2.2), z], [1 + t, rx]))]; });
-  const wLow = curve([[-1.64, 1.2], [-1.585, 1.169], [-1.48, 1.118], [-1.38, 1.075], [-1.3, 1.052], [-1.15, 1.034], [-.875, 1.012], [-.395, .98], [-.066, .96], [.41, .932], [.82, .915]]), wTop = curve([[-1.64, 1.143], [-1.585, 1.171], [-1.49, 1.212], [-1.32, 1.268], [-1.125, 1.31], [-.88, 1.339], [-.64, 1.352], [-.4, 1.35], [-.2, 1.339], [0, 1.312], [.176, 1.25], [.42, 1.148], [.66, 1.026], [.82, .922]]);
   const win = o => [c => c.a[0] - 1, c => Y(c) - wTop(Z(c)) - o, c => wLow(Z(c)) - o - Y(c), c => -1.64 - Z(c), c => Z(c) - .82 - o];
   const inner = c => X(c) - c.a[1] + .045 + .012 * smooth(-.9, -1.6, Z(c)) - .02 * smooth(.6, .86, Z(c)), backlight = c => -1.96 - Z(c) + .5 * X(c) ** 2 + 2.6 * X(c) ** 5;
   const side = [{ f: win(.019), m: MAT.alloy, in: [{ f: win(.007), m: MAT.black, in: [{ f: [...win(0), c => Z(c) + .392 + (Y(c) - .98) * .19], m: MAT.glass, in: [{ f: line(c => Z(c) + 1.215 + (Y(c) - 1.03) * .13, .012), m: MAT.black }] }, { f: [...win(0), c => -.25 - (Y(c) - .98) * .32 - Z(c)], m: MAT.glass }] }] }];
@@ -155,3 +158,45 @@ export function wheel() { // 235/45 R18 under a flat dark cover with five slots
   L([[0, -.1], [.2, -.1]], 44, MAT.dark);
   return wheelFrom(t);
 }
+
+// ---- front doors ----
+// No frame round the glass: above the belt the door is only a pane with a black edge, and it shuts against the black strip on the pillar.
+const doorRear = y => y < .965 ? -.257 - (y - .288) * .047 : -.289 - (y - .965) * .3, GAP = .0055, HIP = [.38, .5, .12];
+const topAt = z => wTop(z) + GAP, BLACK = MAT.black, SILL = [-.29, 0, .41, .795].map(z => [z, wLow(z) + .004]), sill = z => { const k = z < 0 ? 0 : z < .41 ? 1 : 2, [a, b] = [SILL[k], SILL[k + 1]]; return mix(a[1], b[1], (z - a[0]) / (b[0] - a[0])); }, INSIDE = [M.RUBBER, [.1, .098, .092], [0, 0]];
+export const DOORS = {
+  outline: [...[.268, .5, .7, .82, .9].map(y => [doorFront(y), y]), [.842, .9135], [.826, topAt(.82)], ...[.6, .38, .2, .06, -.1, -.25, -.4].map(z => [z, topAt(z)]), ...[.986, .974, .965, .957, .949, .935, .9, .85, .28].map(y => [doorRear(y), y])],
+  window: [...[.795, .6, .38, .2, .06, -.1, -.25, -.396].map(z => [z, topAt(z) - .0015]), [doorRear(.986) + .0015, .986], ...SILL],
+  mirror: { z: [.5, .8], y: [.9, 1.12], x: .86 }, also: f => f.every(v => v[11] === BLACK[0] && v[2] > .59 && v[2] < .72 && v[1] > .9 && (Math.abs(Math.abs(v[0]) - .72) < 1e-4 || Math.abs(Math.abs(v[0]) - .9) < 1e-4)), // the foot of the mirror
+  min: y => y < .9 ? .7 : .45, hinge: [.87, .84], paint: PAINT,
+  cabin: { floor: .262, roof: 1.36, dash: .66, back: -1.05, half: .775, top: .53, belt: .86, front: 1.3, gap: .006, lining: INSIDE, line: f => f.every(v => Math.abs(v[3]) < 1e-6 && Math.abs(v[0]) > .45 && v[1] > .855) || f.every(v => v[4] > .99 && Math.abs(v[0]) > .7) ? false /* the frame of the pane, and the strip that backs the seam */ : f[0][11] === M.RUBBER ? f.every(v => v[1] > .86 && (v[2] < .7 || Math.abs(v[0]) > .62 || v[4] > .3)) /* not the wipers */ : f.some(v => v[1] > .86) /* flat walls below that, see more */, seat: [HIP[0], HIP[1] - .08, HIP[2] + .06], wheel: [HIP[0], .86, .5] },
+  more({ open, left, right, skinX, quad }) {
+    const paint = (m, i, [mat, col, e]) => m.v.splice(i + 8, 6, ...col, mat, ...e);
+    // the edge of the pane and the seal round it are black; the pane is thin and the seal shallow
+    for (const m of [left, right, open]) for (let i = 0; i < m.v.length; i += 14) { const [x, y, z, nx] = m.v.slice(i, i + 4), X = Math.abs(x), flat = Math.abs(nx) < 1e-6, move = X => { m.v[i] = Math.sign(x) * X; };
+      if (m !== open && z > .59 && z < .72 && y < .94 && Math.abs(X - .72) < 1e-4) { move(.77); m.v[i + 1] += .0139; m.v[i + 2] = mix(z, .655, .1); continue; } // foot of the mirror: only just into the door
+      if (m === open && z < -.2 && z > -.3 && y > .86 && y < sill(z) + .003 && Math.abs(nx) < 1e-6 && m.v[i + 11] === M.PAINT) { const o = skinX(z, y) - mix(.11, .014, smooth(.86, .97, y)); if (o > X) move(o); continue; } // the pillar gets thinner towards the belt
+      if (z < -.45 || X < .45 || X > .84 || (m === open && z > .8 ? z > .89 || y < .845 : z > .83 || y < sill(z) + .003)) continue; const edge = flat && m.v[i + 11] === M.PAINT; if (edge && y > sill(z) + .003) paint(m, i, BLACK); if (m === open ? edge : z < .8) { const o = skinX(z, y) - .014; if (o > X) move(o); } }
+    // the ledge below the pane
+    const ledge = k => { const z = mix(-.288, .8, k / 18), y = sill(z); return [z, y + .011, skinX(z, y + .012) - .004, skinX(z, y - .004) - .073]; };
+    for (let k = 0; k < 18; k++) { const a = ledge(k), b = ledge(k + 1);
+      quad(left, right, [[a[3], a[1], a[0]], [b[3], b[1], b[0]], [b[2], b[1], b[0]], [a[2], a[1], a[0]]], BLACK); quad(left, right, [[a[3], a[1] - .016, a[0]], [b[3], b[1] - .016, b[0]], [b[3], b[1], b[0]], [a[3], a[1], a[0]]], BLACK); }
+    { const [z, y, a, b] = ledge(0); quad(left, right, [[b, y - .03, z], [b, y, z], [a, y, z], [a, y - .03, z]], BLACK); }
+    // the lining sits a little inside the shell: keep its edge out of the doorway
+    for (let i = 0; i < open.v.length; i += 14) { const [x, y, z, nx] = open.v.slice(i, i + 4); if (nx * x > -.05 || Math.abs(x) < .55 || z < doorRear(y) - .003 || z > .87) continue; if (y > topAt(z) - .009 && y < topAt(z) + .001) open.v[i + 1] = topAt(z) + .001; }
+    // the shelf from the dashboard to the windscreen
+    quad(open, open, [[0, .858, .9], [0, .858, 1.3], [.8, .858, 1.3], [.8, .858, .9]], BLACK); quad(open, open, [[.8, .85, 1.29], [0, .85, 1.29], [0, .9, 1.29], [.8, .882, 1.29]], BLACK);
+    // plain walls beside the bench and beside the feet
+    { const x = .775, B = doorRear(.262) - .002, T = doorRear(.895) - .002, t = [M.RUBBER, [.03, .031, .034], [0, 0]], two = l => { quad(open, open, l, t); quad(open, open, l.map(p => [p[0] + .004, p[1], p[2]]).reverse(), t); };
+      two([[x, .262, -1.04], [x, .262, B], [x, .895, T], [x, .895, -1.04]]); two([[x, .262, .872], [x, .262, .965], [x, .858, .965], [x, .858, .872]]); quad(open, open, [[x, .895, -1.04], [x, .895, T], [.85, .895, T], [.85, .895, -1.04]], t); }
+    // behind the bench, close to the shell all round
+    { const Z = -1.04, wide = y => { let w = 0; for (let k = 0; k < open.i.length; k += 3) { const t = [0, 1, 2].map(j => open.v.slice(open.i[k + j] * 14, open.i[k + j] * 14 + 3)), c = []; for (let j = 0; j < 3; j++) { const p = t[j], q = t[(j + 1) % 3]; if (p[2] < Z !== q[2] < Z) c.push(mixv(p, q, (Z - p[2]) / (q[2] - p[2]))); } if (c.length === 2 && Math.min(c[0][1], c[1][1]) <= y && Math.max(c[0][1], c[1][1]) >= y && c[0][1] !== c[1][1]) w = Math.max(w, mix(c[0][0], c[1][0], (y - c[0][1]) / (c[1][1] - c[0][1]))); } return w - .004; };
+      const rows = [.9, .925, .95, 1.0, 1.06, 1.12, 1.18, 1.24, 1.3, 1.335, 1.355, 1.37, 1.385].map(y => [wide(y), y]); quad(open, open, [[0, .27], [.8, .27], [.8, .87], ...rows, [0, 1.39]].map(([x, y]) => [x, y, Z]), [M.RUBBER, [.05, .05, .054], [0, 0]]); }
+    // the hub of the wheel, and its rim closed where the pieces meet
+    { const [x, y, z] = DOORS.cabin.wheel, b = .019; box(open, [x - .065, y - .045, z - .025], [.13, .085, .04], BLACK); for (let k = 0; k < 20; k++) { const a = k * Math.PI / 10; box(open, [x + Math.cos(a) * .185 - b / 2, y + Math.sin(a) * .172 - b / 2, z + Math.sin(a) * .0703 - b / 2], [b, b, b], [M.RUBBER, [.03, .031, .034], [0, 0]]); } }
+    // a flat dashboard with one light strip, the screen upright in the middle of it, the bench in the back
+    box(open, [-.76, .765, .645], [1.52, .095, .32], BLACK); box(open, [-.74, .775, .638], [1.48, .035, .012], [M.RUBBER, [.2, .19, .175], [0, 0]]);
+    box(open, [-.03, .8, .63], [.06, .1, .05], BLACK); box(open, [-.185, .84, .6], [.37, .235, .018], BLACK); box(open, [-.175, .85, .597], [.35, .215, .004], [M.TGLASS, [.035, .045, .06], [0, 0]]);
+    box(open, [-.68, .27, -1.05], [1.36, .2, .5], [M.RUBBER, [.05, .05, .054], [0, 0]]);
+  },
+};
+export const doors = () => openDoors(body(), DOORS);
