@@ -252,9 +252,10 @@ Key `M`, or a click on the round map, opens the whole area with street names and
 
 ## People
 
-About 150 people at a time walk the real footpaths, pavements, squares and crossings within 115 m of the car, fewer at night and in rain (then some carry umbrellas). All of them are adults, in six builds of clothing with random colours.
+About 150 people at a time walk the real footpaths, pavements, squares and crossings within 115 m of the car, fewer at night and in rain (then some carry umbrellas). All of them are adults, in ten builds (`LOOKS` in `src/body.ts`) with random colours, skin, stoutness and cloth.
 
 - `tools/steps/walk.mjs` works out the network they walk on from the saved OpenStreetMap extract and the finished walls and kerbs, as a step of the city build. Each tile carries the stretches that begin in it.
+- `src/body.ts` makes the bodies from code, in three levels of detail (about 11,000, 4,000 and 1,000 triangles; the finest only within 11 m): heads with a modelled face, hair, hands with fingers, clothes in layers, shoes with soles, bags, telephones and umbrellas. A new build is a new line in `LOOKS`, plus `VARIANTS` and the first woman's number in `REST`. `person` in `src/people.wgsl` paints what is too fine to model: eyes, lips, beards, weave, seams, zips and buttons.
 - They wait at the kerb for a car that is coming, and run when it comes at them, but late and not very fast, so they are easy to hit (`NOTICE`, `DASH` and `nerve` in `src/crowd.ts`).
 - The 13 joints that make them walk are the same ones that fall: from the moment of the blow a person is a set of weighted points held together by bones, with limits for knees, elbows, hips and neck, stepped 120 times a second (`fall` in `src/crowd.ts`). The bodywork, walls, posts and ground push them, and the push goes back into the car. Wheels go over people who lie on the road, which bumps the car.
 - Below roughly 22 km/h most people get up again and limp away; harder blows kill.
