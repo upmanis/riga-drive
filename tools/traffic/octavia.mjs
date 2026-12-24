@@ -1,6 +1,7 @@
 // Skoda Octavia Mk4 liftback (2020 on) as a Riga taxi, without badges. 4.689 x 1.829 x 1.470 m, wheelbase 2.686 m.
 // The skin is lofted from feature lines (sill, bumper, shoulder crease, belt); lamps, grille, windows, panel gaps and wheel arches are then cut into it.
 import { Mesh, M, MAT, add, cross, mul, norm, sub, hex, sat, smooth, mix, mixv, mir, cr, curve, Soup, box, tube, plate, wheelFrom } from './kit.mjs';
+import { openDoors } from './doors.mjs';
 export const SPEC = { id: 'octavia', name: 'Octavia taxi', length: 4.689, width: 1.829, height: 1.470, front: 2.263, rear: 2.426, axle: 1.343, track: 1.548, wheelR: .327, mass: 1400 };
 const AX = SPEC.axle, R = SPEC.wheelR, PAINT = MAT.paint(hex('#eef0f1')), YELLOW = hex('#ffc21a');
 const GLOSS = [M.TGLASS, [.012, .012, .013], [0, 0]], REDLENS = [M.TLAMP, [.2, .006, .007], [0, 0]], BEZEL = [M.TLAMP, [.07, .073, .08], [0, 0]];
@@ -205,3 +206,10 @@ export function wheel() { // 16 inch alloy with five broad, slightly turned blad
   t.box([-.03, .0, .09], [.06, .03, .06], MAT.grey[1], M.METAL, [0, 0]);
   return wheelFrom(t);
 }
+
+/** the left front door, for openDoors in doors.mjs */
+export const DOORS = {
+  outline: [[.85, .895], [.885, .8], [.905, .68], [.9, .5], [.875, .36], [.83, .31], [-.16, .31], [-.165, .5], [-.215, .7], [-.225, .968], [-.28, 1.375], [.05, 1.345], [.2, 1.29], [.58, 1.03], [.72, .93]], window: [[.55, .985], [.55, 1.035], [.19, 1.272], [.05, 1.328], [-.27, 1.36], [-.165, .992]],
+  mirror: { z: [.5, .85], y: [.9, 1.12], x: .78 }, min: y => y < .9 ? .7 : .45, hinge: [.86, .84], paint: PAINT, cabin: { floor: .3, roof: 1.4, dash: .5, back: -1.15, half: .76, top: .5, belt: .95, seat: [.37, .52, -.1], wheel: [.37, .86, .36] },
+};
+export const doors = () => openDoors(body(), DOORS);

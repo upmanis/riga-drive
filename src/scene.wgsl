@@ -14,6 +14,8 @@ struct Placed { r0: vec4f, r1: vec4f, r2: vec4f, tint: u32, seed: f32, moving: f
 override REFL: bool = false;
 // each pipeline is built only for the materials its models use: ONLY = the single material (99 = several), CAR = contains car paint or car glass
 override ONLY: u32 = 99u; override CAR: bool = true;
+/** how brightly the lamps of another car shine, from its state in Frame.traffic */
+fn lampsOf(state: f32) -> f32 { let k = u32(state + .5); return select(select(F.par.y, 1., (k & 4u) > 0u), 0., (k & 2u) > 0u); }
 struct VI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) uv: vec2f, @location(3) c: vec4f, @location(4) e: vec4f, @location(5) at: u32 };
 struct VO { @builtin(position) @invariant pos: vec4f, @location(0) w: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) c: vec3f, @location(4) @interpolate(flat) mat: u32, @location(5) e: vec2f, @location(6) @interpolate(flat) seed: f32, @location(7) cur: vec3f, @location(8) prev: vec3f, @location(9) l: vec3f, @location(10) @interpolate(flat) xn: vec2f, @location(11) @interpolate(flat) scl: vec2f, @location(12) @interpolate(flat) mine: u32 /* 1 on the player's own car, 2 and up on wounded couriers */ };
 @vertex fn vs(i: VI) -> VO {

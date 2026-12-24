@@ -20,8 +20,6 @@ struct Frame {
   own: vec4f,      // 1 if somebody sits in the E36: without a driver its tail lamps are out
 };
 const PI = 3.14159265;
-/** how brightly the lamps of another car shine, from its state in Frame.traffic */
-fn lampsOf(state: f32) -> f32 { let k = u32(state + .5); return select(select(F.par.y, 1., (k & 4u) > 0u), 0., (k & 2u) > 0u); }
 fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }
 fn sst(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); } // like smoothstep, but edges may run downwards on every browser
 fn h21(p: vec2f) -> f32 { var q = fract(vec3f(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

@@ -35,3 +35,19 @@ Every surface takes an entry of `MAT`. Lamps light up by themselves in the game:
     node tools/traffic/preview.mjs <id> /path/out.png 0.5,0.1,4,0.6,0.7,2.0   close-up: yaw, pitch, distance, point looked at
 
 Views use a yaw of 0 for the front and 3.14 for the rear.
+
+## Front doors
+
+Both front doors open when somebody gets in or out. A car that has them also exports:
+
+    export const DOORS = { outline, window, mirror, hinge, min, paint, cabin, more };  // see openDoors() in tools/traffic/doors.mjs
+    export const doors = () => openDoors(body(), DOORS);
+
+`openDoors` cuts both doors out of the finished `body()`, which stays as it is, and gives them an edge, an inner side, glass and a door frame; the rest of the body gets a cabin. The game shows these three models only while a door moves, so with the doors shut they must look exactly like `body()`.
+
+- `outline` follows the middle of the gap that is drawn on the body, and the edge of the window frame above it.
+- `hinge` is [x, z] of the left door's upright axis, near the front edge of the door and just inside the skin.
+- The driver sits on the left. A person in the seat has their hips at `door` in `src/vehicles.ts`: [_, z, height above the road].
+
+        node tools/traffic/preview.mjs <id> out.png 2.2,.15,6,.6,.8,.3 --open=1.1      both doors open by 1.1 radians
+        node tools/traffic/preview.mjs <id> out.png 2.2,.15,6,.6,.8,.3 --open=0        shut: compare with the same view without --open

@@ -3,4 +3,5 @@ import * as octavia from './octavia.mjs'; import * as corolla from './corolla.mj
 import * as courier from './courier.mjs';
 export const CARS = [octavia, corolla, bolt, xc60, model3, sprinter];
 /** everybody who drives or rides; unlike CARS these are not all found parked */ export const MOVING = [...CARS, courier];
-/** models of one of them for the game: [name, shape] */ export const partsOf = c => [['tr_', c.body], ...(c.PARTS ?? [['trw_', c.wheel]])].map(([n, f]) => [n + c.SPEC.id, f()]);
+/** models of one of them for the game: [name, shape] */ export const partsOf = c => [['tr_', c.body], ...(c.PARTS ?? [['trw_', c.wheel]])].map(([n, f]) => [n + c.SPEC.id, f()]).concat(doorsOf(c.SPEC.id, c));
+/** the body with open doorways, the left and the right front door: drawn only while a door moves, see doors.mjs */ export const doorsOf = (id, c) => { if (!c.doors) return []; const d = c.doors(); return [['tro_' + id, d.open], ['trl_' + id, d.left], ['trr_' + id, d.right]]; };
