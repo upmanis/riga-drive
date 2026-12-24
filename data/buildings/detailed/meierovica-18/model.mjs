@@ -94,6 +94,6 @@ function corner(f) { // one bay wide: entrance, and a balcony that carries the a
 /** Painted mouldings have no stone joints. */
 const painted = fn => f => { const v = f.m.v, n0 = v.length; fn(f); for (let i = n0 + 11; i < v.length; i += 14) if (v[i] === M.STONE) v[i] = M.PLASTER; };
 export default {
-  id: 93867577, replaces: 'fronts', ownSigns: true, eave: EAVE, wall: WALL,
+  id: 93867577, replaces: 'fronts', ownSigns: true, eave: EAVE,
   fronts: [[[-114.6, 116.6], [-132, 95.7], painted(boulevard)], [[-114.8, 119.8], [-114.6, 116.6], painted(corner)], [[-128.2, 135.8], [-114.8, 119.8], painted(kalku)]]
 };

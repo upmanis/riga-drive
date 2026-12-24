@@ -21,6 +21,6 @@ function nr19(f, pat, o = {}) { // red brick between stone dressings, arcade bel
 }
 
 export default {
-  id: 103112026, replaces: 'fronts', eave: 20, wall: hex('#a15b45'),
+  id: 103112026, replaces: 'fronts', eave: 20,
   fronts: [[[28.1, -66.4], [54.1, -97.1], f => nr19(f, 'AAnnnnAnnnnAA', { num: 'n19', names: [[2, 'kafejnica'], [6, 'ziedi'], [9, 'suveniri']] })], [[11.3, -77.5], [24.8, -65.7], f => nr19(f, 'AnnnnA')], [[24.8, -65.7], [28.1, -66.4], f => nr19(f, 'A')]]
 };
