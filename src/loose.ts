@@ -2,27 +2,31 @@ import type { World } from './world';
 import type { Renderer } from './renderer';
 import type { Tile } from './stream'; import type { TileFile } from './tile-worker';
 import { clamp, cross, dot, type V3 } from './math';
-/** Sign posts and benches: solid until something drives into them, then small rigid bodies that fall, slide and can be pushed again. */
+/** Sign posts, benches, bins and bicycles: solid until something drives into them, then small rigid bodies that fall, slide and can be pushed again. */
 export interface Pusher { x: number; y: number; z: number; yaw: number; vx: number; vz: number; w: number; hw: number; hl: number; zc: number }
 /** n: its number among the models of its tile */
 interface Thing { kind: string; tile: string; n: number; post: boolean; x: number; y: number; z: number; yaw: number; strain: number }
 /** `p` is the point it turns about, `c` the same point in the model: the foot while a post still holds in the ground, the centre of mass afterwards. `R` holds the model's axes in the world, one after another. */
 interface Body { t: Thing; held: boolean; im: number; I: V3; c: V3; com: V3; pts: V3[]; p: V3; v: V3; w: V3; R: number[]; still: number; age: number; asleep: boolean; fresh: boolean; reach: number }
-const /** names of the models that can be knocked over */ LOOSE = /^(sg|bench$)/, DT = 1 / 120, G = 9.81, GRIP = .7;
+const /** names of the models that can be knocked over */ LOOSE = /^(sg|bench$|bin$|bike(Town|Sport)$)/, DT = 1 / 120, G = 9.81, GRIP = .7;
 const /** how hard a push takes them down, as metres per second into the obstacle, added up while the car keeps pressing */ LIMIT = 1.2;
-const POST = { mass: 22, loss: 420 }, BENCH = { mass: 55, loss: 380, com: [0, .42, -.05] as V3, size: [1.8, .9, .55] };
+/** things that stand free: weight, push it takes, centre of mass, size, how far they reach, and the points that touch the ground, walls and cars */
+interface Shape { mass: number; loss: number; com: V3; size: V3; reach: number; pts: V3[] }
+const POST = { mass: 22, loss: 420 }, bench: V3[] = [], bin: V3[] = [], BIKE: Shape = { mass: 15, loss: 90, com: [0, .5, 0], size: [.45, 1, 1.7], reach: 1.1, pts: [[0, 0, .54], [0, 0, -.54], [0, .34, .87], [0, .34, -.87], [0, .66, .54], [0, .66, -.54], [.28, 1.05, .2], [-.28, 1.05, .2], [.06, .97, -.38], [-.06, .97, -.38], [.16, .12, -.05], [-.16, .44, -.05]] };
+for (const x of [-.9, 0, .9]) bench.push([x, 0, -.22], [x, 0, .24], [x, .46, .24], [x, .46, -.2], [x, .9, -.32]); for (let k = 0; k < 6; k++) { const x = Math.cos(k * 1.0472), z = Math.sin(k * 1.0472); bin.push([x * .13, 0, z * .13], [x * .23, .5, z * .23], [x * .24, 1.05, z * .24]); }
+const SHAPES: Record<string, Shape> = { bench: { mass: 55, loss: 380, com: [0, .42, -.05], size: [1.8, .9, .55], reach: 1.1, pts: bench }, bin: { mass: 28, loss: 300, com: [0, .5, 0], size: [.48, 1.1, .48], reach: .9, pts: bin }, bikeTown: BIKE, bikeSport: BIKE };
 const out = (R: number[], a: V3): V3 => [R[0] * a[0] + R[3] * a[1] + R[6] * a[2], R[1] * a[0] + R[4] * a[1] + R[7] * a[2], R[2] * a[0] + R[5] * a[1] + R[8] * a[2]];
 const into = (R: number[], a: V3): V3 => [R[0] * a[0] + R[1] * a[1] + R[2] * a[2], R[3] * a[0] + R[4] * a[1] + R[5] * a[2], R[6] * a[0] + R[7] * a[1] + R[8] * a[2]];
 const sum = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 export class Loose {
   /** everything that was knocked over, also in tiles that are not loaded now */ bodies: Body[] = []; /** what still stands in the loaded tiles, by collider */ private things = new Map<number, Thing>(); private tops: Record<string, number> = {}; private set = new Set<number>(); private loaded = new Set<string>();
   constructor(private W: World) { const H = W.head; for (const kind of H.names) if (LOOSE.test(kind)) { const m = H.meshes[kind][0], q = new Float32Array(W.buf.slice(W.base + m.v, W.base + m.v + m.nv * 32)); let top = 0; for (let k = 1; k < q.length; k += 8) top = Math.max(top, q[k]); this.tops[kind] = top; } }
-  /** The signs and benches of a tile that was just loaded. What was knocked over before stays down. */
+  /** The signs, benches, bins and bicycles of a tile that was just loaded. What was knocked over before stays down. */
   add(t: Tile, h: TileFile, buf: ArrayBuffer, base: number) {
     this.loaded.add(t.key); if (!h.n) return; const f = new Float32Array(buf, base + h.f, h.n * 7), C = new Float32Array(buf, base + h.circles, h.nc * 3), c0 = t.slot * this.W.head.max.circles, down = new Map(this.bodies.filter(b => b.t.tile === t.key).map(b => [b.t.n, b]));
     for (const { r } of h.cells) for (let e = 0; e < r.length; e += 3) { const kind = this.W.head.names[r[e]]; if (!LOOSE.test(kind)) continue;
       for (let n = r[e + 1]; n < r[e + 1] + r[e + 2]; n++) { const o = n * 7; let i = 0; while (i < h.nc && Math.hypot(C[i * 3] - f[o], C[i * 3 + 1] - f[o + 2]) > .01) i++; if (i === h.nc) continue; // its post; the two are rounded a little differently
-        const b = down.get(n); if (b) { this.W.drop(c0 + i); b.fresh = true; } else this.things.set(c0 + i, { kind, tile: t.key, n, post: kind !== 'bench', x: f[o] + t.ox, y: f[o + 1], z: f[o + 2] + t.oz, yaw: f[o + 3], strain: 0 }); } }
+        const b = down.get(n); if (b) { this.W.drop(c0 + i); b.fresh = true; } else this.things.set(c0 + i, { kind, tile: t.key, n, post: !SHAPES[kind], x: f[o] + t.ox, y: f[o + 1], z: f[o + 2] + t.oz, yaw: f[o + 3], strain: 0 }); } }
   }
   remove(tile: string) { this.loaded.delete(tile); for (const [i, t] of this.things) if (t.tile === tile) this.things.delete(i); }
   /** Something moves into collider `i` at `v` m/s in the direction dx, dz. Returns the push (N s) it costs to bring the thing down, or 0 if it is solid or still holds. */
@@ -30,8 +34,8 @@ export class Loose {
     const t = this.things.get(i); if (!t || v <= 0) return 0; t.strain += v; if (t.strain < LIMIT) return 0; this.things.delete(i); this.W.drop(i);
     const side = Math.random() < .5 ? -1 : 1, C = Math.cos(t.yaw), S = Math.sin(t.yaw), R = [C, 0, -S, 0, 1, 0, S, 0, C], p: V3 = [t.x, t.y, t.z];
     if (t.post) { const h = this.tops[t.kind], M = POST.mass, pts: V3[] = []; for (let y = 0; y < h - .6; y += .4) pts.push([0, y, 0]); for (const y of [h - .62, h]) for (const x of [-.3, .3]) pts.push([x, y, .045]); const spin = clamp(v / .5, 1, 12); this.bodies.push({ t, held: true, im: 0, I: [M * h * h / 3, 1, M * h * h / 3], c: [0, 0, 0], com: [0, h * .55, 0], pts, p, v: [0, 0, 0], w: [dz * spin, (Math.random() - .5) * 2, -dx * spin], R, still: 0, age: 0, asleep: false, fresh: true, reach: h }); }
-    else { const M = BENCH.mass, [a, b, d] = BENCH.size, pts: V3[] = []; for (const x of [-.9, 0, .9]) pts.push([x, 0, -.22], [x, 0, .24], [x, .46, .24], [x, .46, -.2], [x, .9, -.32]); this.bodies.push({ t, held: false, im: 1 / M, I: [M * (b * b + d * d) / 12, M * (a * a + d * d) / 12, M * (a * a + b * b) / 12], c: BENCH.com, com: BENCH.com, pts, p: sum(p, out(R, BENCH.com)), v: [(dx + dz * side * .45) * v * .6, Math.min(2.4, v * .2), (dz - dx * side * .45) * v * .6], w: [dz * Math.min(6, v * .4), side * Math.min(5, v * .25), -dx * Math.min(6, v * .4)], R, still: 0, age: 0, asleep: false, fresh: true, reach: 1.1 }); }
-    const k = t.post ? POST : BENCH; return k.loss + k.mass * v * .7;
+    else { const { mass: M, size: [a, b, d], com, pts, reach } = SHAPES[t.kind]; this.bodies.push({ t, held: false, im: 1 / M, I: [M * (b * b + d * d) / 12, M * (a * a + d * d) / 12, M * (a * a + b * b) / 12], c: com, com, pts, p: sum(p, out(R, com)), v: [(dx + dz * side * .45) * v * .6, Math.min(2.4, v * .2), (dz - dx * side * .45) * v * .6], w: [dz * Math.min(6, v * .4), side * Math.min(5, v * .25), -dx * Math.min(6, v * .4)], R, still: 0, age: 0, asleep: false, fresh: true, reach }); }
+    const k = t.post ? POST : SHAPES[t.kind]; return k.loss + k.mass * v * .7;
   }
   /** Makes the point at `r` move along `n` at `want` m/s or more, seen from something moving at `u`; returns the push. */
   private push(b: Body, r: V3, n: V3, want: number, u: V3, most = 1e9, both = false) {

@@ -19,6 +19,8 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/detail.mjs`, `tools/kit-styles.mjs`, `tools/kit-models.mjs`, `tools/roof.mjs` | The building kit: walls, bays, towers, gables and roofs of every other building, from its record in `data/buildings` and its map tags; the styles; the shared window, door, shop, balcony and roof models |
 | `tools/car.mjs` | The car, see below |
 | `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, bus stop signs, planters |
+| `tools/street-models.mjs` | Bins, bollards, bicycle stands and bicycles, and the parked cars: the cars in traffic without what cannot be seen from outside, in three levels of detail. Those take some seconds to work out and are kept in `node_modules/.cache/parked` |
+| `tools/street-objects.mjs` | Where those stand, all from the map: mapped bins, bicycle parkings and bollards, and cars in mapped parking places and along streets marked for parking. Everything keeps clear of walls, posts, trees, tram tracks, crossings, junctions and the lanes other cars drive on |
 | `tools/monument.mjs` | The Freedom Monument: puts stone, letters and sculptures together at measured sizes, three levels of detail |
 | `tools/monument/` | Its sculptures, made in code after photographs: body parts, faces and cloth (`kit`), the four corner groups, the figures, the reliefs, and the thinning of their surfaces |
 | `tools/mcdonalds.mjs` | The house at Meierovica bulvāris 18 with McDonald's. The names and arches are trademarks of McDonald's Corporation, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without them |
@@ -26,7 +28,9 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
 | `tools/opera.mjs` | The National Opera: columned portico, old house, stage house and the new hall of 2001 |
 | `tools/radisson.mjs` | The Radisson Blu Latvija at Elizabetes iela 55: 27-storey tower, Skyline bar, roof sign, outside stair, podium and the glass house on the corner. The Baznīcas iela side of the podium is a guess: no open photograph shows it. The name is a trademark of its owner, shown only because it is on the real building; `BRANDS=0 npm run cities` builds it without |
-| `tools/opera-figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre |
+| `tools/landmarks/` | Landmarks with one file each: Nativity Cathedral, National Museum of Art, Art Academy, Powder Tower and Cat House. `index.mjs` lists them and explains the format; `node tools/landmarks/draw.mjs cat-house out.png 45 20` draws one without the game. Each file says at its top what was measured and what is a guess; photo credits are in `data/landmark-credits/` |
+| `tools/opera-figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre. `opera.mjs` adds them to the carvings (`addCarvings`) |
+| `tools/fronts.mjs` | What hand-modelled house fronts share: shopfronts, number plates, and the code that puts fronts in place of plain walls |
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
@@ -37,7 +41,7 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `src/car.ts` | Tyre physics, suspension, collisions |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crowd.ts`, `src/body.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
-| `src/loose.ts` | Signs on posts, bus stop signs and benches: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down until the page is reloaded. Lamps, traffic lights and trees stay solid |
+| `src/loose.ts` | Signs on posts, bus stop signs, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down until the page is reloaded. Lamps, traffic lights, trees, bollards and parked cars stay solid |
 | `src/main.ts` | Controls, cameras, ready-made pairs of hour and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
@@ -96,7 +100,7 @@ Read this before adding or changing a building. Models are made in code from des
 | 1. Record | Every building. Style, floors, colours, windows, roof; the building kit (`tools/detail.mjs`) does the rest | `data/buildings/<district>.json`, format: `docs/building-format.md` | all 1,272 |
 | 2. Described front | A street front that must look like the real one | `data/facades/<area>/<number>.json`, format: `docs/facade-format.md` | Alberta iela |
 | 3. Hand-coded fronts | Fronts the format cannot describe. The kit still makes the other walls and the roof | a function per front, listed in `HERO` in `tools/brivibas.mjs`, or a file such as `tools/mcdonalds.mjs` | Brīvības bulvāris 19 to 32 |
-| 4. Whole model | A landmark whose shape is not an outline with walls and a roof | its own file in `tools/` | Opera, Radisson, Apsara |
+| 4. Whole model | A landmark whose shape is not an outline with walls and a roof | its own file in `tools/landmarks/` | Cat House, Powder Tower; older ones in `tools/`: Opera, Radisson, Apsara |
 
 - Each level still needs the record of level 1. For levels 2 and 3 the side walls and roof do not use it yet.
 - Fronts of level 2 are read from the areas in `AREAS` (`tools/places.mjs`). A street elsewhere needs its own area there first; `from` and `to` are metres from that area's origin.
@@ -107,7 +111,7 @@ Read this before adding or changing a building. Models are made in code from des
 1. Find the OpenStreetMap ID, outline and tags: `node tools/list-buildings.mjs centre` (or `old-town`, `north`). The outline decides position and width; do not move it to fit a photo.
 2. Use only photos with an open licence, such as those on Wikimedia Commons. Look at them for shapes, sizes and colours; never copy pixels into the game, and do not commit the photos.
 3. Measure instead of guessing. `tools/photo/straighten.py` works out the height of a front from its known width.
-4. Write down every photo used: `refs` in the record (level 1), `source` in the description (level 2), `data/photo-credits.json` (levels 3 and 4).
+4. Write down every photo used: `refs` in the record (level 1), `source` in the description (level 2), `data/photo-credits.json` (level 3), `data/landmark-credits/<name>.json` (level 4).
 5. Be honest about gaps. A guess is `typical`, never `photo`; sides no photo shows stay plain and are named in `notes` or in the comment at the top of the file.
 
 ### Rules for the geometry
@@ -119,13 +123,14 @@ Read this before adding or changing a building. Models are made in code from des
 - Colours are `hex('#rrggbb')` as in neutral daylight, without the light or shade of the photo. Materials come from `M`; use an existing one before adding a new one to `src/scene.wgsl`. Painted plaster is `M.PLASTER`: `M.STONE` draws block joints.
 - Windows use `M.GLASS` or `M.WINDOW`, so that rooms light up in the evening. Vary the seed from window to window, or all light up at once.
 - Anything random uses a fixed seed (`rng`). Two builds of the same input must give the same files.
-- Sculpture and ornament come from `tools/carvings.mjs`. Add an entry there if one is missing.
+- Sculpture and ornament come from `tools/carvings.mjs`. Add an entry there if one is missing. Carvings only one building uses go in a file of their own that the building adds with `addCarvings`, as `tools/opera.mjs` does.
+- Shopfronts, number plates and other parts that several fronts share are in `tools/fronts.mjs`.
 - Spend triangles where the driver sees them: the street side up to about the second floor, and the outline against the sky. Leave out hidden faces. Parts that repeat are placed with `put(...)` as shared models, not written into the mesh again and again. A model that is placed needs a coarser version for the distance (`teaHouse(1)`).
 - Lettering and logos of real companies only if they are on the real building, in our own drawing, switched off by `BRANDS=0`, with a trademark note in the file and in this README. Painted signs are entries in `src/signs.json`.
 
 ### Adding a whole model (level 4)
 
-Follow `tools/radisson.mjs`. It exports the map ID and a function that builds into the tile's mesh and returns:
+Add a file to `tools/landmarks/` and list it in `index.mjs` there; the city build takes it from there. It exports `{ id, build }`, and `build` puts the building into the tile's mesh and returns:
 
 | Part | Meaning |
 |---|---|
@@ -133,11 +138,7 @@ Follow `tools/radisson.mjs`. It exports the map ID and a function that builds in
 | `walls`, `circles` | Extra colliders, `[from, to, kind]` and `[x, z, radius]`, for columns, stairs and walls outside the outline. Kinds: 0 stone, 1 metal, 2 wood, 3 hedge |
 | `shells` | The simple shape seen from far away: `{r, y0, y1, top, wall, roof}`; without `r` it takes the map outline. Without shells the building vanishes in the distance |
 
-Then, in `tools/build-city.mjs`:
-
-1. Import it and add its ID to `HAND`, with the IDs of any canopy or part it also stands for, so that the kit does not build them too.
-2. Build it next to the other landmarks through `byHand`, only if it is in `blds` (the houses this tile owns).
-3. Add the outline as colliders (`addSeg`), then `walls` and `circles`, and add its `lights` to those the tile returns.
+The outline becomes colliders by itself. Opera, Radisson and Apsara are older and are wired up one by one in `tools/build-city.mjs` (`HAND`, `byHand`).
 
 Houses in `HAND` get no signs from `tools/signage.mjs`; the model brings its own. A level 3 house with its own signs is listed in `OWN_SIGNS` there. The rules under [Tiles](#tiles) apply: a model may read only its imports and JSON files named in a plain `new URL(...)`.
 
@@ -186,7 +187,7 @@ A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without b
 
 Twenty cars of today drive around, six models in different colours: a green Bolt taxi (Toyota Corolla Touring Sports), Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without makers' badges. The name Bolt is a trademark of its owner, shown only because such taxis are part of the streets of Riga; `BRANDS=0 npm run cities` leaves it off. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you however fast you drive: a car left behind is moved to a street around you, mostly up ahead, where you cannot see it appear. `?traffic=0` empties the streets. Key V hides or shows them. They stop at red lights and for people on the road, and make no engine sound.
 
-- `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds
+- `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds, parked ones too
 - `tools/traffic/bolt.mjs`: the Bolt taxi's colour, lettering and roof sign; the estate body comes from `build({ estate: true })` in `corolla.mjs`
 - `tools/traffic/roads.mjs`: the lanes, from the map. Dead ends, narrow two-way streets and lanes that touch a wall are left out
 - `tools/traffic/signals.mjs`: the traffic lights, from the map: a post and a stopping place for every road into a junction with signals, in two groups that are never green together

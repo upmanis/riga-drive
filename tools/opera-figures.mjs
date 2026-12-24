@@ -1,4 +1,4 @@
-// Sculptures of the National Opera, modelled by eye after open photographs (data/photo-credits.json). Same format as the entries in carvings.mjs.
+// Sculptures of the National Opera, modelled by eye after open photographs (data/photo-credits.json). Same format as the entries in carvings.mjs; opera.mjs adds them there. Import nothing here but sculpt.mjs.
 // They stand 17 to 27 m above the street, so they are built for their outline: bodies and cloth, but only simple faces.
 import { ell, ball, cap, box, curve, leaf, fan, U, move, mix, smin } from './sculpt.mjs';
 const { cos, sin, PI, hypot } = Math, D = PI / 180, mid = (a, b, t = .5) => a.map((v, k) => mix(v, b[k], t));
@@ -48,7 +48,7 @@ const lion = U([ell(-.12, .34, 0, .62, .23, .2), ell(.36, .48, 0, .25, .32, .21)
 const pinions = U([-1, 1].flatMap(s => [...Array.from({ length: 7 }, (_, i) => leaf(.24 - i * .05, .6 - i * .015, (112 + i * 10) * D, .86 - i * .05, .075, .04, s * (.2 + i * .004))), cap([.32, .5, s * .19], [.0, 1.02, s * .2], .08, .04)]), .014);
 const griffin = (x, y, z) => smin(lion(x, y, z), pinions(x, y, z), .02);
 
-export const OPERA_FIGURES = {
+export default {
   opgriffin: { f: griffin, box: [-1.04, 1.12, -.01, 1.5, -.42, .42], cell: .021, free: 1, keep: 1, twin: 1, size: [2.1, 1.45, .8] },
   opmuses: { f: U([lyre, muse, staff], .02, true), box: [-1.66, 1.66, -.01, 1.62, -.4, .5], cell: .022, free: 1, keep: 1, size: [3.3, 1.6, .8] },
   opgenius: { f: (x, y, z) => smin(genius[0](x, y, z), genius[1](x, y, z), .03), box: [-1.02, .82, -.01, 2.42, -.36, .52], cell: .022, free: 1, keep: 1, size: [1.8, 2.4, .8] },
