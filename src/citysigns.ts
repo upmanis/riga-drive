@@ -9,9 +9,9 @@ function put(g: G, t: string, x: number, y: number, size: number, max: number, o
   const q = o.squeeze ?? 1; g.font = `${o.weight ?? 700} ${size}px ${o.font ?? SANS}`; g.textAlign = o.align ?? 'center'; const w = g.measureText(t).width * q, k = Math.min(1, max / w);
   g.save(); g.translate(x, y); g.scale(q * k, k < .8 ? k / .8 : 1); g.fillText(t, 0, 0); g.restore();
 }
-/** Texels on either side of an edge over which the green part of a plate runs from 0 to 1; scene.wgsl counts with the same number. */
+/** Texels on either side of an edge over which the green part of a sign runs from 0 to 1; scene.wgsl counts with the same number. */
 const REACH = 4, FAR = 1e10;
-/** Street plates and house numbers are white on blue. They are painted white on black, and this turns the picture into two: red stays the painted white, for plates far away, and green
+/** Plates and business signs have two colours, which the shader knows (inks below). They are painted white on black, and this turns the picture into two: red stays the painted white, for signs far away, and green
  *  becomes the distance to the nearest edge of the lettering (.5 on the edge), from which scene.wgsl draws edges that stay sharp however close one stands. */
 function outline(g: G, x: number, y: number, w: number, h: number) {
   const pic = g.getImageData(x, y, w, h), p = pic.data, n = w * h, out = new Float64Array(n), inn = new Float64Array(n); // squared distances to the white and to the black
@@ -33,13 +33,18 @@ function spread(d: Float64Array, w: number, h: number) {
 /** Paints the plates, business names and posters of one tile, using fonts already on the computer. Runs in the tile loader, away from the main thread. */
 export function paintCitySigns(S: Look, W: number, H: number, list: Design[]): OffscreenCanvas {
   const c = new OffscreenCanvas(W, H), g = c.getContext('2d', { alpha: false, willReadFrequently: true })!; g.textBaseline = 'alphabetic';
-  for (const t of list) { const [x, y, w, h] = t.r, plate = 'stn'.includes(t.k), bg = t.c === undefined ? '#000' : S.schemes[t.c][0]; g.fillStyle = bg; g.fillRect(x - 4, y - 4, w + 8, h + 8); g.save(); g.beginPath(); g.rect(x, y - (t.k === 'n' ? 4 : 0), w, h + (t.k === 'n' || t.k === 't' ? 4 : 0)); g.clip(); g.translate(x, y); /* the frame runs on where the two parts of a number plate meet */ g.fillStyle = g.strokeStyle = '#fff';
+  for (const t of list) { const [x, y, w, h] = t.r, letters = t.k !== 'p'; g.fillStyle = '#000'; g.fillRect(x - 4, y - 4, w + 8, h + 8); g.save(); g.beginPath(); g.rect(x, y - (t.k === 'n' ? 4 : 0), w, h + (t.k === 'n' || t.k === 't' ? 4 : 0)); g.clip(); g.translate(x, y); /* the frame runs on where the two parts of a number plate meet */ g.fillStyle = g.strokeStyle = '#fff';
     if (t.k === 's') { const p = h / 160; frame(g, p, w, h); put(g, t.t!, w / 2, 114 * p, 70 / .716 * p, w - 72 * p, { squeeze: .8 }); } // annex 2: 160 mm high, letters 70 mm
     else if (t.k === 't') { const p = w / 280; frame(g, p, w, h * 2); put(g, t.t!, w / 2, 90 * p, 40 / .716 * p, w - 52 * p, { squeeze: .8 }); } // annex 9: upper part of a number plate, street name up to 40 mm
     else if (t.k === 'n') { const p = w / 280; g.save(); g.translate(0, -h); frame(g, p, w, h * 2); g.restore(); number(g, t.t!, w, 130 * p, 130 / .716 * p, w - 56 * p); }
-    else if (t.k === 'f') { g.fillStyle = S.schemes[t.c!][1]; const l = t.t!.split('\n'), font = t.f ? SERIF : SANS; l.forEach((q, i) => put(g, q, w / 2, h * (i + .5) / l.length + t.px! * .33 + (l.length > 1 ? 0 : 1), t.px!, w - 8, { font })); }
-    else poster(g, t.i!, S.posters[t.i!], w, h); g.restore(); if (plate) outline(g, x - 4, y - 4, w + 8, h + 8); }
+    else if (t.k === 'f') { const l = t.t!.split('\n'), font = t.f ? SERIF : SANS; l.forEach((q, i) => put(g, q, w / 2, h * (i + .5) / l.length + t.px! * .33 + (l.length > 1 ? 0 : 1), t.px!, w - 8, { font })); }
+    else poster(g, t.i!, S.posters[t.i!], w, h); g.restore(); if (letters) outline(g, x - 4, y - 4, w + 8, h + 8); }
   return c;
+}
+/** The colours of plates and business signs, lettering and ground, as a function for scene.wgsl. */
+export function inks(S?: Look): string {
+  const rgb = (h: string) => `vec3f(${[1, 3, 5].map(k => (parseInt(h.slice(k, k + 2), 16) / 255).toFixed(4)).join(', ')})`, pair = ([bg, ink]: [string, string]) => `return mat2x3f(${rgb(bg)}, ${rgb(ink)});`;
+  return `fn inks(k: u32) -> mat2x3f { switch k { ${(S?.schemes ?? []).map((s, k) => `case ${k + 1}u: { ${pair(s)} }`).join(' ')} default: { ${pair(['#232a68', '#ffffff'])} } } }\n`;
 }
 const frame = (g: G, p: number, w: number, h: number) => { g.lineWidth = Math.max(1.5, 5 * p); g.beginPath(); g.roundRect(12 * p, 12 * p, w - 24 * p, h - 24 * p, 18 * p); g.stroke(); };
 /** House number: digits large, a trailing letter small and raised, as on the council's sample. */
