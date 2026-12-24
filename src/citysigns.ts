@@ -1,3 +1,4 @@
+import SCHEMES from './schemes.json';
 /** one design: kind, place in the picture of its tile, text or number of the poster, size of the letters, colours, typeface */
 export interface Design { k: string; r: [number, number, number, number]; t?: string; i?: number; px?: number; c?: number; f?: number }
 /** what all signs of the city share; h: height of the picture they are kept in, see renderer.ts */
@@ -51,9 +52,9 @@ export function paintCitySigns(S: Look, W: number, H: number, list: Design[]): O
 /** #rrggbb for the shader */
 export const rgb = (h: string) => `vec3f(${[1, 3, 5].map(k => (parseInt(h.slice(k, k + 2), 16) / 255).toFixed(4)).join(', ')})`;
 /** The colours of plates and business signs, lettering and ground, as a function for scene.wgsl. */
-export function inks(S?: Look): string {
+export function inks(): string {
   const pair = ([bg, ink]: [string, string]) => `return mat2x3f(${rgb(bg)}, ${rgb(ink)});`;
-  return `fn inks(k: u32) -> mat2x3f { switch k { ${(S?.schemes ?? []).map((s, k) => `case ${k + 1}u: { ${pair(s)} }`).join(' ')} default: { ${pair(['#232a68', '#ffffff'])} } } }\n`;
+  return `fn inks(k: u32) -> mat2x3f { switch k { ${(Object.values(SCHEMES) as [string, string][]).map((s, k) => `case ${k + 1}u: { ${pair(s)} }`).join(' ')} default: { ${pair(['#232a68', '#ffffff'])} } } }\n`;
 }
 /** The colours of the posters: ground, then the three of parts(). */
 export const posterInks = () => `fn posterInks(k: u32) -> mat4x3f { switch k { ${LOOK.map(([bg, ink, hi, more], k) => `${k ? `case ${k}u` : 'default'}: { return mat4x3f(${[bg, ink, hi, more ?? hi].map(rgb).join(', ')}); }`).join(' ')} } }\n`;
