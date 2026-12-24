@@ -32,6 +32,8 @@ A drivable piece of central Riga (1,064 × 1,544 m, from the Old Town past the F
 | `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
 | `…/detailed/opera` | The National Opera: columned portico, old house, stage house and the new hall of 2001 |
 | `…/detailed/radisson` | The Radisson Blu Latvija at Elizabetes iela 55: 27-storey tower, Skyline bar, roof sign, outside stair, podium and the glass house on the corner. The Baznīcas iela side of the podium is a guess: no open photograph shows it. The name is a trademark of its owner, shown only because it is on the real building; `BRANDS=0 npm run cities` builds it without |
+| `…/detailed/nativity-cathedral`, `art-museum`, `art-academy`, `powder-tower`, `cat-house` | The Nativity Cathedral, the National Museum of Art, the Art Academy, the Powder Tower and the Cat House. Each `model.mjs` says at its top what was measured and what is a guess |
+| `tools/draw-building.mjs` | Draws a whole building without the game |
 | `…/detailed/opera/figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre |
 | `tools/fronts.mjs` | What hand-modelled house fronts share: shopfronts, number plates, and the code that puts fronts in place of plain walls |
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
@@ -83,7 +85,7 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 - The list of files comes in blocks of 16 x 16 tiles (`l_I_J.json`, 4 x 4 km), loaded when the car is within 4 km. `base.pack` only names the blocks. Where the list is not there yet, the car waits as it does for a tile. `LIST=4 npm run city` makes small blocks, to test this.
 - Signs belong to their tile: the tile loader paints them in the background, and `src/signstore.ts` finds each design a place in one shared picture. A design shown in several tiles is kept once; its place is free again when the last of these tiles is dropped. The build makes the picture as high as the busiest 6 x 6 tiles need.
 - Lanes for traffic and paths for people belong to the tile they begin in (`tools/streets.mjs`), and `src/streets.ts` joins them to those of the tiles around. Cars and people are only ever on loaded tiles; after a jump the streets fill up once everything within 115 m is there. `node tools/check-streets.mjs` checks the joints.
-- The build works tile by tile too, from the ground to the signs, lanes and footpaths, so its work grows in step with the area. What still covers the whole map at once is small: the OpenStreetMap extract, which is read whole, and lists such as which lane leads to which. In a test with the same map laid out 2 × 2, a full build took 4.2 times the computing time, but memory still rose, from 3.3 to 5.6 GB at its peak. A map far larger than that needs a look at memory first.
+- The build works tile by tile too, from the ground to the signs, lanes and footpaths, so its work grows in step with the area. What still covers the whole map at once is small: the OpenStreetMap extract, which is read whole, and lists such as which lane leads to which. In a test with the same map laid out 2 × 2, a full build took about 5.5 times the computing time, and its peak memory rose from 2.3 to 3.3 GB. What decides the peak is mostly the number of threads (up to six), not the size of the map.
 
 ## Tiles
 
@@ -95,6 +97,8 @@ Results are kept in `node_modules/.cache/tiles` (at most about 1 GB) under a has
 - Build a thing only if the tile owns its place (`own(point)`, `ownerOf`), so that no two tiles build it. Houses next door are only claimed, so that shared walls stay hidden. Ground fields are right only near what the tile owns; `tools/ground.mjs` puts neighbouring tiles together and stops with an error where one is missing.
 - For chance, use `hash` of the map element (`tools/shared.mjs`), never one random sequence for the whole city: a change in one street would then change all the others.
 - The same job must always give the same result, down to the byte.
+- Read large results one after another where you can (`get` inside the loop). Six threads run at once, so whatever one job holds counts six times. Each step gets new threads, because old ones never give memory back.
+- Raise `FORMAT` in `tools/store.mjs` when results are stored in another way.
 
 Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; every building has a record in `data/buildings/` that says where its look comes from: about 470 of 1,272 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
 
@@ -109,7 +113,7 @@ Read this before adding or changing a building. Models are made in code from des
 | 1. Record | Every building. Style, floors, colours, windows, roof; the building kit (`tools/detail.mjs`) does the rest | `data/buildings/<district>.json`, format: `docs/building-format.md` | all 1,272 |
 | 2. Described front | A street front that must look like the real one | `data/buildings/detailed/<name>/front.json`, format: `docs/facade-format.md` | Alberta iela |
 | 3. Hand-coded fronts | Fronts the format cannot describe. The kit still makes the other walls and the roof | `data/buildings/detailed/<name>/model.mjs` with `replaces: 'fronts'` | Brīvības bulvāris 19 to 32 |
-| 4. Whole model | A landmark whose shape is not an outline with walls and a roof | the same, with `replaces: 'building'` | Opera, Radisson, Apsara |
+| 4. Whole model | A landmark whose shape is not an outline with walls and a roof | the same, with `replaces: 'building'` | Opera, Radisson, Apsara, Cat House |
 
 - Each level still needs the record of level 1. For levels 2 and 3 the side walls and roof do not use it yet.
 - For levels 2 to 4, the record names the folder: `"detail": "opera"`. Folder names use small letters, digits and hyphens: street and number, or the name of a landmark.
@@ -160,7 +164,8 @@ For `'building'` (follow `radisson`). These get no signs from `tools/signage.mjs
 
 | Field | Meaning |
 |---|---|
-| `build({ mesh, put, ground })` | Builds into the mesh of the tile. The outline becomes a collider by itself. Returns the parts below |
+| `foot` | Colour of the wall between the pavement and lower ground around the building; grey if left out |
+| `build({ mesh, put, ground, rings })` | Builds into the mesh of the tile. `rings` is the outline from the map, the outer one first. The outline becomes a collider by itself. Returns the parts below |
 | `place({ at, put, groundH })` | Instead of `build`, for a model that is only placed, on the ground as it is (follow `apsara`). `at` is the middle of its outline. May return `walls` and `circles` |
 | `meshes()` | Shared models that `place` or `build` puts, by name: `[near, far]` |
 | `barrier(p)` | Height of a wall on the map that starts at `p`, where the map has none; otherwise nothing |
@@ -180,6 +185,7 @@ The rules under [Tiles](#tiles) apply: a model may read only its imports and JSO
     node tools/check-buildings.mjs                                # records: fields, values, map IDs
     node tools/photo/preview.mjs front.json out.png               # level 2: draws the front; magenta = inside out
     python3 tools/photo/compare.py front.json photo.jpg out.jpg   # level 2: next to the straightened photo
+    node tools/draw-building.mjs cat-house out.png 45 20          # level 4: draws the model, turned 45 and tilted 20 degrees
     npm run cities && node tools/check-signs.mjs
     BRANDS=0 npm run cities                                       # only if it has brands; run `npm run cities` again after it
     npm run build
