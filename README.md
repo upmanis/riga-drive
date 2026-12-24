@@ -87,7 +87,7 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 - The list of files comes in blocks of 16 x 16 tiles (`l_I_J.json`, 4 x 4 km), loaded when the car is within 4 km. `base.pack` only names the blocks. Where the list is not there yet, the car waits as it does for a tile. `LIST=4 npm run city` makes small blocks, to test this.
 - Signs belong to their tile: the tile loader paints them in the background, and `src/signstore.ts` finds each design a place in one shared picture. A design shown in several tiles is kept once; its place is free again when the last of these tiles is dropped. The build makes the picture as high as the busiest 6 x 6 tiles need.
 - Street plates, house numbers and business signs are kept as the distance to the edges of their lettering (`outline()` in `src/citysigns.ts`), and `letters()` in `src/scene.wgsl` draws the edges from it. They stay sharp at any distance with a small picture.
-- Road signs, bus stops and shop signs have up to four colours: a ground (`bg`) and up to three layers over it (`inks` in `src/signs.json`), whose edge distances share the red, green and blue of the picture (`inLayers()` in `src/signs.ts`, `layered()` in `src/scene.wgsl`). Posters work the same way (`parts()`, `posters()`), with three colours on their ground at most. A sign without `inks` is an ordinary picture.
+- Road signs, bus stops, car number plates and shop signs have up to four colours: a ground (`bg`) and up to three layers over it (`inks` in `src/signs.json`), whose edge distances share the red, green and blue of the picture (`inLayers()` in `src/signs.ts`, `layered()` in `src/scene.wgsl`). Posters work the same way (`parts()`, `posters()`), with three colours on their ground at most. A sign without `inks` is an ordinary picture.
 - Lanes for traffic and paths for people belong to the tile they begin in (`tools/streets.mjs`), and `src/streets.ts` joins them to those of the tiles around. Cars and people are only ever on loaded tiles; after a jump the streets fill up once everything within 115 m is there. `node tools/check-streets.mjs` checks the joints.
 - The build works tile by tile too, from the ground to the signs, lanes and footpaths, so its work grows in step with the area. What still covers the whole map at once is small: the OpenStreetMap extract, which is read whole, and lists such as which lane leads to which. In a test with the same map laid out 2 × 2, a full build took about 5.5 times the computing time, and its peak memory rose from 2.3 to 3.3 GB. What decides the peak is mostly the number of threads (up to six), not the size of the map.
 
@@ -294,7 +294,7 @@ Things that go wrong:
 ### Adding a traffic car
 
 1. `tools/traffic/<id>.mjs`, with `SPEC.id` the same as the file name.
-2. A number plate `plate_<id>` in `src/signs.json`, in a free place of the picture.
+2. A number plate `plate_<id>` in `src/signs.json`, in a free place of the picture. Copy another car's, `inks` included: they keep it sharp.
 3. `tools/traffic/index.mjs`: import it and add it to `CARS`.
 4. `FLEET` in `src/traffic.ts`: which cars drive. The order is the right of way, first before next. 20 at most, so replace one, or raise `CARS` in `src/renderer.ts` and the size of `dynPrev` in `src/common.wgsl`.
 5. `FLEET` in `tools/street-objects.mjs`: how often it is parked, and whether in different colours.

@@ -21,7 +21,7 @@ function text(g: G, i: Item, w: number, h: number) {
   g.font = i.f!.replace('{}', String(i.s)); g.textAlign = i.a as CanvasTextAlign; const tw = g.measureText(i.t!).width, k = Math.min(1, w * .94 / tw), z = i.fit ? w * i.fit / tw : k, q = Math.min(z, h * .8 / i.s!);
   g.save(); g.translate(i.x! * w, i.y! * h); g.scale(q, q); g.fillText(i.t!, 0, 0); g.restore();
 }
-/** Road signs, bus stops and the signs of shops (those with inks in signs.json) are kept as up to three layers over the ground colour bg, one each in red, green and blue: not the colour, but the distance to the layer's nearest edge, see edges() in citysigns.ts.
+/** Road signs, bus stops, the number plates of cars and the signs of shops (those with inks in signs.json) are kept as up to three layers over the ground colour bg, one each in red, green and blue: not the colour, but the distance to the layer's nearest edge, see edges() in citysigns.ts.
  *  layered() in scene.wgsl puts them together, with edges one pixel wide however close one stands. */
 function inLayers(s: Sign, w: number, h: number): ImageData {
   const W = w + 2 * PAD, H = h + 2 * PAD, g = new OffscreenCanvas(W, H).getContext('2d', { alpha: false, willReadFrequently: true })!, out = new ImageData(W, H); g.textBaseline = 'middle'; for (let i = 3; i < out.data.length; i += 4) out.data[i] = 255;
@@ -38,6 +38,9 @@ function layer(g: G, id: string, k: number, w: number, h: number) {
   const m = w / 2, disc = (x: number, y: number, r: number) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }, box = (x: number, y: number, a: number, b: number) => g.fillRect(x * w, y * h, a * w, b * h), line = (width: number, ...p: number[][]) => { g.lineWidth = width; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }, black = () => { g.fillStyle = '#000'; }, white = () => { g.fillStyle = '#fff'; };
   if (id === 'noentry') { if (k) box(.17, .41, .66, .18); else disc(m, m, .95 * m); }
   else if (id === 'nostop') { if (k) for (const s of [-1, 1]) line(w * .1, [m - m * .6, m - s * m * .6], [m + m * .6, m + s * m * .6]); else disc(m, m, .78 * m); }
+  else if (id === 'lv') { // number plate of a car: blue band, black rim, white LV. Band and rim run on past the plate, so that no ground shows outside the rim
+    if (!k) g.fillRect(-PAD, -PAD, w * .1 + PAD, h + 2 * PAD); else if (k === 1) { const e = PAD + 4.5; for (const y of [-PAD, h + PAD - e]) g.fillRect(-PAD, y, w + 2 * PAD, e); for (const x of [-PAD, w + PAD - e]) g.fillRect(x, -PAD, e, h + 2 * PAD); }
+    else { g.font = `700 ${h * .26}px Arial`; g.textAlign = 'center'; g.fillText('LV', w * .055, h * .74); } }
   else if (id === 'priority') box(.12, .12, .76, .76);
   else if (id === 'oneway') { const s = 30, y = h * .32; line(s, [m, h * .84], [m, y]); g.beginPath(); g.moveTo(m, y - s * 2.1); g.lineTo(m + s * 1.3, y); g.lineTo(m - s * 1.3, y); g.fill(); }
   else if (id === 'crossing') { // a man on the stripes, in a white triangle
@@ -61,7 +64,6 @@ function layer(g: G, id: string, k: number, w: number, h: number) {
 }
 function shape(g: G, k: string, w: number, h: number) {
   const m = w / 2, box = (x: number, y: number, a: number, b: number, c: string) => { g.fillStyle = c; g.fillRect(x * w, y * h, a * w, b * h); };
-  if (k === 'lv') { box(0, 0, .1, 1, '#1b3f94'); g.fillStyle = '#fff'; g.font = '700 34px Arial'; g.textAlign = 'center'; g.fillText('LV', w * .05, h * .74); g.strokeStyle = '#111'; g.lineWidth = 5; g.strokeRect(2, 2, w - 4, h - 4); }
-  else if (k !== 'blank') { box(0, 0, 1, 1, '#1f4fa8');
+  if (k !== 'blank') { box(0, 0, 1, 1, '#1f4fa8');
     if (k === 'parking') { g.fillStyle = '#fff'; g.font = '700 200px Arial'; g.textAlign = 'center'; g.fillText('P', m, h * .56); } }
 }
