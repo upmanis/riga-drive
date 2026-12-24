@@ -1,4 +1,4 @@
-import { TouchKeys } from './touch';
+import { TouchKeys, noPinch } from './touch';
 import { Car, EDGE, type Input } from './car'; import { Renderer, type CarState, type Mood, type View } from './renderer'; import { World } from './world'; import { Stream } from './stream'; import { Loose } from './loose'; import { Sound } from './audio'; import { Traffic } from './traffic'; import { Player } from './player'; import { Crowd } from './crowd'; import { RESTS } from './people'; import { Minimap, type Place } from './minimap'; import { clockText, daylight, readClock } from './daytime'; import { Weather, inWeather, rainfall } from './weather'; import { clamp, mix, type V3 } from './math'; import { language, onLanguage, t as tr, tError, type Text } from './language';
 /** Key T and ?mood=0..5: the hour, the weather (weather.ts) and, where it differs from what that weather brings, how wet the streets are */
 const MOODS: [hour: number, weather: number, wet?: number][] = [[19, .08, .85], [15.5, .75], [20.75, .7], [23.5, .75], [15, 0], [14, .25]];
@@ -7,6 +7,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const STAGES = { city: [0, .4], light: [.4, .7], streets: [.7, .99] } as const; let loaded = 0;
 /** f: how much of this stage is done, 0 to 1. The number never goes back. */
 const progress = (stage: keyof typeof STAGES) => (f: number) => { const [a, b] = STAGES[stage]; loaded = Math.max(loaded, a + (b - a) * clamp(f, 0, 1)); const n = Math.floor(loaded * 100 + 1e-6); $('bar').style.transform = `scaleX(${loaded})`; $('percent').textContent = `${n}%`; $('track').setAttribute('aria-valuenow', String(n)); };
+noPinch(); // from the loading page on
 async function start() {
   if (!navigator.gpu) return msg('This browser does not support WebGPU. Try a current version of Chrome, Edge or Safari on a computer.', true); const ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }); if (!ad) return msg('No suitable graphics card was found for WebGPU.', true);
   const dev = await ad.requestDevice({ requiredFeatures: ad.features.has('timestamp-query') ? ['timestamp-query'] : [], requiredLimits: { maxBufferSize: Math.min(ad.limits.maxBufferSize, 1 << 28) } }); let errs = 0; dev.onuncapturederror = e => { if (errs++ < 6) console.error('GPU:', e.error.message); }; dev.lost.then(i => { if (i.reason !== 'destroyed') { $('load').hidden = false; msg('The graphics device stopped. Reload the page to continue.', true); } });

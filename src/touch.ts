@@ -1,3 +1,8 @@
+/** Two fingers must not zoom the page: while playing there is often one on each side. Safari on the iPad does not listen to the page's viewport setting, so its own gesture events are stopped too; on a computer, zooming stays. */
+export const noPinch = () => {
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+  if (navigator.maxTouchPoints > 0) for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, e => e.preventDefault(), { passive: false });
+};
 /** On-screen keys for touch screens; index.html shows them only where the main pointer is a finger. Each finger holds the key under it, and may slide from one key to the next. */
 export class TouchKeys {
   private fingers = new Map<number, string>(); private buttons: HTMLElement[];
