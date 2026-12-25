@@ -1,4 +1,4 @@
-// The page around the game: its elements, what the loading page says, and what the browser remembers of the settings.
+// The page around the game: its elements, and what the loading page says.
 import { clamp } from '../math';
 import { onLanguage, t as tr, type Text } from '../language';
 
@@ -26,20 +26,4 @@ export const progress = (stage: keyof typeof STAGES) => (f: number) => {
   $('bar').style.transform = `scaleX(${sum})`;
   $('percent').textContent = `${n}%`;
   $('track').setAttribute('aria-valuenow', String(n));
-};
-
-/** keeps a setting in this browser; a private window may refuse */
-export const remember = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* private window */
-  }
-};
-export const recall = (key: string) => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null; /* private window */
-  }
 };

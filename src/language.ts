@@ -1,3 +1,4 @@
+import { choose, onSetting, setting } from './settings';
 /** Interface languages. English is the source text and also the key; add a language by adding a table with the same keys. Signs in the city are not translated. */
 const LV = {
   'Space': 'Atstarpe', 'Drive': 'Braukt', 'Handbrake': 'Rokas bremze', 'Camera': 'Kamera', 'Time of day': 'Diennakts laiks', 'Weather': 'Laikapstākļi', 'Time of day (hold)': 'Mainīt diennakts laiku (turēt)', 'Next weather and light': 'Mainīt laikapstākļus', 'Headlights': 'Lukturi', 'Back to the road': 'Atpakaļ uz ceļa', 'Big map': 'Lielā karte', 'Sound': 'Skaņa', 'Language': 'Valoda', 'Picture quality:': 'Attēla kvalitāte:', 'Performance details': 'Veiktspējas dati',
@@ -13,11 +14,14 @@ const LV = {
   'Starting…': 'Notiek palaišana…', 'Loading the city…': 'Ielādē pilsētu…', 'Preparing surfaces and light…': 'Sagatavo virsmas un gaismu…',
   'This browser does not support WebGPU. Try a current version of Chrome, Edge or Safari on a computer.': 'Šī pārlūkprogramma neatbalsta WebGPU. Izmēģiniet jaunāko Chrome, Edge vai Safari versiju datorā.',
   'No suitable graphics card was found for WebGPU.': 'Netika atrasta WebGPU piemērota grafikas karte.', 'The graphics device stopped. Reload the page to continue.': 'Grafikas karte pārstāja darboties. Lai turpinātu, pārlādējiet lapu.',
+  'Account': 'Konts', 'Sign in to have your settings on every computer. You can play without it.': 'Pierakstieties, lai jūsu iestatījumi būtu katrā datorā. Spēlēt var arī bez tā.', 'Sign in with Google': 'Pierakstīties ar Google', 'Sign out': 'Izrakstīties', 'Privacy': 'Privātums',
+  'Delete account': 'Dzēst kontu', 'Delete your account and the settings saved in it? This cannot be undone.': 'Dzēst kontu un tajā saglabātos iestatījumus? To nevar atsaukt.', 'Delete for good': 'Dzēst neatgriezeniski', 'Keep it': 'Paturēt',
+  'Signing in did not work. Please try again.': 'Neizdevās pierakstīties. Lūdzu, mēģiniet vēlreiz.', 'That did not work. Please try again.': 'Neizdevās. Lūdzu, mēģiniet vēlreiz.',
   'Something went wrong while starting:': 'Palaišanas laikā radās kļūda:', 'Could not load the city': 'Neizdevās ielādēt pilsētu', 'City file is not valid': 'Pilsētas fails nav derīgs',
 };
 export type Text = keyof typeof LV; export type Language = 'en' | 'lv';
 const TABLES: Record<Language, Record<string, string> | null> = { en: null, lv: LV }, listeners: (() => void)[] = [];
-let current: Language = 'en'; try { if (localStorage.getItem('language') === 'lv') current = 'lv'; } catch { /* private window */ }
+let current: Language = setting('language') === 'lv' ? 'lv' : 'en';
 const look = (s: string) => TABLES[current]?.[s] ?? s;
 export const t = (s: Text) => look(s);
 /** Error texts: the known ones are translated, with a status number such as "(404)" kept at the end. */
@@ -25,18 +29,19 @@ export const tError = (s: string) => { const n = s.match(/ \(\d+\)$/)?.[0] ?? ''
 export const language = () => current;
 /** Runs now and again after every change of language. */
 export const onLanguage = (f: () => void) => { listeners.push(f); f(); };
-export function setLanguage(l: Language) { current = l; try { localStorage.setItem('language', l); } catch { /* private window */ } for (const f of listeners) f(); }
+export function setLanguage(l: Language) { current = l; choose('language', l); for (const f of listeners) f(); }
+onSetting('language', l => setLanguage(l === 'lv' ? 'lv' : 'en'));
 
 // fixed texts in index.html: remember the English once, then fill in the chosen language; texts that main.ts writes are left alone
 const fixed: ((put: (s: string) => string) => void)[] = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-  const raw = n.nodeValue!, s = raw.trim(), node = n; if (!s || s === 'W A S D' || s === '[ ]' || s.length === 1 || n.parentElement!.closest('script,style,h1,#dash,#status,#quality,#lang')) continue; // letters are keys
+  const raw = n.nodeValue!, s = raw.trim(), node = n; if (!s || s === 'W A S D' || s === '[ ]' || s.length === 1 || n.parentElement!.closest('script,style,h1,#dash,#status,#quality,#langbox')) continue; // letters are keys
   if (!(s in LV)) { if (import.meta.env.DEV) console.warn('No translation for:', s); continue; } fixed.push(put => { node.nodeValue = raw.replace(s, () => put(s)); });
 }
 for (const e of document.querySelectorAll('[aria-label],[title]')) for (const a of ['aria-label', 'title']) { const s = e.getAttribute(a); if (s) fixed.push(put => e.setAttribute(a, put(s))); }
 
 // the menu: works from the loading screen on, by mouse or keyboard (G)
-const box = document.getElementById('lang')!, button = document.getElementById('langbutton')!, menu = document.getElementById('langmenu')!, items = [...menu.querySelectorAll<HTMLElement>('[data-lang]')];
+const box = document.getElementById('langbox')!, button = document.getElementById('langbutton')!, menu = document.getElementById('langmenu')!, items = [...menu.querySelectorAll<HTMLElement>('[data-lang]')];
 const open = (on: boolean) => { menu.hidden = !on; button.setAttribute('aria-expanded', String(on)); if (on) (items.find(i => i.dataset.lang === current) ?? items[0]).focus(); else if (box.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); }; // give the keys back to the car
 button.addEventListener('click', () => open(!!menu.hidden)); for (const i of items) i.addEventListener('click', () => { setLanguage(i.dataset.lang as Language); open(false); });
 box.addEventListener('keydown', e => {

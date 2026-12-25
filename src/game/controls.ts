@@ -32,6 +32,7 @@ export class Controls {
     for (const k of ['pointerup', 'touchend', 'click']) addEventListener(k, wake); // anywhere on the page; browsers differ in which of these allows sound
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => this.clear());
+    addEventListener('handsoff', () => this.clear()); // a menu has opened, see account.ts
   }
   clear() {
     this.keys.clear();

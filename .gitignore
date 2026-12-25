@@ -9,6 +9,7 @@ public/world/
 .cache/
 .DS_Store
 .env*
+.dev.vars*
 .netlify
 # parallel work: worktrees and personal settings stay on this computer
 .claude/worktrees/
