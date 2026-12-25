@@ -1,3 +1,4 @@
+import type { Axle } from './axles';
 import type { V3 } from './math';
 import { CYCLES, type Pace } from './cycle/profiles';
 /** How much of its grip a soaked surface takes away: asphalt, setts, grass. */ export const WET = [.25, .3, .2];
@@ -12,6 +13,7 @@ export type EngineKind = 'six' | 'four' | 'flat' | 'diesel' | 'electric';
 export interface Profile {
   /** as in SPEC of tools/traffic; 'e36' has a model of its own */ id: string; body: Shape;
   /** from the origin to the front and rear axle, half the track, wheel radius, height of the centre of mass */ a: number; b: number; tr: number; wr: number; cg: number;
+  /** the rear axle, if its wheels are others than those in front */ back?: Axle;
   /** torque (N m) at rpm; revs at rest and at most, to change up and down at, seconds each change takes, extra revs when pulling away */ torque: (rpm: number) => number; idle: number; limit: number; up: number; down: number; shiftUp: number; shiftDown: number; launch: number;
   /** one gear is enough for an electric car */ gears: number[]; final: number; efficiency: number; /** share of the drive that reaches the front wheels */ front: number; /** force and top speed backwards */ reverse: [number, number];
   /** force of the brakes, and their share in front */ brake: number; brakeFront: number;
@@ -119,10 +121,10 @@ const N = shape(2.258, 2.293, 1.9, 1725);
 /**
  * Porsche 911 Turbo S: flat six behind the rear axle, 711 hp, eight gears, all wheels. The best of all to drive: quickest, fastest, stops shortest, holds on longest.
  * Factory: 0 to 100 km/h in 2.5 s, 0 to 200 in 8.4 s, 322 km/h. Torque, power and gears are the real ones. `drag` is more than the body alone (0.39) would have:
- * it also stands for the wing and the wheels, so that the car ends at its real top speed. The tyres of the format are the same size on both axles.
+ * it also stands for the wing and the wheels, so that the car ends at its real top speed.
  */
 const PORSCHE911: Profile = {
-  id: 'porsche911', seatX: .36, body: N, ...on(1.225, 1.5855), wr: .3535, cg: .46,
+  id: 'porsche911', seatX: .36, body: N, ...on(1.225, 1.583), wr: .343, back: { track: 1.588, wheelR: .364 }, cg: .46,
   torque: pull(800, 523, 1900, 7600), idle: 800, limit: 7500, up: 6900, down: 3300, shiftUp: .04, shiftDown: .04, launch: 3400,
   gears: [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], final: 2.79, efficiency: .85, front: .3, reverse: [8000, 10], brake: 27000, brakeFront: .7,
   grip: [1.32, 1.1, .62], rear: 1.16, stiff: [13.2, 17], hand: .66, calm: 11, traction: .97, lock: .6, lockAt: 11.5, lockLeast: .036, lockRate: 3.6,

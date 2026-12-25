@@ -1,6 +1,7 @@
 // Models of the small things in the street and of parked cars. Where they stand: tools/street-objects.mjs.
 import { signsLike } from './drawn.mjs'; import { createHash } from 'node:crypto'; import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'; import { deserialize, serialize } from 'node:v8';
 import { Mesh, M, add, cross } from './geom.mjs'; import { Soup } from './traffic/kit.mjs'; import { CARS } from './traffic/index.mjs';
+import { placed, standing } from './traffic/axles.mjs';
 const STEEL = [.33, .34, .35], DARK = [.03, .032, .034], RUBBER = [.02, .02, .021];
 /** litter bin on a foot, open under a small roof */
 export function binMesh(lod = 0) { const m = new Mesh(), n = lod ? 8 : 18, C = [.045, .06, .052];
@@ -43,17 +44,27 @@ function shell(m) {
       for (let y = Math.max(0, Math.ceil(Math.min(Y[i], Y[j], Y[k]))), y1 = Math.min(W - 1, Math.max(Y[i], Y[j], Y[k])); y <= y1; y++) for (let x = Math.max(0, Math.ceil(Math.min(X[i], X[j], X[k]))), x1 = Math.min(W - 1, Math.max(X[i], X[j], X[k])); x <= x1; x++) { const b = ((x - X[i]) * (Y[k] - Y[i]) - (y - Y[i]) * (X[k] - X[i])) / ar, c = ((X[j] - X[i]) * (y - Y[i]) - (Y[j] - Y[i]) * (x - X[i])) / ar; if (b < 0 || c < 0 || b + c > 1) continue; const z = Z[i] + (Z[j] - Z[i]) * b + (Z[k] - Z[i]) * c, o = y * W + x; if (z > zb[o]) { zb[o] = z; id[o] = t; } } }
     for (const t of id) if (t >= 0) seen[t] = 1; }
   const o = new Mesh(); o.v = m.v.slice(); o.i = m.i.filter((_, k) => seen[k / 3 | 0]); return o; }
-const join = (m, q, g, x, y, z) => { const b = m.n; for (let k = 0; k < q.v.length; k += 14) { const v = q.v.slice(k, k + 14); m.v.push(g * v[0] + x, v[1] + y, g * v[2] + z, g * v[3], v[4], g * v[5], ...v.slice(6)); } for (const i of q.i) m.i.push(i + b); };
+const join = (m, q, put) => { const b = m.n; for (let k = 0; k < q.v.length; k += 14) { const v = q.v.slice(k, k + 14); m.v.push(...put(v.slice(0, 3)), ...put(v.slice(3, 6), 0), ...v.slice(6)); } for (const i of q.i) m.i.push(i + b); };
 /** wheel for a car further away: tyre and a rim with dark gaps, its outer side at +x as in tools/traffic/ */
 function plainWheel(R, n) { const m = new Mesh(), w = .1, r = R * .7, at = (k, q, x) => [x, Math.sin(k / n * 6.283) * q, Math.cos(k / n * 6.283) * q]; for (let k = 0; k < n; k++) { m.quad(at(k, R, -w), at(k, R, w), at(k + 1, R, w), at(k + 1, R, -w), 0, [.022, .022, .024], M.RUBBER); m.quad(at(k, R, w), at(k, r, w), at(k + 1, r, w), at(k + 1, R, w), 0, [.022, .022, .024], M.RUBBER); const c = m.n; for (const p of [[w - .02, 0, 0], at(k + 1, r, w), at(k, r, w)]) m.vert(p, [1, 0, 0], [0, 0], k % 2 ? [.03, .03, .032] : [.3, .31, .32], k % 2 ? M.RUBBER : M.METAL); m.tri(c, c + 1, c + 2); } return m; }
 /** the detail of the parked models: most triangles of the body and of each wheel (or the sides of a plain one), and the sharpest fold that is still smoothed */
 const LEVELS = [[9000, 1100, 0, 34], [3600, 0, 16, 40], [1000, 0, 8, 50]];
 /** nobody sits in them, so their lamps are off: a lamp of kind 0 never lights up, see material 35 in src/scene.wgsl */
 const off = m => { for (let k = 11; k < m.v.length; k += 14) if (m.v[k] === M.TLAMP) m.v[k + 2] = 0; return m; };
-const make = c => { const S = c.SPEC, body = off(shell(c.body())), wheel = c.wheel(); return LEVELS.map(([goal, w, sides, deg]) => { const m = lighter(body, goal, deg), q = w ? lighter(wheel, w, deg) : plainWheel(S.wheelR, sides); for (const g of [1, -1]) for (const z of [S.axle, -S.axle]) join(m, q, g, g * S.track / 2, S.wheelR, z); return m; }); };
+const make = c => { const S = c.SPEC, body = off(shell(c.body())), W = standing(c), parts = Object.fromEntries(W.map(w => [w.part, c[w.part]()]));
+  return LEVELS.map(([goal, w, sides, deg]) => {
+    const m = lighter(body, goal, deg), light = {};
+    for (const q of W) {
+      if (q.part === 'frontCalliper' && !w) continue;
+      light[q.part] ??= w ? lighter(parts[q.part], q.part === 'frontCalliper' ? 150 : w, deg) : plainWheel(q.at[1], sides);
+      join(m, light[q.part], placed(q));
+    }
+    return m;
+  });
+};
 /** The three levels take some seconds to work out, so they are kept in node_modules/.cache/parked under a hash of the code that shapes the cars. */
 export function parkedCar(c) {
-  const here = f => readFileSync(new URL(f, import.meta.url)), h = createHash('sha1'); for (const f of ['street-models.mjs', 'geom.mjs', 'traffic/kit.mjs', ...CARS.map(q => `traffic/${q.SPEC.id}.mjs`) /* one car may borrow from another */]) h.update(here('./' + f)); h.update(JSON.stringify(signsLike('plate_'))); // the only signs on cars
+  const here = f => readFileSync(new URL(f, import.meta.url)), h = createHash('sha1'); for (const f of ['street-models.mjs', 'geom.mjs', 'traffic/kit.mjs', 'traffic/axles.mjs', 'traffic/porsche-wheels.mjs', 'traffic/badges.mjs', ...CARS.map(q => `traffic/${q.SPEC.id}.mjs`) /* one car may borrow from another */]) h.update(here('./' + f)); h.update(JSON.stringify(signsLike('plate_'))); // the only signs on cars
   const dir = new URL('../node_modules/.cache/parked/', import.meta.url), file = new URL(`${c.SPEC.id}-${h.digest('hex').slice(0, 16)}`, dir); try { return deserialize(readFileSync(file)).map(q => Object.assign(new Mesh(), q)); } catch { /* not made yet */ }
   const l = make(c); mkdirSync(dir, { recursive: true }); const tmp = new URL(file.href + '.' + process.pid); writeFileSync(tmp, serialize(l.map(({ v, i }) => ({ v, i })))); renameSync(tmp, file); return l; }
 export const PARKED = CARS;

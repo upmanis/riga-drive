@@ -160,6 +160,9 @@ async function drive(vite) {
   {
     const { x, z, yaw } = H.spawn;
     car.take(PROFILES.porsche911, null, x, z, yaw);
+    // its rear wheels are larger than the front ones and stand on the ground too; after the wheels come the two front callipers
+    const wheel = car.matrices(), up = k => wheel[k][13] - car.wld.groundH(wheel[k][12], wheel[k][14], car.y);
+    need(wheel.length === 7 && Math.abs(up(1) - .343) < .001 && Math.abs(up(4) - .364) < .001, 'The wheels of the Porsche 911 are not where they belong');
     let fast = 0;
     run(8, { throttle: 1 }, () => { fast = Math.max(fast, car.speed); });
     need(fast > 30, `The Porsche 911 only reaches ${(fast * 3.6).toFixed(0)} km/h in the streets`);

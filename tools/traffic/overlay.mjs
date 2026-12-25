@@ -13,6 +13,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
+import { placed, standing } from './axles.mjs';
 
 const words = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const option = n => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3);
@@ -110,8 +111,10 @@ const draw = (m, place) => {
   }
 };
 draw(car.body(), v => v);
-const wheel = car.wheel();
-for (const g of [1, -1]) for (const z of [S.axle, -S.axle]) draw(wheel, v => [g * (v[0] + S.track / 2), v[1] + S.wheelR, g * v[2] + z]);
+for (const w of standing(car)) {
+  const put = placed(w);
+  draw(car[w.part](), v => put(v.slice(0, 3)));
+}
 
 // ---- both together ----
 const edge = (i, k) => {
