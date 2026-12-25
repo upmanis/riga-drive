@@ -2,6 +2,7 @@
 //   node tools/cloudflare-admin.mjs test
 //   node tools/cloudflare-admin.mjs live   only from a clean checkout of the newest main
 import { execFileSync } from 'node:child_process';
+import { assets } from './cloudflare-assets.mjs';
 const SITES = { test: 'https://riga-drive-admin-test.riga-block.workers.dev/', live: 'https://admin.rigadrive.com/' },
   WRANGLER = '4.177.0',
   to = process.argv[2],
@@ -15,6 +16,7 @@ if (to === 'live') {
   if (changed) throw new Error('There are changes that are not committed: the live copy is made from main only');
   if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/main')) throw new Error('This is not the newest main: the live copy is made from that only');
 }
+await assets();
 const copy = ['-c', 'admin/wrangler.jsonc', '--env', to === 'live' ? 'live' : ''],
   wrangler = ['-y', '-p', 'node@22', '-p', `wrangler@${WRANGLER}`, 'wrangler'];
 execFileSync('npx', [...wrangler, 'deploy', ...copy, '--message', commit + (changed ? ' with changes' : '')], { cwd: root, stdio: 'inherit' });

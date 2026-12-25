@@ -190,4 +190,36 @@ addEventListener('resize', () => {
   clearTimeout(wait);
   wait = setTimeout(charts, 150);
 });
-void Promise.all([period(range), more(true)]);
+
+// ---------- the tabs, each filled when it is opened for the first time ----------
+const TABS = {
+  '#players': ['stats', () => Promise.all([period(range), more(true)])],
+  '#assets': [
+    'assets',
+    async () => {
+      try {
+        await (await import('/assets/app.js')).open($('assets'));
+      } catch (e) {
+        console.error(e);
+        if (!$('assets').children.length) $('assets').append(make('p', { textContent: 'The assets could not be loaded. Load the page again.' }));
+      }
+    },
+  ],
+};
+const filled = new Set();
+function tab() {
+  const now = TABS[location.hash] ? location.hash : '#players';
+  for (const [hash, [id]] of Object.entries(TABS)) {
+    $(id).hidden = hash !== now;
+    const link = document.querySelector(`nav a[href="${hash}"]`);
+    if (hash === now) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  document.querySelector('header').classList.toggle('broad', now === '#assets');
+  if (!filled.has(now)) {
+    filled.add(now);
+    void TABS[now][1]();
+  } else if (now === '#players') charts(); // the window may have another size now
+}
+addEventListener('hashchange', tab);
+tab();

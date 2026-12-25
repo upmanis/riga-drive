@@ -652,6 +652,14 @@ The table `plays` has one row for each session: `started` and `seen` (its last r
 
 Cloudflare Access asks for a login before anything reaches it, and `admin/access.ts` checks the signed pass of Access once more, so without the setup below nobody gets in. Email addresses are not in the list; each is shown on a click.
 
+The tab "Players" has the numbers. The tab "Assets" has a card for every vehicle, bicycle, animal, tree and person of the game, which can be turned, with all its variations and what is known about it.
+
+- `tools/cloudflare-assets.mjs` takes the models from the built city (this worktree's, or else that of the main checkout) and writes them to `admin/page/assets/`, which is not in git. `npm run admin` and `npm run release:admin` do this first.
+- `admin/assets/catalogue.ts` makes the cards from those models and from the lists of the game itself. A new car, tree, bird or person appears by itself; a new kind of variation needs a line there. `npm run check` tries every variation.
+- `admin/assets/studio.ts` draws them with the shaders of the game, on an empty floor. It needs WebGPU.
+
+The commands:
+
     npm run admin                 the pages with made-up players, at http://localhost:5670
     npm run release:admin test    staging, after `npm run release test`, which makes the table
     npm run release:admin live    production, after `npm run release live`

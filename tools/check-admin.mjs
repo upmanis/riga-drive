@@ -1,12 +1,13 @@
 // The admin pages without Cloudflare: part of npm run check. It tries to get in without a valid pass, and compares the numbers with players that are
 // made up here.
 //   node tools/check-admin.mjs --serve 5670   shows the pages with many made-up players at http://localhost:5670, to look at them
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer as http } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { createServer } from 'vite';
 import { d1 } from './check-d1.mjs';
+import { assets, listed } from './cloudflare-assets.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   serve = process.argv.includes('--serve') ? +process.argv[process.argv.indexOf('--serve') + 1] : 0,
   need = (ok, what) => {
@@ -28,13 +29,14 @@ try {
     { rigaDay } = await vite.ssrLoadModule('/worker/stats.ts'),
     { overview } = await vite.ssrLoadModule('/admin/numbers.ts'),
     DB = d1(),
-    TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
+    TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', json: 'application/json', pack: 'application/octet-stream' };
   for (const f of readdirSync(root + 'migrations').sort()) await DB.exec(readFileSync(root + 'migrations/' + f, 'utf8'));
   const ASSETS = {
     fetch: async q => {
       const name = new URL(q.url).pathname.slice(1) || 'index.html';
-      if (!readdirSync(root + 'admin/page').includes(name)) return new Response('Not found', { status: 404 });
-      return new Response(readFileSync(root + 'admin/page/' + name), { headers: { 'Content-Type': TYPES[name.split('.').pop()] } });
+      const file = root + 'admin/page/' + name;
+      if (!existsSync(file) || !statSync(file).isFile()) return new Response('Not found', { status: 404 });
+      return new Response(readFileSync(file), { headers: { 'Content-Type': TYPES[name.split('.').pop()] } });
     },
   };
   const env = { DB, ASSETS, ACCESS_TEAM: 'riga-test', ACCESS_AUD: 'this-application' },
@@ -55,6 +57,7 @@ try {
 
   const mine = await pass();
   if (serve) {
+    await assets();
     let s = 7;
     const dice = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 130; i++) {
@@ -87,7 +90,7 @@ try {
     'a pass without a person': await pass({ who: {} }),
   };
   for (const [what, token] of Object.entries(bad))
-    for (const path of ['/', '/admin.js', '/api/overview', '/api/players', '/api/email?id=a'])
+    for (const path of ['/', '/admin.js', '/assets/assets.json', '/assets/app.js', '/api/overview', '/api/players', '/api/email?id=a'])
       need((await get(path, token)).status === 403, `${path} opens with ${what}`);
   for (const left of ['ACCESS_TEAM', 'ACCESS_AUD']) need((await get('/', mine, { ...env, [left]: undefined })).status === 403, `Opens without ${left}`);
   const page = await get('/', mine);
@@ -114,7 +117,40 @@ try {
   need((await list('seconds')).map(p => p.id).join() === 'a,b,c' && (await list('joined')).at(-1).id === 'c', 'Sorts wrongly');
   need((await list('"id"; drop table "user"')).length === 3 && !JSON.stringify(await list('last')).includes('@'), 'The list shows addresses');
   need((await (await get('/api/email?id=b', mine)).json()).email === 'b@x.test' && (await get('/api/email?id=z', mine)).status === 404, 'Addresses');
-  console.log('nobody without a pass, the numbers are right');
+
+  // every asset has a card, and each variation on it is made of models that exist
+  const models = listed();
+  let shown = 'no city, so the assets are not checked';
+  if (models) {
+    const { catalogue } = await vite.ssrLoadModule('/admin/assets/catalogue.ts'),
+      { LOOKS, ME } = await vite.ssrLoadModule('/src/body.ts'),
+      { KINDS } = await vite.ssrLoadModule('/src/bird-model.ts'),
+      cards = catalogue(models),
+      ids = cards.map(c => c.id),
+      trees = Object.keys(models.meshes).filter(k => k.startsWith('tree')),
+      group = g => cards.filter(c => c.group === g).length;
+    let variations = 0;
+    for (const id of ['e36', 'tram', 'player', ...models.traffic.cars.map(c => c.id), ...trees]) need(ids.includes(id), `${id} has no card among the assets`);
+    need(new Set(ids).size === ids.length, 'Two assets have the same name');
+    need(group('Animals') === KINDS && group('Humans') >= ME + 1 && LOOKS.length >= ME, 'Not every animal or person has a card');
+    for (const c of cards)
+      for (const choice of c.choices)
+        for (const o of choice.options) {
+          const of = key => (key === choice.key ? o : c.choices.find(q => q.key === key).options[0]).value,
+            what = `${c.name}, ${choice.name}: ${o.name}`,
+            s = c.scene(of);
+          variations++;
+          for (const p of s.parts ?? []) {
+            need(models.meshes[p.mesh]?.lods[p.lod ?? 0], `${what} needs the model ${p.mesh}, which does not exist`);
+            need(p.mats.length && p.mats.every(m => m.length === 16 && m.every(Number.isFinite)), `${what} has no place for ${p.mesh}`);
+          }
+          need(!s.person || s.person.colours.every(Number.isFinite), `${what} has a wrong colour`);
+          need(!s.bird || (s.bird.row.length === 20 && s.bird.row.every(Number.isFinite)), `${what} has a wrong pose`);
+          need(s.parts?.length || s.person || s.bird, `${what} shows nothing`);
+        }
+    shown = `${cards.length} assets with ${variations} variations`;
+  }
+  console.log(`nobody without a pass, the numbers are right, ${shown}`);
 } catch (e) {
   console.warn = warn;
   console.error(e.message);

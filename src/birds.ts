@@ -725,3 +725,5 @@ export class Birds {
     );
   }
 }
+/** for the list of assets in the admin pages */
+export { FLY };
