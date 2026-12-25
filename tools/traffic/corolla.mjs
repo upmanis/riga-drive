@@ -1,5 +1,5 @@
 // Compact red hatchback, 2019 on (4.37 x 1.79 x 1.435 m). The skin is a net of control points: levels from sill to shoulder, each running from the middle of the tail round to the middle of the nose.
-// Lamps, windows, grille and panel gaps are thin patches laid over the skin.
+// Lamps, windows and grille are thin patches laid over the skin.
 import { Mesh, MAT, Soup, add, box, cr, cross, curve, hex, mir, mix, mixv, mul, norm, plate, sat, smooth, sub, tube, wheelFrom } from './kit.mjs';
 import { openDoors } from './doors.mjs';
 // build() also makes the estate (4.65 m): the same nose and doors with a longer roof and tail. Its tail is moved back by T, and in the end the middle is stretched for the longer wheelbase.
@@ -104,7 +104,6 @@ function body() {
     const face = (p, q, r, w, n) => { const c = cross(sub(r, p), sub(w, q)); c[0] * n[0] + c[1] * n[1] + c[2] * n[2] > 0 ? d.both(p, q, r, w, mat) : d.both(w, r, q, p, mat); };
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) face(O[i][j][0], O[i + 1][j][0], O[i + 1][j + 1][0], O[i][j + 1][0], O[i][j][1]);
     if (skirt) { const rim = (p, q) => { if (p[0][0] === 0 && q[0][0] === 0) return; const o = sub(p[2], p[3]); face(p[0], q[0], q[1], p[1], o); }; for (let i = 0; i < nx; i++) for (const [j, k] of [[0, 1], [ny, ny - 1]]) rim([O[i][j][0], L[i][j][0], O[i][j][0], O[i][k][0]], [O[i + 1][j][0], L[i + 1][j][0]]); for (let j = 0; j < ny; j++) for (const [i, k] of [[0, 1], [nx, nx - 1]]) rim([O[i][j][0], L[i][j][0], O[i][j][0], O[k][j][0]], [O[i][j + 1][0], L[i][j + 1][0]]); } };
-  const line = (p, w, P, n, mat = dark, h = .0025) => { const e = even(p, n), o = e.map((q, i) => { const a = e[Math.max(0, i - 1)], b = e[Math.min(n, i + 1)], v = b.map((x, j) => x - a[j]), k = v.length - 1; let r = k === 1 ? [v[1], -v[0]] : [0, 0, 0]; if (k === 2) { const l = Math.hypot(v[0], v[1]); r[0] = v[0] / (l || 1) * v[2]; r[1] = v[1] / (l || 1) * v[2]; r[2] = -l; } if (k === 1 && P !== S && q[0] === 0) r = [0, i ? 1 : -1]; const l = Math.hypot(...r) || 1; return r.map(x => x / l * w / 2); }); sheet(e.map((q, i) => q.map((x, j) => x + o[i][j])), e.map((q, i) => q.map((x, j) => x - o[i][j])), n, 1, P, mat, h, 0); };
 
   // windscreen and rear window
   const WS = [8.8, 8.95];
@@ -138,13 +137,8 @@ function body() {
   tl(0, 1, 0, 1, 16, 5, black, .004); tl(.02, .97, .04, .96, 14, 4, glass, .007); tl(.04, .8, .08, .3, 10, 1, tail, .011); tl(.04, .72, .72, .93, 10, 1, tail, .011); tl(.04, .15, .3, .72, 1, 3, tail, .011); tl(.19, .6, .35, .52, 6, 1, brake, .011); tl(.19, .46, .55, .68, 6, 1, amber, .011);
   // rear bumper: dark panel round the plate, body-coloured lip, upright reflectors
   sheet(round([[0, .438], [.46, .438], [.53, .405], [.735, .2]]), round([[0, .238], [.52, .238], [.6, .222], [.665, .2]]), 22, 5, R, black, .006);
-  { const N4 = corner(.3, -1.5 - TAIL); sheet([[.79, -1.97 - TAIL, .445], [.815, -1.935 - TAIL, .445]], [[.765, -1.97 - TAIL, .235], [.8, -1.935 - TAIL, .235]], 1, 5, N4, tail, .008); line([[.785, -1.975 - TAIL, .46], [.757, -1.975 - TAIL, .225]], .012, N4, 5); }
-  line(round([[0, .572], [.42, .575], [.6, .605], [.665, .71]]), .009, R, 20); line(round([[.655, .885], [.635, .92], [.61, .95]]), .006, R, 4); // tailgate
+  { const N4 = corner(.3, -1.5 - TAIL); sheet([[.79, -1.97 - TAIL, .445], [.815, -1.935 - TAIL, .445]], [[.765, -1.97 - TAIL, .235], [.8, -1.935 - TAIL, .235]], 1, 5, N4, tail, .008); }
   // doors, bonnet edge, filler flap
-  line([[.735, .925], [.785, .72], [.785, .42], [.74, .285]], .005, S, 12); line([[-.27, .955], [-.285, .7], [-.285, .285]], .005, S, 12); line(round([estate ? [-1.05, 1.035] : [-1.14, 1.05], [estate ? -1.09 : -1.13, .9], [-1.03, .72], [-.9, .48], [-.8, .285]]), .005, S, 16); line([[-.8, .285], [.74, .285]], .005, S, 18);
-  line(round([[.735, 1.0], [.745, 1.3], [.75, 1.6], [.69, 1.84], [.54, 2.02], [.3, 2.105], [0, 2.135]]), .006, T, 26, dark, .0045);
-  line([[1.55, .815], [1.44, .672]], .004, S, 4); line(round([[-1.6, .85], [-1.63, .72], [-1.585, .57]]), .004, S, 6); // bumper joints
-  { const c = [-1.375, .865], r = .066; line(Array.from({ length: 25 }, (_, k) => { const a = k / 24 * 6.2832, e = v => Math.sign(v) * Math.abs(v) ** .5; return [c[0] + e(Math.cos(a)) * r, c[1] + e(Math.sin(a)) * r]; }), .004, S, 24); }
   // handles
   for (const z of [-.14, -.86]) { const y = z > -.5 ? .815 : .835; sheet([[z - .08, y - .01], [z + .08, y - .01]], [[z - .07, y - .026], [z + .07, y - .026]], 5, 1, S, dark, .003); const p = [-.09, -.075, -.03, .03, .075, .09], o = [.004, .022, .028, .028, .022, .004], q = (k, dy, h) => { const v = S([z + p[k], y + dy], h)[0]; return v; };
     for (let k = 0; k < 5; k++) { const a = q(k, -.012, o[k]), b = q(k, .012, o[k]), c = q(k + 1, .012, o[k + 1]), e = q(k + 1, -.012, o[k + 1]), g = p => [p[0] - .014, p[1], p[2]]; d.both(a, b, c, e, RED); d.both(b, g(b), g(c), c, RED); d.both(g(a), a, e, g(e), RED); } }
