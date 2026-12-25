@@ -17,7 +17,8 @@ const number = (n, digits = 0) => n.toLocaleString('en-GB', { maximumFractionDig
   hours = s => s / 3600,
   km = m => m / 1000,
   time = s => (s < 3600 ? `${Math.round(s / 60)} min` : `${few(hours(s))} h`),
-  date = (d, year) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/Riga', ...(year ? { year: 'numeric' } : {}) }),
+  date = (d, year) =>
+    new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/Riga', ...(year ? { year: 'numeric' } : {}) }),
   sum = (days, f) => days.reduce((n, d) => n + f(d), 0);
 
 async function ask(path) {
@@ -78,7 +79,8 @@ function chart({ title, value, unit, part }, days, width) {
     for (const off of ['pointerleave', 'blur']) g.addEventListener(off, () => ($('tip').hidden = true));
     svg.append(g);
     // the last day always has its date
-    if ((days.length - 1 - i) % every === 0) svg.append(draw('text', { x: L + (i + 0.5) * step, y: H - 4, 'text-anchor': i === days.length - 1 && step < 40 ? 'end' : 'middle' }, date(d.day)));
+    const side = i === days.length - 1 && step < 40 ? 'end' : 'middle';
+    if ((days.length - 1 - i) % every === 0) svg.append(draw('text', { x: L + (i + 0.5) * step, y: H - 4, 'text-anchor': side }, date(d.day)));
   });
   // one stop for the Tab key in each chart, and the arrows go from day to day
   svg.addEventListener('keydown', e => {
@@ -170,7 +172,9 @@ const more = fresh =>
           show.replaceWith((await ask(`/api/email?id=${encodeURIComponent(p.id)}`)).email);
         }),
       );
-      return [p.id.slice(0, 6), show, date(p.joined, true), p.last ? date(p.last, true) : 'Not yet', number(p.days), number(p.visits), time(p.seconds), `${few(km(p.metres))} km`];
+      const last = p.last ? date(p.last, true) : 'Not yet',
+        far = `${few(km(p.metres))} km`;
+      return [p.id.slice(0, 6), show, date(p.joined, true), last, number(p.days), number(p.visits), time(p.seconds), far];
     });
     if (from) body.append(...rows.map(line));
     else $('players').replaceChildren(...table(['Player', 'Email', 'Joined', 'Last played', 'Days', 'Visits', 'Time played', 'Distance'], rows));
