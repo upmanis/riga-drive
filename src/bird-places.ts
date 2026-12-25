@@ -90,8 +90,9 @@ export function flocksOf(W: World, i: number, j: number): Flock[] {
 /** A flock on the pavement, or in the gutter beside it, where cars come by. */
 function ground(W: World, spot: () => [number, number], rnd: () => number, kind: number, size: number): Flock | undefined {
   for (let k = 0; k < 6; k++) {
-    const l = W.streets.near(...spot());
-    if (!l?.length) continue;
+    /* in an order of their own: that of the list depends on which tile was loaded first */
+    const l = [...(W.streets.near(...spot()) ?? [])].sort((p, q) => p.a.x - q.a.x || p.a.z - q.a.z || p.b.x - q.b.x || p.b.z - q.b.z);
+    if (!l.length) continue;
     const e = l[Math.floor(rnd() * l.length)],
       t = rnd();
     let x = e.a.x + (e.b.x - e.a.x) * t,

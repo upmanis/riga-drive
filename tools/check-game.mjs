@@ -99,6 +99,7 @@ async function drive(vite) {
   need(hit.y - world.groundH(hit.x, hit.z, hit.y) < .03, 'A bird that a wheel went over floats above the road');
   const gone = meet(4, .9);
   need(gone.doing === 'fly', `A bird does not fly up from a slow car: ${gone.doing}`);
+  need(circling.length, 'No gulls circle in the air');
   run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
   need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
   return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds`;
