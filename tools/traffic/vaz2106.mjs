@@ -4,9 +4,11 @@
 // The skin is one half of the car: a plan outline carried up from the sill to the shoulder, a deck for bonnet and boot, and a cabin
 // between a loop at the waist and one at the roof. Windows, lamps and trim are cut into it, so nothing can flicker; `crease` draws the shut lines as soft folds
 // in the paint, without dark strips. Chrome, bumpers, lamps and slats are parts of their own.
+// The emblem and the name are trademarks of LADA; `BRANDS=0` leaves them off.
 import earcut from 'earcut';
 import { M, Mesh, Soup, MAT, box, cr, curve, hex, mir, mix, norm, plate, smooth, tube, wheelFrom } from './kit.mjs';
 import { cutFace, openDoors } from './doors.mjs';
+import { emblem, letters } from './badges.mjs';
 export const SPEC = {
   id: 'vaz2106', name: 'VAZ-2106', length: 4.166, width: 1.611, height: 1.44, front: 1.862, rear: 2.304, axle: 1.212, track: 1.343, wheelR: .288, mass: 1045,
 };
@@ -440,6 +442,9 @@ export function body() {
   box(m, [.26, .294, endZ(.33, .33, -1) - .022], [.148, .074, .05], CAP);
   box(m, [.265, .299, endZ(.33, .33, -1) - .026], [.138, .064, .006], [BLACK[0], [.3, .012, .01], [0, 0]]);
   for (const g of [-1, 1]) box(m, [g * .272 - .006, .67, endZ(.27, .7, -1) - .03], [.012, .03, .03], CAP); // lamps beside the plate
+  // the boat in the middle of the grille, and the name on the right of the boot lid
+  emblem(m, (u, v, h) => N(u, .666 + v, .011 + h), 'lada', .085);
+  letters(m, (u, v, h) => [-.317 - u, .794 + v, endZ(.317 + u, .794 + v, -1) - h], 'LADA 1600', .026, { side: 1, wide: .28, slant: .15 });
   // towing eyes, mud flaps, washer jets, pivots of the wipers, aerial
   for (const z of [1.63, -1.93]) {
     for (const x of [.355, .395]) box(m, [x, .215, z - .02], [.008, .05, .04], MAT.grey);
