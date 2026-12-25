@@ -3,7 +3,7 @@ import common from '../../src/common.wgsl?raw';
 import floorSrc from './floor.wgsl?raw';
 import { NOBODY, PLACES, POSE } from '../../src/birds';
 import { BloodMap } from '../../src/blood';
-import { BONES, bones, pose } from '../../src/body';
+import { BONES, bones, figure, pose } from '../../src/body';
 import { Person } from '../../src/crowd';
 import { daylight } from '../../src/daytime';
 import { invert, lookAt, mul, norm, ortho, persp, planes, type M4, type V3 } from '../../src/math';
@@ -419,7 +419,8 @@ export class Studio extends RenderModels {
     if (person) {
       const p = Object.assign(new Person(), person.pose, { yaw });
       if (person.me) P.me = person.me;
-      pose(p, p.J, p.foot);
+      if (p.act?.row) figure(p, p.act.row, p.J, p.foot);
+      else pose(p, p.J, p.foot);
       bones(p, p.J, P.bones, 0, p.foot);
       P.at.set([0, 0.9, 0, 1]);
       P.variant[0] = p.variant;

@@ -186,6 +186,63 @@ fn police(s0: Sf, l: vec3f, slot: u32, sleeve: bool, px: f32, wet: f32) -> Sf {
   return s;
 }
 
+/** The honour guard at the Freedom Monument in winter: brown greatcoat with brass buttons and white collar tabs, a cap with a white band and piping,
+ *  a brass buckle on the belt. slot: 2 coat, 4 leather, 5 cap */
+fn guard(s0: Sf, l: vec3f, slot: u32, sleeve: bool, px: f32, wet: f32) -> Sf {
+  var s = s0;
+  let ax = abs(l.x);
+  let white = vec3f(.46, .48, .5) * mix(1., .75, wet) * s0.ao;
+  let brass = vec3f(.62, .42, .13);
+  var gold = 0.;
+  if (slot == 2u) {
+    let a = abs(atan2(l.x, l.z + .01));
+    if (l.y > 1.448 && ax < .1 && a < 1.) { // tabs on both ends of the collar
+      let tab = sst(-px, px, min(min(a - .3, .8 - a) * .085, min(l.y - 1.466, 1.503 - l.y)));
+      s.a = mix(s.a, white, tab);
+    } else if (!sleeve && l.z > .03) {
+      s.a *= 1. - .5 * stroke(l.x + .05, .0014, px) * step(l.y, 1.45); // the front edge
+      let flap = max(abs(ax - .118) - .042, abs(l.y - .955 + (ax - .118) * .25) - .026);
+      s.a *= 1. - .45 * stroke(flap, .0014, px);
+      for (var k = 0; k < 5; k++) {
+        let y = select(1.41 - f32(k) * .083, 1.0, k == 4);
+        let d = length(vec2f(l.x, l.y - y));
+        s.a *= 1. - .4 * sst(.017, .011, d);
+        gold = max(gold, sst(.0105 + px, .0105 - px, d));
+      }
+    }
+    if (l.y > 1.38 && ax > .1 && ax < .2) { // shoulder straps
+      let strap = max(abs(l.z + .008) - .02, abs(ax - .148) - .042);
+      s.a *= 1. - .5 * stroke(strap, .0016, px);
+      gold = max(gold, sst(.0075 + px, .0075 - px, length(vec2f(ax - .118, l.z + .008))));
+    }
+  } else if (slot == 4u) {
+    if (l.y > .95 && l.z > .05 && l.z < .3) {
+      let q = max(ax - .03, abs(l.y - 1.0775) - .027);
+      gold = max(sst(px, -px, abs(q + .004) - .004), sst(px, -px, max(abs(l.x) - .0025, abs(l.y - 1.0775) - .022)));
+    }
+  } else if (slot == 5u) {
+    let a = atan2(l.x, l.z + .002);
+    let y = l.y + .012 * sst(.7, 2., abs(a)); // the cap sits lower behind
+    let up = sst(1.714, 1.779, y);
+    s.a = mix(s.a, white, hoop(y, 1.679, 1.7125, px));
+    s.a = mix(s.a, white, .8 * stroke(y - 1.779 - .009 * cos(a), .0016, px)); // piping round the top and up the sides
+    s.a = mix(s.a, white, .7 * stroke((abs(a) - 1.75) * .09, .0013, px) * step(1.714, y) * step(up, .99));
+    if (l.z > 0.) {
+      let q = vec2f(l.x, l.y - 1.7);
+      let sun = star(q, .02, px);
+      gold = max(gold, sun);
+      gold = max(gold, sst(.006 + px, .006 - px, length(q - vec2f(0., .042)))); // the small cockade above it
+      let shield = sst(.0085 + px, .0085 - px, length(q));
+      s.a = mix(s.a, vec3f(.15, .008, .02), shield);
+      gold *= 1. - shield;
+    }
+  }
+  s.a = mix(s.a, brass, gold);
+  s.r = mix(s.r, .32, gold);
+  s.m = mix(s.m, .85, gold);
+  return s;
+}
+
 fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf {
   var s = s0; let k = u32(i.e.x + .5); let l = i.l; let ax = abs(l.x); let px = px0 * .6 + 1e-5; let id = u32(i.xn.x + .5); let kind = u32(i.e.y + .5); let near = sst(.006, .0015, px);
   if (k == 0u) { // skin; uv.y: 0 man, 1 woman, 2 bearded man; uv.x: 1 + how far inside the hair, in metres, and 0 where none grows
@@ -218,7 +275,7 @@ fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf
   } else { // cloth: folds, the weave, seams and fastenings
     let sleeve = k == 2u && ax > .19 && l.y < 1.4; let limb = select(select(0., 1., sleeve), 2., k == 3u && l.y < .86); let mid = select(0., select(.1, .22, sleeve), limb > .5) * sign(l.x);
     let c = vec2f(atan2(l.x - mid, l.z) * select(.13, .055, limb > .5), l.y); // round the body or limb, and up
-    let tight = select(1., .3, kind == 5u) * select(1., .06, k == 3u && i.uv.x > 3.5); let back = step(l.z, 0.); let there = sst(.012, .003, px); s.r = .86; fluff = select(.25, .8, kind == 2u || kind == 3u);
+    let tight = select(1., .3, kind == 5u) * select(1., .06, k == 3u && i.uv.x > 3.5); let back = step(l.z, 0.); let there = sst(.012, .003, px); s.r = .86; fluff = select(.25, .8, kind == 2u || kind == 3u || kind == 8u);
     if (there > 0. && k != 5u) {
       let q = c + vec2f(f32(id) * 3.1 % 17., 0.); let e = .004; let h = folds(q, limb, back, tight); let hx = folds(q + vec2f(e, 0.), limb, back, tight); let hy = folds(q + vec2f(0., e), limb, back, tight);
       s.n = normalize(s.n - (T * (hx - h) + B * (hy - h)) * (.0065 / e) * there); s.a *= mix(1., .8 + .3 * sat(h), there * .8); s.ao *= mix(1., .82 + .18 * sat(h * 1.4), there);
@@ -226,7 +283,7 @@ fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf
     s.a *= mix(.93, 1.04, vnoise(vec2f(l.x * 9. + l.z * 7., l.y * 5.))) * mix(1., .75, wet);
     if (kind == 1u) { let fade = sst(.09, .0, abs(l.y - .68)) * .5 + sst(.08, .0, abs(l.y - .5)) * .35; s.a = mix(s.a, s.a * 1.7 + .012, fade * sst(-.02, .06, l.z)); s.a *= mix(1., .74 + .52 * vnoise(vec2f((c.x + c.y) * 1500., (c.x - c.y) * 260.)), near); s.a *= 1. - .35 * stroke(l.z, .0012, px) * step(.1, ax); }
     else if (kind == 2u) { let w = abs(fract(c.x * 130.) - .5) * 2.; s.a *= mix(1., .68 + .45 * w, near); s.n = normalize(s.n + T * (fract(c.x * 130.) - .5) * .7 * near); }
-    else if (kind == 3u) { s.a *= mix(1., .72 + .56 * vnoise(c * 620.), near); }
+    else if (kind == 3u || kind == 8u) { s.a *= mix(1., .72 + .56 * vnoise(c * 620.), near); }
     else if (kind == 4u) { let g = abs(fract(c * vec2f(17., 17.)) - .5); s.a = mix(s.a, vec3f(.36, .34, .3), .55 * sst(.16, .13, g.x) + .0); s.a *= 1. - .5 * sst(.16, .13, g.y); }
     else if (kind == 0u) { let w = sin(c.x * 2600.) * sin(c.y * 2600.); s.a *= 1. + .05 * w * sst(.0012, .0004, px); }
     if (kind == 7u) { s = police(s, l, k, sleeve, px, wet); }
@@ -237,6 +294,7 @@ fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf
       else if (i.uv.x > 1.5 && i.uv.x < 2.5) { s.a *= 1. - .5 * stroke(l.x + .045, .0014, px); let b = vec2f(l.x - .005, (fract(up / .115) - .5) * .115); if (up > .75 && up < 1.42) { let d = length(b); s.a = mix(s.a, vec3f(.02, .017, .014), sst(.0115 + px, .0105 - px, d)); s.r = mix(s.r, .35, step(d, .011)); } }
       if (i.uv.x > .5) { let t = (up - .94) / .13; if (t > 0. && t < 1.) { s.a *= 1. - .5 * stroke(ax - .115 + t * .035, .0018, px); } } }
   }
+  if (kind == 8u && k != 0u) { s = guard(s, l, k, k == 2u && ax > .19 && l.y < 1.4, px, wet); }
   if (gore > 0.) { let f = vnoise(vec2f(l.x * 9. + l.z * 7., l.y * 5.)); s.a = mix(s.a, mix(vec3f(.1, .005, .005), vec3f(.04, .002, .002), gore * f), gore * .96); s.r = mix(s.r, .2, gore); s.em *= 1. - gore; flesh *= 1. - gore; }
   return s;
 }
