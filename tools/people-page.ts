@@ -20,6 +20,7 @@ interface Shot {
   w: number;
   h: number;
   lod: number;
+  has: '' | 'phone' | 'umbrella' | 'pockets';
   act: '' | Act;
   t: number;
   seed: number;
@@ -162,6 +163,7 @@ export async function draw(shots: Shot[]) {
       time: s.time,
       scale: s.who === ME ? 1 : LOOKS[s.who].woman ? 0.95 : 1.02,
     });
+    if (s.has) p[s.has] = true;
     seed = s.seed * 7919;
     if (s.who === ME) crowd.wear(crowd.outfit);
     else (crowd as unknown as { dress(p: Person, k: number): void }).dress(p, 1);

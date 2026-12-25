@@ -10,8 +10,9 @@ import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('../', import.meta.url)),
   [out = join(tmpdir(), 'people.png'), set = 'all'] = process.argv.slice(2);
-/** one picture. who: build, 10 = the player; v: speed; at: height looked at; yaw: where the camera stands, 0 = in front; act: see body.ts */
-const SHOT = { who: 10, v: 0, phase: 0, yaw: 0.5, up: 0.12, at: 0.92, dist: 5.4, fov: 0.42, w: 260, h: 520, lod: 0, act: '', t: 0, seed: 1, time: 3 };
+/** one picture. who: build, 10 = the player; v: speed; at: height looked at; yaw: where the camera stands, 0 = in front;
+ *  has: phone, umbrella or pockets; act: see body.ts */
+const SHOT = { who: 10, v: 0, phase: 0, yaw: 0.5, up: 0.12, at: 0.92, dist: 5.4, fov: 0.42, w: 260, h: 520, lod: 0, has: '', act: '', t: 0, seed: 1, time: 3 };
 const BUILDS = [10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
   face = { at: 1.6, dist: 1.5, fov: 0.28, w: 330, h: 380 };
 const SETS = {
@@ -84,7 +85,9 @@ clearTimeout(timer);
 const gone = new Promise(ok => p.once('exit', ok));
 p.kill();
 await Promise.race([gone, new Promise(ok => setTimeout(ok, 3000))]);
-rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+try {
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+} catch {} // Chrome may still be writing there: it is in the folder for temporary files
 await vite.close();
 if (r.error) {
   console.error(r.error);
