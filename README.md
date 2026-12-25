@@ -1,6 +1,6 @@
 # Riga Drive
 
-A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the station and the Central Market, Ķīpsala, Zaķusala and Pārdaugava, with every bridge between them, and in the east Avoti, Grīziņkalns and the Latgale suburb) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library. The surfaces (plaster, brick, asphalt and so on) are [photo scans](#surfaces); all shapes are made in code. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
+A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the station and the Central Market, Ķīpsala, Zaķusala and Pārdaugava, with every bridge between them, and in the east Avoti, Grīziņkalns and the Latgale suburb) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library. The surfaces (plaster, brick, asphalt and so on) are [photo scans](#surfaces); all shapes are made in code. The logo also uses a photo, see `docs/logo/`. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
 
     npm install
     npm run cities     # first time: build the city and the small map from the map data (about two minutes)
