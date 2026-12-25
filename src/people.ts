@@ -2,7 +2,7 @@ import { BONES, LODS, LOOKS, ME, VARIANTS, bodyMesh, type Look } from './body'; 
 export const FOLK = 256 /* people at most */, DROPS = 900, /** marks on the car, 16 x 4, then the pieces of a courier at rest, 17 matrices, then four wounds for each of twenty couriers; see stains in scene.wgsl */ RESTS = 64, CUTS = RESTS + 17 * 16, STAINS = CUTS + 20 * 16, /** numbers per person: nine colours, then from WOUNDS on four wounds */ LOOK = 52, WOUNDS = 36;
 /** place 0 is the player on foot, the next ones are drivers who were pulled out of their cars */ export const PULLED = 7;
 /** then police officers, in their cars and out of them, see crew.ts; everybody after them walks the streets */
-export const OFFICERS = 8, OWN = 1 + PULLED + OFFICERS;
+export const OFFICERS = 8, /** and the last places before OWN: the honour guard, see guards.ts */ GUARDS = 2, OWN = 1 + PULLED + OFFICERS + GUARDS;
 /** What the simulation hands over for each frame. */
 export interface PeopleView { /** the shape of the player and what they wear; a new object means new clothes */ me: Look; /** the player looks through their own eyes: their body only casts a shadow */ eyes?: boolean; /** places in use */ n: number; /** middle of each person, x y z, and 1 if there */ at: Float32Array; variant: Uint8Array; bones: Float32Array; prev: Float32Array; /** colours and wounds, LOOK numbers each */ looks: Float32Array; drops: Float32Array; dropN: number; stains: Float32Array; blood: BloodMap }
 interface Run { variant: number; lod: number; at: number; n: number }

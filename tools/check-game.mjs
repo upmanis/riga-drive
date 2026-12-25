@@ -4,6 +4,7 @@
 //   versions  the list of versions is in order and fits package.json, see tools/changelog.mjs
 //   drive     loads the real city around a place in Node (that of the main checkout, if this worktree has none and does not change it) and lets the car, the other cars and the people move, as main.ts does
 //   accounts  signs a player in and out and saves settings, see tools/check-accounts.mjs
+//   sky       chooses a time and weather and starts again, see tools/check-sky.mjs
 //   admin     tries to get into the admin pages and compares their numbers, see tools/check-admin.mjs
 //   shaders   prepares every program of the graphics card in a Chrome without a window; only if code for the graphics card differs from origin/main, or with --all
 // Options: --place alberta (a start of the city, see tools/places.mjs), --all, --no-shaders. CHROME=path names another browser.
@@ -12,6 +13,7 @@ import { execFile, execFileSync, spawn } from 'node:child_process'; import { exi
 import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { bicycles } from './check-bicycles.mjs';
 import { knockOff } from './check-knocked.mjs';
 import { police } from './check-police.mjs';
+import { onPost } from './check-guards.mjs';
 import { jumpOut } from './check-bailout.mjs';
 import { tryStarts } from './check-starts.mjs';
 import { onePerJunction } from './trams.mjs';
@@ -160,7 +162,10 @@ async function drive(vite) {
   const { STARTS } = await load('game/start'), empty = await World.load('world/base.pack', () => {});
   empty.loose = new Loose(empty);
   const starts = await tryStarts({ STARTS, world: empty, Car, all, fetchTile, need });
-  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${walk}; ${officers}; ${jumps}; ${thrown}; ${cycled}`;
+  const { Guards } = await load('guards'),
+    { GUARDS, OWN } = await load('people');
+  const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN });
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${jumps}; ${thrown}; ${cycled}`;
 }
 
 // ---------- shaders ----------
@@ -193,5 +198,5 @@ const vite = await createServer({ root, logLevel: 'error', appType: 'custom', op
 }); } }] });
 if (draws) await vite.listen();
 let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(9)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), part('files', files()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+await Promise.all([part('types', types()), part('files', files()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
 await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);

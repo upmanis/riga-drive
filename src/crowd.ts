@@ -1,5 +1,5 @@
-import type { Car } from './car'; import type { Place3 } from './focus'; import type { Vehicle } from './traffic'; import type { Act } from './body'; import type { World } from './world'; import type { Corner, Stretch } from './streets'; import { BloodMap } from './blood'; import { CUTS, DROPS, FOLK, LOOK, OWN, PULLED, STAINS, WOUNDS, type PeopleView } from './people'; import { clamp, mix, type V3 } from './math'; import { FLESH } from './impact'; import { Steps } from './human/steps'; import { PLAYER, coloursOf, lookOf, type Outfit } from './outfit'; import { dress, hex } from './wardrobe';
-import { ANL, ANR, BONES, CIVIL, POLICEMAN, POLICEWOMAN, ELL, ELR, HAL, HAR, HEAD, HIL, HIR, JOINTS, KNL, KNR, LOOKS, ME, REST, SHL, SHR, TOP, UMB, act, bones, figure, fit, mend, pose, stride, type Gait } from './body';
+import type { Car } from './car'; import type { Place3 } from './focus'; import type { Vehicle } from './traffic'; import type { Act } from './body'; import type { World } from './world'; import type { Corner, Stretch } from './streets'; import { BloodMap } from './blood'; import { CUTS, DROPS, FOLK, GUARDS, LOOK, OWN, PULLED, STAINS, WOUNDS, type PeopleView } from './people'; import { clamp, mix, type V3 } from './math'; import { FLESH } from './impact'; import { Steps } from './human/steps'; import { PLAYER, coloursOf, lookOf, type Outfit } from './outfit'; import { dress, hex } from './wardrobe';
+import { ANL, ANR, BONES, CIVIL, GUARD, POLICEMAN, POLICEWOMAN, ELL, ELR, HAL, HAR, HEAD, HIL, HIR, JOINTS, KNL, KNR, LOOKS, ME, REST, SHL, SHR, TOP, UMB, act, bones, figure, fit, mend, pose, stride, type Gait } from './body';
 const WALK = 0, WAIT = 1, FLEE = 2, DOWN = 3, RISE = 4, NOWHERE: Corner = { x: 0, z: 0, out: [] }, NONE: Stretch = { a: NOWHERE, b: NOWHERE, half: 0, cross: false, busy: 0 }, REACH = 115 /* metres around the player that are filled with people */, G = 9.81, STEP = 1 / 120, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t: number) => t * t * (3 - 2 * t);
 /** how well people dodge: seconds ahead at which they notice the car, and how fast they run (m/s, plus their pace). Lower = easier to run over */
 const NOTICE = 1.1, DASH = 2.9;
@@ -49,17 +49,17 @@ export class Crowd {
   wear(o: Outfit) { this.outfit = o; const look = this.view.me = lookOf(o); fit(look); LENGTHS[ME] = measure(REST[ME]); this.colours(); }
   private colours() { for (const [slot, colour, kind] of coloursOf(this.outfit)) this.view.looks.set([...hex(colour), kind], slot * 4); }
   /** Puts somebody there who is moved by the game: the player (dressed by wear) or a driver (random). They go when `here` is set to false. */
-  appear(p: Person, x: number, z: number, yaw: number, y?: number, officer = false) {
+  appear(p: Person, x: number, z: number, yaw: number, y?: number, officer = false, guard = false) {
     const k = this.folk.indexOf(p), me = k === 0, r = me ? () => .5 : this.rnd /* the player must not disturb the course of chance */; Object.assign(p, { here: true, mine: true, aboard: false, guise: null, act: null, fresh: true, state: WALK, since: 0, until: 0, edge: NONE, from: NOWHERE, to: NOWHERE, x, z, yaw, y: this.wld.groundH(x, z, y), v: 0, phase: 0, time: r() * 99, crouch: 0, limp: 0, turn: 0, surge: 0, bank: 0, phone: false, umbrella: false, pockets: false, rain: false, dead: false, hurt: 0, bleeding: 0, asleep: false, calm: 0, pool: 0, wounds: 0, bump: 0, hitAt: -9, markAt: -9, smear: 1, seen: 0, stuck: 0, soft: false, leaving: false, rest: 0, doing: '', mixing: 9 });
     if (me) { p.variant = ME; p.scale = 1; p.girth = 1; this.view.looks.fill(0, 0, LOOK); this.colours(); this.view.variant[0] = p.variant; return; }
-    p.variant = officer ? (r() < .3 ? POLICEWOMAN : POLICEMAN) : [0, 1, 3, 4, 5, 7, 8][Math.floor(r() * 7)]; /* nobody drives with a bag on */
+    p.variant = guard ? GUARD : officer ? (r() < .3 ? POLICEWOMAN : POLICEMAN) : [0, 1, 3, 4, 5, 7, 8][Math.floor(r() * 7)]; /* nobody drives with a bag on */
     p.scale = LOOKS[p.variant].woman ? .91 + r() * .08 : .97 + r() * (officer ? .05 : .1); p.girth = .94 + r() ** 2 * .24; p.side = r() * 1.7 + .1; p.pace = 1.05 + r() * .6; p.nerve = .3 + r() * .7; this.dress(p, k);
   }
   /** A free place for a driver; if all are taken, that of the one furthest away. */
   driver(): Person { const l = this.folk.slice(1, 1 + PULLED), far = (p: Person) => p.mine ? -1 : Math.hypot(p.x - this.focus.x, p.z - this.focus.z); return l.find(p => !p.here) ?? l.reduce((a, b) => far(b) > far(a) ? b : a); }
   /** A free place for a police officer: that of one who ran off if all are taken; none if all of them sit in cars. */
   officer(): Person | undefined {
-    const l = this.folk.slice(1 + PULLED, OWN),
+    const l = this.folk.slice(1 + PULLED, OWN - GUARDS),
       far = (p: Person) => Math.hypot(p.x - this.focus.x, p.z - this.focus.z);
     return l.find(p => !p.here) ?? l.filter(p => !p.mine).sort((a, b) => far(b) - far(a))[0];
   }

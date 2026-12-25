@@ -4,7 +4,7 @@ import { LOWER, SHOE, SKIN, SOLE, Shape, bell, sst, steps, type How, type Ring }
 /** Hands, legs and shoes. `d` is 1 on the left of the body and -1 on the right; places are joints of the rest pose. */
 
 /** A loose hand: the palm looks at the thigh, the fingers are half bent, the little finger most, and the thumb lies beside the first. */
-export function hand(m: Shape, at: number[], bone: number, d: number, woman: boolean, best: boolean) {
+export function hand(m: Shape, at: number[], bone: number, d: number, woman: boolean, best: boolean, slot = SKIN /* or that of a glove */) {
   const k = woman ? 0.86 : 1,
     H = (x: number, y: number, z: number, rx: number, rz: number, t = 1): Ring => ({
       c: [at[0] - d * x * k, at[1] - y * k, at[2] + z * k + 0.004],
@@ -21,7 +21,7 @@ export function hand(m: Shape, at: number[], bone: number, d: number, woman: boo
         H(0.018, 0.125, 0.002, 0.013, 0.036),
         H(0.045, 0.146, 0, 0.007, 0.028),
       ],
-      SKIN,
+      slot,
       [1, 0, 0],
       { seg: 7 },
     );
@@ -36,7 +36,7 @@ export function hand(m: Shape, at: number[], bone: number, d: number, woman: boo
     H(0.001, 0.08, 0.004, 0.0142, 0.0415),
     H(0.003, 0.094, 0.003, 0.0105, 0.039),
   ];
-  m.tube(palm, SKIN, [1, 0, 0], { seg: 12, square: 0.92 });
+  m.tube(palm, slot, [1, 0, 0], { seg: 12, square: 0.92 });
   const finger = (x: number, y: number, z: number, long: number, r: number, bend: number[], fan: number) => {
     // three bones, each bent further towards the palm
     const l = [0.46, 0.3, 0.24],
@@ -56,7 +56,7 @@ export function hand(m: Shape, at: number[], bone: number, d: number, woman: boo
       [x, y, z] = [X, Y, Z];
     });
     out.push(H(x, y, z, r * 0.62, r * 0.66), H(x + Math.sin(a) * 0.003, y + Math.cos(a) * 0.003, z, r * 0.2, r * 0.2));
-    m.tube(out, SKIN, [0, 0, 1], { seg: 7 });
+    m.tube(out, slot, [0, 0, 1], { seg: 7 });
   };
   const row: [number, number, number, number, number][] = [
     [0.0285, 0.088, 0.074, 0.0086, 0.05],
@@ -74,7 +74,7 @@ export function hand(m: Shape, at: number[], bone: number, d: number, woman: boo
       H(0.0245, 0.096, 0.044, 0.0078, 0.0082),
       H(0.0265, 0.104, 0.042, 0.003, 0.003),
     ],
-    SKIN,
+    slot,
     [1, 0, 0],
     { seg: 8 },
   );

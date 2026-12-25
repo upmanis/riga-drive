@@ -1,3 +1,4 @@
+import { Guards } from './guards';
 import type { Outfit } from './outfit'; import type { Car } from './car'; import type { Crowd } from './crowd'; import type { Traffic, Vehicle } from './traffic'; import type { World } from './world'; import type { ParkedCar } from './parked'; import { Focus } from './focus'; import type { Input } from './car'; import type { Bikes, Free, Offer } from './cycle/bikes'; import { Riding } from './cycle/riding'; import type { Dismount, Mount, Tumble } from './cycle/mount'; import { Bailout, wayOut } from './bailout'; import { Takeover, room } from './takeover'; import { Crew, seatX } from './crew'; import { Walker, from, gap, seen, type Box } from './walker'; import { profile } from './vehicles';
 const NEAR = 1.3 /* metres from a car at which it can be taken */, SLOW = 1.5 /* a car in traffic must be no faster, m/s */, STOP = 1 /* and the player's own when getting out; faster, they jump */, HEALS = .015 /* of a limp, a second */;
 /** a car the player could get into now */
@@ -10,7 +11,11 @@ export class Player {
   /** the officers in police cars */ crew: Crew;
   constructor(private W: World, private car: Car, private traffic: Traffic, private crowd: Crowd, private bikes: Bikes) { this.walker = new Walker(W, crowd, () => [...traffic.solids(), ...bikes.boxes()].filter(o => Math.abs(o.y - crowd.me.y) < 3) /* not those on the bridge overhead */); this.riding = new Riding({ W, walker: this.walker, crowd, traffic, bikes }, car, what => this.sound(what)); this.focus = new Focus(car); traffic.focus = crowd.focus = this.focus;
     this.crew = new Crew(traffic, crowd, car, () => this.driving);
-    crowd.before = () => this.crew.sit();
+    const guards = new Guards(W, crowd);
+    crowd.before = () => {
+      this.crew.sit();
+      guards.stand();
+    };
   }
   get driving() { return this.mode === 'drive'; }
   /** The key E: out of the car, or into the nearest one. */

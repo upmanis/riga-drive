@@ -3,8 +3,9 @@ import common from '../src/common.wgsl?raw';
 import model from '../src/scene/model.wgsl?raw';
 import people from '../src/people.wgsl?raw';
 import surface from '../src/scene/surface.wgsl?raw';
-import { BONES, LOOKS, ME, act, bodyMesh, bones, pose, type Act } from '../src/body';
+import { BONES, LOOKS, ME, act, bodyMesh, bones, figure, pose, type Act } from '../src/body';
 import { Crowd, Person } from '../src/crowd';
+import { POST } from '../src/guards';
 import { lookAt, mul, ortho, persp, type V3 } from '../src/math';
 import { FOLK, LOOK } from '../src/people';
 
@@ -21,7 +22,7 @@ interface Shot {
   h: number;
   lod: number;
   has: '' | 'phone' | 'umbrella' | 'pockets';
-  act: '' | Act;
+  act: '' | Act | 'post';
   t: number;
   seed: number;
   time: number;
@@ -169,7 +170,10 @@ export async function draw(shots: Shot[]) {
     else (crowd as unknown as { dress(p: Person, k: number): void }).dress(p, 1);
     const look = crowd.view.looks.slice(s.who === ME ? 0 : LOOK, s.who === ME ? LOOK : LOOK * 2),
       mat = new Float32Array(BONES * 12);
-    if (s.act) act(p, s.act, s.t, p.J, p.foot);
+    if (s.act === 'post') {
+      p.umbrella = true;
+      figure(p, POST, p.J, p.foot);
+    } else if (s.act) act(p, s.act, s.t, p.J, p.foot);
     else pose(p, p.J, p.foot);
     bones(p, p.J, mat, 0, p.foot);
     send(B, 0, mat);

@@ -23,10 +23,13 @@ const SHOES = ['#17150f', '#2f2219', '#4a3322', '#d8d4cc', '#26262a', '#5d6470',
 const EXTRAS = ['#7a2230', '#20303f', '#c39a35', '#2f5140', '#1d1d20', '#8b3f2c', '#3c5f86'];
 const SHIRTS = ['#dedcd6', '#1f2126', '#8f9499', '#c9bda6', '#3c4b63', '#6c2f33', '#4d5a48'];
 const DRESS_SHIRTS = ['#e6e6e4', '#c3d2e4', '#e6e6e4', '#d9c9cf'];
-const { plain: PLAIN, denim: DENIM, knit: KNIT, wool: WOOL, check: CHECK, police: POLICE } = CLOTH;
+const { plain: PLAIN, denim: DENIM, knit: KNIT, wool: WOOL, check: CHECK, police: POLICE, guard: GUARD } = CLOTH;
 /** the winter uniform of the police: dark blue, its yellow panels and bands are painted in people.wgsl */
 const NAVY = '#1b2540';
 const POLICE_BOOTS = '#141416';
+/** the honour guard: greatcoat and cap of one brown cloth, black leather */
+const GUARD_BROWN = '#3b3529';
+const GUARD_BLACK = '#121213';
 
 /** from this skin on, hair is always dark */
 const DARK_FROM = 4;
@@ -37,26 +40,30 @@ const LEATHER = 3;
 export function wardrobe(K: Look) {
   const suit = K.top === 'blazer';
   const dressed = K.top === 'dress';
-  const uniform = K.top === 'uniform';
+  const guard = K.top === 'greatcoat';
+  const uniform = K.top === 'uniform' || guard;
+  const cloth = guard ? GUARD : POLICE;
+  const colour = guard ? GUARD_BROWN : NAVY;
   return {
     skin: SKINS,
     hair: HAIRS,
     darkHair: DARK_HAIRS,
     greyHair: GREY_HAIR,
-    upper: uniform ? [NAVY] : suit ? SUITS : dressed ? DRESSES : COATS,
-    upperCloth: uniform ? POLICE : K.top === 'jumper' ? KNIT : K.top === 'coat' ? WOOL : PLAIN,
-    trousers: uniform ? [NAVY] : dressed ? TIGHTS : TROUSERS,
-    trouserCloth: uniform ? POLICE : PLAIN,
+    upper: uniform ? [colour] : suit ? SUITS : dressed ? DRESSES : COATS,
+    upperCloth: uniform ? cloth : K.top === 'jumper' ? KNIT : K.top === 'coat' ? WOOL : PLAIN,
+    trousers: uniform ? [colour] : dressed ? TIGHTS : TROUSERS,
+    trouserCloth: uniform ? cloth : PLAIN,
     /** none under a dress or with a uniform */ jeans: dressed || uniform ? [] : JEANS,
-    shoes: uniform ? [POLICE_BOOTS] : K.boots || suit || K.top === 'coat' ? SHOES.slice(0, LEATHER) : SHOES,
-    /** hat, scarf, backpack and bag */ extras: uniform ? [NAVY] : EXTRAS,
-    extraCloth: uniform ? POLICE : K.hat || K.scarf ? KNIT : PLAIN,
+    /** belt, gloves and rifle are of the colour of the boots */ shoeCloth: guard ? GUARD : PLAIN,
+    shoes: guard ? [GUARD_BLACK] : uniform ? [POLICE_BOOTS] : K.boots || suit || K.top === 'coat' ? SHOES.slice(0, LEATHER) : SHOES,
+    /** hat, scarf, backpack and bag */ extras: uniform ? [colour] : EXTRAS,
+    extraCloth: uniform ? cloth : K.hat || K.scarf ? KNIT : PLAIN,
     /** what shows under the top */ inner: uniform ? ['#c3d2e4'] : suit ? DRESS_SHIRTS : SHIRTS,
     /** all of the same shade */ even: uniform,
     /** the shirt can be checked */ checked: K.top === 'jacket' && !K.woman,
   };
 }
-export const soleOf = (shoe: string) => (shoe === POLICE_BOOTS ? '#0d0d0e' : SHOES.indexOf(shoe) >= LEATHER ? '#d5d2ca' : '#141312');
+export const soleOf = (shoe: string) => (shoe === POLICE_BOOTS || shoe === GUARD_BLACK ? '#0d0d0e' : SHOES.indexOf(shoe) >= LEATHER ? '#d5d2ca' : '#141312');
 
 /** Dresses somebody: nine rows of four numbers from L[o] on. The fourth of each is the kind of cloth (people.wgsl), or how much beard shows on the skin. */
 export function dress(K: Look, rnd: () => number, L: Float32Array, o: number) {
@@ -67,7 +74,7 @@ export function dress(K: Look, rnd: () => number, L: Float32Array, o: number) {
     L[o + slot * 4 + 3] = kind;
   };
   const some = () => (W.even ? 1 : 0.85 + rnd() * 0.4);
-  const old = rnd() < 0.2;
+  const old = rnd() < 0.2 && K.top !== 'greatcoat'; // soldiers are young
   const jeans = W.jeans.length > 0 && rnd() < 0.5;
   const tone = Math.floor(rnd() ** 1.7 * W.skin.length);
   set(SKIN, hex(W.skin[tone]), K.woman ? 0 : K.beard ? 1 : rnd() ** 2 * 0.4);
@@ -76,7 +83,7 @@ export function dress(K: Look, rnd: () => number, L: Float32Array, o: number) {
   set(LOWER, hex(pick(jeans ? W.jeans : W.trousers)), jeans ? DENIM : W.trouserCloth, some());
   if (K.top === 'blazer' && rnd() < 0.6) L.copyWithin(o + LOWER * 4, o + UPPER * 4, o + UPPER * 4 + 4); // a suit
   const shoe = pick(W.shoes);
-  set(SHOE, hex(shoe));
+  set(SHOE, hex(shoe), W.shoeCloth);
   set(EXTRA, hex(pick(W.extras)), W.extraCloth);
   set(INNER, hex(pick(W.inner)), W.checked && rnd() < 0.35 ? CHECK : PLAIN);
   set(SOLE, hex(soleOf(shoe)));

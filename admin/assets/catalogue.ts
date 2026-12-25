@@ -4,6 +4,7 @@ import { FEATHER, GULL, PIGEON, SIZES, birdMesh } from '../../src/bird-model';
 import { FLY } from '../../src/birds';
 import { EXTRA, HAIR, INNER, LOOKS, LOWER, ME, SHOE, SKIN, SOLE, UMB, UPPER, bodyMesh, pose, type Look } from '../../src/body';
 import { Person } from '../../src/crowd';
+import { GUARD_SCALE, POST } from '../../src/guards';
 import { show } from '../../src/cycle/afoot';
 import { Cycle, PIECES, PROPPED } from '../../src/cycle/cycle';
 import type { M4, V3 } from '../../src/math';
@@ -569,16 +570,19 @@ const MOVES: Option[] = [
 ];
 const POCKETS = plain('Hands in the pockets', { v: 1.1, phase: 0.12, pockets: true });
 
+const ON_POST = [plain('On post', { v: 0, umbrella: true, act: { kind: 'free', t: 0, row: POST } }), plain('Walking', MOVES[0].value)];
+
 function human(K: Look, variant: number): Card {
   const me = variant === ME,
     officer = K.top === 'uniform',
+    guard = K.top === 'greatcoat',
     W = wardrobe(K),
-    [short, tall] = me ? [1, 1] : TALL[K.woman ? 'woman' : 'man'],
+    [short, tall] = me ? [1, 1] : guard ? [GUARD_SCALE, GUARD_SCALE] : TALL[K.woman ? 'woman' : 'man'],
     meshes = [0, 1, 2].map(lod => bodyMesh(K, lod)),
     height = tallness(meshes[0]),
     worn = [K.hat && 'hat', K.scarf && 'scarf', K.pack && 'backpack', K.bag && 'bag'].filter(Boolean) as string[],
     /* a shirt shows only under these */ under = K.top === 'jacket' || K.top === 'blazer' || K.top === 'coat',
-    choices: Choice[] = [{ key: 'move', name: 'Doing', options: K.bag || me ? MOVES : [...MOVES, POCKETS] }];
+    choices: Choice[] = [{ key: 'move', name: 'Doing', options: guard ? ON_POST : K.bag || me ? MOVES : [...MOVES, POCKETS] }];
   if (!me) {
     const legs = [
       ...swatches(W.trousers, c => [c, W.trouserCloth], () => (K.top === 'dress' ? 'tights' : 'trousers')),
@@ -621,8 +625,8 @@ function human(K: Look, variant: number): Card {
   return {
     id: me ? 'player' : `person${variant}`,
     group: 'Humans',
-    name: me ? 'The player' : officer ? `Police${who.toLowerCase()}` : `${who} in a ${K.top}`,
-    about: me ? 'On foot; wears what PLAYER in outfit.ts says' : officer ? 'Sits in a police car' : 'Walks in the streets; without a bag also drives a car',
+    name: me ? 'The player' : officer ? `Police${who.toLowerCase()}` : guard ? 'Honour guard' : `${who} in a ${K.top}`,
+    about: me ? 'On foot; wears what PLAYER in outfit.ts says' : officer ? 'Sits in a police car' : guard ? 'Stands before the Freedom Monument, one of two' : 'Walks in the streets; without a bag also drives a car',
     facts: [
       ['Number in the code', number(variant)],
       ['Height', me ? metres(height) : between(height * short, height * tall, 'm')],
@@ -636,7 +640,7 @@ function human(K: Look, variant: number): Card {
       ['Also wears', worn.length ? capital(worn.join(', ')) : 'Nothing else'],
       ...(me
         ? ([['Colours', colours!.filter(([slot]) => slot !== INNER && slot !== EXTRA).map(([, c]) => colourName(c)).join(', ')]] as [string, string][])
-        : officer
+        : officer || guard
           ? []
           : ([['Shade of cloth', '85–125 % as bright, by chance']] as [string, string][])),
       ['Triangles', meshes.map(m => number(m.i.length / 3)).join(' · ')],
@@ -656,7 +660,7 @@ function human(K: Look, variant: number): Card {
         set(HAIR, of('hair'));
         set(UPPER, upper, W.upperCloth);
         set(LOWER, lower, cloth);
-        set(SHOE, shoes);
+        set(SHOE, shoes, W.shoeCloth);
         set(SOLE, soleOf(shoes));
         set(EXTRA, worn.length ? of('extra') : W.extras[0], W.extraCloth);
         set(INNER, under ? of('inner') : W.inner[0], W.checked ? of<number>('check') : CLOTH.plain);
