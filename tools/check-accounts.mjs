@@ -143,6 +143,26 @@ try {
     .bind(new Date(Date.now() + 10 * 864e5).toISOString())
     .all();
   need((await a('PUT', '/api/settings', { cars: '1' })).renewed, 'Saving renews the sign-in only in the database');
+  // how much is played: time that has not passed, impossible speeds and guests do not count
+  const day = async () => (await rows('stats')).map(s => [s.visits, s.seconds, s.metres].join()).join(' '),
+    earlier = n => DB.prepare('update "stats" set "seen" = "seen" - ?').bind(n).all();
+  need((await browser()('POST', '/api/stats', { seconds: 60, metres: 500 })).status === 401 && !(await day()), 'Counts a guest');
+  for (const bad of [{}, { seconds: '60', metres: 1 }, { seconds: -5, metres: 1 }, { seconds: 60 }, []])
+    need((await a('POST', '/api/stats', bad)).status === 400, `Counts ${JSON.stringify(bad)}`);
+  need((await a('POST', '/api/stats', { seconds: 60, metres: 1 }, 'https://evil.test')).status === 403, 'Another site can report');
+  await a('POST', '/api/stats', { seconds: 60, metres: 500 });
+  need((await day()) === '1,60,500', `The first report: ${await day()}`);
+  await earlier(180);
+  await a('POST', '/api/stats', { seconds: 100, metres: 1e9 });
+  need((await day()) === '1,160,9000', `An impossible speed: ${await day()}`);
+  await a('POST', '/api/stats', { seconds: 3000, metres: 0 });
+  need(+(await day()).split(',')[1] <= 180, `Time that has not passed: ${await day()}`);
+  await earlier(3600);
+  await a('POST', '/api/stats', { seconds: 10, metres: 0 });
+  need((await day()).startsWith('2,'), 'Coming back is not a new visit');
+  const { overview } = await vite.ssrLoadModule('/admin/numbers.ts'),
+    seen = await overview(DB, 7);
+  need(seen.accounts === 2 && seen.active === 1 && seen.days.at(-1).joined === 2, `The admin pages do not see the players: ${JSON.stringify(seen)}`);
   const kept = JSON.stringify([await rows('user'), await rows('account'), await rows('session')]);
   for (const s of ['Real Name', 'face.jpg', 'google-key']) need(!kept.includes(s), `Keeps from Google: ${s}`);
   need(
@@ -159,7 +179,7 @@ try {
   );
   need((await a('DELETE', '/api/me')).status === 200 && (await a('GET', '/api/me')).data.player === null, 'Deleting');
   for (const t of ['user', 'account', 'session']) need((await rows(t)).length === 1, `Something of the deleted player is left in ${t}`);
-  need(!(await rows('settings')).length, 'Settings of the deleted player are left');
+  for (const t of ['settings', 'stats']) need(!(await rows(t)).length, `Something of the deleted player is left in ${t}`);
   // the choices in the browser, src/settings.ts
   const store = new Map();
   globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
@@ -178,7 +198,25 @@ try {
   need(S.unsaved().sort().join() === 'language,sky', 'What the account does not know is not sent to it');
   S.saved({ language: 'lv', sky: 'live' });
   need(S.unsaved().join() === 'sky', 'A choice made while saving is forgotten');
-  console.log('signing in, settings, signing out, deleting');
+  // the counting in the browser, src/played.ts
+  const { Played } = await vite.ssrLoadModule('/src/played.ts'),
+    P = new Played(),
+    go = (sec, moving) => {
+      for (let i = 0; i < sec * 10; i++) P.step(0.1, moving ? 1 : 0, moving);
+    };
+  go(100, true);
+  need(!P.take(), 'Counts somebody who is not signed in');
+  P.start(true);
+  go(100, false);
+  need(!P.take(), 'Counts before anything moves');
+  go(100, true);
+  go(600, false);
+  const r1 = P.take();
+  need(Math.abs(r1.seconds - 160) < 2 && r1.metres === 1000, `Counts ${JSON.stringify(r1)} for 100 s of driving and a long rest`);
+  need(!P.take(), 'Sends the same twice');
+  P.back(r1);
+  need(P.take()?.metres === 1000, 'Forgets what did not arrive');
+  console.log('signing in, settings, time played, signing out, deleting');
 } catch (e) {
   quiet(e.message, errors.length ? '\n' + errors.join('\n') : '');
   process.exitCode = 1;

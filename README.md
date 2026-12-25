@@ -564,12 +564,13 @@ To look at the copy locally, run `npm run cloudflare` and start `riga-cloudflare
 
 ## Accounts
 
-Players can sign in with Google, and then have their settings on every computer. Nobody has to. `worker/` runs on Cloudflare and answers `/api/`; everything else is still files, which cost nothing.
+Players sign in with Google before the game starts, and have their settings on every computer. `src/main.ts` waits for `entry` in `src/account.ts`, which shows the way in on the loading page. The game starts without it only where signing in is not possible at all: with `npm run dev` and `npm run preview`, and on a copy that does not have its secrets yet. The files of the game and the city are still public, so this keeps out visitors, not somebody who takes the code apart. `worker/` runs on Cloudflare and answers `/api/`; everything else is still files, which cost nothing.
 
 | Address | What it does |
 |---|---|
 | `GET /api/me` | Whether one can sign in here, who is signed in, and their settings. Asked once per visit |
 | `PUT /api/settings` | Saves the settings that are named |
+| `POST /api/stats` | Adds minutes and metres to today, see "Player stats" |
 | `DELETE /api/me` | Deletes the player and everything known about them |
 | `/api/auth/…` | Signing in and out, by [Better Auth](https://better-auth.com) |
 
@@ -581,7 +582,7 @@ Players can sign in with Google, and then have their settings on every computer.
 
 ### Switching it on
 
-Without its three secrets a copy works as before and shows no account button. For each copy once:
+Without its three secrets a copy lets everybody play and shows no account button. **So production needs them before the release that should ask for a sign-in.** For each copy once:
 
 1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients) make a client of the type "Web application". Use one for the test copy and another for production. Redirect address: `https://rigadrive.com/api/auth/callback/google`, for the test copy `https://riga-drive-test.riga-block.workers.dev/api/auth/callback/google`. On the consent screen, name `https://rigadrive.com/privacy` as the privacy page and publish the app; until then only test users can sign in.
 2. Release the copy once, so that it exists with its database.
@@ -592,3 +593,35 @@ Without its three secrets a copy works as before and shows no account button. Fo
        openssl rand -base64 32 | npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put BETTER_AUTH_SECRET --env ""
 
 A new `BETTER_AUTH_SECRET` signs everybody out. To try it locally, put the three in `.dev.vars`, which is not in git, and add `http://localhost:5250/api/auth/callback/google` to the test client.
+
+## Player stats
+
+For signed-in players the database keeps one row for each day (of Riga): visits, seconds played and metres driven, in the table `stats`. Not where somebody drives.
+
+- `src/played.ts` counts while something moves and for a minute after, and `src/account.ts` sends it every three minutes and when the page is left.
+- `worker/stats.ts` cuts down what cannot be true: more time than has passed, or speeds no car reaches. The numbers still come from the browser, so do not give prizes for them. After half an hour without a report it is a new visit.
+- Deleting an account deletes them. `public/privacy.html` says what is kept: change it when that changes.
+
+### Admin pages
+
+`admin/` is a Worker of its own that only reads the database. The game has no way into it.
+
+| Address | Database |
+|---|---|
+| https://admin.rigadrive.com | `riga-drive` |
+| https://riga-drive-admin-test.riga-block.workers.dev | `riga-drive-test` |
+
+Cloudflare Access asks for a login before anything reaches it, and `admin/access.ts` checks the signed pass of Access once more, so without the setup below nobody gets in. Email addresses are not in the list; each is shown on a click.
+
+    npm run admin                 the pages with made-up players, at http://localhost:5670
+    npm run release:admin test    after `npm run release test`, which makes the table
+    npm run release:admin live
+
+Setting it up, for each copy once:
+
+1. Release it. It answers "No entry" to everybody.
+2. In the Cloudflare dashboard, under Zero Trust > Access > Applications, add a self-hosted application for the whole address, without a path. Its policy: Allow, with the email addresses of those who may see it. Never "Everyone".
+3. Give the Worker the name of the team (`TEAM` in `https://TEAM.cloudflareaccess.com`) and the "Application Audience (AUD) Tag" of the application. For production write `--env live`:
+
+       npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put ACCESS_TEAM -c admin/wrangler.jsonc --env ""
+       npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put ACCESS_AUD -c admin/wrangler.jsonc --env ""
