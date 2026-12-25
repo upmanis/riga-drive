@@ -1,6 +1,6 @@
 # Building records, version 1
 
-`data/buildings/<district>.json` holds one record per building, keyed by OpenStreetMap ID. Districts: `old-town`, `centre`, `north` (split in `tools/list-buildings.mjs`). `tools/build-city.mjs` turns them into 3D. Only `source` is required; what else is missing comes from the map, then from a sensible default for the style. A building with a folder in `data/buildings/detailed/` is built from that instead; behind detailed fronts, the record still gives the other walls and the roof.
+`data/buildings/<district>.json` holds one record per building, keyed by OpenStreetMap ID. Districts: `old-town`, `centre`, `north`, … `avoti`, `latgale` (split in `tools/list-buildings.mjs`). `tools/build-city.mjs` turns them into 3D. Only `source` is required; what else is missing comes from the map, then from a sensible default for the style. A building with a folder in `data/buildings/detailed/` is built from that instead; behind detailed fronts, the record still gives the other walls and the roof.
 
 | Field | Meaning |
 |---|---|
