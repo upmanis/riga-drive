@@ -8,6 +8,7 @@ import { DOWN, Rolling } from '../rolling';
 import type { Traffic, Vehicle } from '../traffic';
 import { unseat } from './afoot';
 import type { Bikes, Free } from './bikes';
+import { shed } from './box';
 
 /** the fastest he is thrown, m/s */ const MOST = 16;
 /** upwards, m/s: at least, and more for each m/s he flies at, up to the last number */ const HOP = [0.4, 0.13, 1.9];
@@ -33,6 +34,7 @@ export class Knocked {
       if (!p.here || p.guise !== courier || p.state !== DOWN) this.down.delete(p);
       else if (!p.asleep) rolling.step(dt);
     }
+    shed(this.X.crowd.folk, this.X.bikes.W);
   }
   /** An accident of others must not take away what the player left or looks at: is there room for one more bicycle and one more person? */
   private room(c: Vehicle) {

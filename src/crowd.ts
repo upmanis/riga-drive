@@ -1,5 +1,6 @@
 import type { Car } from './car'; import type { Place3 } from './focus'; import type { Vehicle } from './traffic'; import type { Act } from './body'; import type { World } from './world'; import type { Corner, Stretch } from './streets'; import { BloodMap } from './blood'; import { CUTS, DROPS, FOLK, GUARDS, LOOK, OWN, PULLED, STAINS, WOUNDS, type PeopleView } from './people'; import { clamp, mix, type V3 } from './math'; import { FLESH } from './impact'; import { Steps } from './human/steps'; import { PLAYER, coloursOf, lookOf, type Outfit } from './outfit'; import { dress, hex } from './wardrobe';
 import { ANL, ANR, BONES, CIVIL, GUARD, POLICEMAN, POLICEWOMAN, ELL, ELR, HAL, HAR, HEAD, HIL, HIR, JOINTS, KNL, KNR, LOOKS, ME, REST, SHL, SHR, TOP, UMB, act, bones, figure, fit, mend, pose, stride, type Gait } from './body';
+import type { Shed } from './cycle/box';
 const WALK = 0, WAIT = 1, FLEE = 2, DOWN = 3, RISE = 4, NOWHERE: Corner = { x: 0, z: 0, out: [] }, NONE: Stretch = { a: NOWHERE, b: NOWHERE, half: 0, cross: false, busy: 0 }, REACH = 115 /* metres around the player that are filled with people */, G = 9.81, STEP = 1 / 120, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t: number) => t * t * (3 - 2 * t);
 /** how well people dodge: seconds ahead at which they notice the car, and how fast they run (m/s, plus their pace). Lower = easier to run over */
 const NOTICE = 1.1, DASH = 2.9;
@@ -22,6 +23,7 @@ export class Person implements Gait {
   /** moved by the game itself (walker.ts, takeover.ts) and not by the crowd */ mine = false; /** what they are doing instead of walking; t runs from 0 to 1 */ act: { kind: Act; t: number; /** height of the hips on the seat */ seat?: number; /** the handle of the door they hold */ grab?: V3; /** the pose of 'free' */ row?: number[] } | null = null;
   /** on a bicycle: not somebody on foot, whom drivers let across */ aboard = false;
   /** a courier without his bicycle, drawn by cycle/afoot.ts */ guise: Vehicle | null = null;
+  /** the box from his back, once it came off */ box: Shed | null = null;
   x = 0; y = 0; z = 0; yaw = 0; v = 0; phase = 0; scale = 1; variant = 0; time = 0; phone = false; umbrella = false; crouch = 0; limp = 0; pockets = false; girth = 1; turn = 0; surge = 0; bank = 0; rain = false;
   here = false; state = WALK; /** seconds in this state */ since = 0; /** the state ends after */ until = 0; edge = NONE; from = NOWHERE; to = NOWHERE; side = 0; pace = 1.3; nerve = .4; seen = 0; stuck = 0; fx = 0; fz = 0;
   J = new Float32Array(JOINTS * 3); O = new Float32Array(JOINTS * 3); /** joints when getting up began */ S = new Float32Array(JOINTS * 3); foot = new Float32Array(6); floor = new Float32Array(JOINTS); fresh = true;
