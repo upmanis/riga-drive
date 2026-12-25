@@ -5,6 +5,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
     npm install
     npm run cities     # first time: build the city and the small map from the map data (about two minutes)
     npm run dev        # play locally, needs a browser with WebGPU
+    npm run check      # tests types, driving, traffic, people and shaders in about 10 s, without opening the game
     npm run build      # static site in dist/, upload to any host with HTTPS
     npm run city       # rebuild only what changed, in seconds (larger file)
                        # which command for which change: "Testing quickly" in CLAUDE.md. Only one city build runs at a time; others wait
@@ -264,9 +265,9 @@ The rules under [Tiles](#tiles) apply: a model may read only its imports and JSO
     node tools/photo/preview.mjs front.json out.png               # level 2: draws the front; magenta = inside out
     python3 tools/photo/compare.py front.json photo.jpg out.jpg   # level 2: next to the straightened photo
     node tools/draw-building.mjs cat-house out.png 45 20          # level 4: draws the model, turned 45 and tilted 20 degrees
-    npm run cities && node tools/check-signs.mjs
-    BRANDS=0 npm run cities                                       # only if it has brands; run `npm run cities` again after it
-    npm run build
+    npm run city && node tools/check-signs.mjs
+    BRANDS=0 npm run cities                                       # only if it has brands; run `npm run city` again after it
+    npm run check
 
 Then look at it in the game, beside the photos: from the street, from the side, from above and from far away (the simple version), by day and at night. Drive into it: the car must stop at the wall, not before it or inside it. Doors must meet the pavement. The console must be free of errors. For a large model compare `game.R.prof` and `game.R.count` with and without it (see [Finding what is slow](#finding-what-is-slow)).
 
@@ -481,7 +482,7 @@ A Mac in Low Power Mode draws several times slower. Compare old and new versions
 
 ## Public site
 
-https://riga-drive.netlify.app (Netlify site `riga-drive`). To update it after `npm run build`:
+https://riga-drive.netlify.app (Netlify site `riga-drive`). To update it after "Releasing a batch" in `CLAUDE.md`:
 
     npx netlify-cli deploy --prod --no-build --dir dist --site c3028076-82a2-4072-889e-dbbf9b3d845a
 
