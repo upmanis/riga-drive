@@ -21,7 +21,9 @@ function rolled(a, b) {
 /** How high the lowest corner of a courier's box is above the ground, m, as it is drawn. */
 function boxAbove(p, { traffic, world, CORNERS }) {
   const view = traffic.view();
-  const n = view.ids.findIndex((id, k) => id === 'man' && Math.hypot(view.at[k * 8] - p.x, view.at[k * 8 + 2] - p.z) < 0.01);
+  const own = p.box ? p.box.body.p : [p.x, p.y, p.z]; // the renderer leaves out what has its place outside the picture
+  const boxed = k => view.ids[k] === 'man' && view.parts[k][0][0] === 'tr_';
+  const n = view.ids.findIndex((id, k) => boxed(k) && Math.hypot(view.at[k * 8] - own[0], view.at[k * 8 + 2] - own[2]) < 0.01);
   if (n < 0) return NaN;
   const m = view.mats[view.first[n]];
   const at = CORNERS.map(([x, y, z]) => [0, 1, 2].map(i => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]));
@@ -104,7 +106,7 @@ export function knockOff({ need, car, crowd, traffic, bikes, world, box: { CORNE
     for (let k = 0; k < 480 && p.box && !p.box.body.asleep; k++) step({ brake: 1 });
     const above = boxAbove(p, { traffic, world, CORNERS });
     if (process.env.TELL) console.log(`  box ${p.box ? 'off' : 'on his back'}, ${(above * 100).toFixed(0)} cm above the ground`);
-    need(above > -0.05, `The box of a courier lies ${(-above * 100).toFixed(0)} cm deep in the road ${what}`);
+    need(above > -0.05, `The box of a courier is not drawn, or lies ${(-above * 100).toFixed(0)} cm deep in the road ${what}`);
     need(!p.box || inside(p.J, p.box.body) < 0.03, `A courier lies in his box ${what}`);
     need(!p.box || (p.box.body.asleep && above < 0.08), `The box of a courier does not come to rest on the road ${what}`);
     p.here = false;
