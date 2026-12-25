@@ -155,6 +155,35 @@ const PATCHES = {
   ],
 };
 
+/** The jacket of the courier is blue, grey and black. Blue and grey become equally light, so that both take the same dye; the black yoke stays. */
+function oneCloth(p, map) {
+  const { d, size } = p;
+  const LIGHT = 0.3;
+  const kind = o => {
+    const blue = smooth(0.25, 0.5, (d[o + 2] - d[o]) / (d[o + 2] + d[o] + 12));
+    const grey = (1 - blue) * smooth(0.03, 0.12, light(d, o));
+    return [blue, grey];
+  };
+  const lists = [[], []];
+  for (let k = 0; k < size * size; k += 5) if (map[k] === TOP) kind(k * 4).forEach((q, n) => q > 0.95 && lists[n].push(light(d, k * 4)));
+  const usual = lists.map(l => l.sort((a, b) => a - b)[l.length >> 1]);
+  const mask = new Float32Array(size * size);
+  for (let k = 0; k < size * size; k++) {
+    if (map[k] !== TOP) continue;
+    const o = k * 4;
+    const [x, y] = [(k % size) / size, Math.floor(k / size) / size];
+    // the name of a maker on the yoke
+    const label = Math.abs(x - 0.54) < 0.022 && Math.abs(y - 0.504) < 0.012;
+    const [blue, grey] = label ? [0, 0] : kind(o);
+    if (label) for (let c = 0; c < 3; c++) d[o + c] = Math.min(d[o + c], 26);
+    const l = light(d, o);
+    const to = LIGHT * Math.min(1.7, (blue * l) / usual[0] + (grey * l) / usual[1]);
+    mask[k] = blue + grey;
+    for (let c = 0; c < 3; c++) d[o + c] = 255 * (line(d[o + c]) * (1 - mask[k]) + to * mask[k]) ** (1 / 2.2);
+  }
+  return { mask, shade: LIGHT };
+}
+
 /** The caps: POLICIJA in place of another word on hers, the badge on the front of his. */
 function onCap(p, tris, part) {
   if (part === 'hat') {
@@ -211,7 +240,8 @@ export const layersOf = {
       const masks = [];
       [TOP, LEGS].forEach((slot, k) => {
         if (!(police || look.dye?.[k ? 'lower' : 'upper'])) return;
-        const m = dyed(p, map, slot, (police && !look.woman) || look.even?.includes(k ? 'lower' : 'upper'));
+        const own = name === 'male-adult-17' && slot === TOP;
+        const m = own ? oneCloth(p, map) : dyed(p, map, slot, (police && !look.woman) || look.even?.includes(k ? 'lower' : 'upper'));
         shade[k] = +m.shade.toFixed(4);
         masks.push(m.mask);
       });

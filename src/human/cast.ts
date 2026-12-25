@@ -14,6 +14,8 @@ export interface Look {
   plain?: ('upper' | 'lower')[];
   /** Rocketbox has only a stand-in for the picture of the loose strands, so there are none */
   neat?: boolean;
+  /** the avatar that has the head, if it is not the same one */
+  head?: string;
   /** drives no car in these */
   walks?: boolean;
 }
@@ -47,13 +49,16 @@ export const LOOKS: Look[] = [
   { name: 'Honour guard', avatar: 'Adults/Male_Adult_11' },
   /** the player: chest and head of one, trousers and shoes of another */
   { name: 'The player', avatar: 'Professions/Sports_Male_04' },
+  /** rides in traffic, see cycle/couriers.ts; his turban is made in tools/people/turban.mjs */
+  { name: 'Bicycle courier', avatar: 'Adults/Male_Adult_17', head: 'Adults/Male_Adult_15', dye: { upper: true }, plain: ['upper'] },
 ];
 export const /** builds that walk the streets */ CIVIL = 18,
   POLICEMAN = 18,
   POLICEWOMAN = 19,
   GUARD = 20,
   ME = 21,
-  VARIANTS = 22;
+  COURIER = 22,
+  VARIANTS = 23;
 
 /** what the shader paints, `slot` of a vertex: of the honour guard and of what people carry, as in people.wgsl */
 export const SKIN = 0,

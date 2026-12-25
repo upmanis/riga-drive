@@ -12,6 +12,7 @@ import { load } from './fbx.mjs';
 import { eyes, hollows, rims } from './finish.mjs';
 import { dot, mul, point, unit, way } from './matrix.mjs';
 import { layersOf, picture, written } from './pictures.mjs';
+import { bare, turban } from './turban.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const [box, only] = process.argv.slice(2);
@@ -22,7 +23,7 @@ const vite = await createServer({ root, configFile: false, server: { middlewareM
 const cast = await vite.ssrLoadModule('/src/human/cast.ts');
 const rig = await vite.ssrLoadModule('/src/human/rig.ts');
 const figure = await vite.ssrLoadModule('/tools/people/guard/figure.ts');
-const { LOOKS, CIVIL, GUARD, ME, POLICEMAN, POLICEWOMAN, UPPER, FACE, TOP, LEGS, HANDS, FEET, CARD, GEAR } = cast;
+const { LOOKS, CIVIL, COURIER, GUARD, ME, POLICEMAN, POLICEWOMAN, UPPER, EXTRA, FACE, TOP, LEGS, HANDS, FEET, CARD, GEAR } = cast;
 const { PELVIS, SPINE, SPINE1, CHEST, NECK, SKULL, ARM, FOREARM, HAND, THIGH, CALF, FOOT, TOE, CLAVICLE, WRIST, FINGERS, TIPS, THUMB, UMBRELLA, PHONE, RIG } = rig;
 const rigs = JSON.parse(readFileSync(join(root, 'src/human/rigs.json'), 'utf8'));
 await MeshoptSimplifier.ready;
@@ -471,10 +472,18 @@ LOOKS.forEach((look, k) => {
       fit(tris, gear);
       tris.push(...gear);
     }
+    if (k === COURIER) tris = tris.filter(t => t.slot !== FACE);
     shade = layersOf.usual(tris, { look, name, files: files0, layer, police: k === POLICEMAN || k === POLICEWOMAN });
+    if (k === COURIER) {
+      const face = bare(avatar(look.head, false).filter(t => t.picture === 'head'));
+      for (const t of face) t.slot = FACE;
+      layersOf.usual(face, { look: {}, name: look.head.split('/')[1].toLowerCase().replaceAll('_', '-'), files: folderOf(look.head), layer });
+      tris.push(...face);
+    }
   }
   if (k !== ME) tris = rounder(tris);
   hollows(tris, t => t.slot >= TOP && t.slot !== CARD);
+  if (k === COURIER) tris.push(...turban(tris.filter(t => t.slot === FACE), SKULL, EXTRA));
   if (k < CIVIL || k === ME) tris.push(...things(k === ME ? 0 : 1));
   const m = build(tris, woman, k === GUARD ? GUARD_LEVELS : LEVELS);
   const first = at / 32;
