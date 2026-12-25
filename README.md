@@ -496,7 +496,7 @@ Grey pigeons and white gulls walk and peck on the pavements and in the gutters, 
 
 ## Language
 
-The menu in the top right corner, or key `G`, switches the interface between English (start value) and Latvian (Latviski), also while driving. The choice is remembered in the browser. All texts are in `src/language.ts`, with the English text as the key. Signs and street names in the city stay as they are.
+The menu in the top right corner, or key `G`, switches the interface between English and Latvian (Latviski), also while driving. The choice is remembered in the browser. Until there is one, the game starts in Latvian for players in Latvia and in English for all others. Two things say that somebody is in Latvia: the time zone of the computer, which is known at once, and the country that Cloudflare sees, which `/api/me` answers with a yes or no. All texts are in `src/language.ts`, with the English text as the key. Signs and street names in the city stay as they are.
 
 ## Sound
 

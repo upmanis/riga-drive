@@ -96,6 +96,14 @@ try {
 
   const off = await worker.fetch(new Request(SITE + '/api/me'), { DB, SITE });
   need((await off.json()).signIn === false, 'Without secrets nobody can sign in, and the page must know');
+  for (const [country, latvia] of [
+    ['LV', true],
+    ['EE', false],
+    [undefined, false],
+  ]) {
+    const q = Object.assign(new Request(SITE + '/api/me'), { cf: { country } });
+    need((await (await worker.fetch(q, env)).json()).latvia === latvia, `A visitor from ${country}: the page must know whether that is Latvia`);
+  }
   const a = browser();
   let r = await a('GET', '/api/me');
   need(r.data.signIn && r.data.player === null, 'A guest is somebody');

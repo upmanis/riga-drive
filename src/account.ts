@@ -1,5 +1,5 @@
 import { forget, onChoice, receive, saved, setting, settled, unsaved, type Shared } from './settings';
-import { language, onLanguage, t } from './language';
+import { inLatvia, language, onLanguage, t } from './language';
 import { Played, type Distances } from './played';
 // Signing in with Google, and the player's settings on the server: worker/ and "Accounts" in README.md. Nobody plays without signing in. Only where that
 // is not possible at all, as with `npm run dev` or before a copy of the site has its secrets, the game starts at once.
@@ -8,7 +8,11 @@ const $ = (id: string) => document.getElementById(id)!,
   button = $('accountbutton'),
   menu = $('accountmenu'),
   gate = $('gate');
-type Me = { signIn: boolean; player: { id: string; name: string | null; email: string; settings: Partial<Record<Shared, string>>; distances: Distances } | null };
+type Me = {
+  signIn: boolean;
+  latvia?: boolean;
+  player: { id: string; name: string | null; email: string; settings: Partial<Record<Shared, string>>; distances: Distances } | null;
+};
 /** who this page believes is playing. The server compares it, because another tab may have signed in somebody else meanwhile */
 let player: string | null = null;
 class Refused extends Error {
@@ -147,6 +151,7 @@ async function begin() {
     return e instanceof SyntaxError || (e instanceof Refused && e.status === 404) ? enter() : shut(true);
   }
   settled();
+  if (me.latvia) inLatvia();
   if (!me.signIn) return enter();
   const p = me.player;
   player = p?.id ?? null;

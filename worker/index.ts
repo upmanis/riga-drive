@@ -6,14 +6,21 @@ import { addStats, readDistances } from './stats';
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-/** What the game asks once per visit: whether one can sign in here, who is playing, that player's settings and how far they have come. */
+/** Cloudflare knows the country from the internet address. Only this yes or no goes to the game, for its first language; nothing is kept. */
+const fromLatvia = (q: Request) => (q as Request & { cf?: { country?: string } }).cf?.country === 'LV';
+
+/**
+ * What the game asks once per visit: whether one can sign in here, whether the visitor is in Latvia, who is playing, that player's settings and
+ * how far they have come.
+ */
 async function me(q: Request, env: Env) {
-  if (!ready(env)) return json({ signIn: false, player: null });
+  const latvia = fromLatvia(q);
+  if (!ready(env)) return json({ signIn: false, latvia, player: null });
   const s = await auth(env).api.getSession({ headers: q.headers, returnHeaders: true }),
     who = s.response?.user,
     name = who && who.name !== NAMELESS ? who.name : null,
     [settings, distances] = who ? await Promise.all([readSettings(env.DB, who.id), readDistances(env.DB, who.id)]) : [],
-    r = json({ signIn: true, player: who ? { id: who.id, name, email: who.email, settings, distances } : null });
+    r = json({ signIn: true, latvia, player: who ? { id: who.id, name, email: who.email, settings, distances } : null });
   for (const c of s.headers.getSetCookie()) r.headers.append('Set-Cookie', c);
   return r; // the visit makes the sign-in last longer
 }
