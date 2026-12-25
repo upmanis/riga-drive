@@ -511,16 +511,18 @@ export class Tumble {
     this.end();
   }
   private end() {
-    const { crowd, walker, W } = this.X;
-    const p = crowd.me;
-    p.soft = p.leaving = false;
-    p.limp = 0;
+    this.X.crowd.me.limp = 0;
     this.over = 'out';
-    // on their feet where there is room to stand: not in a wall, and not in the canal
-    const ring = (r: number) => Array.from({ length: r ? 12 : 1 }, (_, k) => [p.x + Math.sin(k / 1.91) * r, p.z + Math.cos(k / 1.91) * r]);
-    const spot = [0, 0.4, 0.8, 1.3, 2, 3, 4.5, 6].flatMap(ring);
-    const [x, z] = spot.find(q => walker.free(q[0], q[1])) ?? [p.x, p.z];
-    if (Math.hypot(x - p.x, z - p.z) > 0.5 || W.field(2, p.x, p.z, p.y) > -0.6) p.fresh = true;
-    walker.put(x, z, p.yaw);
+    standUp(this.X);
   }
+}
+/** After a fall: on their feet where there is room to stand, not in a wall and not in the canal. */
+export function standUp({ crowd, walker, W }: World3) {
+  const p = crowd.me;
+  p.soft = p.leaving = false;
+  const ring = (r: number) => Array.from({ length: r ? 12 : 1 }, (_, k) => [p.x + Math.sin(k / 1.91) * r, p.z + Math.cos(k / 1.91) * r]);
+  const spot = [0, 0.4, 0.8, 1.3, 2, 3, 4.5, 6].flatMap(ring);
+  const [x, z] = spot.find(q => walker.free(q[0], q[1])) ?? [p.x, p.z];
+  if (Math.hypot(x - p.x, z - p.z) > 0.5 || W.field(2, p.x, p.z, p.y) > -0.6) p.fresh = true;
+  walker.put(x, z, p.yaw);
 }

@@ -15,6 +15,9 @@ export class Walker implements Place3 {
   private get p() { return this.crowd.me; } get x() { return this.p.x; } get y() { return this.p.y; } get z() { return this.p.z; } get yaw() { return this.p.yaw; } get v() { return this.p.v; }
   /** whether somebody can stand here: no wall, car, water or edge of the map */
   free(x: number, z: number, but?: Box) { const [a, b] = this.W.solid(x, z, x, z, R, undefined, this.y); return Math.hypot(a - x, b - z) < .03 && this.W.here(x, z) && this.W.field(2, x, z, this.y) < -.6 && !this.boxes().some(o => o !== but && gap(o, x, z) < R); }
+  /** they lie on the ground */ get down() { return this.p.state === 3; }
+  /** how fast they can go, m/s: hurt, they limp */
+  pace(run: boolean) { return run ? RUN * (1 - this.p.limp * .6) : WALK * (1 - this.p.limp * .4); }
   /** One step in the direction (dx, dz), which is 1 long at most. */
   step(dt: number, dx: number, dz: number, run: boolean, top = run ? RUN : WALK) {
     const p = this.p, W = this.W, l = Math.hypot(dx, dz), want = Math.min(1, l) * top; const yaw = p.yaw, v0 = p.v;

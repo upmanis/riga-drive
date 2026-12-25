@@ -1,6 +1,7 @@
 // A quick test of the game without opening it: npm run check
 //   types     the type check
 //   files     workers and other files that the code names by their path
+//   versions  the list of versions is in order and fits package.json, see tools/changelog.mjs
 //   drive     loads the real city around a place in Node (that of the main checkout, if this worktree has none and does not change it) and lets the car, the other cars and the people move, as main.ts does
 //   accounts  signs a player in and out and saves settings, see tools/check-accounts.mjs
 //   admin     tries to get into the admin pages and compares their numbers, see tools/check-admin.mjs
@@ -10,7 +11,10 @@
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { bicycles } from './check-bicycles.mjs';
 import { police } from './check-police.mjs';
+import { jumpOut } from './check-bailout.mjs';
 import { tryStarts } from './check-starts.mjs';
+import { onePerJunction } from './trams.mjs';
+import { checkVersions } from './changelog.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
 const place = has('--place') ? args[args.indexOf('--place') + 1] : undefined;
@@ -19,7 +23,7 @@ const PAGE = '/check-shaders.html', ANSWER = '/check-shaders-result';
 
 /** Files that differ from origin/main, saved or committed. */
 function changed() { const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), base = git('merge-base', 'HEAD', 'origin/main').trim(); return (git('diff', '--name-only', base) + git('ls-files', '--others', '--exclude-standard')).split('\n').filter(Boolean); }
-/** what the city is built from */ const CITY = /^(data\/|src\/.*\.json$|tools\/(?!check-|cloudflare))/;
+/** what the city is built from */ const CITY = /^(data\/|src\/.*\.json$|tools\/(?!check-|cloudflare|changelog))/;
 
 // ---------- types ----------
 const types = () => new Promise((ok, no) => execFile(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--noEmit'], { cwd: root }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok('no errors')));
@@ -118,6 +122,8 @@ async function drive(vite) {
     need(!traffic.sound()?.own, 'The siren of the police car cannot be turned off');
     car.profile = mine;
   }
+  const kept = onePerJunction([0, 30, 60].map(s => ({ s, phase: 2 }))).map(f => f.s).join();
+  need(kept === '0,60', `Of tram lights at 0, 30 and 60 m those at ${kept} m stay, not 0 and 60`);
   for (const { line, halts } of traffic.trams?.tracks ?? []) line.stops.forEach((q, n) => { const light = line.lights.find(([l]) => l > q - 2 && l < q + 12); if (light) need(halts?.[n] < light[0], `Tram ${line.ref} to ${line.to} lets people in past its light, ${light[0]} m along: it stands in the junction while the others have green`); });
   if (trams.length) need(rode, `Trams stand still: none of ${trams.length} bodies moved in 10 s`);
   const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
@@ -155,6 +161,7 @@ async function drive(vite) {
   need(circling.length, 'No gulls circle in the air');
   run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
   need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
+  const jumps = jumpOut({ need, player, car, crowd, step });
   car.reset(true);
   run(1);
   const officers = police({ need, player, car, crowd, traffic, step });
@@ -167,7 +174,7 @@ async function drive(vite) {
   const { STARTS } = await load('game/start'), empty = await World.load('world/base.pack', () => {});
   empty.loose = new Loose(empty);
   const starts = await tryStarts({ STARTS, world: empty, Car, all, fetchTile, need });
-  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${walk}; ${officers}; ${cycled}`;
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${walk}; ${officers}; ${jumps}; ${cycled}`;
 }
 
 // ---------- shaders ----------
@@ -200,5 +207,5 @@ const vite = await createServer({ root, logLevel: 'error', appType: 'custom', op
 }); } }] });
 if (draws) await vite.listen();
 let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(9)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), part('files', files()), part('accounts', alone('check-accounts.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+await Promise.all([part('types', types()), part('files', files()), part('versions', (async () => checkVersions())()), part('accounts', alone('check-accounts.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
 await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);

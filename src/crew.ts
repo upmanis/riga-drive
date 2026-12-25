@@ -43,7 +43,7 @@ export class Crew {
   /** Once for each picture: everybody sits where the cars are now. */
   sit() {
     const { traffic, crowd, car } = this,
-      out = traffic.hidden ? [] : traffic.out.filter(c => traffic.crewed(c.spec.id) && !c.driverless && !c.off);
+      out = traffic.out.filter(c => traffic.crewed(c.spec.id) && !c.driverless && !c.off);
     for (const [c, pair] of this.pairs) {
       if (out.includes(c)) continue;
       for (const p of pair ?? []) p.here = p.mine = p.aboard = false;

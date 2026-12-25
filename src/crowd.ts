@@ -81,6 +81,31 @@ export class Crowd {
     if (p.fresh) this.own(p, 0); Object.assign(p, { mine: false, act: null, doing: '', state: DOWN, since: 0, asleep: false, calm: 0, rest: 0, soft: true, leaving: true, v: 0, swing: 0 }); const J = p.J, y = this.wld.groundH(p.x, p.z, p.y), l = Math.hypot(vx, vz) || 1, ux = vx / l, uz = vz / l, way = this.rnd() < .5 ? -1 : 1, w = way * (3.2 + this.rnd() * 1.6) /* they spin round as one arm is let go last */, foot = way > 0 ? ANR : ANL; p.swing = way * (26 + this.rnd() * 24);
     for (let j = 0; j < JOINTS; j++) { const o = j * 3, dx = J[o] - p.x, dz = J[o + 2] - p.z, h = (J[o + 1] - y) / p.scale, f = j === foot ? .25 : .8 + .25 * Math.min(1.4, h) /* one foot catches */; p.O[o] = J[o] - (ux * l * f + w * dz) * STEP; p.O[o + 1] = J[o + 1]; p.O[o + 2] = J[o + 2] - (uz * l * f - w * dx) * STEP; } if (scare) this.scare = [p.x, p.z, 8];
   }
+  /** Throws somebody into a fall that can injure: speed, and how they turn (rad/s, along each axis). They keep their pose. */
+  fling(p: Person, [vx, vy, vz]: V3, [a, b, c]: V3, scare: boolean) {
+    this.own(p, 0);
+    Object.assign(p, { mine: false, act: null, doing: '', state: DOWN, since: 0, asleep: false, calm: 0, rest: 0, soft: false, leaving: false, v: 0, swing: 0 });
+    const { J, O } = p;
+    const mid = [0, 1, 2].map(q => (J[SHL * 3 + q] + J[SHR * 3 + q] + J[HIL * 3 + q] + J[HIR * 3 + q]) / 4);
+    for (let o = 0; o < JOINTS * 3; o += 3) {
+      const [x, y, z] = mid.map((m, q) => J[o + q] - m);
+      O[o] = J[o] - (vx + b * z - c * y) * STEP;
+      O[o + 1] = J[o + 1] - (vy + c * x - a * z) * STEP;
+      O[o + 2] = J[o + 2] - (vz + a * y - b * x) * STEP;
+    }
+    if (scare) this.scare = [p.x, p.z, 8];
+  }
+  /** The road grazes a joint that slides over it at speed v: a wound, drops and a streak, the more the faster. */
+  graze(p: Person, j: number, v: number, vx: number, vz: number) {
+    if (p.hurt < 3 || v < 2.5) return;
+    const o = j * 3;
+    const l = Math.hypot(vx, vz) || 1;
+    const [x, y, z] = p.J.subarray(o, o + 3);
+    this.splash(x, y, z, (vx / l) * 0.7, 0.3, (vz / l) * 0.7, Math.min(22, (v - 2) * 1.3), 0.8 + v * 0.14);
+    this.mark(p, [j]);
+    const far = Math.min(0.5, v * 0.03);
+    this.blood.streak(x, z, x + (vx / l) * far, z + (vz / l) * far, 0.03 + Math.min(0.05, v * 0.003), Math.min(0.9, 0.35 + v * 0.03));
+  }
   /** Moves somebody round, of radius r, gently out of people who stand or walk: for the player on foot. */
   clear(x: number, z: number, r: number, y?: number): [number, number] { let ax = 0, az = 0; for (let k = 1; k < FOLK; k++) { const o = this.folk[k]; if (!o.here || o.mine || o.state === DOWN || y !== undefined && Math.abs(o.y - y) > 2.5) continue; const dx = x - o.x, dz = z - o.z, R = r + .23; if (Math.abs(dx) > R || Math.abs(dz) > R) continue; const d = Math.hypot(dx, dz); if (d >= R || d < 1e-5) continue; const f = (R - d) * .3 / d; ax += dx * f; az += dz * f; } const l = Math.hypot(ax, az), f = l > .04 ? .04 / l : 1; return [x + ax * f, z + az * f]; }
   /** Somebody put here since the last picture has no joints yet: now they do. */

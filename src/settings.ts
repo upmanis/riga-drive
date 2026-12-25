@@ -1,8 +1,8 @@
 // What the player has chosen. It is kept in this browser, so the game starts with it at once and without a network; account.ts also takes most of it
 // to the player's other computers.
-export type Setting = 'language' | 'sky' | 'cars' | 'quality';
+export type Setting = 'language' | 'sky' | 'quality';
 /** those that belong to the player and not to the computer; worker/settings.ts has their values */
-export const SHARED = ['language', 'sky', 'cars'] as const satisfies Setting[];
+export const SHARED = ['language', 'sky'] as const satisfies Setting[];
 export type Shared = (typeof SHARED)[number];
 const UNSAVED = 'unsaved',
   heard: Partial<Record<Setting, (v: string) => void>> = {};
