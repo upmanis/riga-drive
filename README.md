@@ -339,6 +339,7 @@ Key `E` (`Y` on a gamepad) gets you out of a car, by a jump if it moves, and int
 - `src/cycle/riding.ts`: which bicycle can be reached, whether there is room, getting on, getting off, falling off.
 - `src/cycle/ride.ts`: pedalling, balance, lean, a foot on the ground when standing. `src/cycle/rider.ts`: the body on it; `hold` puts a palm on a grip.
 - `src/cycle/profiles.ts`: weight, speed, grip and cameras of each kind. `src/cycle/afoot.ts`: a courier without a bicycle.
+- `src/cycle/knocked.ts`: a courier you, a car or a tram runs into comes off his bicycle, rolls over the road and gets up again, unless the blow was too hard (`DEADLY` in `src/traffic.ts`). Only your blows kill. The bicycle falls by itself and can be taken. How people roll and slide is in `src/rolling.ts`, which `src/bailout.ts` uses too.
 - `tools/check-bicycles.mjs`, part of `npm run check`: takes, rides, crashes, picks up and leaves bicycles, and fails if a joint jumps.
 
 ## Other cars

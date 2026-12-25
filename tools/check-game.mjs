@@ -11,6 +11,7 @@
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { bicycles } from './check-bicycles.mjs';
+import { knockOff } from './check-knocked.mjs';
 import { police } from './check-police.mjs';
 import { onPost } from './check-guards.mjs';
 import { jumpOut } from './check-bailout.mjs';
@@ -71,6 +72,8 @@ async function drive(vite) {
   for (const t of tiles) world.addTile(t, await fetchTile(t));
   const ready = (x, z, r = 9) => [-r, r].every(a => [-r, r].every(b => world.here(x + a, z + b)));
   const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; const bikes = new Bikes(world, H.traffic?.cars ?? []); crowd.others = () => [...traffic.solids(), ...bikes.boxes()]; crowd.tram = (x, y, z) => traffic.trams?.wants(x, y, z) ?? null; traffic.ready = ready; if (H.trams && H.traffic?.tram) traffic.trams = new Trams(world, traffic, H.trams, H.traffic.tram); const player = new Player(world, car, traffic, crowd, bikes); const birds = new Birds(world, car, crowd, true, ready);
+  const { Knocked } = await load('cycle/knocked');
+  const knocked = new Knocked({ crowd, traffic, bikes });
   let every = 4 /* steps to a picture */;
   /** the player's own step: at the wheel, on a bicycle, or on foot, where they stand unless busy */
   const move = i => {
@@ -78,7 +81,7 @@ async function drive(vite) {
     car.step(1 / 120, player.steer(i));
     player.carried();
   };
-  let n120 = 0; const step = (i = {}) => { const f = player.focus; if (!(n120++ % every)) crowd.frame(every / 120, [f.x, f.y + 2, f.z], [f.x + Math.sin(f.yaw), f.y + 2, f.z + Math.cos(f.yaw)], 14, 0), birds.frame(every / 120); /* thirty pictures a second: people walk once in each */ if (i) move({ throttle: 0, brake: 0, steer: 0, hand: false, ...i }); traffic.step(1 / 120); crowd.step(); birds.step(); const own = { ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }, solid = [...(car.on ? [own] : []), ...traffic.solids()]; loose.step(solid, car.on); bikes.step(solid); };
+  let n120 = 0; const step = (i = {}) => { const f = player.focus; if (!(n120++ % every)) crowd.frame(every / 120, [f.x, f.y + 2, f.z], [f.x + Math.sin(f.yaw), f.y + 2, f.z + Math.cos(f.yaw)], 14, 0), birds.frame(every / 120); /* thirty pictures a second: people walk once in each */ if (i) move({ throttle: 0, brake: 0, steer: 0, hand: false, ...i }); traffic.step(1 / 120); knocked.step(1 / 120); crowd.step(); birds.step(); const own = { ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }, solid = [...(car.on ? [own] : []), ...traffic.solids()]; loose.step(solid, car.on); bikes.step(solid); };
   const sound = () => { for (const [what, o] of [['the car', car], ...traffic.out.map(c => [c.spec.id, c]), ...(traffic.trams?.bodies ?? []).map((b, k) => ['tram body ' + k, b]), ...crowd.folk.map((p, k) => ['person ' + k, p]), ...birds.list.filter(b => b.here).map((b, k) => ['bird ' + k, b])]) need([o.x, o.y, o.z].every(Number.isFinite), `${what} is nowhere: ${o.x}, ${o.y}, ${o.z}`); };
   const run = (sec, i, each) => { for (let k = 0; k < sec * 120; k++) { step(i); each?.(); } sound(); };
 
@@ -146,6 +149,7 @@ async function drive(vite) {
   run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
   need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
   const jumps = jumpOut({ need, player, car, crowd, step });
+  const thrown = knockOff({ need, car, crowd, traffic, bikes, step }); // the player is at the wheel again
   car.reset(true);
   run(1);
   const officers = police({ need, player, car, crowd, traffic, step, Horn: (await load('game/horn')).Horn });
@@ -161,7 +165,7 @@ async function drive(vite) {
   const { Guards } = await load('guards'),
     { GUARDS, OWN } = await load('people');
   const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN });
-  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${jumps}; ${cycled}`;
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${jumps}; ${thrown}; ${cycled}`;
 }
 
 // ---------- shaders ----------
