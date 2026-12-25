@@ -7,7 +7,7 @@ const MON = PL.monument;
 
 /** tile: what the parts of a tile share, see buildTile in ../build-city.mjs */
 export function farTile(tile, trees) {
-  const { areas, own, samp, sRoad, sGrass, sSett, sWet, smoothH, groundH, farMesh, job } = tile;
+  const { areas, own, samp, sRoad, sGrass, sSett, sWet, smoothH, groundH, farMesh, job, houses } = tile;
   const far = farMesh;
   if (job.tile) {
     const wet = areas.filter(a => a.tags.natural === 'water'),

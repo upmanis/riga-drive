@@ -82,6 +82,7 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
     log,
     job,
     bridges,
+    houses,
   };
   const { zebras, crossP, lit } = markings(tile);
   const { lamps, trees, benches } = lampsAndTrees(tile, lit);
