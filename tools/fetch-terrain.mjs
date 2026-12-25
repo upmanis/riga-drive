@@ -3,7 +3,7 @@
 // Scan of 2016, at least 1.5 ground points per m², 12 cm vertical accuracy (95 %), coordinates LKS-92 (EPSG:3059), heights LAS-2000.5.
 // Downloads twenty files, 3.2 GB, once, to node_modules/.cache/lidar or the folder in LIDAR. HOLD=file.json leaves out every tenth point and keeps some of them there, for tools/check-terrain.mjs.
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'; import { Readable } from 'node:stream'; import { pipeline } from 'node:stream/promises'; import { fileURLToPath } from 'node:url'; import { deflateRawSync } from 'node:zlib';
-import { PLACE as PL } from './places.mjs'; import { CAR, mergeOsm, readOsm } from './osm.mjs'; import { roadW } from './roads-width.mjs';
+import { PLACE as PL } from './places.mjs'; import { CAR, mergeOsm, readOsm } from './osm.mjs'; import { roadW } from './roads-width.mjs'; import { closeAbutments, closeRoads } from './abutments.mjs';
 const FILES = [...[1, 2, 3, 4].map(e => `22-5${e}`), ...[1, 2, 3, 4].flatMap(n => [1, 2, 3, 4].map(e => `32-${n}${e}`))].map(n => `4311-${n}.las`), WEB = 'https://s3.storage.pub.lvdc.gov.lv/lgia-opendata/las/4311/', DIR = process.env.LIDAR || fileURLToPath(new URL('../node_modules/.cache/lidar', import.meta.url)), UNIT = 256, KERB = .12;
 mkdirSync(DIR, { recursive: true }); for (const f of FILES) if (!existsSync(`${DIR}/${f}`)) { console.log('downloading', f); const r = await fetch(WEB + f); if (!r.ok) throw new Error(f + ': HTTP ' + r.status); await pipeline(Readable.fromWeb(r.body), createWriteStream(`${DIR}/${f}.part`)); if (statSync(`${DIR}/${f}.part`).size !== +r.headers.get('content-length')) throw new Error(f + ' was cut off, start again'); renameSync(`${DIR}/${f}.part`, `${DIR}/${f}`); }
 
@@ -99,7 +99,11 @@ const NONE = -128, lowG = new Float32Array(T.length).fill(NONE), over = new Floa
     for (const [q, l] of decks) if (two[q]) { const c = l.filter((_, k) => k % 2 === 0 && l[k + 1] === 2 && l[k] < T[q] - 2.5); if (c.length) { t[q] = mid(c); o[q] = 1; } } for (let q = 0; q < wide.length; q++) if ((wide[q] || spill[q]) && isWetAll[q]) { t[q] = bed(q); o[q] = 1; }
     for (const [q, h] of streets(t, wide, q => T[q])) { t[q] = h; o[q] = 1; } close(t, o, W, D);
     const deckT = T.slice(); for (let q = 0; q < spill.length; q++) if (spill[q]) T[q] = t[q]; for (let q = W; q < T.length - W; q++) if (wide[q] && !two[q]) { let s = 0, c = 0; for (const d of [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1]) if (two[q + d]) { s += deckT[q + d]; c++; } if (c) T[q] = s / c; } // the deck reaches a metre past its edge, so that wheels at the parapet stand level
-    for (let q = 0; q < ring.length; q++) if (ring[q]) lowG[q] = Math.min(t[q], T[q]); }
+    for (let q = 0; q < ring.length; q++) if (ring[q]) lowG[q] = Math.min(t[q], T[q]);
+    const seen = q => { if (!isDeck[q]) return C[q] > .25 ? S[q] / C[q] : undefined; const c = (decks.get(q) || []).filter((_, k, l) => k % 2 === 0 && l[k + 1] === 2); return c.length ? mid(c) : undefined; };
+    console.log('ground closed up to decks', closeAbutments({ T, low: lowG, NONE, X, Z, W, D, rings: areas.filter(a => TWO.has(a.key)).map(a => a.rings[0]), two: q => two[q], wet: q => isWetAll[q], street: q => isUnder[q] && T[q] - lowG[q] > 2.6, seen }), 'm²');
+    const lines = roads.filter(w => w.tags.highway && !w.tags.tunnel && !/proposed|construction|steps/.test(w.tags.highway)).map(w => ({ l: pts(w), w: CAR.has(w.tags.highway) ? roadW(w.tags) : +w.tags.width || 3, up: !!w.tags.bridge && w.tags.bridge !== 'no' }));
+    console.log('and along the roads', closeRoads({ T, low: lowG, NONE, X, Z, W, D, two: q => two[q], wet: q => isWetAll[q], lines }), 'm²'); }
 }
 const far = fs.map((s, q) => fc[q] ? s / fc[q] : 0), fok = Uint8Array.from(fc, c => c > 20 ? 1 : 0); close(far, fok, F.w, F.h);
 
