@@ -65,6 +65,10 @@ export class Crowd {
   }
   /** Moves somebody round, of radius r, gently out of people who stand or walk: for the player on foot. */
   clear(x: number, z: number, r: number, y?: number): [number, number] { let ax = 0, az = 0; for (let k = 1; k < FOLK; k++) { const o = this.folk[k]; if (!o.here || o.mine || o.state === DOWN || y !== undefined && Math.abs(o.y - y) > 2.5) continue; const dx = x - o.x, dz = z - o.z, R = r + .23; if (Math.abs(dx) > R || Math.abs(dz) > R) continue; const d = Math.hypot(dx, dz); if (d >= R || d < 1e-5) continue; const f = (R - d) * .3 / d; ax += dx * f; az += dz * f; } const l = Math.hypot(ax, az), f = l > .04 ? .04 / l : 1; return [x + ax * f, z + az * f]; }
+  /** Somebody put here since the last picture has no joints yet: now they do. */
+  posed(p: Person) {
+    if (p.fresh) this.own(p, 0);
+  }
   /** The pose of somebody the game moves. A new one takes over within .12 s, seen from the person, so that nothing jumps. */
   private own(p: Person, dt: number) {
     const J = p.J, F = p.foot, A = p.act, kind = A?.kind ?? 'walk', B = p.was, n = JOINTS * 3; if (kind !== p.doing) { if (p.doing && !p.fresh) { const [x, y, z, yaw] = p.spot, C = Math.cos(yaw), S = Math.sin(yaw); for (let o = 0; o < n + 6; o += 3) { const foot = o >= n, a = foot ? F[o - n] : J[o] - x, b = foot ? F[o - n + 2] : J[o + 2] - z; B[o] = a * C - b * S; B[o + 1] = foot ? F[o - n + 1] : J[o + 1] - y; B[o + 2] = a * S + b * C; } p.mixing = 0; } p.doing = kind; }

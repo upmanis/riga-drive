@@ -238,6 +238,7 @@ export class Mount extends Sequence {
       this.cancel();
       return 'no';
     }
+    this.X.crowd.posed(this.X.crowd.me);
     this.row = R.rowOf(this.X.crowd.me, this.G);
     if (this.courier && p.how === 'beside') yield* this.shove(this.courier);
     else if (this.courier) this.free = unseat(this.X, this.courier, 0, 0);
