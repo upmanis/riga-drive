@@ -13,7 +13,7 @@ export function room(c: Vehicle, side: number, walker: Walker, D = NONE) {
 }
 /** Getting into a car, or out of it, by one of its front doors. If somebody sits at the wheel, they are pulled out first. */
 export class Takeover {
-  private part: 'go' | 'open' | 'reach' | 'pull' | 'turn' | 'in' | 'close' | 'unlock' | 'out' | 'aside' | 'shut' = 'go'; private t = 0; private late = 0; private way: [number, number][] = []; private driver: Person | null = null; /** in a police car there are two */ private mate: Mate | null = null; private P: Profile; private D: Door; private at: [number, number, number] = [0, 0, 0]; /** across the other seat it takes longer */ private far: number;
+  private part: 'go' | 'open' | 'reach' | 'pull' | 'turn' | 'in' | 'close' | 'unlock' | 'out' | 'aside' | 'shut' = 'go'; private t = 0; private late = 0; private way: [number, number][] = []; private driver: Person | null = null; /** in a police car there are two */ private mate: Mate | null = null; /** they were seen in the car before */ private seated = false; private P: Profile; private D: Door; private at: [number, number, number] = [0, 0, 0]; /** across the other seat it takes longer */ private far: number;
   /** done: in the car, or standing beside it; or given up */ over: '' | 'in' | 'out' | 'no' = '';
   /** the side whose door could not be reached */ stuck = 0;
   /** side: 1 = by the driver's door on the left, -1 = by the other; wide: how far it opens */
@@ -41,7 +41,7 @@ export class Takeover {
       return m?.rush();
     } // or not touched yet: they drive on
     this.driver = null;
-    if (m) return this.crew.give(this.car, this.side > 0 ? [d, m.who] : [m.who, d]);
+    if (this.seated) return this.crew.give(this.car, !m ? [d] : this.side > 0 ? [d, m.who] : [m.who, d]);
     d.act = null;
     d.here = false;
   }
@@ -51,7 +51,8 @@ export class Takeover {
     if (pair) {
       if (this.side < 0) pair.reverse();
       this.driver = pair[0];
-      this.mate = new Mate(pair[1], c, -this.side, this.crowd, this.walker, this.traffic, this.sound);
+      this.seated = true;
+      if (pair[1]) this.mate = new Mate(pair[1], c, -this.side, this.crowd, this.walker, this.traffic, this.sound);
       return;
     }
     this.driver = this.crowd.driver();

@@ -4913,5 +4913,35 @@
 "shape": "police_phone"
 }
 ]
+},
+{
+"id": "plate_vaz2106",
+"rect": [
+1204,
+504,
+400,
+86
+],
+"bg": "#f4f4f2",
+"inks": [
+"#1b3f94",
+"#141414",
+"#ffffff"
+],
+"items": [
+{
+"t": "EK-2106",
+"s": 75,
+"c": "#141414",
+"x": 0.55,
+"y": 0.5,
+"f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"shape": "lv"
+}
+]
 }
 ]
