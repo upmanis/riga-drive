@@ -1,0 +1,26 @@
+// The folded concrete relief on the hall of the Dailes Theatre: one sheet of flat facets between a zigzag upper edge and a plain lower one.
+// Corners are read off a frontal photograph (x to the right, y down, in its pixels); how far each stands out (metres) is judged from the zigzag of the upper edge and from light and shade.
+import { M, Mesh, mul } from '../../../../tools/geom.mjs';
+const X0 = 33, X1 = 1433, Y0 = 53, Y1 = 322, DEEP = .75;
+const V = { // name: [x, y, d]
+  T0: [33, 53, .15], T1: [133, 53, 1.5], T2: [322, 53, 1.55], T3: [401, 53, .25], T4: [463, 53, 1.6], T5: [541, 53, .25], T6: [613, 53, 1.7], T7: [678, 53, .4], T8: [797, 53, 1.75], T9: [874, 53, .4], T10: [938, 53, 1.4], T11: [977, 53, .45], T12: [1019, 53, 1.5], T13: [1054, 53, .15], T14: [1162, 53, 1.4], T15: [1353, 53, 1.35], T16: [1433, 53, .1],
+  A: [33, 238, .1], B: [68, 272, .4], C: [80, 256, 1.3], D: [218, 198, 1.25], E: [278, 170, .6], F: [355, 128, 1.5], G: [265, 222, .75], H: [305, 162, .35],
+  I: [418, 145, .3], J: [467, 132, 1.45], K: [470, 240, 1.2], L: [432, 252, .3], N: [520, 150, .45], O: [556, 143, 1.45], P: [500, 256, 1],
+  Q: [570, 165, .95], R: [738, 132, 1.35], S: [700, 195, .45], U: [570, 218, .3], W: [533, 252, 1], X: [655, 232, 1.1],
+  a: [888, 126, .4], b: [800, 240, .55], c: [735, 265, .8], d: [905, 132, 1.4], e: [815, 244, 1.35], f: [920, 208, .7], g: [985, 192, 1.35], h: [1160, 158, 1.45], i: [1145, 238, .55], j: [1275, 187, 1.35], k: [1085, 200, .8], l: [800, 265, .5], m: [1140, 282, .3], n: [1340, 218, .7],
+  Z0: [33, 322, .05], Z1: [60, 322, .4], Z2: [335, 322, .25], Z3: [386, 322, 1], Z4: [508, 322, .65], Z5: [622, 322, .8], Z6: [680, 322, .5], Z7: [1060, 322, .75], Z8: [1092, 322, .35], Z9: [1397, 322, .85], Z10: [1433, 322, .05] };
+const FACETS = ['T0 T1 C A', 'T1 T2 D C', 'T2 T3 E D', 'T3 T4 F H E', 'A C D E H G B', 'A B Z1 Z0', 'B G Z2 Z1', 'G H Z2', 'H F Z3 Z2', 'F T4 T5 I L Z3', 'T5 T6 J I', 'I J K L', 'L K P Z3', 'Z3 P Z4', 'J T6 T7 N P K', 'N O P', 'T7 T8 O N',
+  'O Q U W Z4 P', 'T8 T9 R Q O', 'Q R S U', 'U S X W', 'W X Z5 Z4', 'T9 T10 R', 'T10 T11 a R', 'R a b S', 'S b c X', 'X c Z6 Z5', 'T11 T12 d a', 'a d e b', 'T12 T13 f e d', 'T13 T14 g f', 'T14 T15 j i h g', 'b e f g h k l c', 'c l Z6', 'l k Z7 Z6', 'h i Z8 Z7 k', 'i m Z8', 'T15 T16 j', 'j T16 n m i', 'm n Z9 Z8', 'T16 Z10 Z9 n'].map(s => s.split(' '));
+/** two edges that meet belong to two facets, in opposite directions: anything else would be a gap or an overlap */
+{ const E = new Map(); for (const r of FACETS) r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if (E.has(p + ' ' + q)) throw Error(`relief: edge ${p} ${q} twice`); E.set(p + ' ' + q, 1); }); for (const k of E.keys()) { const [p, q] = k.split(' '); if (!E.has(q + ' ' + p) && !(p[0] === 'T' && q[0] === 'T') && !(p[0] === 'Z' && q[0] === 'Z') && !['A T0', 'Z0 A', 'T16 Z10'].includes(k)) throw Error(`relief: open edge ${k}`); } }
+/** F: the plane of the hall; the sheet fills it from height v0 to v1 */
+export function relief(F, v0, v1, col, lid, trim) {
+  const at = k => { const [x, y, d] = V[k]; return [(x - X0) / (X1 - X0) * F.L, v1 - (y - Y0) / (Y1 - Y0) * (v1 - v0), d * DEEP]; }, m = F.m;
+  const tri = (a, b, c, tone) => { const [p, q, r] = [a, b, c].map(v => F.P(...v)), x = q.map((v, i) => v - p[i]), y = r.map((v, i) => v - p[i]); let n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; const l = Math.hypot(...n); n = n.map(v => v / l); const out = n[0] * F.n[0] + n[2] * F.n[2] > 0; if (!out) { n = n.map(v => -v); [q, r].reverse(); } const s = m.n, dirt = tone * (n[1] < -.15 ? .9 : n[1] > .15 ? .95 : 1); for (const [P, v] of [[p, a], [q, b], [r, c]]) m.vert(P, n, [v[0], v[1]], mul(col, dirt), M.PLASTER); out ? m.i.push(s, s + 1, s + 2) : m.i.push(s, s + 2, s + 1); };
+  FACETS.forEach((names, k) => { const pts = names.map(at), t = new Mesh(); t.polygon([pts.map(p => [p[0], p[1]])], 0, [0, 0, 0], 0); const back = i => { const x = t.v[i * 14], y = t.v[i * 14 + 2]; return pts.reduce((b, p) => Math.hypot(p[0] - x, p[1] - y) < Math.hypot(b[0] - x, b[1] - y) ? p : b); }; for (let i = 0; i < t.i.length; i += 3) tri(back(t.i[i]), back(t.i[i + 1]), back(t.i[i + 2]), 1 - (k * 7 % 5) * .008); });
+  const edge = s => Object.keys(V).filter(k => RegExp(`^${s}\\d`).test(k)).map(at), T = edge('T'), Z = edge('Z');
+  for (let i = 0; i + 1 < T.length; i++) { const [a, b] = [T[i], T[i + 1]], up = .1; F.quad([a[0], v1 + up, a[2] + .05], [b[0], v1 + up, b[2] + .05], [b[0], v1 + up, -.3], [a[0], v1 + up, -.3], null, lid, M.ROOF_FLAT); F.quad([a[0], v1 - .06, a[2] + .05], [b[0], v1 - .06, b[2] + .05], [b[0], v1 + up, b[2] + .05], [a[0], v1 + up, a[2] + .05], null, trim, M.METAL); }
+  for (let i = 0; i + 1 < Z.length; i++) { const [a, b] = [Z[i], Z[i + 1]]; F.quad([a[0], v0, 0], [b[0], v0, 0], [b[0], v0, b[2]], [a[0], v0, a[2]], null, mul(col, .8), M.PLASTER); }
+  // the two narrow ends
+  const L = ['T0', 'A', 'Z0'].map(at), R = ['Z10', 'T16'].map(at); for (let i = 0; i + 1 < L.length; i++) { const [a, b] = [L[i], L[i + 1]]; F.quad([b[0], b[1], 0], b, a, [a[0], a[1], 0], null, col, M.PLASTER); } F.quad(R[0], [R[0][0], R[0][1], 0], [R[1][0], R[1][1], 0], R[1], null, col, M.PLASTER);
+}
