@@ -618,7 +618,8 @@ export function body() {
   return m;
 }
 
-export function wheel() { // 21 inch centre-lock wheel, dark, five pairs of forked spokes; the tyre is as wide as the mean of front and rear
+export function wheel() { // 21 inch centre-lock wheel, dark, five pairs of forked spokes
+  const NARROW = 0.88; // of the mean of the front and rear tyre: wider ones would stick out of the front wings
   const t = new Mesh(), L = (p, n, [mat, col, e]) => t.lathe([0, 0, 0], p, n, col, mat, e), RIM = [M.CHROME, [.13, .135, .145], [0, 0]],
     CAP = [M.CHROME, [.3, .3, .31], [0, 0]];
   L([
@@ -646,6 +647,7 @@ export function wheel() { // 21 inch centre-lock wheel, dark, five pairs of fork
     const a = n / 6 * Math.PI * 2, P = (r, o, y) => [Math.cos(a) * r - Math.sin(a) * o, y, Math.sin(a) * r + Math.cos(a) * o];
     t.quad(P(.033, -.006, .1085), P(.033, .006, .1085), P(.043, .006, .1045), P(.043, -.006, .1045), null, MAT.dark[1], MAT.dark[0], MAT.dark[2]);
   }
+  for (let k = 1; k < t.v.length; k += 14) t.v[k] *= NARROW;
   return wheelFrom(t);
 }
 
