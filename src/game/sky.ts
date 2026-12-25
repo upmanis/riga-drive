@@ -4,8 +4,9 @@ import { onLanguage, t as tr } from '../language';
 import { Live, rigaHour } from '../live';
 import { clamp } from '../math';
 import type { Mood, Renderer } from '../renderer';
+import { choose, onSetting, setting } from '../settings';
 import { Weather, inWeather } from '../weather';
-import { $, recall, remember } from './page';
+import { $ } from './page';
 
 /** Key T and ?mood=0..5: the hour, the weather (weather.ts) and, where it differs from what that weather brings, how wet the streets are */
 const MOODS: [hour: number, weather: number, wet?: number][] = [
@@ -48,9 +49,19 @@ export class Sky {
     if (h !== null) this.setTime(h);
     if (w !== null && isFinite(+w)) this.setWeather(+w / 100);
     // ?live=1, or as it was left last time
-    if (asks.get('live') === '1' || (recall('sky') === 'live' && !['mood', 'time', 'weather', 'live'].some(k => asks.has(k)))) this.setLive(true);
-    this.dial.addEventListener('input', () => this.setTime(+this.dial.value / 60, true));
-    this.vane.addEventListener('input', () => this.setWeather(+this.vane.value / 100, true));
+    const asked = ['mood', 'time', 'weather', 'live'].some(k => asks.has(k));
+    if (asks.get('live') === '1' || (setting('sky') === 'live' && !asked)) this.setLive(true);
+    onSetting('sky', v => {
+      if (!asked) this.setLive(v === 'live');
+    });
+    this.dial.addEventListener('input', () => {
+      this.byHand();
+      this.setTime(+this.dial.value / 60, true);
+    });
+    this.vane.addEventListener('input', () => {
+      this.byHand();
+      this.setWeather(+this.vane.value / 100, true);
+    });
     for (const s of document.querySelectorAll<HTMLInputElement>('#source input'))
       s.addEventListener('change', () => {
         this.setLive(s.value === 'live');
@@ -87,7 +98,7 @@ export class Sky {
     $('light').classList.toggle('live', on);
     $('report').hidden = !on;
     document.querySelector<HTMLInputElement>(`#source [value=${on ? 'live' : 'custom'}]`)!.checked = true;
-    remember('sky', on ? 'live' : 'custom');
+    choose('sky', on ? 'live' : 'custom');
     if (on) {
       this.mine = [this.hour, weather.at, weather.wet];
       this.arrived = !!live.report;
@@ -108,8 +119,18 @@ export class Sky {
     this.weather.set(w, wet);
     this.relight();
   }
+  /** The player changes the light, which also chooses custom over live. */
+  private byHand() {
+    choose('sky', 'custom', true);
+  }
   nextMood() {
+    this.byHand();
     this.setMood((this.mood + 1) % 6);
+  }
+  /** the keys [ and ] */
+  turnTime(by: number) {
+    this.byHand();
+    this.setTime(this.hour + by, true);
   }
   setTime(h: number, smooth = false) {
     this.setLive(false, true);

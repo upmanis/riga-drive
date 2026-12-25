@@ -18,6 +18,7 @@ import peopleSrc from '../people.wgsl?raw';
 import roadSrc from '../road.wgsl?raw';
 import wallSrc from '../wall.wgsl?raw';
 import grassSrc from '../grass.wgsl?raw';
+import birdSrc from '../birds.wgsl?raw';
 import { PeopleDraw } from '../people';
 import { GrassDraw } from '../grass';
 import { FIELD, LAND } from '../world';
@@ -25,6 +26,7 @@ import { TALL, layerInks, paintSigns } from '../signs';
 import { inks, posterInks } from '../citysigns';
 import { HDR, D, SH } from './types';
 import { RenderBase } from './base';
+import { BirdsDraw } from './birds';
 
 export class RenderPrograms extends RenderBase {
   /** Prepares what draws the city in puddles and water. It can wait until the game runs; until then they stay dark, which looks more like wet asphalt than a reflection of the sky alone. */ mirrors!: () => Promise<void>;
@@ -32,9 +34,9 @@ export class RenderPrograms extends RenderBase {
   /** Everything that does not depend on the city, so that it can go on while the city is still on its way: textures, and above all the programs of the graphics card, which take seconds on a first visit. Call before init(). */
   async prepare(progress: (f: number) => void) {
     let done = 0;
-    /** counts the slow steps: 6 shader modules, 28 pipelines, people and grass */ const step = <T>(p: Promise<T>) =>
+    /** counts the slow steps: 6 shader modules, 28 pipelines, people, grass and birds */ const step = <T>(p: Promise<T>) =>
       p.then(v => {
-        progress(++done / 36);
+        progress(++done / 37);
         return v;
       });
     const d = this.d;
@@ -108,6 +110,7 @@ export class RenderPrograms extends RenderBase {
           wallSrc,
           peopleSrc,
           grassSrc,
+          birdSrc,
         ].join('\n'),
       }),
       skyM = d.createShaderModule({ code: common + skySrc }),
@@ -277,6 +280,7 @@ export class RenderPrograms extends RenderBase {
         mp('none', true, 'Car'),
         mp('front', true, 'Carved'),
         this.people.mirror(),
+        this.birds.mirror(),
       ]);
       Object.assign(this.P, { refl, reflM, reflCar, reflMCar, reflCarved });
       this.mirrorOld = true;
@@ -345,7 +349,8 @@ export class RenderPrograms extends RenderBase {
     this.T.dense = this.tex(FIELD / 4, FIELD / 4, 'r8unorm', 1, 1, 6); // all are filled tile by tile
     this.people = new PeopleDraw(d, scene, this.L.scene, this.L.depth, buffers, this.vb);
     this.grass = new GrassDraw(d, scene, this.L.scene, this.L.depth, this.vb, this.T.field, this.T.land, this.S.r);
-    await Promise.all([programs, ...[this.people.init(), this.grass.init()].map(step)]);
+    this.birds = new BirdsDraw(d, scene, this.L.scene, this.L.depth, buffers, this.vb);
+    await Promise.all([programs, ...[this.people.init(), this.grass.init(), this.birds.init()].map(step)]);
   }
   protected twigs() {
     // fine winter branches, drawn once to a texture; the shader dithers its alpha and the temporal filter resolves it to thin twigs

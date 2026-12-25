@@ -2,6 +2,7 @@
 //   types     the type check
 //   files     workers and other files that the code names by their path
 //   drive     loads the real city around a place in Node (that of the main checkout, if this worktree has none and does not change it) and lets the car, the other cars and the people move, as main.ts does
+//   accounts  signs a player in and out and saves settings, see tools/check-accounts.mjs
 //   shaders   prepares every program of the graphics card in a Chrome without a window; only if code for the graphics card differs from origin/main, or with --all
 // Options: --place alberta (a start of the city, see tools/places.mjs), --all, --no-shaders. CHROME=path names another browser.
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
@@ -19,6 +20,9 @@ function changed() { const git = (...a) => execFileSync('git', a, { cwd: root, e
 
 // ---------- types ----------
 const types = () => new Promise((ok, no) => execFile(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--noEmit'], { cwd: root }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok('no errors')));
+
+// ---------- accounts ----------
+const accounts = () => new Promise((ok, no) => execFile(process.execPath, ['--no-warnings', join(root, 'tools/check-accounts.mjs')], { cwd: root, timeout: 60000 }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok(out.trim()))); // on its own, because drive() replaces fetch
 
 // ---------- files ----------
 /** Files that the code names in new URL('./…', import.meta.url), such as workers. Neither the type check nor the other parts notice when one is missing. */
@@ -44,7 +48,7 @@ async function drive(vite) {
   globalThis.fetch = async (u, o) => { const m = String(u).match(/^(?:file:\/\/\/)?(world\/[^?]+)/); if (!m) return web(u, o); try { return new Response(await readFile(join(city, m[1].slice(6)))); } catch { return new Response(null, { status: 404 }); } };
   globalThis.self = { postMessage: m => { const [ok, no] = answers.get(m.id); answers.delete(m.id); if (m.u) ok(m.u); else no(new Error(m.error)); } }; // tile-worker.ts believes it is a worker
   const load = f => vite.ssrLoadModule(`/src/${f}.ts`);
-  await load('tile-worker'); const { World } = await load('world'), { Car } = await load('car'), { Traffic } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams');
+  await load('tile-worker'); const { World } = await load('world'), { Car } = await load('car'), { Traffic } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams'), { Birds } = await load('birds');
   steadyRandom();
   const world = await World.load('world/base.pack', () => {}), H = world.head, T = world.T; if (place) { need(H.spawns?.[place], `No start called ${place}: ${Object.keys(H.spawns ?? {}).join(', ')}`); H.spawn = H.spawns[place]; }
   const loose = world.loose = new Loose(world); self.onmessage({ data: { reach: H.names.map(() => [1, 0, 1, 1, false]) } }); // sizes matter only for drawing
@@ -55,9 +59,9 @@ async function drive(vite) {
   need(tiles.length, 'No tiles around the start');
   for (const t of tiles) world.addTile(t, await new Promise((ok, no) => { answers.set(++n, [ok, no]); self.onmessage({ data: { id: n, url: `world/t_${t.src.replace(',', '_')}.pack`, ox: t.ox, oz: t.oz } }); }));
   const ready = (x, z, r = 9) => [-r, r].every(a => [-r, r].every(b => world.here(x + a, z + b)));
-  const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; crowd.others = () => traffic.solids(); traffic.ready = ready; if (H.trams && H.traffic?.tram) traffic.trams = new Trams(world, traffic, H.trams, H.traffic.tram); new Player(world, car, traffic, crowd);
-  let n120 = 0; const step = (i = {}) => { if (!(n120++ % 4)) crowd.frame(1 / 30, [car.x, car.y + 2, car.z], [car.x + Math.sin(car.yaw), car.y + 2, car.z + Math.cos(car.yaw)], 14, 0); /* thirty pictures a second: people walk once in each */ car.step(1 / 120, { throttle: 0, brake: 0, steer: 0, hand: false, ...i }); traffic.step(1 / 120); crowd.step(); loose.step([{ ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }, ...traffic.solids()], true); };
-  const sound = () => { for (const [what, o] of [['the car', car], ...traffic.out.map(c => [c.spec.id, c]), ...(traffic.trams?.bodies ?? []).map((b, k) => ['tram body ' + k, b]), ...crowd.folk.map((p, k) => ['person ' + k, p])]) need([o.x, o.y, o.z].every(Number.isFinite), `${what} is nowhere: ${o.x}, ${o.y}, ${o.z}`); };
+  const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; crowd.others = () => traffic.solids(); traffic.ready = ready; if (H.trams && H.traffic?.tram) traffic.trams = new Trams(world, traffic, H.trams, H.traffic.tram); new Player(world, car, traffic, crowd); const birds = new Birds(world, car, crowd, true, ready);
+  let n120 = 0; const step = (i = {}) => { if (!(n120++ % 4)) crowd.frame(1 / 30, [car.x, car.y + 2, car.z], [car.x + Math.sin(car.yaw), car.y + 2, car.z + Math.cos(car.yaw)], 14, 0), birds.frame(1 / 30); /* thirty pictures a second: people walk once in each */ car.step(1 / 120, { throttle: 0, brake: 0, steer: 0, hand: false, ...i }); traffic.step(1 / 120); crowd.step(); birds.step(); loose.step([{ ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }, ...traffic.solids()], true); };
+  const sound = () => { for (const [what, o] of [['the car', car], ...traffic.out.map(c => [c.spec.id, c]), ...(traffic.trams?.bodies ?? []).map((b, k) => ['tram body ' + k, b]), ...crowd.folk.map((p, k) => ['person ' + k, p]), ...birds.list.filter(b => b.here).map((b, k) => ['bird ' + k, b])]) need([o.x, o.y, o.z].every(Number.isFinite), `${what} is nowhere: ${o.x}, ${o.y}, ${o.z}`); };
   const run = (sec, i, each) => { for (let k = 0; k < sec * 120; k++) { step(i); each?.(); } sound(); };
 
   // the car, alone on the road it starts on
@@ -70,11 +74,43 @@ async function drive(vite) {
   if (trams.length) need(rode, `Trams stand still: none of ${trams.length} bodies moved in 10 s`);
   const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
   need(drove >= cars.size * .3, `Traffic stands still: only ${drove} of ${cars.size} cars moved in 10 s`); need(walked >= folk.length * .3, `People stand still: only ${walked} of ${folk.length} moved in 10 s`);
-  return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved`;
+  // birds: they get out of the way of a slow car, and a fast one kills them
+  car.reset(true);
+  run(1);
+  const flock = birds.list.filter(b => b.here), circling = flock.filter(b => b.flock.home === 'air').map(b => ({ b, x: [b.x, b.x], z: [b.z, b.z] }));
+  need(flock.length > 20, `Only ${flock.length} birds around the start`);
+  need(flock.some(b => b.kind === 0), 'There are no pigeons');
+  need(flock.some(b => b.kind === 1), 'There are no gulls');
+  /** puts one on the road before the car and drives at it */
+  const meet = (speed, nerve) => {
+    car.reset(true);
+    step();
+    const b = birds.list.find(b => b.here && b.doing === 'ground' && b.flock.home === 'ground'), s = Math.sin(car.yaw), c = Math.cos(car.yaw), d = 6 + speed * .3;
+    need(b, 'No bird is on the ground');
+    Object.assign(b, { x: car.x + s * d, z: car.z + c * d, nerve, alarm: 0, think: 9, mood: 'stand', since: 0, until: 9 });
+    b.y = world.groundH(b.x, b.z, car.y);
+    car.vx = s * speed;
+    car.vz = c * speed;
+    for (let k = 0; k < 120 && b.doing !== 'dead'; k++) step();
+    return b;
+  };
+  const killed = birds.kills, hit = meet(14, 0);
+  need(hit.doing === 'dead' && birds.kills > killed, 'A fast car does not kill a bird in its way');
+  run(4);
+  need(hit.rest, 'A dead bird does not come to rest');
+  birds.crush(hit);
+  run(1);
+  need(hit.y - world.groundH(hit.x, hit.z, hit.y) < .03, 'A bird that a wheel went over floats above the road');
+  const gone = meet(4, .9);
+  need(gone.doing === 'fly', `A bird does not fly up from a slow car: ${gone.doing}`);
+  need(circling.length, 'No gulls circle in the air');
+  run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
+  need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
+  return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds`;
 }
 
 // ---------- shaders ----------
-const DRAWN = /^src\/(.*\.wgsl|render\/.*|(renderer|people|grass|signs|citysigns|materials|tram-ads|sign-worker)\.ts|signs\.json)$/;
+const DRAWN = /^src\/(.*\.wgsl|render\/.*|(renderer|people|bird-model|grass|signs|citysigns|materials|tram-ads|sign-worker)\.ts|signs\.json)$/;
 const chrome = () => [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => p && existsSync(p));
 /** The page the browser opens: it starts the renderer like main.ts, without the city, and sends back what went wrong. */
 const page = `<!doctype html><canvas width=640 height=360></canvas><script type="module">
@@ -102,6 +138,6 @@ const vite = await createServer({ root, logLevel: 'error', appType: 'custom', op
   if (q.url === PAGE) { r.setHeader('Content-Type', 'text/html'); r.end(page); } else if (q.url === ANSWER) { let b = ''; q.on('data', c => { b += c; }).on('end', () => { r.end(); answered(JSON.parse(b)); }); } else next();
 }); } }] });
 if (draws) await vite.listen();
-let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(8)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), part('files', files()), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(9)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
+await Promise.all([part('types', types()), part('files', files()), part('accounts', accounts()), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
 await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);

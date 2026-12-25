@@ -16,6 +16,7 @@ Several sessions work on this repository at once.
 - `main` changes only through pull requests. A feature session opens its pull request and stops there: it does not merge it, and it does not merge `origin/main` into its branch each time something else lands. Features are merged together, see "Releasing a batch". Merge `origin/main` only if you need something from it, or if GitHub reports a conflict.
 - Before starting, look at `gh pr list` for work on the same files. Git merges line by line, so two features get in each other's way only on the same or neighbouring lines. Therefore: one statement per line, at most 160 characters; do not reformat or reorder code that you do not change; and give something new its own file in `src/game/`, `src/render/`, `src/scene/` or `tools/streets/` rather than making `src/main.ts`, `src/renderer.ts`, `src/scene.wgsl` or `tools/build-city.mjs` long again. The two `tools/tile-*.mjs` still have long lines: keep changes there small, or wait for the other branch.
 - Do not touch another session's worktree, branch, stash or dev server.
+- What runs on the server is in `worker/`. A change of the database is a new file in `migrations/`, never an edit of an old one, and the release before must still work with it: going back to it does not change the database back.
 - The repository is public: no secrets or personal data in commits.
 
 ## A new worktree
@@ -31,7 +32,7 @@ Preview with the `riga` entry in `.claude/launch.json`; it takes a free port whe
 
 ## Testing quickly
 
-**`npm run check` is the test of a feature.** It takes about 10 s, opens no window and needs no city build. It checks the types, drives a car through the real city with traffic and people, and, if code for the graphics card changed, prepares all its programs in a hidden Chrome. `--place alberta` drives elsewhere.
+**`npm run check` is the test of a feature.** It takes about 10 s, opens no window and needs no city build. It checks the types, signs a player in with stand-ins for Google and the database, drives a car through the real city with traffic and people, and, if code for the graphics card changed, prepares all its programs in a hidden Chrome. `--place alberta` drives elsewhere.
 
 **Do not open the game in a browser as a routine.** Do it only if the change can be judged by eye alone (a model, a colour, light, the page around the game), or if the user asks. Then:
 

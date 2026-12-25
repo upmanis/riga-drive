@@ -41,6 +41,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `…/detailed/` old town | `st-peters`, `riga-cathedral`, `st-james`, `st-john`, `our-lady-of-sorrows`, `st-saviours`, `st-mary-magdalene`, `reformed-church`, `riga-castle`, `blackheads`, `town-hall`, `occupation-museum`, `three-brothers`, `great-guild`, `small-guild`, `saeima`, `riga-bourse`, `dannenstern-house`, `mencendorff-house`. The extension of the Occupation Museum is newer than the scan, so it comes from photographs only |
 | `…/detailed/` station and market | `central-station`, `origo`, `origo-one`, `bus-station`, `forum-stockmann` and the five halls `market-*`. The names Origo, Forum Cinemas, Stockmann and Latvijas Dzelzceļš are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without. The heights of `origo-one`, newer than the scan, are a guess |
 | `…/detailed/` centre and suburb | `old-gertrude`, `alexander-nevsky`, `university`, `corner-house`, `world-trade-centre` (heights measured, façades a guess), `peter-paul-church`, `bank-of-latvia`, `latvian-society`, `riga-circus`, `academy-of-sciences`, `jesus-church`, `annunciation-church`, `ghetto-museum-house` and three warehouses `spikeri-*` |
+| `…/detailed/` Avoti and Latgale suburb | `st-francis`, `all-saints`, `grebenshchikov-church`, `matthew-church`, `salvation-temple`: heights measured, street sides from photographs, hidden sides a guess. `st-francis/kit.mjs` holds their shared parts. Old houses of Avotu iela: `stabu-87`, `avotu-41b`, `avotu-32`, `avotu-27a`, `avotu-27`, `matisa-85a`; `stabu-87/kit.mjs` builds low town houses over any outline |
 | `…/detailed/dailes-theatre` | The Dailes Theatre: glass foyer on columns, the hall with its folded concrete relief (`relief.mjs`, a sheet of flat facets that checks itself for gaps), chamber hall, stage tower. The rear is a guess and the posters are invented; `BRANDS=0 npm run cities` builds it without the names |
 | `…/detailed/` left bank | `national-library`, `saules-akmens` (Swedbank), `radisson-daugava`, `lu-nature-house`, `lu-science-house`, `lu-letters-house` (almost all a guess: no open photograph), `tv-centre`, `railway-museum`. The names Swedbank and Radisson Blu are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without |
 | `data/bridges.json`, `data/bridges/`, `tools/bridges.mjs` | The bridges, see [Bridges](#bridges) |
@@ -64,6 +65,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/player.ts`, `src/walker.ts`, `src/takeover.ts`, `src/parked.ts`, `src/focus.ts` | The player on foot, getting in and out, taking over cars, parked cars that can be taken; see [On foot](#on-foot-and-driving-other-cars) |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crowd.ts`, `src/body.ts`, `src/outfit.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
+| `src/birds.ts`, `src/bird-places.ts`, `src/bird-model.ts`, `src/birds.wgsl`, `src/render/birds.ts` | Pigeons and gulls, see below. `?birds=0`: none |
 | `src/trams.ts` | The trams, see below |
 | `src/loose.ts` | Signs on posts, bus stop signs, traffic lights, tall and old-style lamp posts, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down, with their lamps off, until the page is reloaded. Trees, bollards and parked cars stay solid |
 | `src/knockable.ts` | How heavy each of those things is: one row of numbers per object (weight, speed that breaks it, what it costs the car) |
@@ -464,6 +466,15 @@ About 150 people at a time walk the real footpaths, pavements, squares and cross
 - Below roughly 22 km/h most people get up again and limp away; harder blows kill.
 - Blood: flying drops, marks on clothes and on the car, smears, pools and tyre tracks. What is on the ground is painted into a picture of 2048 x 2048 that travels with the car (`src/blood.ts`), so it is gone once the car is about 50 m away.
 
+## Birds
+
+Grey pigeons and white gulls walk and peck on the pavements and in the gutters, swim on the Daugava and circle above the roofs. At most 640 at a time, within 125 m of the player, those in the air within 190 m.
+
+- `src/bird-places.ts` deals them out to squares of 32 m from the place on the map alone, so a corner has the same flocks each time: spread evenly, about 65 in reach on an ordinary street, but 430 to 480 at the Central Station and the bus station (`CRUMBS`) and 150 to 320 along the Daugava (`river`, which leaves out the canal). More gulls live at the river, more pigeons at the stations.
+- `src/bird-model.ts` makes both from code, in three levels of detail (about 2,700, 900 and 270 triangles), with wings twice: folded and spread. `src/birds.wgsl` moves and paints them. A joint that moves in one of the two files must move in the other.
+- They fly up from cars and from people who run, and the flock follows. Each has its own `nerve`: some leave too late for a fast car. Then they circle, and come back once the player is gone.
+- Above 8 km/h the player's car kills them: the bumper throws them or they go under it, with feathers and a little blood; wheels flatten those that lie on the road. Other cars only scare them. `game.birds.kills` counts.
+
 ## Language
 
 The menu in the top right corner, or key `G`, switches the interface between English (start value) and Latvian (Latviski), also while driving. The choice is remembered in the browser. All texts are in `src/language.ts`, with the English text as the key. Signs and street names in the city stay as they are.
@@ -533,18 +544,51 @@ Cloudflare does not charge for downloads. There are two copies:
 
 | Address | What it is for |
 |---|---|
-| https://rigadrive.com | Production, for players. From the newest `main` only. Also at https://riga-drive.riga-block.workers.dev |
+| https://rigadrive.com | Production, for players. From the newest `main` only |
 | https://riga-drive-test.riga-block.workers.dev | For trying things out, from any branch. Hidden from search engines |
 
     npm run release test
     npm run release live
 
-Each builds the city and the site, uploads them and checks that the address serves what was built. `live` refuses to run with changes that are not committed, or if the checkout is not the newest `main`. A file over Cloudflare's limit of 25 MiB stops the release. Sign in once before the first release: `npx -y -p node@22 -p wrangler@4.177.0 wrangler login`.
+Each builds the city and the site, brings the database up to date, uploads everything and checks that the address serves what was built. `live` refuses to run with changes that are not committed, or if the checkout is not the newest `main`. A file over Cloudflare's limit of 25 MiB stops the release. Sign in once before the first release: `npx -y -p node@22 -p wrangler@4.177.0 wrangler login`.
 
 To go back to the release before, city included (use the name `riga-drive-test` for the test copy):
 
     npx -y -p node@22 -p wrangler@4.177.0 wrangler rollback --name riga-drive --message "why"
 
-The domain is registered at Namecheap, and its nameservers are Cloudflare's. `npm run release live` attaches it to the live copy. Two settings are only in the Cloudflare dashboard, under `rigadrive.com`: "Always Use HTTPS" (browsers offer WebGPU on https only) and a redirect rule from `www` to `rigadrive.com`.
+The database stays as it is then, so every migration has to leave the release before working.
+
+The domain is registered at Namecheap, and its nameservers are Cloudflare's. `wrangler.jsonc` attaches it to the live copy. Two settings are only in the Cloudflare dashboard, under `rigadrive.com`: "Always Use HTTPS" (browsers offer WebGPU on https only) and a redirect rule from `www` to `rigadrive.com`.
 
 To look at the copy locally, run `npm run cloudflare` and start `riga-cloudflare` from `.claude/launch.json`. The settings are in `wrangler.jsonc`.
+
+## Accounts
+
+Players can sign in with Google, and then have their settings on every computer. Nobody has to. `worker/` runs on Cloudflare and answers `/api/`; everything else is still files, which cost nothing.
+
+| Address | What it does |
+|---|---|
+| `GET /api/me` | Whether one can sign in here, who is signed in, and their settings. Asked once per visit |
+| `PUT /api/settings` | Saves the settings that are named |
+| `DELETE /api/me` | Deletes the player and everything known about them |
+| `/api/auth/…` | Signing in and out, by [Better Auth](https://better-auth.com) |
+
+- Whoever saves or deletes says for which player, in the header `X-Player`. A tab that was open before somebody else signed in is refused, and then shows who is playing.
+- Of what Better Auth offers, `worker/index.ts` lets through only what the game uses.
+- The test copy and production have a database each (Cloudflare D1, kept in the EU): `riga-drive-test` and `riga-drive`. The tables are in `migrations/`.
+- `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The picture quality stays with the computer.
+- From Google only the address and the account number are kept. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a name, picture or key from Google is kept.
+
+### Switching it on
+
+Without its three secrets a copy works as before and shows no account button. For each copy once:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients) make a client of the type "Web application". Use one for the test copy and another for production. Redirect address: `https://rigadrive.com/api/auth/callback/google`, for the test copy `https://riga-drive-test.riga-block.workers.dev/api/auth/callback/google`. On the consent screen, name `https://rigadrive.com/privacy` as the privacy page and publish the app; until then only test users can sign in.
+2. Release the copy once, so that it exists with its database.
+3. Give it the secrets. Each command asks for the value; for production write `--env live`:
+
+       npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put GOOGLE_CLIENT_ID --env ""
+       npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put GOOGLE_CLIENT_SECRET --env ""
+       openssl rand -base64 32 | npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put BETTER_AUTH_SECRET --env ""
+
+A new `BETTER_AUTH_SECRET` signs everybody out. To try it locally, put the three in `.dev.vars`, which is not in git, and add `http://localhost:5250/api/auth/callback/google` to the test client.
