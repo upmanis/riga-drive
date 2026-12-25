@@ -65,24 +65,24 @@ try {
       return { status: r.status, data, to: r.headers.get('Location'), renewed: r.headers.getSetCookie().length > 0 };
     };
   };
-  const google = (sub, email) => {
+  const google = (sub, email, name) => {
     const part = o => Buffer.from(JSON.stringify(o)).toString('base64url'),
       now = Math.floor(Date.now() / 1000);
     const who = { iss: 'https://accounts.google.com', aud: 'id', sub, email, email_verified: true, iat: now, exp: now + 3600 };
-    Object.assign(who, { name: 'Real Name', picture: 'https://x.test/face.jpg' }); // must not be kept
+    Object.assign(who, { name, picture: 'https://x.test/face.jpg' }); // the picture must not be kept
     globalThis.fetch = async u => {
       need(String(u.url ?? u).startsWith('https://oauth2.googleapis.com/token'), `Asked ${u.url ?? u}`);
       return Response.json({
         access_token: 'google-key',
         token_type: 'Bearer',
         expires_in: 3600,
-        scope: 'openid email',
+        scope: 'openid email profile',
         id_token: `${part({ alg: 'none' })}.${part(who)}.x`,
       });
     };
   };
-  const signIn = async (b, sub, email) => {
-    google(sub, email);
+  const signIn = async (b, sub, email, name = 'Real Name') => {
+    google(sub, email, name);
     const r = await b('POST', '/api/auth/sign-in/social', {
         provider: 'google',
         callbackURL: '/?place=alberta',
@@ -90,7 +90,7 @@ try {
       }),
       u = new URL(r.data.url);
     need(u.origin === 'https://accounts.google.com' && u.searchParams.get('redirect_uri') === `${SITE}/api/auth/callback/google`, `Goes to ${u}`);
-    need(u.searchParams.get('scope').split(' ').sort().join() === 'email,openid', `Asks Google for ${u.searchParams.get('scope')}`);
+    need(u.searchParams.get('scope').split(' ').sort().join() === 'email,openid,profile', `Asks Google for ${u.searchParams.get('scope')}`);
     return b('GET', `/api/auth/callback/google?code=x&state=${encodeURIComponent(u.searchParams.get('state'))}`);
   };
 
@@ -103,6 +103,7 @@ try {
   r = await signIn(a, '1', 'a@x.test');
   need(r.status === 302 && /\/\?place=alberta$/.test(r.to), `After signing in: ${r.status} ${r.to} ${errors.join('\n')}`);
   r = await a('GET', '/api/me');
+  need(r.data.player?.name === 'Real Name', `The name from Google is not kept: ${r.data.player?.name}`);
   need(r.data.player?.email === 'a@x.test' && !Object.keys(r.data.player.settings).length, 'Not signed in after signing in');
   need(
     (await a('PUT', '/api/settings', { cars: '0', language: 'lv' })).status === 200 && (await a('PUT', '/api/settings', { cars: '1' })).status === 200,
@@ -127,6 +128,12 @@ try {
     (await c('GET', '/api/me')).data.player.settings.language === 'lv' && (await rows('user')).length === 2,
     'The second computer of a player is a stranger',
   );
+  // a player from before names were kept, whose address at Google is now that of another player
+  await DB.prepare('update "user" set "name" = ? where "email" = ?').bind('Player', 'a@x.test').all();
+  need((await a('GET', '/api/me')).data.player.name === null, 'Shows a name that nobody has');
+  await signIn(c, '1', 'b@x.test', 'New Name');
+  r = await c('GET', '/api/me');
+  need(r.data.player?.name === 'New Name' && r.data.player.email === 'a@x.test', `Signing in again: ${JSON.stringify(r.data)} ${errors.join('\n')}`);
   // an old tab still believes that somebody else is playing
   const bid = (await b('GET', '/api/me')).data.player.id;
   need(
@@ -160,11 +167,29 @@ try {
   await earlier(3600);
   await a('POST', '/api/stats', { seconds: 10, metres: 0 });
   need((await day()).startsWith('2,'), 'Coming back is not a new visit');
+  // each session by itself, by car and on foot, and all of them together
+  await DB.exec('delete from "plays"');
+  const plays = async () => (await rows('plays')).map(p => [p.seconds, p.driven, p.walked].join()).join(' '),
+    past = n => DB.prepare('update "plays" set "started" = "started" - ?1, "seen" = "seen" - ?1').bind(n).all(),
+    far = d => [d.session.driven, d.session.walked, d.total.driven, d.total.walked].join();
+  need((await a('POST', '/api/stats', { seconds: 60, metres: 0, walked: -1 })).status === 400, 'Walks backwards');
+  r = await a('POST', '/api/stats', { seconds: 100, metres: 900, walked: 50 });
+  need((await plays()) === '100,900,50' && far(r.data.distances) === '900,50,900,50', `The first session: ${await plays()}`);
+  await past(180);
+  r = await a('POST', '/api/stats', { seconds: 100, metres: 100, walked: 1e9 });
+  need((await plays()) === '200,1000,650' && far(r.data.distances) === '1000,650,1000,650', `The session goes on: ${await plays()}`);
+  await past(1900);
+  need(far((await a('GET', '/api/me')).data.player.distances) === '0,0,1000,650', 'An old session goes on');
+  r = await a('POST', '/api/stats', { seconds: 60, metres: 500, walked: 20 });
+  need((await plays()) === '200,1000,650 60,500,20' && far(r.data.distances) === '500,20,1500,670', `The second session: ${await plays()}`);
+  need((await rows('plays')).every(p => p.seen - p.started >= p.seconds), 'A session is shorter than what was played in it');
+  need(far((await c('GET', '/api/me')).data.player.distances) === '500,20,1500,670', 'Another computer of the player has other distances');
+  need(far((await b('GET', '/api/me')).data.player.distances) === '0,0,0,0', 'One player has the distances of another');
   const { overview } = await vite.ssrLoadModule('/admin/numbers.ts'),
     seen = await overview(DB, 7);
   need(seen.accounts === 2 && seen.active === 1 && seen.days.at(-1).joined === 2, `The admin pages do not see the players: ${JSON.stringify(seen)}`);
   const kept = JSON.stringify([await rows('user'), await rows('account'), await rows('session')]);
-  for (const s of ['Real Name', 'face.jpg', 'google-key']) need(!kept.includes(s), `Keeps from Google: ${s}`);
+  for (const s of ['face.jpg', 'google-key']) need(!kept.includes(s), `Keeps from Google: ${s}`);
   need(
     (await rows('session')).every(s => !s.ipAddress && !s.userAgent) && (await rows('account')).every(s => !s.idToken),
     'Keeps more than the privacy page says',
@@ -179,7 +204,7 @@ try {
   );
   need((await a('DELETE', '/api/me')).status === 200 && (await a('GET', '/api/me')).data.player === null, 'Deleting');
   for (const t of ['user', 'account', 'session']) need((await rows(t)).length === 1, `Something of the deleted player is left in ${t}`);
-  for (const t of ['settings', 'stats']) need(!(await rows(t)).length, `Something of the deleted player is left in ${t}`);
+  for (const t of ['settings', 'stats', 'plays']) need(!(await rows(t)).length, `Something of the deleted player is left in ${t}`);
   // the choices in the browser, src/settings.ts
   const store = new Map();
   globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
@@ -202,7 +227,7 @@ try {
   const { Played } = await vite.ssrLoadModule('/src/played.ts'),
     P = new Played(),
     go = (sec, moving) => {
-      for (let i = 0; i < sec * 10; i++) P.step(0.1, moving ? 1 : 0, moving);
+      for (let i = 0; i < sec * 10; i++) P.step(0.1, moving ? 1 : 0, moving ? 0.1 : 0, moving);
     };
   go(100, true);
   need(!P.take(), 'Counts somebody who is not signed in');
@@ -212,14 +237,28 @@ try {
   go(100, true);
   go(600, false);
   const r1 = P.take();
-  need(Math.abs(r1.seconds - 160) < 2 && r1.metres === 1000, `Counts ${JSON.stringify(r1)} for 100 s of driving and a long rest`);
+  need(Math.abs(r1.seconds - 160) < 2 && r1.metres === 1000 && r1.walked === 100, `Counts ${JSON.stringify(r1)} for 100 s of driving and a long rest`);
   need(!P.take(), 'Sends the same twice');
+  need(P.distances.total.driven === 1000, 'What is on the way is missing in the distance');
   P.back(r1);
   const late = P.take();
-  need(late?.metres === 1000, 'Forgets what did not arrive');
+  need(late?.metres === 1000 && late.walked === 100, 'Forgets what did not arrive');
+  P.arrived(late, { session: { driven: 1000, walked: 100 }, total: { driven: 5000, walked: 700 } });
+  need(P.distances.session.driven === 1000 && P.distances.total.walked === 700, 'Counts twice what has arrived');
+  need(P.so(Date.now() + 2e6).session.driven === 0 && P.so(Date.now() + 2e6).total.driven === 5000, 'An old session goes on in the game');
+  const both = [0, 1].map(() => (go(10, true), P.take())),
+    says = n => ({ session: { driven: n, walked: 0 }, total: { driven: n, walked: 0 } });
+  P.arrived(both[1], says(5200));
+  P.arrived(both[0], says(5100));
+  need(P.distances.total.driven === 5200, 'A late answer takes kilometres away');
+  go(10, true);
+  P.arrived(P.take(), null);
+  need(P.distances.total.driven === 5300, 'A report that arrived without an answer is lost or counted twice');
+  go(10, true);
+  const other = P.take();
   P.start(true);
-  P.back(late);
-  need(!P.take(), 'Gives one player what another has played');
+  P.back(other);
+  need(!P.take() && !P.distances.total.driven, 'Gives one player what another has played');
   console.log('signing in, settings, time played, signing out, deleting');
 } catch (e) {
   quiet(e.message, errors.length ? '\n' + errors.join('\n') : '');

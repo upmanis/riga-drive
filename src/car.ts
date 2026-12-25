@@ -2,21 +2,23 @@ import { World } from './world';
 import type { Hit } from './impact';
 import { clamp, cross, norm, type M4, type V3 } from './math';
 export interface Input { throttle: number; brake: number; steer: number; hand: boolean }
-import { E36, type Profile } from './vehicles';
+import { E36, WET, type Profile } from './vehicles';
+import type { Cycle } from './cycle/cycle';
+import { ride, Rider } from './cycle/ride';
 const G = 9.81;
 /** The one vehicle that is being driven; its numbers come from vehicles.ts. Planar rigid body with slip-angle tyres and load transfer, plus sprung ride height, pitch and roll. */
 export const EDGE = 5; // the car is stopped this many metres inside the end of the map
-/** How much of its grip a soaked surface takes away: asphalt, setts, grass. */
-const WET = [.25, .3, .2];
 export class Car {
   /** how wet the streets are, 0 to 1, as in weather.ts */ wet = 0;
   x = 0; z = 0; yaw = 0; vx = 0; vz = 0; w = 0; y = 0; vy = 0; pitch = 0; roll = 0; vp = 0; vr = 0; steer = 0; spin = 0; spinR = 0; ax = 0; ay = 0; rpm = 900; gear = 1; slip = 0; hit = 0; braking = false; reversing = false; wetT = 0; shiftT = 0; safe: number[] = []; hits: Hit[] = []; scrape = 0; scrapeKind = 0; // for the sounds: new collisions, and speed along whatever the body is touching
   /** what is being driven */ profile: Profile = E36; /** its colour, 0 to 255 each, or none for the model's own */ paint: number[] | null = null; /** somebody is at the wheel; if not, there is no such car at the moment, and everybody ignores it */ on = true;
   private contacts = new Set<number>(); private safeT = 0;
+  /** the bicycle being ridden, if it is one, and what its rider does */ cycle: Cycle | null = null;
+  rider = new Rider();
   constructor(private wld: World) { this.reset(true); }
   /** size and weight, as others meet it */ get body() { return this.profile.body; }
   /** Changes into another vehicle that stands at this place. */
-  take(p: Profile, paint: number[] | null, x: number, z: number, yaw: number, y?: number) { this.profile = p; this.paint = paint; this.ax = this.ay = this.spin = this.spinR = this.slip = this.hit = this.scrape = this.shiftT = 0; this.rpm = p.idle; this.hits.length = 0; this.braking = this.reversing = false; this.teleport(x, z, yaw, y); this.settle(); this.on = true; }
+  take(p: Profile, paint: number[] | null, x: number, z: number, yaw: number, y?: number) { this.cycle = null; this.profile = p; this.paint = paint; this.ax = this.ay = this.spin = this.spinR = this.slip = this.hit = this.scrape = this.shiftT = 0; this.rpm = p.idle; this.hits.length = 0; this.braking = this.reversing = false; this.teleport(x, z, yaw, y); this.settle(); this.on = true; }
   /** Rests on the ground under the four wheels at once, instead of dropping into place. */
   private settle() { const { a, b, tr, pitchSpan, rollSpan } = this.profile, s = Math.sin(this.yaw), c = Math.cos(this.yaw), [fl, fr, rl, rr] = [[-tr, a], [tr, a], [-tr, -b], [tr, -b]].map(([x, z]) => this.wld.groundH(this.x + x * c + z * s, this.z - x * s + z * c, this.y)); this.y = (fl + fr + rl + rr) / 4; this.pitch = Math.atan2((rl + rr - fl - fr) / 2, pitchSpan); this.roll = Math.atan2((fr + rr - fl - rl) / 2, rollSpan); }
   get speed() { return this.vx * Math.sin(this.yaw) + this.vz * Math.cos(this.yaw); }
@@ -26,6 +28,7 @@ export class Car {
   private put(p: number[]) { [this.x, this.z, this.yaw] = p; const y = p[3]; /* under a bridge, if that is where the car was */ this.vx = this.vz = this.w = this.vy = this.vp = this.vr = this.pitch = this.roll = this.steer = this.wetT = 0; this.gear = 1; this.y = this.wld.groundH(this.x, this.z, y); }
   step(dt: number, i: Input) {
     if (!this.on) return; // nobody in it
+    if (this.cycle) return ride(this, this.wld, dt, i);
     const P = this.profile, { a: A, b: B, tr: TR, wr: WR, cg: CG } = P, { mass: MASS, iz: IZ } = P.body;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let u = this.vx * s + this.vz * c, v = this.vx * c - this.vz * s; // u forward, v towards local +x
     const au = Math.abs(u), lock = P.lock / (1 + (au / P.lockAt) ** 1.5) + P.lockLeast; this.steer += clamp(i.steer * lock - this.steer, -dt * P.lockRate, dt * P.lockRate);
@@ -52,11 +55,16 @@ export class Car {
     // sprung body
     const ty = (hfl + hfr + hrl + hrr) / 4, spring = (x: number, t: number, vel: number, K: number, D: number) => (t - x) * K - vel * D; this.vy += spring(this.y, ty, this.vy, ...P.heave) * dt; this.y += this.vy * dt; if (this.y < ty - .09) { this.y = ty - .09; this.vy = Math.max(0, this.vy); }
     const tp = Math.atan2((hrl + hrr - hfl - hfr) / 2, P.pitchSpan) - this.ax * P.dive, tr = Math.atan2((hfr + hrr - hfl - hrl) / 2, P.rollSpan) + this.ay * P.lean; this.vp += spring(this.pitch, tp, this.vp, ...P.pitching) * dt; this.pitch += this.vp * dt; this.vr += spring(this.roll, tr, this.vr, ...P.rolling) * dt; this.roll += this.vr * dt;
-    this.collide(); const O = g.head.origin, S = g.head.size, m = EDGE; if (this.x < O[0] + m || this.x > O[0] + S[0] - m || this.z < O[1] + m || this.z > O[1] + S[1] - m) { this.x = clamp(this.x, O[0] + m, O[0] + S[0] - m); this.z = clamp(this.z, O[1] + m, O[1] + S[1] - m); this.vx *= .5; this.vz *= .5; }
+    this.collide(); this.settled(dt, au);
+  }
+  /** After each step: not off the map, not into the canal, and where to come back to. */
+  settled(dt: number, au: number) {
+    const g = this.wld;
+    const O = g.head.origin, S = g.head.size, m = EDGE; if (this.x < O[0] + m || this.x > O[0] + S[0] - m || this.z < O[1] + m || this.z > O[1] + S[1] - m) { this.x = clamp(this.x, O[0] + m, O[0] + S[0] - m); this.z = clamp(this.z, O[1] + m, O[1] + S[1] - m); this.vx *= .5; this.vz *= .5; }
     this.wetT = g.field(2, this.x, this.z, this.y) > .4 ? this.wetT + dt : 0; if (this.wetT > .9) this.reset(); // drove into the canal
     this.safeT += dt; if (this.safeT > 1 && g.field(0, this.x, this.z, this.y) > 1.5 && au < 25 && this.slip < .15) { this.safe = [this.x, this.z, this.yaw, this.y]; this.safeT = 0; } this.hit *= Math.exp(-dt * 6); this.scrape *= Math.exp(-dt * 11);
   }
-  private collide() { // oriented box against walls and posts, resolved with impulses
+  collide() { // oriented box against walls and posts, resolved with impulses
     const { hw: HW, hl: HL, zc: ZC, mass: MASS, iz: IZ } = this.body, far = Math.max(2.6, Math.hypot(HW, HL + Math.abs(ZC)) + .1), g = this.wld; for (let it = 0; it < 3; it++) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let best = 0, post = -1, kind = 0, side = 0, nx = 0, nz = 0, px = 0, pz = 0; const S = g.segs, C = g.circles, K = g.kinds; let now = 0, which = -1;
       const loc = (x: number, z: number) => { const dx = x - this.x, dz = z - this.z; return [dx * c - dz * s, dx * s + dz * c - ZC]; }, test = (d: number, lnx: number, lnz: number, lx: number, lz: number) => { if (d > best) { best = d; post = which; kind = now; side = -lx / HW; nx = lnx * c + lnz * s; nz = -lnx * s + lnz * c; px = lx * c + (lz + ZC) * s; pz = -lx * s + (lz + ZC) * c; } };
       this.contacts.clear(); g.near(g.segGrid, this.x, this.z, far, this.contacts, this.y);
@@ -66,7 +74,8 @@ export class Car {
       this.contacts.clear(); g.near(g.cirGrid, this.x, this.z, far, this.contacts, this.y);
       for (const i of this.contacts) { now = K.circles[i]; which = i; const o = i * 3, p = loc(C[o], C[o + 1]), r = C[o + 2], qx = clamp(p[0], -HW, HW), qz = clamp(p[1], -HL, HL), dx = qx - p[0], dz = qz - p[1], d = Math.hypot(dx, dz); if (d >= r) continue; if (d > 1e-6) test(r - d, dx / d, dz / d, qx, qz); else { const ex = HW - Math.abs(qx), ez = HL - Math.abs(qz); ex < ez ? test(ex + r, -Math.sign(qx) || 1, 0, qx, qz) : test(ez + r, 0, -Math.sign(qz) || 1, qx, qz); } }
       if (best <= 0) break; const cvx = this.vx + this.w * pz, cvz = this.vz - this.w * px, vn = cvx * nx + cvz * nz, rn = pz * nx - px * nz;
-      { const cost = post < 0 ? 0 : g.loose?.strike(post, -vn, -nx, -nz) ?? 0; if (cost) { const j = Math.min(cost, -vn * .8 / (1 / MASS + rn * rn / IZ)); this.vx += nx * j / MASS; this.vz += nz * j / MASS; this.w += rn * j / IZ; this.hit = Math.max(this.hit, -vn * .4, j / MASS); if (this.hits.length < 8) this.hits.push({ v: Math.max(Math.min(5.5, -vn * .5), j / MASS), kind, side }); continue; } } // a sign, bench or lamp post gives way; the heavier it is, the harder it shakes and sounds
+      { const cost = post < 0 ? 0 : g.loose?.strike(post, -vn, -nx, -nz, !!this.cycle) ?? 0; if (cost) { const j = Math.min(cost, -vn * .8 / (1 / MASS + rn * rn / IZ)); this.vx += nx * j / MASS; this.vz += nz * j / MASS; this.w += rn * j / IZ; this.hit = Math.max(this.hit, -vn * .4, j / MASS); if (this.hits.length < 8) this.hits.push({ v: Math.max(Math.min(5.5, -vn * .5), j / MASS), kind, side }); continue; } } // a sign, bench or lamp post gives way; the heavier it is, the harder it shakes and sounds
+      if (this.cycle) best = Math.min(best, 0.02); // so narrow that a wall can reach far into it: it slides out over some steps
       this.x += nx * best; this.z += nz * best; const along = Math.abs(cvz * nx - cvx * nz); if (along > this.scrape) { this.scrape = along; this.scrapeKind = kind; } if (vn < -.45 && this.hits.length < 8) this.hits.push({ v: -vn, kind, side }); if (vn >= 0) continue;
       const j = -vn * 1.22 / (1 / MASS + rn * rn / IZ), tx = -nz, tz = nx, vt = cvx * tx + cvz * tz, rt = pz * tx - px * tz, jt = clamp(-vt / (1 / MASS + rt * rt / IZ), -j * .35, j * .35); this.vx += (nx * j + tx * jt) / MASS; this.vz += (nz * j + tz * jt) / MASS; this.w += (rn * j + rt * jt) / IZ; this.w = clamp(this.w, -3.5, 3.5); this.hit = Math.max(this.hit, -vn); }
   }

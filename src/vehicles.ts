@@ -1,4 +1,6 @@
 import type { V3 } from './math';
+import { CYCLES, type Pace } from './cycle/profiles';
+/** How much of its grip a soaked surface takes away: asphalt, setts, grass. */ export const WET = [.25, .3, .2];
 /**
  * How each vehicle drives: one row per model. Change a number here and only that model changes.
  * Metres, kilograms, seconds, newtons, radians. +x is the vehicle's left, +z forwards; the origin is on the road midway between the axles.
@@ -22,6 +24,7 @@ export interface Profile {
   /** where the driver's seat is, on the left side: x of the outside of the door, z of the seat, height of the seat */ door: V3;
   /** camera: distance and height near and far, then forwards and up on the bonnet */ cam: { near: [number, number]; far: [number, number]; bonnet: [number, number] };
   engine: EngineKind;
+  /** a bicycle: it moves by src/cycle/ride.ts, and most of the numbers above mean nothing */ cycle?: Pace;
 }
 export const face = (ny: number, nz: number, y: number, z: number) => { const l = Math.hypot(ny, nz); return [ny / l, nz / l, (ny * y + nz * z) / l]; };
 const B: Shape = { hw: .85, hl: 2.217, zc: -.127 /* the body reaches further behind the axles than in front */, mass: 1450, iz: 2300 };
@@ -43,7 +46,7 @@ const pull = (T: number, kW: number, full: number, top: number) => (rpm: number)
 /** Body below the windows and cabin above, each a point [height, z] on the face and how steeply it falls: bonnet, top of the body, windscreen, roof, rear window. */
 const hull = (b: Shape, bonnet: number[], top: number, cabin: number, screen: number[], roof: number, back: number[]): Hull[] => { const ends = [face(0, 1, 0, b.hl + b.zc), face(0, -1, 0, b.zc - b.hl)], slope = ([y, z, k]: number[], e: number) => face(1, k * e, y, z);
   return [{ hw: b.hw, faces: [...ends, slope(bonnet, 1), face(1, 0, top, 0), face(-1, 0, .2, 0)] }, { hw: cabin, faces: [...ends, slope(screen, 1), face(1, 0, roof, 0), slope(back, -1), face(-1, 0, .6, 0)] }]; };
-const O = shape(2.263, 2.426, 1.829, 1400), C = shape(2.25, 2.12, 1.79, 1350), T = shape(2.28, 2.37, 1.79, 1430), X = shape(2.3025, 2.3855, 1.902, 1900), M = shape(2.2785, 2.4155, 1.849, 1750), S = shape(2.8325, 3.0995, 2.02, 2300);
+const O = shape(2.263, 2.426, 1.829, 1400), C = shape(2.25, 2.12, 1.79, 1350), T = shape(2.28, 2.37, 1.79, 1430), X = shape(2.3025, 2.3855, 1.902, 1900), M = shape(2.2785, 2.4155, 1.849, 1750), S = shape(2.8325, 3.0995, 2.02, 2300), P = shape(2.35, 2.519, 1.864, 1640);
 /** 2.0 diesel, 150 hp, front drive: calm, runs wide at the limit */
 const OCTAVIA: Profile = {
   id: 'octavia', body: O, ...on(1.343, 1.548), wr: .327, cg: .54, torque: pull(340, 110, 1700, 4600), idle: 820, limit: 4600, up: 3900, down: 1350, shiftUp: .2, shiftDown: .15, launch: 900,
@@ -89,6 +92,15 @@ const SPRINTER: Profile = {
   heave: [170, 18], pitching: [110, 13], rolling: [85, 11], dive: .0068, lean: .0125,
   hull: hull(S, [1.17, 2.7, .35], 1.34, .97, [1.92, 1.6, 1.04], 2.6, [2.6, -3, .5]), tops: { bonnet: [2.05, 1.28], roof: 2.61, boot: [-3.2, 2.61] }, door: [1, .75, .98], cam: { near: [8.8, 3.5], far: [12.8, 4.9], bonnet: [2.25, 1.68] }, engine: 'diesel',
 };
+/** police car: 2.0 diesel, 200 hp, all wheels: quick, sure and stiffer than the taxi */
+const SUPERB: Profile = {
+  ...OCTAVIA, id: 'superb', body: P, ...on(1.4205, 1.576), wr: .334, cg: .55, torque: pull(400, 147, 1700, 4800), limit: 4800, up: 4200, down: 1500, shiftUp: .1, shiftDown: .08, launch: 1300,
+  gears: [3.56, 2.53, 1.68, 1.02, .79, .64, .55], final: 4.05, front: .55, reverse: [6200, 9], brake: 18600, brakeFront: .7,
+  grip: [1.03, .91, .6], rear: 1.12, stiff: [10.8, 13.8], hand: .66, calm: 8, traction: .85, lock: .6, lockRate: 3, drag: .36, roll: 195, rollGrass: 540,
+  heave: [260, 25], pitching: [175, 18], rolling: [160, 17], dive: .0052, lean: .0068,
+  hull: hull(P, [.8, 2.25, .16], 1.06, .72, [1.24, .72, .55], 1.47, [1.33, -1.6, .4]), tops: { bonnet: [1.12, .95], roof: 1.47, boot: [-2.15, 1.09] }, door: [P.hw, .12, .52],
+  cam: { near: [6.6, 2.1], far: [10.2, 3.3], bonnet: [1.25, 1.25] },
+};
 /** every vehicle that can be driven, by id */
-export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER].map(p => [p.id, p]));
+export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, ...CYCLES].map(p => [p.id, p]));
 export const profile = (id: string): Profile => PROFILES[id] ?? E36;

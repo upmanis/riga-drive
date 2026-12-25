@@ -58,13 +58,18 @@ export function checkRelease(commit, list = versions(), there = tags()) {
 
 /** Makes the newest release on GitHub, or with all every one that is missing, the oldest first. commit: what the newest was built from. */
 export function publish(commit, all = false) {
-  const list = versions();
-  checkRelease(commit, list);
+  const list = versions(),
+    tagged = tags();
+  // filling in old releases may happen long after the newest one, from another commit
+  if (all && tagged.has(`v${list[0].version}`)) checkVersions(list);
+  else checkRelease(commit, list, tagged);
   const there = new Set(JSON.parse(run('gh', 'release', 'list', '--limit', '1000', '--json', 'tagName')).map(r => r.tagName));
   for (const e of (all ? list : list.slice(0, 1)).filter(e => !there.has(`v${e.version}`)).reverse()) {
     const notes = `${e.en}\n\n${e.lv}`,
-      latest = `--latest=${e === list[0]}`;
-    run('gh', 'release', 'create', `v${e.version}`, '--target', e.commit ?? commit, '--title', e.version, '--notes', notes, latest);
+      latest = `--latest=${e === list[0]}`,
+      from = e.commit ?? tagged.get(`v${e.version}`) ?? (e === list[0] ? commit : null);
+    need(from, `Version ${e.version} was never released`);
+    run('gh', 'release', 'create', `v${e.version}`, '--target', from, '--title', e.version, '--notes', notes, latest);
     console.log(`GitHub has the release v${e.version}`);
   }
 }

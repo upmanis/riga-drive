@@ -3,7 +3,10 @@ import { DatabaseSync } from 'node:sqlite';
 export function d1() {
   const db = new DatabaseSync(':memory:');
   db.exec('pragma foreign_keys = on');
-  const all = (sql, v) => {
+  const all = (text, given) => {
+    // Node does not fill ?1, ?2 by their place as D1 does
+    const order = [...text.matchAll(/\?(\d+)/g)].map(m => given[m[1] - 1]),
+      [sql, v] = order.length ? [text.replace(/\?\d+/g, '?'), order] : [text, given];
     const s = db.prepare(sql),
       results = s.all(...v),
       { n, id } = db.prepare('select changes() n, last_insert_rowid() id').get();

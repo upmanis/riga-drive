@@ -59,10 +59,11 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/road.wgsl` | Wear on the streets, drawn by the ground shader without any geometry: cracks, tar seams, repaired patches, manhole covers, drains along the kerb. Places are chosen by chance from the position on the map, not from real data. The crack pattern itself is drawn once at the start (`crackMap` in `src/texgen.wgsl`) |
 | `src/wall.wgsl` | Walls seen from less than 24 m: the grain of plaster, brick and stone, small chips (most near the ground) and hairline cracks. The grain is one extra picture made at the start (`wallMap` in `src/texgen.wgsl`) |
 | `src/flare.wgsl` | The flare of the lens when the sun is in the picture and not behind a house: a faint star and three reflections. Strongest from the bonnet, none through the eyes of the player. After the LensFlare of [Shaders](https://github.com/shader-effects-inc/shaders) (MIT, the licence is in the file) |
+| `src/beacon.wgsl` | The glow of the blue and red lamps on the police car, over the finished picture. It never gets smaller than a share of the view, so it is seen from far away, also by day; what stands in front hides it |
 | `src/grass.ts`, `src/grass.wgsl` | Grass blades (to 26 m) and fallen leaves (to 30 m) around the camera. The graphics card makes up each one from its number and the ground map, so nothing is stored or loaded; the TypeScript half picks the square metres in view. Leaves lie under trees and along kerbs. They cast no shadow and are left out of the road mirror |
 | `src/streets.ts`, `tools/streets.mjs` | Lanes and footpaths, cut by tile and joined again in the game |
 | `src/stream.ts`, `src/tile-worker.ts` | Loads and drops tiles around the car; fetching and unpacking happen in two background workers |
-| `src/car.ts`, `src/vehicles.ts` | Tyre physics, suspension, collisions; and how each of the seven models drives, see [Driving other cars](#on-foot-and-driving-other-cars) |
+| `src/car.ts`, `src/vehicles.ts` | Tyre physics, suspension, collisions; and how each of the eight models drives, see [Driving other cars](#on-foot-and-driving-other-cars) |
 | `src/player.ts`, `src/walker.ts`, `src/takeover.ts`, `src/parked.ts`, `src/focus.ts` | The player on foot, getting in and out, taking over cars, parked cars that can be taken; see [On foot](#on-foot-and-driving-other-cars) |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crowd.ts`, `src/body.ts`, `src/human/`, `src/outfit.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
@@ -71,7 +72,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/loose.ts` | Signs on posts, bus stop signs, traffic lights, tall and old-style lamp posts, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down, with their lamps off, until the page is reloaded. Trees, bollards and parked cars stay solid |
 | `src/knockable.ts` | How heavy each of those things is: one row of numbers per object (weight, speed that breaks it, what it costs the car) |
 | `src/main.ts` | Starts the game and keeps it going; test hooks on `window.game` |
-| `src/game/` | Parts of `main.ts`: `controls` (keys, touch, gamepad), `camera`, `sky` (hour and weather, with ready-made pairs: `?mood=0..5`, key T; 4 = clear morning at 08:00, the default, 5 = bright cloud), `settings` (quality, traffic), `start` (where the car stands at first: before the Freedom Monument), `atlas` (the maps), `hud`, `page` |
+| `src/game/` | Parts of `main.ts`: `controls` (keys, touch, gamepad), `camera`, `sky` (hour and weather, with ready-made pairs: `?mood=0..5`, key T; 4 = clear morning at 08:00, the default, 5 = bright cloud), `settings` (quality, traffic), `start` (the places where the car can stand at first, one of them chosen by chance; `?place=laima` names one), `atlas` (the maps), `hud`, `page` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
 | `src/live.ts` | Riga's clock and weather at this moment, see "Real time" |
@@ -319,16 +320,28 @@ Key `E` (`Y` on a gamepad) gets you out of a car that stands still, and into the
 - Drivers watch the player closely: whoever is on their lane, or will be within `WATCH` seconds (`src/traffic.ts`) if they walk on like this, is let across.
 - `src/takeover.ts`: the sequence of getting in and out, with the time each part takes. The poses are in `act()` in `src/body.ts`.
 - `src/vehicles.ts`: one row per model with weight, engine, gears, brakes, grip, steering, suspension and cameras. A new model needs a row here.
-- Wet streets take grip away from every model, for braking, bends and pulling away: `WET` in `src/car.ts`. It follows how wet the streets look, so it lasts until they have dried.
+- Wet streets take grip away from every model, for braking, bends and pulling away: `WET` in `src/vehicles.ts`; bicycles too, in `src/cycle/ride.ts`. It follows how wet the streets look, so it lasts until they have dried.
 - `src/traffic.ts`: cars without a driver (`left`), six at most besides the E36, and how far their doors are open (`open`).
 - Front doors: `tools/traffic/doors.mjs` cuts them out of the finished body of each car when the city is built. The models with open doorways are drawn only while a door moves. See `docs/traffic-car-format.md`.
 
+### Bicycles
+
+`E` also takes a bicycle: one in a rack, one that lies on the ground, one you left, or one with a courier on it, who is pushed off, gets up and runs. W pedals, S brakes, A and D steer and lean, `E` gets off and leaves it on its stand. Hit something hard, or get hit, and you fall off; the bicycle stays where it falls, and you can pick it up again.
+
+- `src/cycle/bikes.ts`: the bicycles somebody has touched. The others stay part of their tile (`src/loose.ts`) until then.
+- `src/cycle/mount.ts`: getting on and off as rows of poses. Beside it, or a fallen one is picked up first: bend, grip, lift, leg over. In a tight rack it is drawn out by the saddle or the handlebar.
+- `src/cycle/riding.ts`: which bicycle can be reached, whether there is room, getting on, getting off, falling off.
+- `src/cycle/ride.ts`: pedalling, balance, lean, a foot on the ground when standing. `src/cycle/rider.ts`: the body on it; `hold` puts a palm on a grip.
+- `src/cycle/profiles.ts`: weight, speed, grip and cameras of each kind. `src/cycle/afoot.ts`: a courier without a bicycle.
+- `tools/check-bicycles.mjs`, part of `npm run check`: takes, rides, crashes, picks up and leaves bicycles, and fails if a joint jumps.
+
 ## Other cars
 
-Twenty cars of today drive around, six models in different colours: a green Bolt taxi (Toyota Corolla Touring Sports), Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without makers' badges. The name Bolt is a trademark of its owner, shown only because such taxis are part of the streets of Riga; `BRANDS=0 npm run cities` leaves it off. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you however fast you drive: a car left behind is moved to a street around you, mostly up ahead, where you cannot see it appear. `?traffic=0` empties the streets. Key V hides or shows them. They stop at red lights and for people on the road, and make no engine sound.
+Twenty cars of today drive around, seven models in different colours: a police car (Škoda Superb), a green Bolt taxi (Toyota Corolla Touring Sports), Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without makers' badges. The name Bolt is a trademark of its owner, shown only because such taxis are part of the streets of Riga; `BRANDS=0 npm run cities` leaves it off. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you however fast you drive: a car left behind is moved to a street around you, mostly up ahead, where you cannot see it appear. `?traffic=0` empties the streets. Key V hides or shows them. They stop at red lights and for people on the road, and make no engine sound.
 
 - `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds, parked ones too. How they are built: [Car models](#car-models)
 - `tools/traffic/bolt.mjs`: the Bolt taxi's colour, lettering and roof sign; the estate body comes from `build({ estate: true })` in `corolla.mjs`
+- `tools/traffic/superb.mjs`: the police car in the livery of the State Police, without dark gaps between its panels, on purpose. The stripes are cut into the paint and throw headlights back; the lettering is a film from the atlas of signs, drawn in `src/police-film.ts`. It is in traffic only, never parked, so it is in `MOVING` but not in `CARS` of `tools/traffic/index.mjs`. Its lamps have the kinds .9 (blue) and 1 (red), see `case 35u` in `src/scene.wgsl`; their light on the street is in `src/scene/light.wgsl`. Key B turns them off and on (`beacon` in `src/traffic.ts`). Its siren is calculated in `src/siren.ts`: in traffic it sounds for 14 of every 50 seconds, fades with distance and changes pitch as it passes; key H turns it on in the car you drive (`sound()` in `src/traffic.ts`)
 - `tools/traffic/courier.mjs`: the bicycle courier, a bearded man in a turban with a green box on his back. Turban, jacket and bicycle come in different colours (`TURBANS`, `JACKETS`, `BIKES` in `src/traffic.ts`). There are as many of them as cars (`COURIERS` in `src/traffic.ts`). They ride at the right edge of the lane and obey the lights; cars pass them when the road is free. The game turns the cranks and the handlebar and bends legs and arms from the joints in `SPEC.cycle`. He pedals to keep his speed, rolls with level pedals to slow down and stands with his right foot on the road (`pedal` and `cyclist` in `src/traffic.ts`). Hit one and he falls over, then gets up and rides on; a blow of more than about 22 km/h kills him, with blood as for people on foot (`struck` and `bleed` in `src/crowd.ts`, wounds on him from `cut` in `src/traffic.ts`), and he lies there until the player has gone. The box says BOLT in plain capitals, not the company's logo; `BRANDS=0` leaves the word off. Key V and `?traffic=0` take them away with the cars
 - `tools/traffic/roads.mjs`: the lanes, from the map. Narrow two-way streets and lanes that touch a wall are left out. Where a street ends, cars turn round (`back`); where it crosses the edge of the map, they leave and others come in (`away`, `come`). At a bridge the ground decides whether a lane runs over it or under it, not the map, which does not always say so (`levels`); railings and walls of the other level do not matter. Only lanes from which a car can always drive on are kept (`strongest` in `tools/streets.mjs`), so a single blocked place can empty a whole district: the build says how many are left ("traffic lanes 1387 of 1411"). Fences on the map that stand in a street with traffic are cut there (`beside` in `tools/build-city.mjs`)
 - `tools/traffic/signals.mjs`: the traffic lights, from the map: a post and a stopping place for every road into a junction with signals, in two groups that are never green together
@@ -339,8 +352,9 @@ Twenty cars of today drive around, six models in different colours: a green Bolt
 
 Eight low-floor trams (Škoda 15T, as in Riga: three bodies, 31.5 m) run on the tracks of the map along the real lines 1, 5, 7, 8, 10, 11 and 14, in both directions. They stop at the real stops, turn back at Ausekļa iela and Centrāltirgus, and leave the map where the tracks do.
 
-- **Lights**: a tram waits at the traffic lights of the cars, on the same clock (`lightsAt` in `src/traffic.ts`). `lightsOf` in `tools/trams.mjs` finds the place: beside the cars that go the same way, or, where the tracks only cross a street, in front of it, with green while the cars there have red.
-- **Right of way**: cars and couriers give way to trams. Trams brake for whoever is on the track, also for you, and for a tram that comes from another track first. They cannot be pushed off the rails or driven.
+- **Lights**: a tram waits at the traffic lights of the cars, on the same clock (`lightsAt` in `src/traffic.ts`). `lightsOf` in `tools/trams.mjs` finds the place: beside the cars that go the same way, or, where the tracks only cross a street, in front of it, with green while the cars there have red. A junction has one light for a tram, the first, and at a stop just before a light people get in before the light, so that no tram waits in the middle of a junction.
+- **Right of way**: cars and couriers give way to trams. Trams brake for whoever is on the track, also for you, and for a tram that comes from another track first. They cannot be pushed off the rails or driven. People leave the track for a tram that wants to pass (`wants`).
+- **Full junctions**: a car does not go in on green while somebody stands on its way across (`full` in `src/traffic.ts`). If a car and a tram block each other all the same, the car backs up, and those behind it make room (`yield`); after 12 s the tram pushes it aside at a walking pace (`nudge`).
 - **Advertisements**: one tram for each, so no two are alike. An advertisement is an entry `tram_ad_…` in `src/signs.json` (`bg` is the colour of the whole film) and a drawing in `src/tram-ads.ts`; `tram_st_…` is its text on the panels over the bogies and `tram_no_…` the number of the tram. They lie on their side in the picture (`turn`) to make the most of its size, about 280 texels to the metre. `src/sign-worker.ts` paints them just after the start. All are in Latvian and made up; none is for a real company. For one more, add both, and raise the `8 * 11` in `CARS` in `src/render/types.ts` and the size of `dynPrev` in `src/common.wgsl` by 11.
 - **Displays** above the windscreen and in a side window: `tram_rt_<line> <terminus>` in `src/signs.json`. Each texel is one lamp, drawn round by `leds()` in `src/scene/letters.wgsl`.
 - **Windows**: `aboard()` in `src/scene/windows.wgsl` works out seats, poles and passengers for each pixel, without any triangles.
@@ -541,7 +555,7 @@ Every release to production has a version, with one sentence in English and Latv
 
 `npm run release live` stops at the start if the newest version was released already, so no release goes out without its sentence. When the site serves the new version, it makes the release on GitHub with the same number (such as the tag `v1.6.0`) and sentence. If only that last step fails, the site is already right: run `npm run version:publish` from the same checkout. It makes every release that GitHub does not have, old ones too.
 
-The versions up to 1.5.1 were written down afterwards, from the lists of releases at Netlify and Cloudflare; `commit` says what each was built from. Newer ones need no `commit`: their tag says it. `tools/changelog.mjs` does all this, `src/changelog.ts` shows the list, and `npm run check` tests it.
+The versions up to 1.7.0 were written down afterwards, from the lists of releases at Netlify and Cloudflare; `commit` says what each was built from. Newer ones need no `commit`: their tag says it. `tools/changelog.mjs` does all this, `src/changelog.ts` shows the list, and `npm run check` tests it.
 
 ### Netlify, the old address
 
@@ -584,9 +598,9 @@ Players sign in with Google before the game starts, and have their settings on e
 
 | Address | What it does |
 |---|---|
-| `GET /api/me` | Whether one can sign in here, who is signed in, and their settings. Asked once per visit |
+| `GET /api/me` | Whether one can sign in here, who is signed in, their name, address and settings, and how far they have come. Asked once per visit |
 | `PUT /api/settings` | Saves the settings that are named |
-| `POST /api/stats` | Adds seconds and metres to today, see "Player stats" |
+| `POST /api/stats` | Adds seconds, metres by car (`metres`) and on foot (`walked`) to today and to the session, and answers with the distances, see "Player stats" |
 | `DELETE /api/me` | Deletes the player and everything known about them |
 | `/api/auth/…` | Signing in and out, by [Better Auth](https://better-auth.com) |
 
@@ -594,7 +608,7 @@ Players sign in with Google before the game starts, and have their settings on e
 - Of what Better Auth offers, `worker/index.ts` lets through only what the game uses.
 - Staging and production have a database each (Cloudflare D1, kept in the EU): `riga-drive-test` and `riga-drive`. The tables are in `migrations/`.
 - `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The picture quality stays with the computer.
-- From Google only the address and the account number are kept. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a name, picture or key from Google is kept.
+- From Google only the full name, the address and the account number are kept. The name is renewed at each sign-in; who has not signed in since names are kept is called `Player` in the database, and the account menu then shows the address alone. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a picture or key from Google is kept.
 
 ### Switching it on
 
@@ -614,8 +628,13 @@ A new `BETTER_AUTH_SECRET` signs everybody out. To try it locally, put the three
 
 For signed-in players the database keeps one row for each day (of Riga): visits, seconds played and metres driven, in the table `stats`. Not where somebody drives.
 
+The table `plays` has one row for each session: `started` and `seen` (its last report) in seconds since 1970, `seconds` played, and the metres `driven` and `walked`. A session ends after half an hour without a report, so loading the page again goes on with it. The totals of a player are the sums of their rows; nothing else keeps them. Riding a bicycle counts as time played, but not as kilometres. The game shows this session over the speed, and the totals in the account menu. The admin pages show driving only, from `stats`. All sessions of a player:
+
+    select datetime("started", 'unixepoch') "began", "seconds" / 60 "minutes", "driven" / 1000.0 "km by car", "walked" / 1000.0 "km on foot"
+    from "plays" where "userId" = '…' order by "started" desc
+
 - `src/played.ts` counts while something moves and for a minute after, and `src/account.ts` sends it every three minutes and when the page is left.
-- `worker/stats.ts` cuts down what cannot be true: more time than has passed, or speeds no car reaches. The numbers still come from the browser, so do not give prizes for them. After half an hour without a report it is a new visit.
+- `worker/stats.ts` cuts down what cannot be true: more time than has passed, or speeds no car reaches. The numbers still come from the browser, so do not give prizes for them. After half an hour without a report it is a new visit and a new session.
 - Deleting an account deletes them. `public/privacy.html` says what is kept: change it when that changes.
 
 ### Admin pages

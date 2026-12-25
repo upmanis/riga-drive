@@ -174,6 +174,7 @@ fn shade(i: VO, ff: bool) -> FO {
           p = layered(i.uv * vec2f(1., .25), ux * vec2f(1., .25), uy * vec2f(1., .25), length(vec4f(ux, uy)) * 1448., layerInks(u32(i.c.g * 255. + .5)));
         }
       } // e.x: the generated atlas, in units of 256 texels
+      if (i.e.x > .07 && i.e.x < .1) { s.a = pow(p, vec3f(2.2)) * .45; s.r = .32; break; } // lettering on a car: its ground is the paint around it, see MAT.paint in tools/traffic/kit.mjs
       s.a = pow(p, vec3f(2.2)) * .85; s.r = .42; s.em = s.a * i.e.y * (F.par.y * 1.5 + .12); }
     case 29u: {
       if (i.e.y > .5 || i.e.x > .5) {
@@ -259,6 +260,12 @@ fn shade(i: VO, ff: bool) -> FO {
       } else if (k == 5u) { g = 4.5 * f32(select(on >> 2u, on >> 1u, i.l.x > 0.) & 1u); } else if (k == 6u) { g = 5. * f32((on >> 3u) & 1u);
         } else if (k == 7u) {
         g = .35 + night * 2.2;
+      }
+      if (k > 8u) { /* police: 9 blue, 10 red; the lamps in the grille take turns with the blue one on the roof. Diodes are stored brighter than the lens */
+        let flash = f32((on >> 6u) & 1u) * beacon(F.cam.w, select(0., .5, k == 10u || i.l.y < 1.));
+        let diode = sst(.3, .4, max(i.c.r, i.c.b));
+        s.em = mix(select(BEACON_BLUE, BEACON_RED, k == 10u), vec3f(1.), .3 * diode) * flash * mix(7., 34., diode);
+        break;
       }
       s.em = i.c * g;
     }

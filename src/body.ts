@@ -9,7 +9,7 @@ export const JOINTS = 15, BONES = 15 /* the last two: umbrella and telephone */,
 const rest = (woman: boolean, broad = 0) => { const s = woman ? .16 : .185 + broad, h = woman ? .1 : .095; return new Float32Array([0, 1.62, .02, s, 1.43, 0, -s, 1.43, 0, s + .03 + broad, 1.115, -.012, -s - .03 - broad, 1.115, -.012, s + .042 + broad, .862, .028, -s - .042 - broad, .862, .028, h, .93, 0, -h, .93, 0, h + .003, .5, .01, -h - .003, .5, .01, h + .005, .085, -.015, -h - .005, .085, -.015, 0, 1, .4, 0, 1.75, .4]); };
 /** a strong build: how much further out each shoulder is, and again the elbow from it */ const BROAD = .011;
 export const REST = Array.from({ length: VARIANTS }, (_, k) => rest(k > 4 && k < ME));
-const LA = .3166, LB = .2565; // upper arm and forearm
+export const LA = .3166, LB = .2565; // upper arm and forearm
 /** thigh and shin */ export const L1 = .43, L2 = .416;
 
 // ---------- joints to bones ----------
@@ -78,7 +78,7 @@ export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
 
 // ---------- at a car ----------
 /** things done at a car: sitting at the wheel, holding the handle of a door, reaching for the driver, dragging them out, being dragged out, getting in and out */
-export type Act = 'sit' | 'open' | 'reach' | 'pull' | 'pulled' | 'in' | 'out';
+export type Act = 'sit' | 'open' | 'reach' | 'pull' | 'pulled' | 'in' | 'out' | /** any pose, given as a row; see figure() */ 'free';
 const NK = .191 /* head above the shoulders */;
 /** Bends a limb: joint m is set between a and b with bones l1 and l2, towards the pole (px, py, pz); b is drawn in if it is out of reach. */
 export function bend(J: Float32Array, a: number, m: number, b: number, l1: number, l2: number, px: number, py: number, pz: number) {
@@ -101,14 +101,32 @@ const SIT = [0, .5, 0, -.22, 0, 0, /**/ .13, .205, .6, .15, /**/ -.1, .205, .63,
   /** and dragged out by the collar, feet behind, arms in the air */ OUT = curve([[0, ...SIT], [.25, 0, .55, 0, .25, .06, .1, .13, .22, .5, .1, -.1, .24, .55, 0, .3, 1.05, .38, -.27, .95, .42, .25, .7], [.5, 0, .65, 0, .8, .12, .2, .13, .17, .26, -.1, -.1, .21, .28, -.3, .48, 1.06, .42, -.4, .84, .46, .55, .8], [.75, 0, .73, 0, .95, -.04, 0, .13, .13, .12, 0, -.1, .17, -.14, -.7, .55, 1.12, .56, -.5, 1.05, .6, .6, .9], [1, 0, .84, 0, .6, -.12, -.2, .14, .1, .24, .1, -.1, .175, -.4, -.8, .5, 1.52, .46, -.46, 1.4, .55, .2, .9]]);
 /** Like pose(), for one of these; t runs from 0 to 1. The place is that of the hips on the ground, which standing is also that of the feet; seated, the feet are .6 m in front of it. `seat`: height of the hips on the seat; `grab`: where the hands hold on, a place in the world. */
 export function act(g: Gait, kind: Act, t: number, J: Float32Array, foot: Float32Array, seat = .5, grab?: V3) {
-  t = clamp(t, 0, 1); if (kind === 'out') { kind = 'in'; t = 1 - t; } const up = seat / g.scale - .5, C = Math.cos(g.yaw), S = Math.sin(g.yaw); let v: number[], high = 0, hold = 0, wide = 0;
+  t = clamp(t, 0, 1); if (kind === 'out') { kind = 'in'; t = 1 - t; } const up = seat / g.scale - .5; let v: number[], high = 0, hold = 0, wide = 0;
   if (kind === 'in' || kind === 'reach' || kind === 'open') { pose(g, J, foot); /* starts from however they stand */ const a = (k: number) => P[k], m = (a: number, b: number, k: number) => (P[a * 3 + k] + P[b * 3 + k]) / 2, stand = [0, m(HIL, HIR, 0), m(HIL, HIR, 1), m(HIL, HIR, 2), Math.asin(clamp((m(SHL, SHR, 2) - m(HIL, HIR, 2)) / .5, -1, 1)), 0, 0, ...[ANL, ANR].flatMap(k => [a(k * 3), a(k * 3 + 1), a(k * 3 + 2), 0]), ...[HAL, HAR].flatMap(k => [a(k * 3), a(k * 3 + 1), a(k * 3 + 2)]), 0, .5]; v = curve([stand, ...(kind === 'in' ? IN : kind === 'open' ? GRIP : TAKE)])(kind === 'in' ? t : ease(t)); if (kind === 'in') high = ease(t); else if (kind === 'open') hold = ease(clamp(t * 2, 0, 1)); else { hold = ease(clamp(t * 2 - 1, 0, 1)); wide = hold; } }
   else if (kind === 'pull') { v = PULL(t); hold = 1; wide = 1 - ease(t); } else if (kind === 'pulled') { v = OUT(t); high = 1 - ease(t); } else { v = SIT; high = 1; }
-  const [hx, hy, hz, lean, side, turn] = v, R = REST[g.variant], y0 = hy + up * high, set = (k: number, x: number, y: number, z: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; }, hw = R[HIL * 3], sw = R[SHL * 3], cs = Math.cos(side), ux = -Math.sin(side), uy = Math.cos(lean) * cs, uz = Math.sin(lean) * cs, sy = y0 + uy * .5;
+  const lift = up * (kind === 'in' || kind === 'pulled' || kind === 'sit' ? high : wide);
+  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), q = [...v];
+  q[1] += up * high;
+  for (const s of [0, 1]) {
+    const d = s ? -1 : 1, h = 14 + s * 3;
+    q[7 + s * 4] = Math.max(.085, v[7 + s * 4] + up * high);
+    q[h + 1] += lift;
+    if (!grab || !hold) continue;
+    const X = grab[0] - g.x, Z = grab[2] - g.z, k = g.scale, a = (X * C - Z * S) / k;
+    if (kind === 'open' && a * d <= 0 && (a || !s)) continue;
+    q[h] = mix(q[h], a + (kind === 'open' ? 0 : d * .12), hold);
+    q[h + 1] = mix(q[h + 1], (grab[1] - g.y) / k + .02, hold);
+    q[h + 2] = mix(q[h + 2], (X * S + Z * C) / k - (kind === 'open' ? .03 : .1), hold);
+  }
+  figure(g, q, J, foot);
+}
+/** The joints of one pose, given as a row like SIT, with the hands and feet where they are to be. Three more numbers may follow: how far each knee points outwards, and the elbows backwards. */
+export function figure(g: Gait, v: number[], J: Float32Array, foot: Float32Array) {
+  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), [hx, y0, hz, lean, side, turn] = v, R = REST[g.variant], set = (k: number, x: number, y: number, z: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; };
+  const hw = R[HIL * 3], sw = R[SHL * 3], cs = Math.cos(side), ux = -Math.sin(side), uy = Math.cos(lean) * cs, uz = Math.sin(lean) * cs, sy = y0 + uy * .5;
   let ax = Math.cos(turn), ay = 0, az = -Math.sin(turn); { const d = ax * ux + az * uz; ax -= ux * d; ay -= uy * d; az -= uz * d; const l = Math.hypot(ax, ay, az); ax /= l; ay /= l; az /= l; } // the shoulders stand square to the trunk
-  for (const s of [0, 1]) { const d = s ? -1 : 1, f = 6 + s * 4, h = 14 + s * 3; set(HIL + s, hx + d * hw, y0, hz); set(ANL + s, v[f], Math.max(.085, v[f + 1] + up * high), v[f + 2]); bend(P, HIL + s, KNL + s, ANL + s, L1, L2, d * .18, .5, 1); foot[s * 3] = d * .1; foot[s * 3 + 1] = Math.sin(v[f + 3]); foot[s * 3 + 2] = Math.cos(v[f + 3]);
-    let x = v[h], y = v[h + 1] + up * (kind === 'in' || kind === 'pulled' || kind === 'sit' ? high : wide), z = v[h + 2]; if (grab && hold) { const X = grab[0] - g.x, Z = grab[2] - g.z, k = g.scale, a = (X * C - Z * S) / k; if (kind !== 'open' || a * d > 0 || !a && s) { x = mix(x, a + (kind === 'open' ? 0 : d * .12), hold); y = mix(y, (grab[1] - g.y) / k + .02, hold); z = mix(z, (X * S + Z * C) / k - (kind === 'open' ? .03 : .1), hold); } }
-    set(SHL + s, hx + ux * .5 + ax * sw * d, sy + ay * sw * d, hz + uz * .5 + az * sw * d); set(HAL + s, x, y, z); bend(P, SHL + s, ELL + s, HAL + s, LA, LB, d * v[21], -.8, -.35); }
+  for (const s of [0, 1]) { const d = s ? -1 : 1, f = 6 + s * 4, h = 14 + s * 3; set(HIL + s, hx + d * hw, y0, hz); set(ANL + s, v[f], v[f + 1], v[f + 2]); const out = v[22 + s] ?? 0; bend(P, HIL + s, KNL + s, ANL + s, L1, L2, d * (.18 + out), .5 - out * .5, 1 - out * .6); foot[s * 3] = d * .1; foot[s * 3 + 1] = Math.sin(v[f + 3]); foot[s * 3 + 2] = Math.cos(v[f + 3]);
+    set(SHL + s, hx + ux * .5 + ax * sw * d, sy + ay * sw * d, hz + uz * .5 + az * sw * d); set(HAL + s, v[h], v[h + 1], v[h + 2]); bend(P, SHL + s, ELL + s, HAL + s, LA, LB, d * v[21], -.8, -(v[24] ?? .35)); }
   const n = lean + v[20] * .6; set(HEAD, hx + ux * .5 - Math.sin(side * .6) * .19, sy + Math.cos(n) * .19, hz + uz * .5 + Math.sin(n) * .19 + .02); const h = HAR * 3; set(UMB, P[h], P[h + 1] - .02, P[h + 2] + .03); set(TOP, P[h] + .04, P[h + 1] + .73, P[h + 2] - .06);
   for (let k = 0; k < JOINTS; k++) { const o = k * 3, x = P[o] * g.scale, z = P[o + 2] * g.scale; J[o] = g.x + x * C + z * S; J[o + 1] = g.y + P[o + 1] * g.scale; J[o + 2] = g.z - x * S + z * C; } for (const s of [0, 3]) { const x = foot[s], z = foot[s + 2]; foot[s] = x * C + z * S; foot[s + 2] = -x * S + z * C; }
 }

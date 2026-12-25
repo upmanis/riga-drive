@@ -49,14 +49,16 @@ export const HDR: GPUTextureFormat = 'rgba16float',
     27 * 5 +
     4 * 2 +
     20 * 17 +
+    8 * 11 +
     8 *
-      11 /* moving parts of other cars (5 each: twenty in traffic, six left behind, one driven, and two open doors on up to four of them) couriers (17 each) and trams (11 each, see trams.ts) at most; dynPrev in common.wgsl has 6 more */,
+      6 /* moving parts of other cars (5 each: twenty in traffic, six left behind, one driven, and two open doors on up to four of them) couriers (17 each) trams (11 each, see trams.ts) and bicycles (6 each, see cycle/bikes.ts) at most; dynPrev in common.wgsl has 6 more */,
   NEAR = 8 /* of them, those that darken and light the road */,
   DYN =
     7 +
     CARS /* places kept for things that move: 0 is the city, 1 to 6 the player's car, then the body and the wheels, or other moving parts, of each other car */,
   OWN = 7 + DYN - 1 /* matrices at the start of the uniforms */,
-  FU = 16 * 4 * OWN + 16 * (20 + NEAR * 2),
+  BEACONS = 4 /* police cars with flashing lamps, at most */,
+  FU = 16 * 4 * OWN + 16 * (20 + NEAR * 2 + BEACONS),
   INST = 64,
   DROPS = 16000 /* in the heaviest rain */,
   SPLASHES = 2200,

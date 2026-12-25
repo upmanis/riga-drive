@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.7.0",
+    "date": "2026-12-25",
+    "commit": "cea1b0ab1b66878ef550174330e6e65dadd73d37",
+    "en": "A police car with flashing lights and a siren drives in the city, and the game starts at the Freedom Monument or the Laima clock.",
+    "lv": "Pilsētā brauc policijas auto ar bākugunīm un sirēnu, un spēle sākas pie Brīvības pieminekļa vai Laimas pulksteņa."
+  },
+  {
+    "version": "1.6.0",
+    "date": "2026-12-25",
+    "commit": "e84a6a71e246e88395d2113284a3efcfc9bc4a61",
+    "en": "Take and ride bicycles, count your kilometres by car and on foot, and mind the wet streets, which are slippery now.",
+    "lv": "Paņemiet velosipēdu un brauciet, skaitiet kilometrus ar auto un kājām, un uzmanieties uz slapjām ielām, kas tagad ir slidenas."
+  },
+  {
     "version": "1.5.1",
     "date": "2026-12-25",
     "commit": "6ef22f5b3c1a1bc0d6773148b62ffe1b56147dfe",

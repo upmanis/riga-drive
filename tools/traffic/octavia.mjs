@@ -7,7 +7,7 @@ const AX = SPEC.axle, R = SPEC.wheelR, PAINT = MAT.paint(hex('#eef0f1')), YELLOW
 const GLOSS = [M.TGLASS, [.012, .012, .013], [0, 0]], REDLENS = [M.TLAMP, [.2, .006, .007], [0, 0]], BEZEL = [M.TLAMP, [.07, .073, .08], [0, 0]];
 
 // ---- skin: triangles whose corners are [x, y, z, normal x y z, a, b]; a and b are surface coordinates used for cutting
-class Skin {
+export class Skin {
   constructor() { this.t = []; }
   tri(p, mat) { if (Math.hypot(...cross(sub(p[1], p[0]), sub(p[2], p[0]))) > 1e-9) this.t.push({ p, mat }); }
   grid(G, mat, keep = () => true) { for (let i = 0; i + 1 < G.length; i++) for (let j = 0; j + 1 < G[i].length; j++) { const q = [G[i][j], G[i][j + 1], G[i + 1][j + 1], G[i + 1][j]]; if (!keep(q)) continue; this.tri([q[0], q[1], q[2]], mat); this.tri([q[0], q[2], q[3]], mat); } }
@@ -46,9 +46,9 @@ class Skin {
     for (const t of [...this.t, ...(this.w ?? [])]) { const [a, b, c] = t.p; m.tri(put(a, t.mat), put(b, t.mat), put(c, t.mat)); m.tri(put(X(b), t.mat), put(X(a), t.mat), put(X(c), t.mat)); } }
 }
 /** closed outline through points with rounded corners of radius r */
-const round = (p, r, n = 2) => p.flatMap((b, i) => { const a = p[(i + p.length - 1) % p.length], c = p[(i + 1) % p.length], q = Array.isArray(r) ? r[i] : r; if (!q) return [b]; const la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), A = mixv(b, a, Math.min(.45, q / la)), C = mixv(b, c, Math.min(.45, q / lc)); return Array.from({ length: n + 1 }, (_, k) => mixv(mixv(A, b, k / n), mixv(b, C, k / n), k / n)); });
+export const round = (p, r, n = 2) => p.flatMap((b, i) => { const a = p[(i + p.length - 1) % p.length], c = p[(i + 1) % p.length], q = Array.isArray(r) ? r[i] : r; if (!q) return [b]; const la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), A = mixv(b, a, Math.min(.45, q / la)), C = mixv(b, c, Math.min(.45, q / lc)); return Array.from({ length: n + 1 }, (_, k) => mixv(mixv(A, b, k / n), mixv(b, C, k / n), k / n)); });
 /** outline moved inwards by d */
-const inset = (p, d) => { let ar = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; ar += a[0] * b[1] - b[0] * a[1]; }); const s = Math.sign(ar) * d; return p.map((b, i) => { const a = p[(i + p.length - 1) % p.length], c = p[(i + 1) % p.length], u = norm([b[0] - a[0], b[1] - a[1], 0]), v = norm([c[0] - b[0], c[1] - b[1], 0]), n = [-(u[1] + v[1]), u[0] + v[0]], k = 1 + u[0] * v[0] + u[1] * v[1]; return [b[0] + n[0] * s / k, b[1] + n[1] * s / k]; }); };
+export const inset = (p, d) => { let ar = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; ar += a[0] * b[1] - b[0] * a[1]; }); const s = Math.sign(ar) * d; return p.map((b, i) => { const a = p[(i + p.length - 1) % p.length], c = p[(i + 1) % p.length], u = norm([b[0] - a[0], b[1] - a[1], 0]), v = norm([c[0] - b[0], c[1] - b[1], 0]), n = [-(u[1] + v[1]), u[0] + v[0]], k = 1 + u[0] * v[0] + u[1] * v[1]; return [b[0] + n[0] * s / k, b[1] + n[1] * s / k]; }); };
 
 // ---- body below the windows. Stations 0 (middle of the tail) to 17 (middle of the nose)
 const ST = [[0, -2.426], [.35, -2.417], [.62, -2.372], [.79, -2.25], [.866, -2.05], [.9, -1.72], [.9125, -1.343], [.9145, -.85], [.9145, -.3], [.9145, .3], [.912, .85], [.907, 1.343], [.886, 1.68], [.835, 1.92], [.72, 2.09], [.52, 2.195], [.28, 2.248], [0, 2.263]];
