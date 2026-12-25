@@ -8,7 +8,7 @@ const $ = (id: string) => document.getElementById(id)!,
   button = $('accountbutton'),
   menu = $('accountmenu'),
   gate = $('gate');
-type Me = { signIn: boolean; player: { id: string; email: string; settings: Partial<Record<Shared, string>> } | null };
+type Me = { signIn: boolean; player: { id: string; name: string | null; email: string; settings: Partial<Record<Shared, string>> } | null };
 /** who this page believes is playing. The server compares it, because another tab may have signed in somebody else meanwhile */
 let player: string | null = null;
 class Refused extends Error {
@@ -133,6 +133,8 @@ async function begin() {
   box.hidden = !p;
   button.classList.toggle('in', !!p);
   if (p) {
+    $('accountname').textContent = p.name;
+    $('accountname').hidden = !p.name;
     $('accountmail').textContent = p.email;
     receive(p.settings);
     save(0);

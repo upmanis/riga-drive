@@ -1,4 +1,4 @@
-import { auth, ready, type Env } from './auth';
+import { NAMELESS, auth, ready, type Env } from './auth';
 import { readSettings, writeSettings } from './settings';
 import { addStats } from './stats';
 // The part of the site that runs on the server, see "Accounts" in README.md. Cloudflare sends only /api/ here, and addresses for which there is no
@@ -11,7 +11,8 @@ async function me(q: Request, env: Env) {
   if (!ready(env)) return json({ signIn: false, player: null });
   const s = await auth(env).api.getSession({ headers: q.headers, returnHeaders: true }),
     who = s.response?.user,
-    r = json({ signIn: true, player: who ? { id: who.id, email: who.email, settings: await readSettings(env.DB, who.id) } : null });
+    name = who && who.name !== NAMELESS ? who.name : null,
+    r = json({ signIn: true, player: who ? { id: who.id, name, email: who.email, settings: await readSettings(env.DB, who.id) } : null });
   for (const c of s.headers.getSetCookie()) r.headers.append('Set-Cookie', c);
   return r; // the visit makes the sign-in last longer
 }
