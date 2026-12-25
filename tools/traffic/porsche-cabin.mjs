@@ -108,7 +108,8 @@ export function furnish(m, C) {
   }
   tube(m, P(5.3, .095, .0), P(5.3, .095, .016), .016, RED, 10); // drive mode switch
   tube(m, [wx, wy, wz], [wx, wy - .09, .47], .034, HIDE, 10);
-  // the mirror inside
-  block([-.11, 1.135, .3], [.11, 1.18, .32], GLOSSY);
+  // the mirror inside, at the top of the windscreen, above the eyes of the driver
+  block([-.105, 1.168, .212], [.105, 1.212, .23], GLOSSY);
+  block([-.012, 1.2, .225], [.012, 1.225, .24], HIDE);
   s.into(m, 42);
 }
