@@ -130,10 +130,15 @@ try {
   );
   // a player from before names were kept, whose address at Google is now that of another player
   await DB.prepare('update "user" set "name" = ? where "email" = ?').bind('Player', 'a@x.test').all();
+  await DB.exec(readFileSync(root + 'migrations/0004_nameless.sql', 'utf8'));
   need((await a('GET', '/api/me')).data.player.name === null, 'Shows a name that nobody has');
   await signIn(c, '1', 'b@x.test', 'New Name');
   r = await c('GET', '/api/me');
   need(r.data.player?.name === 'New Name' && r.data.player.email === 'a@x.test', `Signing in again: ${JSON.stringify(r.data)} ${errors.join('\n')}`);
+  await signIn(c, '1', 'a@x.test', 'Player');
+  need((await c('GET', '/api/me')).data.player?.name === 'Player', 'Hides the name of somebody who is called Player');
+  await signIn(c, '1', 'a@x.test', '');
+  need((await c('GET', '/api/me')).data.player?.name === null, 'Shows an empty name');
   // an old tab still believes that somebody else is playing
   const bid = (await b('GET', '/api/me')).data.player.id;
   need(
