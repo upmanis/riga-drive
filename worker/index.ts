@@ -1,17 +1,18 @@
 import { auth, ready, type Env } from './auth';
 import { readSettings, writeSettings } from './settings';
-import { addStats } from './stats';
+import { addStats, readDistances } from './stats';
 // The part of the site that runs on the server, see "Accounts" in README.md. Cloudflare sends only /api/ here, and addresses for which there is no
 // file; the game itself is files.
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-/** What the game asks once per visit: whether one can sign in here, who is playing, and that player's settings. */
+/** What the game asks once per visit: whether one can sign in here, who is playing, that player's settings and how far they have come. */
 async function me(q: Request, env: Env) {
   if (!ready(env)) return json({ signIn: false, player: null });
   const s = await auth(env).api.getSession({ headers: q.headers, returnHeaders: true }),
     who = s.response?.user,
-    r = json({ signIn: true, player: who ? { id: who.id, email: who.email, settings: await readSettings(env.DB, who.id) } : null });
+    [settings, distances] = who ? await Promise.all([readSettings(env.DB, who.id), readDistances(env.DB, who.id)]) : [],
+    r = json({ signIn: true, player: who ? { id: who.id, email: who.email, settings, distances } : null });
   for (const c of s.headers.getSetCookie()) r.headers.append('Set-Cookie', c);
   return r; // the visit makes the sign-in last longer
 }
@@ -55,7 +56,7 @@ async function answer(q: Request, env: Env): Promise<Response> {
   if (what === 'DELETE /api/me') {
     // everything that is known about the player
     await env.DB.batch([
-      ...['stats', 'settings', 'session', 'account'].map(t => env.DB.prepare(`delete from "${t}" where "userId" = ?`).bind(id)),
+      ...['plays', 'stats', 'settings', 'session', 'account'].map(t => env.DB.prepare(`delete from "${t}" where "userId" = ?`).bind(id)),
       env.DB.prepare('delete from "user" where "id" = ?').bind(id),
     ]);
     return json({ ok: true });
@@ -68,8 +69,9 @@ async function answer(q: Request, env: Env): Promise<Response> {
   } catch {
     /* the next lines say so */
   }
-  const wrong = await (what === 'POST /api/stats' ? addStats : writeSettings)(env.DB, id, given),
-    r = wrong ? json({ error: wrong }, 400) : json({ ok: true });
+  const stats = what === 'POST /api/stats',
+    wrong = await (stats ? addStats : writeSettings)(env.DB, id, given),
+    r = wrong ? json({ error: wrong }, 400) : json({ ok: true, ...(stats ? { distances: await readDistances(env.DB, id) } : {}) });
   for (const c of s.headers.getSetCookie()) r.headers.append('Set-Cookie', c); // as in me()
   return r;
 }

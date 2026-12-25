@@ -278,7 +278,7 @@ async function start() {
     sky.step(dt);
     tick(dt, i);
     const pace = Math.abs(player.driving ? car.speed : player.walker.v);
-    played.step(raw, player.driving ? pace * dt : 0, pace > 0.3);
+    played.step(raw, player.driving ? pace * dt : 0, player.mode === 'foot' ? pace * dt : 0, pace > 0.3);
     draw(dt);
     snd.update(car, i.throttle, i.hand, dt, player.driving && camera.kind === 2, sky.light.rain, player.driving);
     atlas.update(dt);

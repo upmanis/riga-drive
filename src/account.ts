@@ -1,6 +1,6 @@
 import { forget, onChoice, receive, saved, setting, settled, unsaved, type Shared } from './settings';
-import { onLanguage, t } from './language';
-import { Played } from './played';
+import { language, onLanguage, t } from './language';
+import { Played, type Distances } from './played';
 // Signing in with Google, and the player's settings on the server: worker/ and "Accounts" in README.md. Nobody plays without signing in. Only where that
 // is not possible at all, as with `npm run dev` or before a copy of the site has its secrets, the game starts at once.
 const $ = (id: string) => document.getElementById(id)!,
@@ -8,7 +8,7 @@ const $ = (id: string) => document.getElementById(id)!,
   button = $('accountbutton'),
   menu = $('accountmenu'),
   gate = $('gate');
-type Me = { signIn: boolean; player: { id: string; email: string; settings: Partial<Record<Shared, string>> } | null };
+type Me = { signIn: boolean; player: { id: string; email: string; settings: Partial<Record<Shared, string>>; distances: Distances } | null };
 /** who this page believes is playing. The server compares it, because another tab may have signed in somebody else meanwhile */
 let player: string | null = null;
 class Refused extends Error {
@@ -83,7 +83,7 @@ async function report(leaving = false) {
   const r = player && played.take();
   if (!r) return;
   try {
-    await call('POST', '/api/stats', r, leaving);
+    played.arrived(r, (await call('POST', '/api/stats', r, leaving)).distances);
   } catch (e) {
     console.warn((e as Error).message);
     if (!stranger(e)) return played.back(r);
@@ -92,6 +92,28 @@ async function report(leaving = false) {
   }
 }
 setInterval(report, 180e3);
+/** metres as kilometres, the finer the shorter */
+const km = (m: number) => {
+  const digits = m < 1e4 ? 2 : m < 1e5 ? 1 : 0;
+  return `${(m / 1000).toLocaleString(language(), { minimumFractionDigits: digits, maximumFractionDigits: digits })} km`;
+};
+const write = (id: string, s: string) => {
+  if ($(id).textContent !== s) $(id).textContent = s;
+};
+/** The kilometres: of this session over the picture, by car or on foot as the player is now, and all of them in the menu. */
+function distances() {
+  $('trip').hidden = !played.on;
+  if (!played.on) return;
+  const { session, total } = played.distances;
+  write('tripcar', km(session.driven));
+  write('tripfoot', km(session.walked));
+  if (menu.hidden) return;
+  write('sessioncar', km(session.driven));
+  write('sessionfoot', km(session.walked));
+  write('totalcar', km(total.driven));
+  write('totalfoot', km(total.walked));
+}
+setInterval(distances, 500);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) void report(true);
 });
@@ -128,7 +150,7 @@ async function begin() {
   if (!me.signIn) return enter();
   const p = me.player;
   player = p?.id ?? null;
-  played.start(!!p);
+  played.start(!!p, p?.distances);
   if (!p && inside) return location.reload(); // signed out in another tab, or after 60 days: back to the way in
   box.hidden = !p;
   button.classList.toggle('in', !!p);
@@ -150,6 +172,7 @@ async function begin() {
 
 const open = (on: boolean) => {
   menu.hidden = !on;
+  distances();
   button.setAttribute('aria-expanded', String(on));
   tell(null);
   ask(false);

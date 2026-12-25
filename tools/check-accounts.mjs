@@ -160,6 +160,24 @@ try {
   await earlier(3600);
   await a('POST', '/api/stats', { seconds: 10, metres: 0 });
   need((await day()).startsWith('2,'), 'Coming back is not a new visit');
+  // each session by itself, by car and on foot, and all of them together
+  await DB.exec('delete from "plays"');
+  const plays = async () => (await rows('plays')).map(p => [p.seconds, p.driven, p.walked].join()).join(' '),
+    past = n => DB.prepare('update "plays" set "started" = "started" - ?1, "seen" = "seen" - ?1').bind(n).all(),
+    far = d => [d.session.driven, d.session.walked, d.total.driven, d.total.walked].join();
+  need((await a('POST', '/api/stats', { seconds: 60, metres: 0, walked: -1 })).status === 400, 'Walks backwards');
+  r = await a('POST', '/api/stats', { seconds: 100, metres: 900, walked: 50 });
+  need((await plays()) === '100,900,50' && far(r.data.distances) === '900,50,900,50', `The first session: ${await plays()}`);
+  await past(180);
+  r = await a('POST', '/api/stats', { seconds: 100, metres: 100, walked: 1e9 });
+  need((await plays()) === '200,1000,650' && far(r.data.distances) === '1000,650,1000,650', `The session goes on: ${await plays()}`);
+  await past(1900);
+  need(far((await a('GET', '/api/me')).data.player.distances) === '0,0,1000,650', 'An old session goes on');
+  r = await a('POST', '/api/stats', { seconds: 60, metres: 500, walked: 20 });
+  need((await plays()) === '200,1000,650 60,500,20' && far(r.data.distances) === '500,20,1500,670', `The second session: ${await plays()}`);
+  need((await rows('plays')).every(p => p.seen - p.started >= p.seconds), 'A session is shorter than what was played in it');
+  need(far((await c('GET', '/api/me')).data.player.distances) === '500,20,1500,670', 'Another computer of the player has other distances');
+  need(far((await b('GET', '/api/me')).data.player.distances) === '0,0,0,0', 'One player has the distances of another');
   const { overview } = await vite.ssrLoadModule('/admin/numbers.ts'),
     seen = await overview(DB, 7);
   need(seen.accounts === 2 && seen.active === 1 && seen.days.at(-1).joined === 2, `The admin pages do not see the players: ${JSON.stringify(seen)}`);
@@ -179,7 +197,7 @@ try {
   );
   need((await a('DELETE', '/api/me')).status === 200 && (await a('GET', '/api/me')).data.player === null, 'Deleting');
   for (const t of ['user', 'account', 'session']) need((await rows(t)).length === 1, `Something of the deleted player is left in ${t}`);
-  for (const t of ['settings', 'stats']) need(!(await rows(t)).length, `Something of the deleted player is left in ${t}`);
+  for (const t of ['settings', 'stats', 'plays']) need(!(await rows(t)).length, `Something of the deleted player is left in ${t}`);
   // the choices in the browser, src/settings.ts
   const store = new Map();
   globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
@@ -202,7 +220,7 @@ try {
   const { Played } = await vite.ssrLoadModule('/src/played.ts'),
     P = new Played(),
     go = (sec, moving) => {
-      for (let i = 0; i < sec * 10; i++) P.step(0.1, moving ? 1 : 0, moving);
+      for (let i = 0; i < sec * 10; i++) P.step(0.1, moving ? 1 : 0, moving ? 0.1 : 0, moving);
     };
   go(100, true);
   need(!P.take(), 'Counts somebody who is not signed in');
@@ -212,14 +230,19 @@ try {
   go(100, true);
   go(600, false);
   const r1 = P.take();
-  need(Math.abs(r1.seconds - 160) < 2 && r1.metres === 1000, `Counts ${JSON.stringify(r1)} for 100 s of driving and a long rest`);
+  need(Math.abs(r1.seconds - 160) < 2 && r1.metres === 1000 && r1.walked === 100, `Counts ${JSON.stringify(r1)} for 100 s of driving and a long rest`);
   need(!P.take(), 'Sends the same twice');
+  need(P.distances.total.driven === 1000, 'What is on the way is missing in the distance');
   P.back(r1);
   const late = P.take();
-  need(late?.metres === 1000, 'Forgets what did not arrive');
+  need(late?.metres === 1000 && late.walked === 100, 'Forgets what did not arrive');
+  P.arrived(late, { session: { driven: 1000, walked: 100 }, total: { driven: 5000, walked: 700 } });
+  need(P.distances.session.driven === 1000 && P.distances.total.walked === 700, 'Counts twice what has arrived');
+  go(10, true);
+  const other = P.take();
   P.start(true);
-  P.back(late);
-  need(!P.take(), 'Gives one player what another has played');
+  P.back(other);
+  need(!P.take() && !P.distances.total.driven, 'Gives one player what another has played');
   console.log('signing in, settings, time played, signing out, deleting');
 } catch (e) {
   quiet(e.message, errors.length ? '\n' + errors.join('\n') : '');

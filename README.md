@@ -571,9 +571,9 @@ Players sign in with Google before the game starts, and have their settings on e
 
 | Address | What it does |
 |---|---|
-| `GET /api/me` | Whether one can sign in here, who is signed in, and their settings. Asked once per visit |
+| `GET /api/me` | Whether one can sign in here, who is signed in, their settings and how far they have come. Asked once per visit |
 | `PUT /api/settings` | Saves the settings that are named |
-| `POST /api/stats` | Adds seconds and metres to today, see "Player stats" |
+| `POST /api/stats` | Adds seconds, metres by car (`metres`) and on foot (`walked`) to today and to the session, and answers with the distances, see "Player stats" |
 | `DELETE /api/me` | Deletes the player and everything known about them |
 | `/api/auth/…` | Signing in and out, by [Better Auth](https://better-auth.com) |
 
@@ -601,8 +601,13 @@ A new `BETTER_AUTH_SECRET` signs everybody out. To try it locally, put the three
 
 For signed-in players the database keeps one row for each day (of Riga): visits, seconds played and metres driven, in the table `stats`. Not where somebody drives.
 
+The table `plays` has one row for each session: `started` and `seen` (its last report) in seconds since 1970, `seconds` played, and the metres `driven` and `walked`. A session ends after half an hour without a report, so loading the page again goes on with it. The totals of a player are the sums of their rows; nothing else keeps them. The game shows this session over the speed, and the totals in the account menu. The admin pages show driving only, from `stats`. All sessions of a player:
+
+    select datetime("started", 'unixepoch') "began", "seconds" / 60 "minutes", "driven" / 1000.0 "km by car", "walked" / 1000.0 "km on foot"
+    from "plays" where "userId" = '…' order by "started" desc
+
 - `src/played.ts` counts while something moves and for a minute after, and `src/account.ts` sends it every three minutes and when the page is left.
-- `worker/stats.ts` cuts down what cannot be true: more time than has passed, or speeds no car reaches. The numbers still come from the browser, so do not give prizes for them. After half an hour without a report it is a new visit.
+- `worker/stats.ts` cuts down what cannot be true: more time than has passed, or speeds no car reaches. The numbers still come from the browser, so do not give prizes for them. After half an hour without a report it is a new visit and a new session.
 - Deleting an account deletes them. `public/privacy.html` says what is kept: change it when that changes.
 
 ### Admin pages
