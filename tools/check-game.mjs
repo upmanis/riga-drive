@@ -149,7 +149,7 @@ async function drive(vite) {
   run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
   need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
   const jumps = jumpOut({ need, player, car, crowd, step });
-  const thrown = knockOff({ need, car, crowd, traffic, bikes, step }); // the player is at the wheel again
+  const thrown = knockOff({ need, car, crowd, traffic, bikes, world, box: await load('cycle/box'), step }); // the player is at the wheel again
   car.reset(true);
   run(1);
   const officers = police({ need, player, car, crowd, traffic, step, Horn: (await load('game/horn')).Horn });

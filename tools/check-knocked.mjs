@@ -18,7 +18,17 @@ function rolled(a, b) {
   return Math.atan2((turn[0] * n[0] + turn[1] * n[1] + turn[2] * n[2]) / l, p[0] * r[0] + p[1] * r[1] + p[2] * r[2]);
 }
 
-export function knockOff({ need, car, crowd, traffic, bikes, step: once }) {
+/** How high the lowest corner of a courier's box is above the ground, m, as it is drawn. */
+function boxAbove(p, { traffic, world, CORNERS }) {
+  const view = traffic.view();
+  const n = view.ids.findIndex((id, k) => id === 'man' && Math.hypot(view.at[k * 8] - p.x, view.at[k * 8 + 2] - p.z) < 0.01);
+  if (n < 0) return NaN;
+  const m = view.mats[view.first[n]];
+  const at = CORNERS.map(([x, y, z]) => [0, 1, 2].map(i => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]));
+  return Math.min(...at.map(([x, y, z]) => y - world.groundH(x, z, p.y + 0.5)));
+}
+
+export function knockOff({ need, car, crowd, traffic, bikes, world, box: { CORNERS, inside }, step: once }) {
   let steps = 0;
   const step = i => {
     once(i);
@@ -91,7 +101,15 @@ export function knockOff({ need, car, crowd, traffic, bikes, step: once }) {
     need(kmh < 40 || slid > 4, `A courier stops after ${slid.toFixed(1)} m ${what}`);
     need(Math.abs(b.cycle.R[4]) < 0.6, `The bicycle does not lie down ${what}`);
     if (kmh <= 20) need(!p.dead, `A courier dies of a blow ${what}`);
+    for (let k = 0; k < 480 && p.box && !p.box.body.asleep; k++) step({ brake: 1 });
+    const above = boxAbove(p, { traffic, world, CORNERS });
+    if (process.env.TELL) console.log(`  box ${p.box ? 'off' : 'on his back'}, ${(above * 100).toFixed(0)} cm above the ground`);
+    need(above > -0.05, `The box of a courier lies ${(-above * 100).toFixed(0)} cm deep in the road ${what}`);
+    need(!p.box || inside(p.J, p.box.body) < 0.03, `A courier lies in his box ${what}`);
+    need(!p.box || (p.box.body.asleep && above < 0.08), `The box of a courier does not come to rest on the road ${what}`);
     p.here = false;
+    step();
+    need(!p.box, 'The box stays when its courier is gone');
     told.push(line);
   }
   // struck by another car, he falls off too, and lives; the player's own bicycles stay, however many others fall
