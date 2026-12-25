@@ -36,7 +36,7 @@ export const E36: Profile = {
   grip: [.98, .85, .57], rear: 1.07, stiff: [10.5, 13], hand: .6, calm: 6, lock: .62, lockAt: 11, lockLeast: .035, lockRate: 3, drag: .42, roll: 190, rollGrass: 520,
   along: 5.4, across: 2.85, pitchSpan: 2.7, rollSpan: 1.42, heave: [260, 24], pitching: [170, 17], rolling: [150, 15], dive: .0055, lean: .0075,
   hull: [{ hw: B.hw, faces: [face(0, 1, 0, B.hl + B.zc), face(0, -1, 0, -(B.hl - B.zc)), face(1, .16, .72, B.hl + B.zc - .05), face(1, 0, .98, 0), face(-1, 0, .2, 0)] }, { hw: .7, faces: [face(.86, .5, .95, .93), face(1, 0, 1.36, 0), face(.8, -.6, 1.33, -1.02), face(-1, 0, .6, 0)] }],
-  tops: { bonnet: [.9, .85], roof: 1.38, boot: [-1.5, .95] }, door: [.85, .1, .5], cam: { near: [6.1, 1.95], far: [9.5, 3.1], bonnet: [1.15, 1.2] }, engine: 'six',
+  tops: { bonnet: [.9, .85], roof: 1.38, boot: [-1.5, 1] }, door: [.85, .1, .5], cam: { near: [6.1, 1.95], far: [9.5, 3.1], bonnet: [1.15, 1.2] }, engine: 'six',
 };
 /** Size and weight from SPEC in tools/traffic: length to the front and rear, width, mass. */
 const shape = (front: number, rear: number, width: number, mass: number): Shape => ({ hw: width / 2, hl: (front + rear) / 2, zc: (front - rear) / 2, mass, iz: mass * ((front + rear) ** 2 + width * width) / 12 });
@@ -83,7 +83,7 @@ const MODEL3: Profile = {
   gears: [1], final: 9, efficiency: .94, front: 0, reverse: [6500, 9], brake: 19500, brakeFront: .67,
   grip: [1.08, .92, .57], rear: 1.13, stiff: [12.2, 15.5], hand: .68, calm: 10, traction: .8, lock: .6, lockAt: 11, lockLeast: .036, lockRate: 3.4, drag: .31, roll: 200, rollGrass: 640,
   heave: [310, 28], pitching: [220, 21], rolling: [210, 20], dive: .004, lean: .0045,
-  hull: hull(M, [.71, 2.2, .22], 1.06, .7, [1.15, .8, .42], 1.43, [1.31, -1.6, .31]), tops: { bonnet: [1.15, .88], roof: 1.43, boot: [-2.05, 1.1] }, door: [M.hw, .12, .5], cam: { near: [6.3, 1.95], far: [9.8, 3.1], bonnet: [1.2, 1.17] }, engine: 'electric',
+  hull: hull(M, [.71, 2.2, .22], 1.06, .7, [1.15, .8, .42], 1.43, [1.31, -1.6, .31]), tops: { bonnet: [1.15, .91], roof: 1.43, boot: [-2.05, 1.1] }, door: [M.hw, .12, .5], cam: { near: [6.3, 1.95], far: [9.8, 3.1], bonnet: [1.2, 1.17] }, engine: 'electric',
 };
 /** diesel van, 163 hp, rear drive: slow, tall, long to brake and to turn */
 const SPRINTER: Profile = {
