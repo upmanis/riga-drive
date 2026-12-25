@@ -14,7 +14,7 @@ fn street(p: vec2f) -> vec2f {
 /// x: open cracks, y: cracks filled with tar. Their pattern is drawn once at the start, see crackMap in texgen.wgsl; which of them show, and how wide, differs from street to street
 fn cracks(g: vec2f, gx: vec2f, gy: vec2f) -> vec2f {
   let old = sst(.25, .62, vnoise(g * .055 + 19.)); if (old <= 0.) { return vec2f(0.); }
-  let d = textureSampleGrad(tA, sR, g / 16., 10, gx / 32., gy / 32.).rg * .25; let p = sqrt(length(gx) * length(gy)) + .004; return vec2f(line(d.x, .012 + .022 * old * old, p), line(d.y, .075, p) * sst(0., .25, old)); }
+  let d = textureSampleGrad(tB, sR, g / 16., 10, gx / 32., gy / 32.).rg * .25; let p = sqrt(length(gx) * length(gy)) + .004; return vec2f(line(d.x, .012 + .022 * old * old, p), line(d.y, .075, p) * sst(0., .25, old)); }
 /// a patch of newer asphalt in a square of the map; reach: how far it may go from its middle. x: inside, y: tar along its edge, z: a random number
 fn patched(g: vec2f, gx: vec2f, gy: vec2f, cell: f32, reach: f32, chance: f32, trench: bool) -> vec3f {
   let c = floor(g / cell); let k = h22(c + cell); let mid = (c + .5) * cell + (k - .5) * (cell - 2. * reach); let q = g - mid; if (h21(c + 71.) > chance || dot(q, q) > reach * reach || kerbAt(mid) < .7) { return vec3f(0.); }
