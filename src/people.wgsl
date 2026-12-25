@@ -32,7 +32,7 @@ var<private> flesh: f32 = 0.; var<private> fluff: f32 = 0.; var<private> comb: v
 fn fleshLight(s: Sf, l: vec3f, v: vec3f, sun: vec3f, sh: f32) -> vec3f {
   if (flesh + fluff + comb.w <= 0. || sh <= 0.) { return vec3f(0.); }
   let nl = dot(s.n, l);
-  let wrap = max(vec3f(0.), (vec3f(nl) + vec3f(.24, .13, .1)) / vec3f(1.24, 1.13, 1.1)) - sat(nl);
+  let wrap = max(vec3f(0.), (vec3f(nl) + vec3f(.2, .13, .11)) / vec3f(1.2, 1.13, 1.11)) - sat(nl);
   var c = s.a * max(wrap, vec3f(0.)) * flesh * .8;
   let h = normalize(v + l);
   let th = dot(comb.xyz, h);
@@ -59,13 +59,13 @@ fn facePaint(s0: Sf, i: VO, px: f32, near: f32, id: u32) -> Sf {
   let woman = sst(.8, 1., i.uv.y) * sst(1.2, 1., i.uv.y); let me = f32(id);
   let warm = tone0 * vec3f(1.02, .7, .62);
   let nose = sst(.018, .004, length(vec2f(l.x, l.y - 1.598))); let cheek = sst(.028, .006, length(vec2f(ax - .042, (l.y - 1.601) * 1.15)));
-  s.a = mix(s.a, warm, (.32 * cheek + .3 * nose) * (.6 + .8 * vnoise(l.xy * 160.)));
+  s.a = mix(s.a, warm, (.2 * cheek + .22 * nose) * (.6 + .8 * vnoise(l.xy * 160.)));
   s.a *= 1. - .16 * sst(.011, .003, abs(l.y - 1.6195 + (ax - .031) * (ax - .031) * 9.)) * sst(.02, .008, abs(ax - .029)); // under the eyes
   s.r = mix(.52, .4, sat(nose + sst(.03, .0, ax) * sst(1.65, 1.68, l.y)));
   // stubble and beard
   let beard = i.e.y * (1. - woman);
   if (woman < .5) {
-    let jaw = max(sst(1.584, 1.56, l.y + sst(.035, .062, ax) * -.024), sst(.0, .007, .0085 - abs(l.y - 1.571 + ax * .25)) * sst(.034, .024, ax)) * sst(.071, .064, ax) * sst(1.49, 1.512, l.y);
+    let jaw = max(sst(1.584, 1.56, l.y + sst(.035, .062, ax) * -.024), sst(.0, .007, .0085 - abs(l.y - 1.571 + ax * .25)) * sst(.034, .024, ax)) * sst(.073, .046, ax) * sst(1.49, 1.512, l.y) * sst(.03, .06, l.z);
     let grain = vnoise(vec2f(l.x * 1100., l.y * 800. + l.z * 700.));
     s.a = mix(s.a, s.a * vec3f(.72, .75, .8), jaw * .3 * sst(.7, .2, beard)); // shaved this morning
     if (beard > .02) { s.a = mix(s.a, mix(hair, tone0 * .3, .22) * (.55 + .9 * grain), jaw * mix(beard, 1., step(.6, beard) * .5) * mix(.75, 1., grain)); s.r = mix(s.r, .7, jaw * beard); }
@@ -111,12 +111,12 @@ fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf
     if (i.uv.x > .5) { // the edge of the hair: hairs grow thinner towards it
       let d = i.uv.x - 1.; let a = atan2(l.x, l.z + .001); let fine = vnoise(vec2f(a * 90., l.y * 260.)) * .6 + vnoise(vec2f(a * 210., l.y * 120.)) * .4;
       let on = sst(-.007, .013, d + (fine - .5) * .016 * near + (vnoise(vec2f(a * 11., 2.)) - .5) * .005);
-      s.a = mix(s.a, mix(hair, i.c * .3, .12) * (.55 + .7 * fine), on * mix(.84, .985, sst(.0, .05, d))); s.r = mix(s.r, .7, on); flesh *= 1. - on;
+      s.a = mix(s.a, mix(hair, i.c * .3, .12 * sst(.045, .01, d)) * (.55 + .7 * fine), on * mix(.84, 1., sst(.0, .035, d))); s.r = mix(s.r, .7, on); flesh *= 1. - on;
     }
   } else if (k == 1u) {
     let a = atan2(l.x, l.z + .001); let wave = l.y + .004 * sin(l.y * 70. + a * 5.);
     let strand = vnoise(vec2f(a * 46. + wave * 6., wave * 8.)) * .45 + vnoise(vec2f(a * 150. + wave * 14., wave * 13.)) * .55; let lock = vnoise(vec2f(a * 14. + wave * 9., wave * 6.));
-    s.a *= mix(.9, (.42 + .95 * strand) * (.72 + .5 * lock), max(near, .35)); s.n = normalize(s.n + T * ((strand - .5) * .9 * near + (lock - .5) * .55)); s.r = .62;
+    s.a *= mix(.9, (.55 + .75 * strand) * (.78 + .4 * lock), max(near, .35)); s.n = normalize(s.n + T * ((strand - .5) * .9 * near + (lock - .5) * .55)); s.r = .62;
     comb = vec4f(normalize(B + T * (strand - .5) * .3), .55);
   } else if (k == 4u) { // shoes: leather or cloth, darker where the sole begins, creased where the foot bends
     s.r = .42; let crease = 1. - abs(sin((l.z - ax * .3) * 330.)); s.a *= 1. - .22 * crease * exp(-pow((l.z - .085) / .016, 2.)) * near;

@@ -9,7 +9,8 @@ export const JOINTS = 15, BONES = 15 /* the last two: umbrella and telephone */,
 const rest = (woman: boolean, broad = 0) => { const s = woman ? .16 : .185 + broad, h = woman ? .1 : .095; return new Float32Array([0, 1.62, .02, s, 1.43, 0, -s, 1.43, 0, s + .03 + broad, 1.115, -.012, -s - .03 - broad, 1.115, -.012, s + .042 + broad, .862, .028, -s - .042 - broad, .862, .028, h, .93, 0, -h, .93, 0, h + .003, .5, .01, -h - .003, .5, .01, h + .005, .085, -.015, -h - .005, .085, -.015, 0, 1, .4, 0, 1.75, .4]); };
 /** a strong build: how much further out each shoulder is, and again the elbow from it */ const BROAD = .011;
 export const REST = Array.from({ length: VARIANTS }, (_, k) => rest(k > 4 && k < ME));
-const L1 = .43, L2 = .416; // thigh and shin
+const LA = .3166, LB = .2565; // upper arm and forearm
+/** thigh and shin */ export const L1 = .43, L2 = .416;
 
 // ---------- joints to bones ----------
 const F = new Float32Array(BONES * 12), A = [0, 0, 0], B = [0, 0, 0];
@@ -23,7 +24,12 @@ function frame(o: Float32Array, k: number, ux: number, uy: number, uz: number, s
 function frames(J: Float32Array, o: Float32Array, foot?: Float32Array, turn = 0, phone = false) {
   const j = (a: number, k: number) => J[a * 3 + k], mid = (a: number, b: number, t: number[]) => { for (let k = 0; k < 3; k++) t[k] = (j(a, k) + j(b, k)) / 2; }; mid(SHL, SHR, A); mid(HIL, HIR, B); const ux = A[0] - B[0], uy = A[1] - B[1], uz = A[2] - B[2];
   const hx = j(HIL, 0) - j(HIR, 0), hy = j(HIL, 1) - j(HIR, 1), hz = j(HIL, 2) - j(HIR, 2), cx = j(SHL, 0) - j(SHR, 0), cy = j(SHL, 1) - j(SHR, 1), cz = j(SHL, 2) - j(SHR, 2);
-  frame(o, 0, ux, uy, uz, hx, hy, hz, B[0], B[1], B[2]); frame(o, 1, ux, uy, uz, cx, cy, cz, A[0], A[1], A[2]); const tc = Math.cos(turn), ts = Math.sin(turn); frame(o, 2, j(HEAD, 0) - A[0], j(HEAD, 1) - A[1], j(HEAD, 2) - A[2], cx * tc - o[18] * ts * .35, cy * tc - o[19] * ts * .35, cz * tc - o[20] * ts * .35 /* the head turns; shoulders are about .35 m apart */, j(HEAD, 0), j(HEAD, 1), j(HEAD, 2));
+  
+  /** along the spine, but upright on the line through both hips or both shoulders: with the hips tilted the back bends to the side */
+  const upon = (k: number, x: number, y: number, z: number, at: number[]) => { const q = .85 * (ux * x + uy * y + uz * z) / (x * x + y * y + z * z || 1); frame(o, k, ux - x * q, uy - y * q, uz - z * q, x, y, z, at[0], at[1], at[2]); };
+  upon(0, hx, hy, hz, B);
+  upon(1, cx, cy, cz, A);
+  const tc = Math.cos(turn), ts = Math.sin(turn); frame(o, 2, j(HEAD, 0) - A[0], j(HEAD, 1) - A[1], j(HEAD, 2) - A[2], cx * tc - o[18] * ts * .35, cy * tc - o[19] * ts * .35, cz * tc - o[20] * ts * .35 /* the head turns; shoulders are about .35 m apart */, j(HEAD, 0), j(HEAD, 1), j(HEAD, 2));
   const limb = (k: number, a: number, b: number, from: number) => { const f = from * 12; frame(o, k, j(a, 0) - j(b, 0), j(a, 1) - j(b, 1), j(a, 2) - j(b, 2), o[f], o[f + 1], o[f + 2], j(a, 0), j(a, 1), j(a, 2)); };
   limb(3, SHL, ELL, 1); limb(4, SHR, ELR, 1); limb(5, ELL, HAL, 1); limb(6, ELR, HAR, 1); if (phone) frame(o, 6, o[75], o[76], o[77], o[12] * .35 + o[15] - o[18] * .5, o[13] * .35 + o[16] - o[19] * .5, o[14] * .35 + o[17] - o[20] * .5, o[81], o[82], o[83]); /* palm up */ limb(7, HIL, KNL, 0); limb(8, HIR, KNR, 0); limb(9, KNL, ANL, 0); limb(10, KNR, ANR, 0);
   for (const s of [0, 1]) { const f = (9 + s) * 12, a = (ANL + s) * 3; let zx = o[f + 6] - o[f + 3] * .45, zy = o[f + 7] - o[f + 4] * .45, zz = o[f + 8] - o[f + 5] * .45; if (foot) { zx = foot[s * 3]; zy = foot[s * 3 + 1]; zz = foot[s * 3 + 2]; } const sx = o[f], sy = o[f + 1], sz = o[f + 2]; frame(o, 11 + s, zy * sz - zz * sy, zz * sx - zx * sz, zx * sy - zy * sx, sx, sy, sz, J[a], J[a + 1], J[a + 2]); }
@@ -40,34 +46,42 @@ export function bones(g: Build, J: Float32Array, out: Float32Array, at: number, 
 }
 
 // ---------- walking ----------
-export interface Gait extends Build { x: number; y: number; z: number; yaw: number; v: number; phase: number; time: number; crouch: number; limp: number; /** hands in the pockets */ pockets: boolean }
+export interface Gait extends Build { x: number; y: number; z: number; yaw: number; v: number; phase: number; time: number; crouch: number; limp: number; /** hands in the pockets */ pockets: boolean;
+  /** leaning forwards as they speed up and back as they brake, and into a turn, to their left; rad */ surge?: number; bank?: number }
+/** Set by pose() for each foot: whether it is on the ground, and the place it stands on, seen from the person: to the left, forwards. */
+export const PLANT = new Float32Array(6);
 /** metres covered by a left and a right step */
 export const stride = (v: number, scale: number) => (.75 + .47 * v) * scale;
 const T0 = Math.PI * 2, P = new Float32Array(JOINTS * 3);
 export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
   const R = REST[g.variant], v = g.v / g.scale, run = ease(clamp((v - 1.9) / 1.4, 0, 1)), go = clamp(v / .6, 0, 1), T = Math.PI * 2, c = g.crouch, set = (k: number, x: number, y: number, z: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; };
   const still = 1 - go, rest = Math.sin(g.time * .23 + g.scale * 90), lean1 = Math.sign(rest) * Math.min(1, Math.abs(rest) * 2.5) /* standing, the weight goes from one leg to the other */, over = Math.cos((g.phase - .31) * T0) /* 1 when the left foot carries */, stance = mix(.62, .34, run), half = (.75 + .47 * v) * stance / 2 * go, behind = half * mix(.19, .3, run) /* the body is further forward than the middle between the footprints */;
-  const sway = (Math.sin(g.time * .9) * .006 + lean1 * .028) * still + over * .018 * go * (1 - run * .7), drop = over * .012 * go + lean1 * .011 * still, mid = mix(mix(.922, .905, go), .872, run) - .47 * c - (Math.cos((g.phase - .05) * T * 2) * .02 * (1 - run) + Math.cos((g.phase - .16) * T * 2) * .036 * run) * go /* walking, the hips are lowest with both feet down and highest over the standing leg; running, the other way round */ + Math.sin(g.time * 1.6) * .002 * still, twist = Math.cos((g.phase - .02) * T) * mix(.1, .14, run) * go;
+  const sway = (Math.sin(g.time * .9) * .005 + lean1 * .034) * still + over * .018 * go * (1 - run * .7), drop = over * .012 * go + lean1 * .011 * still, mid = mix(mix(.928 - .011 * Math.abs(lean1), .905, go), .872, run) - .47 * c - (Math.cos((g.phase - .05) * T * 2) * .02 * (1 - run) + Math.cos((g.phase - .16) * T * 2) * .036 * run) * go /* walking, the hips are lowest with both feet down and highest over the standing leg; running, the other way round */ + Math.sin(g.time * 1.6) * .002 * still, twist = Math.cos((g.phase - .02) * T) * mix(.1, .14, run) * go;
   for (const s of [0, 1]) { const side = s ? -1 : 1, p = (g.phase + s * .5) % 1, hx = R[HIL * 3] * side + sway, hz = side * twist * .16 - .1 * c; const hipY = mid + side * drop, land = mix(.33, .1, run), push = mix(-1.02, -1.1, run); let fz = 0, fy = .085, pitch = 0;
     /** the ankle over a foot at z that is tipped up by a: it rolls over the heel, then over the ball */ const roll = (z: number, a: number): [number, number] => { const b = a > 0 ? -.05 : .125, C = Math.cos(a), S = Math.sin(a); return [z + b - b * C - .085 * S, .085 * C - b * S]; };
     if (p < stance) { const t = p / stance, k = clamp((t - mix(.58, .42, run)) / mix(.42, .58, run), 0, 1); pitch = land * (1 - ease(clamp(t / .16, 0, 1))) + push * k ** 1.7; [fz, fy] = roll(half * (1 - 2 * t) - behind, pitch); }
     else { const t = (p - stance) / (1 - stance), a = roll(-half - behind, push), b = roll(half - behind, land), m = -2 * half * (1 - stance) / stance * .55, t2 = t * t, t3 = t2 * t; /* leaves the ground and comes back to it moving backwards, as the ground does */ fz = (2 * t3 - 3 * t2 + 1) * a[0] + (t3 - 2 * t2 + t) * m + (3 * t2 - 2 * t3) * b[0] + (t3 - t2) * m; fy = mix(a[1], b[1], ease(t)) + Math.sin(Math.PI * t ** mix(.8, .72, run)) * mix(.028, .27 * clamp((v - 1.2) / 3, .45, 1), run); pitch = mix(push * (1 - ease(clamp(t / mix(.55, .8, run), 0, 1))), land * 1.05, ease(clamp((t - .35) / .65, 0, 1))); }
     fz *= go; fy = mix(.085, fy, go); pitch *= go;
     const ax = (R[ANL * 3] + .02 * still + .07 * c - .032 * go) * side + sway * .1, az = fz - .015 + (s ? .16 : -.2) * c; let dy = fy - hipY, dz = az - hz; const dx = ax - hx, L = Math.hypot(dx, dy, dz), max = (L1 + L2) * .998; if (L > max) { dy *= max / L; dz *= max / L; } const l = Math.min(L, max), a = (L1 * L1 - L2 * L2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, L1 * L1 - a * a)), q = Math.hypot(dy, dz) || 1; // the knee bends forwards
-    set(HIL + s, hx, hipY, hz); set(KNL + s, hx + dx * a / l + side * .05 * c, hipY + dy * a / l + dz / q * h, hz + dz * a / l - dy / q * h); set(ANL + s, ax, hipY + dy, hz + dz); foot[s * 3] = side * .12; foot[s * 3 + 1] = Math.sin(pitch); foot[s * 3 + 2] = Math.cos(pitch); }
-  const lean = .045 * go + .15 * run + c * .95, up = .5, sy = mid + Math.cos(lean) * up, sz = Math.sin(lean) * up - .1 * c, broad = R[ELL * 3] - R[SHL * 3] - .045;
-  for (const s of [0, 1]) { const side = s ? -1 : 1, x = R[SHL * 3] * side + sway * .55, z = sz - side * twist * .36, y = sy - side * drop * .5; set(SHL + s, x, y, z); const beat = -Math.cos((g.phase + s * .5 - .035) * T) /* 1 with the arm in front */, swing = (beat * mix(.12 + .17 * Math.min(1, v / 1.5), .6, run) - mix(.04, .26, run)) * go + lean * .5, flex = mix(.14 + (.14 + .13 * beat) * go, 1.5 + .14 * beat, run); const phone = s === 1 && (g.phone || g.umbrella) && run < .5 && c < .1;
-    if (phone) { set(ELR, x - .03, y - .27, z + .07); if (g.umbrella) set(HAR, x + .02, y - .1, z + .24); else set(HAR, x + .1, y - .16, z + .29); } else if (g.pockets && run < .1 && c < .1) { const ex = x + side * .06, ez = z - .1 + swing * .04; set(ELL + s, ex, y - .265, ez); set(HAL + s, ex - side * .085, y - .49, ez + .08); /* the hand itself ends up inside the jacket */ } else { const a = swing + .05, b = a + flex, ex = x + side * (.045 + broad + .025 * run), ey = y - .29 * Math.cos(a), ez = z + .29 * Math.sin(a); set(ELL + s, ex, ey, ez); set(HAL + s, ex + side * (.02 - (.03 + .02 * beat) * go * (1 - run) - (.09 + .05 * beat) * run), ey - .255 * Math.cos(b), ez + .255 * Math.sin(b)); } }
-  const look = g.phone && !g.umbrella && run < .5 ? .075 : .02 + run * .02; set(HEAD, sway * .5, sy + .19 * Math.cos(lean * .6) - look * .3, sz + .19 * Math.sin(lean * .6) + look); const h = HAR * 3; set(UMB, P[h], P[h + 1] - .02, P[h + 2] + .03); set(TOP, P[h] + .04, P[h + 1] + .73, P[h + 2] - .06);
-  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), roll = g.limp * Math.sin(g.phase * T) * .05 * go; for (let k = 0; k < JOINTS; k++) { const o = k * 3, x = (P[o] + P[o + 1] * roll) * g.scale, z = P[o + 2] * g.scale; J[o] = g.x + x * C + z * S; J[o + 1] = g.y + P[o + 1] * g.scale; J[o + 2] = g.z - x * S + z * C; } for (const s of [0, 3]) { const x = foot[s], z = foot[s + 2]; foot[s] = x * C + z * S; foot[s + 2] = -x * S + z * C; }
+    set(HIL + s, hx, hipY, hz); set(KNL + s, hx + dx * a / l + side * .05 * c, hipY + dy * a / l + dz / q * h, hz + dz * a / l - dy / q * h); set(ANL + s, ax, hipY + dy, hz + dz);
+    PLANT[s * 3] = +(p < stance || g.v < .12);
+    PLANT[s * 3 + 1] = ax;
+    PLANT[s * 3 + 2] = (p < stance ? half * (1 - 2 * p / stance) - behind : 0) * go - .015 + (s ? .16 : -.2) * c;
+    foot[s * 3] = side * .12; foot[s * 3 + 1] = Math.sin(pitch); foot[s * 3 + 2] = Math.cos(pitch); }
+  const breath = Math.sin(g.time * 1.6) * still, bank = g.bank ?? 0;
+  const lean = .045 * go + .15 * run + c * .95 + (g.surge ?? 0), up = .5, sy = mid + Math.cos(lean) * up, sz = Math.sin(lean) * up - .1 * c, broad = R[ELL * 3] - R[SHL * 3] - .03;
+  for (const s of [0, 1]) { const side = s ? -1 : 1, x = R[SHL * 3] * side + sway * .55, z = sz - side * twist * .36, y = sy - side * drop * .7 + breath * .003; set(SHL + s, x, y, z); const beat = -Math.cos((g.phase + s * .5 - .035) * T) /* 1 with the arm in front */, swing = (beat * mix(.12 + .17 * Math.min(1, v / 1.5), .6, run) - mix(.04, .26, run)) * go + lean * .5 + Math.sin(g.time * .71 + side + g.scale * 50) * .025 * still, flex = mix(.2 + .02 * breath + (.1 + .15 * beat) * go, 1.5 + .14 * beat, run); const phone = s === 1 && (g.phone || g.umbrella) && run < .5 && c < .1;
+    if (phone) { set(ELR, x - .034, y - .306, z + .079); if (g.umbrella) set(HAR, x + .018, y - .108, z + .234); else set(HAR, x + .085, y - .176, z + .266); } else if (g.pockets && run < .1 && c < .1) { const ex = x + side * .08, ez = z - .145 + swing * .04; set(ELL + s, ex, y - .27, ez); set(HAL + s, ex - side * .1, y - .48, ez + .107); /* the hand itself ends up inside the jacket */ } else { const a = swing + .05, b = a + flex, ex = x + side * (.03 + broad + .025 * run), ey = y - LA * Math.cos(a), ez = z + LA * Math.sin(a); set(ELL + s, ex, ey, ez); set(HAL + s, ex + side * (.02 - (.03 + .02 * beat) * go * (1 - run) - (.09 + .05 * beat) * run), ey - LB * Math.cos(b), ez + LB * Math.sin(b)); } }
+  const look = g.phone && !g.umbrella && run < .5 ? .075 : .02 + run * .02; set(HEAD, sway * .5 - bank * .12, sy + breath * .002 + .19 * Math.cos(lean * .6) - look * .3, sz + .19 * Math.sin(lean * .6) + look); const h = HAR * 3; set(UMB, P[h], P[h + 1] - .02, P[h + 2] + .03); set(TOP, P[h] + .04, P[h + 1] + .73, P[h + 2] - .06);
+  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), roll = g.limp * Math.sin(g.phase * T) * .05 * go + bank; for (let k = 0; k < JOINTS; k++) { const o = k * 3, x = (P[o] + Math.max(0, P[o + 1] - .1) * roll) * g.scale, z = P[o + 2] * g.scale; J[o] = g.x + x * C + z * S; J[o + 1] = g.y + P[o + 1] * g.scale; J[o + 2] = g.z - x * S + z * C; } for (const s of [0, 3]) { const x = foot[s], z = foot[s + 2]; foot[s] = x * C + z * S; foot[s + 2] = -x * S + z * C; }
 }
 
 // ---------- at a car ----------
 /** things done at a car: sitting at the wheel, holding the handle of a door, reaching for the driver, dragging them out, being dragged out, getting in and out */
 export type Act = 'sit' | 'open' | 'reach' | 'pull' | 'pulled' | 'in' | 'out';
-const LA = .3166, LB = .2565 /* upper arm and forearm */, NK = .191 /* head above the shoulders */;
+const NK = .191 /* head above the shoulders */;
 /** Bends a limb: joint m is set between a and b with bones l1 and l2, towards the pole (px, py, pz); b is drawn in if it is out of reach. */
-function bend(J: Float32Array, a: number, m: number, b: number, l1: number, l2: number, px: number, py: number, pz: number) {
+export function bend(J: Float32Array, a: number, m: number, b: number, l1: number, l2: number, px: number, py: number, pz: number) {
   a *= 3; m *= 3; b *= 3; let x = J[b] - J[a], y = J[b + 1] - J[a + 1], z = J[b + 2] - J[a + 2]; const L = Math.hypot(x, y, z) || 1e-6, l = clamp(L, Math.abs(l1 - l2) + .06, (l1 + l2) * .998), q = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, l1 * l1 - q * q)); x /= L; y /= L; z /= L;
   const t = px * x + py * y + pz * z; px -= x * t; py -= y * t; pz -= z * t; const p = Math.hypot(px, py, pz) || 1; J[b] = J[a] + x * l; J[b + 1] = J[a + 1] + y * l; J[b + 2] = J[a + 2] + z * l; J[m] = J[a] + x * q + px / p * h; J[m + 1] = J[a + 1] + y * q + py / p * h; J[m + 2] = J[a + 2] + z * q + pz / p * h;
 }

@@ -25,8 +25,8 @@ function relief(x: number, y: number, woman: boolean, beard: boolean, F: Face) {
   // nose: a straight bridge that widens a little, a round tip, two wings, and a short underside that runs into the lip
   const down = clamp((1.64 - y) / 0.045, 0, 1), W = (1 + 0.18 * wide) * (woman ? 0.9 : 1), out = (woman ? 0.0195 : 0.022) * (1 + 0.16 * nose);
   const bridge = (0.0055 + (out - 0.0055) * down ** 1.25) * sst(1.672, 1.64, y) * sst(1.5815, 1.596, y);
-  let d = bridge * Math.exp(-((ax / ((0.0068 + 0.0036 * down) * W)) ** 2.6));
-  d += 0.0022 * at(0, 0.008 * W, 1.5965, 0.007) + 0.0078 * at(0.0125 * W, 0.0052, 1.5925, 0.0062) - 0.0018 * at(0.0185 * W, 0.003, 1.5935, 0.007);
+  let d = bridge * Math.exp(-((ax / ((0.0086 + 0.0046 * down) * W)) ** 2));
+  d += 0.0022 * at(0, 0.008 * W, 1.5965, 0.007) + 0.0062 * at(0.0128 * W, 0.0056, 1.5935, 0.0068) - 0.0018 * at(0.0185 * W, 0.003, 1.5935, 0.007);
   // eyes: sockets under the brow, deepest beside the nose; the ball, and the fold over the lid
   d += (woman ? 0.0014 : 0.0042) * (1 + 0.4 * brow) * at(0.029, 0.021, 1.6545, 0.0075) - 0.0072 * at(0.0315, 0.0155, 1.6365, 0.0105) - 0.0042 * at(0.0165, 0.006, 1.636, 0.009);
   d += 0.0052 * at(0.0315, 0.0105, 1.6325, 0.0072) - 0.0012 * at(0.0315, 0.013, 1.6418, 0.0016) - 0.0011 * at(0.03, 0.012, 1.6205, 0.003);
@@ -86,11 +86,11 @@ export function head(m: Shape, K: Look, lod: number) {
   /** short sides: the sides and the back are only painted at first */ const low = (a: number) => { const e = from(a) + 0.003; return woman || !fine ? e : mix(e, crop ? 1.688 : Math.max(e, 1.638 - 0.05 * sst(1.7, 2.4, a)), sst(0.55, 1.05, a)); };
   const lock = (a: number, y: number) => best ? 0.0011 * Math.sin(a * 21 + y * 60) + 0.0009 * Math.sin(a * 37 - y * 85) + 0.0007 * Math.sin(a * 9 + y * 140) : 0;
   const hair: By = (a, y, x, row) => {
-    if (row === 0) return -0.0015;
+    if (row === 0) return -0.0002;
     const top = sst(1.66, 1.735, y), crest = K.hair === 'swept' ? 0.55 + 0.45 * Math.cos(a) : 1, part = woman && !K.hat ? 0.0045 * bell(x - 0.012, 0.0045) * sst(1.712, 1.73, y) : 0;
-    return grow * sst(-0.02, crop ? 0.4 : mix(0.55, 0.22, sst(0.5, 1.1, a)), row) + (lift * top * crest + lock(a, y) * (crop ? 0.35 : 1)) * sst(0, mix(0.5, 0.25, sst(0.5, 1.1, a)), row) - part;
+    return grow * sst(0, crop ? 0.4 : mix(0.55, 0.22, sst(0.5, 1.1, a)), row) + (lift * top * crest + lock(a, y) * (crop ? 0.35 : 1)) * sst(0, mix(0.5, 0.25, sst(0.5, 1.1, a)), row) - part;
   };
-  const along = best ? [0, 0.012, 0.03, 0.06, 0.1, ...steps(0.16, 0.88, 11), 0.94, 0.975, 1] : fine ? [0, 0.02, 0.08, 0.22, 0.4, 0.6, 0.8, 0.93, 1] : [0, 0.08, 0.4, 0.75, 1];
+  const along = best ? [0, 0.02, 0.04, 0.07, 0.11, ...steps(0.16, 0.88, 11), 0.94, 0.975, 1] : fine ? [0, 0.02, 0.08, 0.22, 0.4, 0.6, 0.8, 0.93, 1] : [0, 0.08, 0.4, 0.75, 1];
   shell(m, along, hs, HAIR, K, hair, { caps: false, sink: (a, row) => row - mix(low(a), TOP, row) });
   if (mane) {
     const H = (y: number, z: number, x: number, r: number, w: number, t = 1): Ring => ({ c: [0, y, z], r: [x, r], a: 2, b: 1, w, t }), first = m.c.length;
