@@ -1,15 +1,18 @@
-import list from './signs.json'; import { edges, rgb } from './citysigns';
-interface Item { t?: string; s?: number; x?: number; y?: number; f?: string; a?: string; fit?: number | null; shape?: string }
+import list from './signs.json'; import { edges, rgb } from './citysigns'; import { tramArt } from './tram-ads';
+interface Item { t?: string; s?: number; x?: number; y?: number; f?: string; a?: string; fit?: number | null; shape?: string; /** on a display of lamps: 0 the number of the line, 1 where it goes */ led?: number }
 type G = OffscreenCanvasRenderingContext2D;
-interface Sign { rect: number[]; bg: string; inks?: string[]; items: (Item & { c?: string })[] }
+interface Sign { id: string; rect: number[]; /** lies on its side in the atlas, its top to the right */ turn?: boolean; bg: string; inks?: string[]; items: (Item & { c?: string })[] }
 const LIST = list as unknown as Sign[], PAD = 3; // PAD: empty edge around a sign in layers, so that no neighbour shines through from afar
-/** Paints every sign, number plate and road sign into one atlas, 2048 px wide and 4096 px tall (texture coordinates are pixels / 2048 both ways; scene.wgsl halves v), at start-up, using fonts already on the computer. */
+/** the advertisements on trams: large, and not needed at the start. sign-worker.ts paints them; until then a tram has only the colour of its film */ const late = (s: Sign) => /^tram_(ad|st)_/.test(s.id);
+/** height of the atlas */ export const TALL = 8192;
+/** Paints every sign, number plate and road sign into one atlas, 2048 px wide and 8192 px tall (texture coordinates are pixels / 2048 both ways; scene.wgsl multiplies v by .25), at start-up, using fonts already on the computer. */
 export function paintSigns(): OffscreenCanvas {
-  const c = new OffscreenCanvas(2048, 4096), g = c.getContext('2d')!; g.fillStyle = '#555'; g.fillRect(0, 0, 2048, 4096); g.textBaseline = 'middle';
-  for (const s of LIST) if (s.inks) { const [x, y, w, h] = s.rect; g.putImageData(inLayers(s, w, h), x - PAD, y - PAD); } // first, because their empty edge may lie on a neighbour
+  const c = new OffscreenCanvas(2048, TALL), g = c.getContext('2d')!; g.fillStyle = '#555'; g.fillRect(0, 0, 2048, TALL); g.textBaseline = 'middle';
+  for (const s of LIST) if (s.inks && !late(s)) { const [x, y, w, h] = s.rect; g.putImageData(inLayers(s, w, h), x - PAD, y - PAD); } // first, because their empty edge may lie on a neighbour
   for (const s of LIST) if (!s.inks) {
     const [x, y, w, h] = s.rect; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = s.bg; g.fillRect(x, y, w, h); g.translate(x, y);
     for (const i of s.items) {
+      if (i.led !== undefined) { lamps(g, i, w, h); continue; }
       if (i.shape) { shape(g, i.shape, w, h); continue; }
       g.fillStyle = i.c!; text(g, i, w, h);
     }
@@ -21,13 +24,20 @@ function text(g: G, i: Item, w: number, h: number) {
   g.font = i.f!.replace('{}', String(i.s)); g.textAlign = i.a as CanvasTextAlign; const tw = g.measureText(i.t!).width, k = Math.min(1, w * .94 / tw), z = i.fit ? w * i.fit / tw : k, q = Math.min(z, h * .8 / i.s!);
   g.save(); g.translate(i.x! * w, i.y! * h); g.scale(q, q); g.fillText(i.t!, 0, 0); g.restore();
 }
+/** The display of a tram: each pixel is one of its lamps, on or off, see leds() in scene.wgsl. */
+function lamps(g: G, i: Item, w: number, h: number) {
+  const t = i.t!.toUpperCase(), left = i.led ? 27 : 2, room = i.led ? w - left - 2 : 22; g.save(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = `700 ${i.led ? 16 : 18}px Arial, sans-serif`; const tw = g.measureText(t).width, k = Math.min(1, room / tw);
+  g.translate(Math.round(left + (i.led ? (room - tw * k) / 2 : 0)), h - 5); g.scale(k, 1); g.fillText(t, 0, 0); g.restore();
+}
 /** Road signs, bus stops, the number plates of cars and the signs of shops (those with inks in signs.json) are kept as up to three layers over the ground colour bg, one each in red, green and blue: not the colour, but the distance to the layer's nearest edge, see edges() in citysigns.ts.
  *  layered() in scene.wgsl puts them together, with edges one pixel wide however close one stands. */
 function inLayers(s: Sign, w: number, h: number): ImageData {
   const W = w + 2 * PAD, H = h + 2 * PAD, g = new OffscreenCanvas(W, H).getContext('2d', { alpha: false, willReadFrequently: true })!, out = new ImageData(W, H); g.textBaseline = 'middle'; for (let i = 3; i < out.data.length; i += 4) out.data[i] = 255;
-  s.inks!.forEach((c, k) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.save(); g.translate(PAD, PAD); for (const i of s.items) { g.fillStyle = g.strokeStyle = '#fff'; if (i.shape) layer(g, i.shape, k, w, h); else if (i.c === c) text(g, i, w, h); } g.restore(); const e = edges(g.getImageData(0, 0, W, H).data, W, H); for (let i = 0; i < W * H; i++) out.data[i * 4 + k] = e[i]; });
+  s.inks!.forEach((c, k) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.save(); g.translate(PAD, PAD); if (s.turn) { g.translate(w, 0); g.rotate(Math.PI / 2); } for (const i of s.items) { g.fillStyle = g.strokeStyle = '#fff'; if (i.shape) layer(g, i.shape, k, ...s.turn ? [h, w] as const : [w, h] as const); else if (i.c === c) text(g, i, ...s.turn ? [h, w] as const : [w, h] as const); } g.restore(); const e = edges(g.getImageData(0, 0, W, H).data, W, H); for (let i = 0; i < W * H; i++) out.data[i * 4 + k] = e[i]; });
   return out;
 }
+/** Paints those that can come later, one by one: where in the atlas, and the picture. */
+export function* lateSigns(): Generator<[number, number, ImageData]> { for (const s of LIST) if (late(s)) { const [x, y, w, h] = s.rect; yield [x - PAD, y - PAD, inLayers(s, w, h)]; } }
 /** The colours of the signs in layers, by their place in signs.json: ground, then the three layers. Goes in front of scene.wgsl. */
 export function layerInks(): string {
   const by = new Map<string, number[]>(); LIST.forEach((s, k) => { if (s.inks) { const c = [s.bg, ...s.inks, ...s.inks.slice(-1), ...s.inks.slice(-1)].slice(0, 4).map(rgb).join(', '); by.set(c, [...by.get(c) ?? [], k]); } }); const all = [...by];
@@ -57,6 +67,7 @@ function layer(g: G, id: string, k: number, w: number, h: number) {
   else if (id === 'dial') { // Laima clock: figures at the quarters, strokes between them
     g.translate(m, m); g.font = `400 ${m * .24}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`; g.textAlign = 'center';
     for (let i = 1; i <= 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), y = -Math.cos(a); if (i % 3) line(m * .022, [x * m * .74, y * m * .74], [x * m * .9, y * m * .9]); else g.fillText(String(i), x * m * .78, y * m * .78 + m * .015); } }
+  else if (id.startsWith('tram_')) tramArt(g, id.slice(5), k, w, h);
   else if (id === 'teabar') { if (!k) box(0, .1, 1, .8); } // Apsara tea house, see data/buildings/detailed/apsara
   else if (id === 'teadiamond' && !k) { // corners of the picture are cut off by the board
     const d = (q: number) => { g.beginPath(); g.moveTo(m, h * (.5 - q)); g.lineTo(w * (.5 + q), h / 2); g.lineTo(m, h * (.5 + q)); g.lineTo(w * (.5 - q), h / 2); g.fill(); }; d(.52); black(); d(.44); white();
