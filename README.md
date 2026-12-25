@@ -406,6 +406,7 @@ Wheels are made once, with the outer face towards +x. The game places four; thos
 | `bolt.mjs` | The Corolla estate, with lettering added in `extra` | Colour, lettering and roof sign only. A change to `corolla.mjs` changes this car too |
 | `xc60.mjs` | Cuts: `k.fill(view, outline, material)`, where `null` makes a hole, and `k.line` | `PLAN` is the outline from above. `view` is `side`, `front`, `top`, `back` or `nose` (`VIEW`) |
 | `model3.mjs` | Cuts: regions `{ f, m, in }`, inside where every function in `f` is below 0 | `ROWS` are the feature lines, `BELT` and `CTR` the heights, `FOOT`, `RX`, `RY`, `TOP` the cabin |
+| `vaz2106.mjs` | Cuts: `fill(view, outline, material)`, where `null` makes a hole, and `crease` (shut line, a fold in the paint without a dark strip) | `PLAN` is the outline from above, `wing` and `deck` the heights, `FOOT` and `HEAD` the cabin. `view` is `zy` (side), `xy` (ends) or `xz` (top) |
 | `sprinter.mjs` | Cuts: `cut(T, group, outline, material)`, `seam` (gap), `stamp` (pressed panel) | `LW`, `WA` and the tables after them are the outlines. `group` is the part of the van, such as `'side'` or `'bonnet'` |
 
 Each file starts with a comment on its method, and comments such as `// headlamps` or `// mirrors` mark the parts: search for those instead of reading the whole file.

@@ -102,6 +102,19 @@ const SUPERB: Profile = {
   hull: hull(P, [.8, 2.25, .16], 1.06, .72, [1.24, .72, .55], 1.47, [1.33, -1.6, .4]), tops: { bonnet: [1.12, .95], roof: 1.47, boot: [-2.15, 1.09] }, door: [P.hw, .12, .52],
   cam: { near: [6.6, 2.1], far: [10.2, 3.3], bonnet: [1.25, 1.25] },
 };
+const V = shape(1.872, 2.294, 1.611, 1045);
+/** old 1.6 petrol, 75 hp, four gears, rear drive: light, narrow tyres, leans, weak brakes, and the tail comes round early */
+const VAZ2106: Profile = {
+  id: 'vaz2106', seatX: .34, body: V, ...on(1.212, 1.345), wr: .288, cg: .54,
+  torque: pull(116, 55, 2800, 5900), idle: 850, limit: 5900, up: 5000, down: 2000, shiftUp: .4, shiftDown: .25, launch: 1700,
+  gears: [3.24, 1.98, 1.29, 1], final: 4.1, efficiency: .87, front: 0, reverse: [3600, 8], brake: 9000, brakeFront: .7,
+  grip: [.82, .72, .5], rear: 1.06, stiff: [8, 10.4], hand: .6, calm: 6, lock: .62, lockAt: 10, lockLeast: .034, lockRate: 2.2,
+  drag: .5, roll: 150, rollGrass: 400,
+  heave: [170, 15], pitching: [115, 12], rolling: [95, 10], dive: .0078, lean: .0118,
+  hull: hull(V, [.86, 1.78, .06], .94, .7, [1.2, .5, .85], 1.44, [1.2, -1.27, .75]),
+  tops: { bonnet: [.8, .93], roof: 1.44, boot: [-1.5, .95] }, door: [V.hw, .02, .5],
+  cam: { near: [6, 1.95], far: [9.4, 3.1], bonnet: [.95, 1.2] }, engine: 'four',
+};
 /** every vehicle that can be driven, by id */
-export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, ...CYCLES].map(p => [p.id, p]));
+export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, VAZ2106, ...CYCLES].map(p => [p.id, p]));
 export const profile = (id: string): Profile => PROFILES[id] ?? E36;
