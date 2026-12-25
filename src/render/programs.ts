@@ -34,9 +34,9 @@ export class RenderPrograms extends RenderBase {
   /** Everything that does not depend on the city, so that it can go on while the city is still on its way: textures, and above all the programs of the graphics card, which take seconds on a first visit. Call before init(). */
   async prepare(progress: (f: number) => void) {
     let done = 0;
-    /** counts the slow steps: 6 shader modules, 28 pipelines, people, grass and birds */ const step = <T>(p: Promise<T>) =>
+    /** counts the slow steps: 7 shader modules, 29 pipelines, people, grass and birds */ const step = <T>(p: Promise<T>) =>
       p.then(v => {
-        progress(++done / 37);
+        progress(++done / 39);
         return v;
       });
     const d = this.d;

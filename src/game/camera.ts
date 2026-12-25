@@ -3,6 +3,7 @@ import type { Car } from '../car';
 import { clamp, mix, type V3 } from '../math';
 import type { Player } from '../player';
 import type { View } from '../renderer';
+import { LENS } from '../render/types';
 import type { World } from '../world';
 
 export class Camera {
@@ -77,7 +78,7 @@ export class Camera {
       const t = this.glide * this.glide * (3 - 2 * this.glide),
         a = this.was,
         m = (p: V3, q: V3) => p.map((n, i) => mix(n, q[i], t)) as V3;
-      v = { eye: m(a.eye, v.eye), at: m(a.at, v.at), fov: mix(a.fov, v.fov, t) };
+      v = { eye: m(a.eye, v.eye), at: m(a.at, v.at), fov: mix(a.fov, v.fov, t), lens: mix(a.lens ?? LENS, v.lens ?? LENS, t) };
     }
     return (this.shown = v);
   }
