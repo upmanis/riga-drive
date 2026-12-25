@@ -3,7 +3,7 @@
 // Guessed: the two sides towards the yard. The café's own sign is left out; the game puts the shop signs up itself.
 import { M, hex } from '../../../../tools/geom.mjs';
 import { around, chimney, far, flat, front, grid, ledge, posts, roof } from './kit.mjs';
-const WALL = hex('#45494d'), TRIM = hex('#bcb5a3'), SIDE = hex('#545b66'), FRAME = hex('#33373a'), RED = hex('#6e3230'), BASE = hex('#6b6b6b'), CH = hex('#c9c4ba');
+const WALL = hex('#4b4a49'), TRIM = hex('#bcb5a3'), SIDE = hex('#5a5e65'), FRAME = hex('#33373a'), RED = hex('#623a35'), BASE = hex('#6b6b6b'), CH = hex('#c9c4ba');
 const RING = [[1507.6, -24.6], [1508.2, -27.6], [1522.1, -32.75], [1524.4, -25.3], [1527.9, -21.8], [1519.9, -13.7]], E = 7.7, R1 = [1513.5, -25, 11.3], R2 = [1521.2, -21.2, 11.3], TOPS = [R1, R1, R2, R2, R2, R2];
 function build(mesh, { ground, lo }) { const P = flat(mesh); P.y = ground; const low = (lo ?? 0) - ground - .1, lights = [], S = { wall: WALL, trim: TRIM, frame: FRAME, mat: 'boards' };
   const up = { w: .95, sill: 4.75, top: 6.55 }, dn = { w: 1.05, sill: 1.15, top: 3.05, head: 'gable', kind: 'shop', cols: 1, rows: 2 };
