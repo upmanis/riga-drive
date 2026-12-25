@@ -13,6 +13,7 @@ import { Traffic } from './traffic';
 import { Trams } from './trams';
 import { Player } from './player';
 import { Bikes } from './cycle/bikes';
+import { Knocked } from './cycle/knocked';
 import { Crowd } from './crowd';
 import { Birds } from './birds';
 import { RESTS } from './people';
@@ -116,6 +117,7 @@ async function start() {
   const player = new Player(world, car, traffic, crowd, bikes);
   crowd.riders = () => traffic.out.filter(c => c.spec.cycle);
   traffic.struck = (...hit) => crowd.struck(...hit);
+  const knocked = new Knocked({ crowd, traffic, bikes });
   traffic.rest.forEach((m, k) => crowd.view.stains.set(m, RESTS + k * 16));
   if (+(ask ?? 0) > 0) crowd.want = Math.min(256, +ask!);
   const knock = () => {
@@ -212,6 +214,7 @@ async function start() {
       player.step(1 / 120, w.right, w.ahead, w.run, camera.yaw + camera.orbit);
     }
     traffic.step(1 / 120);
+    knocked.step(1 / 120);
     crowd.step();
     birds.step();
     knock();

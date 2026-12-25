@@ -3,6 +3,7 @@ import { ANL, ANR, BONES, CIVIL, POLICEMAN, POLICEWOMAN, ELL, ELR, HAL, HAR, HEA
 const WALK = 0, WAIT = 1, FLEE = 2, DOWN = 3, RISE = 4, NOWHERE: Corner = { x: 0, z: 0, out: [] }, NONE: Stretch = { a: NOWHERE, b: NOWHERE, half: 0, cross: false, busy: 0 }, REACH = 115 /* metres around the player that are filled with people */, G = 9.81, STEP = 1 / 120, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t: number) => t * t * (3 - 2 * t);
 /** how well people dodge: seconds ahead at which they notice the car, and how fast they run (m/s, plus their pace). Lower = easier to run over */
 const NOTICE = 1.1, DASH = 2.9;
+/** a courier's drop from the saddle hurts no more than this: the blow, wheels or the way he slides may, see rolling.ts */ const OFF_BIKE = 2.9;
 /** the furthest a joint of somebody thrown out of a car moves in one step, m */ const SNAP = .05;
 
 // ---------- the falling body: 13 weighted joints held together by sticks ----------
@@ -79,7 +80,7 @@ export class Crowd {
   }
   /** Throws somebody into a fall that can injure: speed, and how they turn (rad/s, along each axis). They keep their pose. */
   fling(p: Person, [vx, vy, vz]: V3, [a, b, c]: V3, scare: boolean) {
-    this.own(p, 0);
+    if (p.mine) this.own(p, 0); // others have their joints already
     Object.assign(p, { mine: false, act: null, doing: '', state: DOWN, since: 0, asleep: false, calm: 0, rest: 0, soft: false, leaving: false, v: 0, swing: 0 });
     const { J, O } = p;
     const mid = [0, 1, 2].map(q => (J[SHL * 3 + q] + J[SHR * 3 + q] + J[HIL * 3 + q] + J[HIR * 3 + q]) / 4);
@@ -215,10 +216,15 @@ export class Crowd {
           const [nx, ny, nz] = bn, vn = -(vlx * nx + ry * ny + vlz * nz) / STEP; pen = Math.min(pen, .45); if (it === 0 && vn > 2.2) { if (vn > hard) { hard = vn; hardSide = clamp(-lx / BODY.hw, -1, 1); } this.wound(p, who, c.cycle ? vn * LIGHT : vn, x, y, z, [lx - nx * r, ly - ny * r, lz - nz * r], (nx * k + nz * s), ny, (-nx * s + nz * k)); }
           let tx = vlx - nx * (vlx * nx + ry * ny + vlz * nz), ty = ry - ny * (vlx * nx + ry * ny + vlz * nz), tz = vlz - nz * (vlx * nx + ry * ny + vlz * nz); const tl = Math.hypot(tx, ty, tz), grip = tl > 1e-7 ? Math.min(1, .3 * pen / tl) : 0; tx *= -grip; ty *= -grip; tz *= -grip; const ax = nx * pen + tx, ay = ny * pen + ty, az = nz * pen + tz, gx = ax * k + az * s, gz = -ax * s + az * k; for (const j of who) { const o = j * 3, f = w * INV[j] / inv; J[o] += gx * f; J[o + 1] += ay * f; J[o + 2] += gz * f; } const P = 1 / inv / STEP; jx -= gx * P; jz -= gz * P; jw -= (wz * gx - wx * gz) * P; break; } }
       // ground, walls, posts
-      for (let j = 0; j < JOINTS; j++) { const o = j * 3, h = p.floor[j]; if (J[o + 1] < h) { const pen = h - J[o + 1]; if (it === 0) { const v = (O[o + 1] - J[o + 1]) / STEP; if (j < UMB && v > 2.5) { land = Math.max(land, v * Math.min(1, KG[j] / 8)); if (v > 4 && p.hurt > 3) this.splash(J[o], h, J[o + 2], 0, 1, 0, Math.min(14, v * 1.2), 1.4); if (v > 4.5 && !p.soft) this.bruise(p, v * .8); } } J[o + 1] = h; const dx = J[o] - O[o], dz = J[o + 2] - O[o + 2], l = Math.hypot(dx, dz); if (l > 1e-7) { const g = Math.min(1, .72 * pen / l + (down && l < .0004 ? .3 : 0)); J[o] -= dx * g; J[o + 2] -= dz * g; } } }
+      for (let j = 0; j < JOINTS; j++) { const o = j * 3, h = p.floor[j]; if (J[o + 1] < h) { const pen = h - J[o + 1]; if (it === 0) { const v = (O[o + 1] - J[o + 1]) / STEP; if (j < UMB && v > 2.5) { land = Math.max(land, v * Math.min(1, KG[j] / 8)); if (v > 4 && p.hurt > 3) this.splash(J[o], h, J[o + 2], 0, 1, 0, Math.min(14, v * 1.2), 1.4); if (v > 4.5 && !p.soft) this.bruise(p, p.guise ? Math.min(v * .8, OFF_BIKE) : v * .8); } } J[o + 1] = h; const dx = J[o] - O[o], dz = J[o + 2] - O[o + 2], l = Math.hypot(dx, dz); if (l > 1e-7) { const g = Math.min(1, .72 * pen / l + (down && l < .0004 ? .3 : 0)); J[o] -= dx * g; J[o + 2] -= dz * g; } } }
       if (it % 4 === 3) for (let j = 0; j < UMB; j++) { const o = j * 3, r = SIZE[j] * sc; if (walls.size) { const [x, z] = this.wld.solid(J[o], J[o + 2], last[o], last[o + 2], r, walls); if (x !== J[o] || z !== J[o + 2]) { const vx = J[o] - last[o], vz = J[o + 2] - last[o + 2], push = Math.hypot(x - J[o], z - J[o + 2]) / STEP; if (it === 3 && push > 3.5 && !p.soft) { this.bruise(p, push); land = Math.max(land, push * .7); this.splash(x, J[o + 1], z, 0, .3, 0, Math.min(20, push * 2), 2); } J[o] = x; J[o + 2] = z; O[o] += vx * .1; O[o + 1] += (J[o + 1] - O[o + 1]) * .2; O[o + 2] += vz * .1; } } for (const i of posts) { const C = W.circles, q = i * 3, x = J[o] - C[q], z = J[o + 2] - C[q + 1], d = Math.hypot(x, z), R = r + C[q + 2]; if (d < R && d > 1e-5) { if (it === 3 && (R - d) / STEP > 4 && !p.soft) { this.bruise(p, (R - d) / STEP); land = Math.max(land, 5); } J[o] += x / d * (R - d); J[o + 2] += z / d * (R - d); } } }
     }
-    if (p.soft) for (let o = 0; o < UMB * 3; o += 3) { const x = J[o] - last[o], y = J[o + 1] - last[o + 1], z = J[o + 2] - last[o + 2], l = Math.hypot(x, y, z), f = SNAP / l; if (f < 1) { J[o] = last[o] + x * f; J[o + 1] = last[o + 1] + y * f; J[o + 2] = last[o + 2] + z * f; } } /* arms and legs do not lash out */
+    /** m in this step */ let most = p.soft ? SNAP : 0;
+    if (!p.soft && p.guise) {
+      const went = [0, 1, 2].map(q => [SHL, SHR, HIL, HIR].reduce((a, j) => a + (J[j * 3 + q] - last[j * 3 + q]) / 4, 0));
+      most = SNAP + 1.5 * Math.hypot(...went);
+    }
+    if (most) for (let o = 0; o < UMB * 3; o += 3) { const x = J[o] - last[o], y = J[o + 1] - last[o + 1], z = J[o + 2] - last[o + 2], l = Math.hypot(x, y, z), f = most / l; if (f < 1) { J[o] = last[o] + x * f; J[o + 1] = last[o + 1] + y * f; J[o + 2] = last[o + 2] + z * f; } } /* arms and legs do not lash out */
     // the car feels it too
     if (jx || jz) { const m = BODY.mass, top = 3.2, l = Math.hypot(jx, jz) / m, f = l > top ? top / l : 1; c.vx += jx / m * f; c.vz += jz / m * f; c.w = clamp(c.w + jw / BODY.iz * f, -3.5, 3.5); } if (hard > 2.2 && p.time - p.hitAt > .12) { p.hitAt = p.time; c.hits.push({ v: hard, kind: FLESH, side: hardSide }); c.hit = Math.max(c.hit, hard * .4); } else if (land > 2.5 && p.time - p.hitAt > .16) { const d = Math.hypot(hx - this.focus.x, hz - this.focus.z); p.hitAt = p.time; if (c.hits.length < 8) c.hits.push({ v: land * .55 / (1 + d * .08), kind: FLESH, side: 0 }); }
     p.x = hx; p.z = hz; if (p.hurt > 3) for (const j of [HEAD, SHL, SHR, HIL, HIR]) { const o = j * 3; if (J[o + 1] < p.floor[j] + .03) { const l = Math.hypot(J[o] - O[o], J[o + 2] - O[o + 2]) / STEP; if (l > .5 && p.smear > .32) { this.blood.spot(J[o] + Math.sin(o * 7) * .03, J[o + 2], (j === HEAD ? .06 : .085) * (.6 + .5 * p.smear), p.smear * .8); p.smear *= Math.exp(-l * STEP * .055); } } }
