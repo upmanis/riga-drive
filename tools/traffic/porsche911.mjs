@@ -626,7 +626,8 @@ export function body() {
   const XD = [0, .16, .32, .42, .47, .5];
   for (let i = 0; i + 1 < XD.length; i++) for (let j = 0; j + 1 < duck.length; j++) s.both(q3(XD[i], duck[j]), q3(XD[i + 1], duck[j]),
     q3(XD[i + 1], duck[j + 1]), q3(XD[i], duck[j + 1]), PAINT);
-  box(m, [-.232, .909, -2.164], [.464, .011, .02], MAT.brake);
+  // it reaches far into the lid: clearCabin() lines the shell 20 mm further in, and that must not come out at the face of the lamp
+  box(m, [-.232, .909, -2.164], [.464, .011, .045], MAT.brake);
 
   // ---- mirrors ----
   // sections from the foot outwards: [x, rear and front end, lower and upper end]
