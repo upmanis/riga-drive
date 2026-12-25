@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.9.0",
+    "date": "2026-12-25",
+    "en": "Jump out of a moving car with E: the faster it goes, the harder you fall.",
+    "lv": "Ar taustiņu E izleciet no braucošas automašīnas: jo ātrāk tā brauc, jo smagāks kritiens."
+  },
+  {
     "version": "1.8.0",
     "date": "2026-12-25",
     "en": "The account menu shows what is new in the game, and your kilometres are saved every minute.",
