@@ -660,7 +660,7 @@ The table `plays` has one row for each session: `started` and `seen` (its last r
 | Production: https://admin.rigadrive.com | `riga-drive` |
 | Staging: https://riga-drive-admin-test.riga-block.workers.dev | `riga-drive-test` |
 
-Cloudflare Access asks for a login before anything reaches it, and `admin/access.ts` checks the signed pass of Access once more, so without the setup below nobody gets in. Email addresses are not in the list; each is shown on a click.
+Cloudflare Access asks for a login before anything reaches it, and `admin/access.ts` checks the signed pass of Access once more, so without the setup below nobody gets in. The list of players shows their full names and email addresses.
 
 The tab "Players" has the numbers. The tab "Assets" has a card for every vehicle, bicycle, animal, tree and person of the game, which can be turned, with all its variations and what is known about it.
 

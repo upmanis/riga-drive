@@ -57,7 +57,7 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th { color: var(--quiet); font-weight: 500; font-size: 13px; }
 th:first-child, td:first-child { text-align: left; padding-left: 0; }
-td button { padding: 1px 8px; font-size: 13px; }
+#players :is(th, td):nth-child(-n+3) { text-align: left; }
 .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 label { color: var(--quiet); font-size: 13px; }
 #more { margin-top: 12px; }
