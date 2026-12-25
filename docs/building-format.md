@@ -28,3 +28,5 @@
 | `confidence`, `notes` | 0 to 1; what is unsure |
 
 Floors count from 0 (ground floor). `source` must be honest: a guess is `typical`, never `photo`.
+
+Houses that are only a guess (no record, or `typical`) also get what most fronts in Riga have: brick side walls, mouldings on every floor, bare brick or worn paint, now and then a grooved first floor, rough strips or blocks above the cornice. `dress` in `tools/kit-more.mjs` chooses, with random numbers of the house itself. A `wall`, `base`, `material` or `trim` in the record keeps its colour, and any other `source` switches all of it off.
