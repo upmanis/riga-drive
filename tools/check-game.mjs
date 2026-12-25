@@ -59,7 +59,7 @@ async function drive(vite) {
 }
 
 // ---------- shaders ----------
-const DRAWN = /^src\/(.*\.wgsl|(renderer|people|grass|signs|citysigns|materials|tram-ads|sign-worker)\.ts|signs\.json)$/;
+const DRAWN = /^src\/(.*\.wgsl|render\/.*|(renderer|people|grass|signs|citysigns|materials|tram-ads|sign-worker)\.ts|signs\.json)$/;
 const chrome = () => [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => p && existsSync(p));
 /** The page the browser opens: it starts the renderer like main.ts, without the city, and sends back what went wrong. */
 const page = `<!doctype html><canvas width=640 height=360></canvas><script type="module">
