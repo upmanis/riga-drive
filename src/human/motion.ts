@@ -232,7 +232,8 @@ export function blend(a: Float32Array, i: number, b: Float32Array, j: number, o:
   const f = a[i] * b[j] + a[i + 1] * b[j + 1] + a[i + 2] * b[j + 2] + a[i + 3] * b[j + 3] < 0 ? far - 1 : 1 - far;
   for (let m = 0; m < 4; m++) o[k + m] = a[i + m] * far + b[j + m] * f;
 }
-/** The left arm (0) with an umbrella, or the right one (1) with a telephone and the head, as in a clip of somebody who stands and holds it; seen from the chest. */
+/** The left arm (0) with an umbrella, or the right one (1) with a telephone and the head,
+ *  as in a clip of somebody who stands and holds it; seen from the chest. */
 function hold(c: Clip, share: number, arm: 0 | 1) {
   H.fill(0);
   pick(c, 0, 0, WIDE, 1, H);

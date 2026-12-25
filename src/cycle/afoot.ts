@@ -1,5 +1,5 @@
 // A courier who has lost his bicycle: from here on he is somebody of the crowd, who falls, gets up and runs, but is still drawn from his own pieces.
-import { ANL, ANR, ELL, ELR, HAL, HAR, HEAD, HIL, HIR, JOINTS, KNL, KNR, mend, SHL, SHR } from '../body';
+import { ANL, ANR, ELL, ELR, HAL, HAR, HEAD, HIL, HIR, JOINTS, KNL, KNR, SHL, SHR } from '../body';
 import type { Crowd, Person } from '../crowd';
 import { cross, norm, type M4, type V3 } from '../math';
 import { PIECES, type Traffic, type TrafficView, type Vehicle } from '../traffic';
@@ -49,7 +49,6 @@ export function unseat(X: { crowd: Crowd; traffic: Traffic; bikes: Bikes }, c: V
   put(HEAD, along(along(neck, col(M[0], 1), 0.2), col(M[0], 2), 0.06));
   for (let j = ANR + 1; j < JOINTS; j++) put(j, col(M[14], 3));
   for (const k of [0, 1]) p.foot.set(col(M[11 + k], 2), k * 3);
-  mend(J, p.variant, p.scale);
   p.fresh = false;
   crowd.release(p, vx, vz);
   p.leaving = false;

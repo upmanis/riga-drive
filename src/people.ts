@@ -9,7 +9,8 @@ interface Run { variant: number; lod: number; at: number; n: number }
 const FAR = [11, 34, 150] /* metres to which each level of detail is drawn */;
 /** a build: where its corners begin, and for each level of detail its triangles: solid ones, then those with holes (hair) */
 interface Build { v0: number; lods: { i0: number; n: number; holes: number }[] }
-/** corners in people.bin, 32 bytes each, as tools/people/avatars.mjs writes them: place, and what it is made of (slot * 256 + picture); normal and tint; place in the
+/** corners in people.bin, 32 bytes each, as tools/people/avatars.mjs writes them: place, and what it is made of (slot * 256 + picture);
+ *  normal and tint; place in the
  *  picture; four bones and their shares; then where it is on somebody who stands with the arms down */
 const Body: GPUVertexBufferLayout[] = [
   {
@@ -88,7 +89,10 @@ export class PeopleDraw {
     if (!r.ok || !r.body) throw new Error(`Could not load the people (${r.status})`);
     let bytes = new Uint8Array(await r.arrayBuffer());
     // some servers send it unpacked already
-    if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      const plain = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      bytes = new Uint8Array(await new Response(plain).arrayBuffer());
+    }
     const size = new DataView(bytes.buffer).getUint32(0, true),
       { points, people, pictures } = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + size))) as { points: number; people: Build[]; pictures: string[] },
       corners = bytes.subarray(4 + size, 4 + size + points * 32),

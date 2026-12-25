@@ -1,6 +1,7 @@
 import type { Car } from './car'; import type { Place3 } from './focus'; import type { Vehicle } from './traffic'; import type { Act } from './body'; import type { World } from './world'; import type { Corner, Stretch } from './streets'; import { BloodMap } from './blood'; import { CUTS, DROPS, FOLK, GUARDS, LOOK, OWN, PULLED, STAINS, WOUNDS, type PeopleView } from './people'; import { clamp, mix, type V3 } from './math'; import { FLESH } from './impact'; import { Steps } from './human/steps'; import { PLAYER, coloursOf, type Outfit } from './outfit'; import { dress } from './wardrobe'; import { LOOSE, MINE } from './human/motion';
 import { ANL, ANR, BONES, CIVIL, GUARD, POLICEMAN, POLICEWOMAN, ELL, ELR, HAL, HAR, HEAD, HIL, HIR, JOINTS, KNL, KNR, LOOKS, ME, REST, SHL, SHR, TOP, UMB, act, bones, figure, loosen, mend, pose, raise, stride, type Gait } from './body';
 import type { Shed } from './cycle/box';
+import { COURIER } from './cycle/courier';
 const WALK = 0, WAIT = 1, FLEE = 2, DOWN = 3, RISE = 4, NOWHERE: Corner = { x: 0, z: 0, out: [] }, NONE: Stretch = { a: NOWHERE, b: NOWHERE, half: 0, cross: false, busy: 0 }, REACH = 115 /* metres around the player that are filled with people */, G = 9.81, STEP = 1 / 120, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t: number) => t * t * (3 - 2 * t);
 /** how well people dodge: seconds ahead at which they notice the car, and how fast they run (m/s, plus their pace). Lower = easier to run over */
 const NOTICE = 1.1, DASH = 2.9;
@@ -17,6 +18,7 @@ const APART = [[HEAD, HIL, .86], [HEAD, HIR, .86], [HIL, ANL, .56], [HIR, ANR, .
 /** places on the body that can touch the car: joints, and points between them for thighs, shins and trunk */
 const TOUCH: [number[], number][] = [...Array.from({ length: 13 }, (_, k): [number[], number] => [[k], SIZE[k]]), [[HIL, KNL], .085], [[HIR, KNR], .085], [[KNL, ANL], .06], [[KNR, ANR], .06], [[SHL, SHR, HIL, HIR], .13]];
 const measure = (r: Float32Array) => { const d = (a: number, b: number) => Math.hypot(r[a * 3] - r[b * 3], r[a * 3 + 1] - r[b * 3 + 1], r[a * 3 + 2] - r[b * 3 + 2]); return { stick: STICKS.map(([a, b]) => d(a, b)), apart: APART.map(([a, b, k]) => d(a, b) * k) }; }, LENGTHS = REST.map(measure);
+/** a courier has bones of his own */ const RIDING = measure(COURIER);
 
 /** how far hands are closed while they do something, rad: round a wheel, a handle, a handlebar or a collar */
 const GRASP: Record<Act, number> = { sit: .9, open: .8, reach: .6, pull: 1, pulled: .2, in: .3, out: .3, free: .9 };
@@ -204,7 +206,7 @@ export class Crowd {
   private knock(p: Person) { if (p.state === DOWN) return; p.phone = false; const vx = Math.sin(p.yaw) * p.v * STEP, vz = Math.cos(p.yaw) * p.v * STEP; if (p.state === RISE) p.limp = 1; p.soft = false; p.state = DOWN; p.since = 0; p.asleep = false; p.calm = 0; for (let j = 0; j < JOINTS; j++) { const o = j * 3; p.O[o] = p.J[o] - vx; p.O[o + 1] = p.J[o + 1]; p.O[o + 2] = p.J[o + 2] - vz; } this.hits++; const f = Math.hypot(this.car.vx, this.car.vz); this.scare = [p.x, p.z, f > 5 ? 12 : 6]; }
   private fall(p: Person) {
     const { body: BODY, profile: { hull: HULL, tops: { roof: ROOF } } } = this.car, FRONT = BODY.hl + BODY.zc, REAR = BODY.hl - BODY.zc, TALL = Math.max(1.36, ROOF - .02);
-    const J = p.J, O = p.O, W = this.wld, c = this.car, sc = p.scale, LN = LENGTHS[p.variant], hx = (J[HIL * 3] + J[SHR * 3]) / 2, hz = (J[HIL * 3 + 2] + J[SHR * 3 + 2]) / 2, last = this.spare; last.set(J);
+    const J = p.J, O = p.O, W = this.wld, c = this.car, sc = p.scale, LN = p.guise ? RIDING : LENGTHS[p.variant], hx = (J[HIL * 3] + J[SHR * 3]) / 2, hz = (J[HIL * 3 + 2] + J[SHR * 3 + 2]) / 2, last = this.spare; last.set(J);
     // move on by the speed from the last step; the joints rub, so that nobody flails like a rope
     for (const [a, b] of STICKS) { const i = a * 3, j = b * 3; for (let q = 0; q < 3; q++) { const r = (J[i + q] - O[i + q]) - (J[j + q] - O[j + q]), w = r * .012 / (INV[a] + INV[b]); O[i + q] += w * INV[a]; O[j + q] -= w * INV[b]; } }
     const weak = p.soft && p.since < .5 ? mix(.3, 1, p.since / .5) : 0; /* thrown out, they try to stay on their feet at first */

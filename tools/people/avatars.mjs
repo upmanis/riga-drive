@@ -8,7 +8,7 @@ import { gzipSync } from 'node:zlib';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { createServer } from 'vite';
 import { load } from './fbx.mjs';
-import { mul, point, way } from './matrix.mjs';
+import { dot, mul, point, unit, way } from './matrix.mjs';
 import { layersOf, picture, written } from './pictures.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -239,6 +239,20 @@ function finer(tris) {
   });
 }
 
+/** Strips of hair lie one over the other, some turned inside out: light sees them as one surface, round about the head and the neck. */
+function comb(tris) {
+  const top = Math.max(...tris.filter(t => t.slot === FACE).flatMap(t => t.v.map(v => v.p[1])));
+  for (const t of tris) {
+    if (t.slot !== CARD) continue;
+    for (const v of t.v) {
+      const [x, y, z] = v.p;
+      const out = unit([x, Math.max(0, y - (top - 0.12)), z - 0.01]);
+      const side = Math.sign(dot(v.n, out)) || 1;
+      v.n = unit(v.n.map((q, r) => q * side * 0.5 + out[r]));
+    }
+  }
+}
+
 /** Points, triangles and levels of detail. Triangles with holes come last. */
 function build(tris, woman, wanted = LEVELS) {
   const M = STILL[+woman];
@@ -421,6 +435,7 @@ LOOKS.forEach((look, k) => {
   let shade;
   tris = tris.filter(t => ['body', 'head', 'opacity', 'hat'].includes(t.picture));
   sort(tris, look, picture(files0('body', 'color')));
+  comb(tris);
   if (k === ME) {
     // chest, arms and head of the one, trousers and shoes of the other
     const other = avatar(LEGS_OF, false);

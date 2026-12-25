@@ -569,7 +569,7 @@ function human(K: Look, variant: number): Card {
     W = wardrobe(variant),
     [short, tall] = me ? [1, 1] : guard ? [GUARD_SCALE, GUARD_SCALE] : TALL[K.woman ? 'woman' : 'man'],
     height = HEIGHT,
-    asMade = plain('As in the photo', undefined),
+    asMade = plain('As in the photo', null),
     choices: Choice[] = [{ key: 'move', name: 'Doing', options: guard ? ON_POST : MOVES }];
   if (!me) {
     if (!officer && !guard) {

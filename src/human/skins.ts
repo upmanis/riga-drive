@@ -1,5 +1,6 @@
 import src from '../compress.wgsl?raw';
-/** The photos people are made of: for each picture its colour (with, in the fourth channel, how much of it may be dyed, how it shines, or how solid hair is) and its
+/** The photos people are made of: for each picture its colour (with, in the fourth channel, how much of it may be dyed, how it shines,
+ *  or how solid hair is) and its
  *  relief, half as wide. They come one after another while the game already runs, and are packed as the surfaces of the city are, see materials.ts. */
 const N = 1024;
 export function skins(d: GPUDevice, names: string[], folder: string) {

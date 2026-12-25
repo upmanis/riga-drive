@@ -166,7 +166,8 @@ async function drive(vite) {
   const thrown = knockOff({ need, car, crowd, traffic, bikes, world, box: await load('cycle/box'), step }); // the player is at the wheel again
   car.reset(true);
   run(1);
-  const officers = police({ need, player, car, crowd, traffic, step, Horn: (await load('game/horn')).Horn });
+  const { GUARD, POLICEMAN, POLICEWOMAN } = await load('body');
+  const officers = police({ officers: [POLICEMAN, POLICEWOMAN], need, player, car, crowd, traffic, step, Horn: (await load('game/horn')).Horn });
   // bicycles, last: the car stays where the player gets out of it
   car.reset(true);
   run(1);
@@ -178,7 +179,7 @@ async function drive(vite) {
   const starts = await tryStarts({ STARTS, world: empty, Car, all, fetchTile, need });
   const { Guards } = await load('guards'),
     { GUARDS, OWN } = await load('people');
-  const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN });
+  const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN, GUARD });
   return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${jumps}; ${thrown}; ${cycled}`;
 }
 

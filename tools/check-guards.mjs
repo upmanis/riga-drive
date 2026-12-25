@@ -3,7 +3,7 @@
 const REACH = 60;
 
 /** @param fetchTile brings one tile, @param all every tile of the city */
-export async function onPost({ need, world, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN }) {
+export async function onPost({ need, world, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN, GUARD }) {
   const [x, z] = world.head.monument,
     T = world.T,
     near = all.filter(t => Math.hypot(Math.max(t.ox - x, 0, x - t.ox - T), Math.max(t.oz - z, 0, z - t.oz - T)) <= REACH);
@@ -17,7 +17,7 @@ export async function onPost({ need, world, all, fetchTile, Car, Crowd, Guards, 
     };
   crowd.before = () => guards.stand();
   from(40);
-  need(two.every(p => p.here && p.variant === 12), 'The honour guard is not at the Freedom Monument');
+  need(two.every(p => p.here && p.variant === GUARD), 'The honour guard is not at the Freedom Monument');
   for (const p of two) {
     const s = Math.sin(p.yaw),
       c = Math.cos(p.yaw),

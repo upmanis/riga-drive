@@ -267,8 +267,9 @@ fn pictured(s0: Sf, i: VO, k: u32, kind: u32, px: f32, wet: f32) -> Sf {
   var a = pow(photo.rgb, vec3f(2.2));
   let bright = dot(a, vec3f(.2126, .7152, .0722));
   let deep = relief * select(1., .6, k == 9u);
+  if (k == 14u && dot(s.n, toEye) < 0.) { s.n = -s.n; } // the back of a strand
   s.n = normalize(s.n + (across * deep.x + upward * deep.y) / max(.35, sqrt(max(0., 1. - dot(relief, relief)))));
-  s.n = normalize(s.n + toEye * max(0., select(.03, .2, k == 14u) - dot(s.n, toEye))); // hair is seen from both sides; what we see does not turn away
+  s.n = normalize(s.n + toEye * max(0., select(.03, .2, k == 14u) - dot(s.n, toEye))); // what we see does not turn away
   if (k == 9u) { // the head: skin shines on nose, lips and eyes
     flesh = 1.;
     s.r = mix(.62, .3, photo.a);

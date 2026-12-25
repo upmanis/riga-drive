@@ -66,12 +66,7 @@ export class Steps {
         down = PLANT[k * 3] > 0;
       if (this.fresh || (Math.hypot(f.x - x, f.z - z) > 1.5 && f.down))
         Object.assign(f, foot(), { down, x, z, yaw: g.yaw, up: this.level(g, ground, x, z) });
-      if (f.t >= 0 && !down) {
-        f.t = -1;
-        f.dx = f.x - x;
-        f.dz = f.z - z;
-        f.turn = wrap(f.yaw - g.yaw);
-      } // the walk lifts it anyway
+      if (!down) f.t = -1; // the walk lifts it anyway, from where it is: dx and dz stay
       if (f.t >= 0) {
         f.t += dt / (g.v < 0.12 ? 0.32 : 0.2);
         const e = ease(clamp(f.t, 0, 1));

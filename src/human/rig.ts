@@ -27,7 +27,7 @@ export const PELVIS = 0,
 /** names in the avatars, for the bones above up to THUMB; `#` is the side */
 export const NAMES = [
   ...['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'],
-  ...['# UpperArm', '# Forearm', '# Hand', '# Thigh', '# Calf', '# Foot', '# Toe0', '# Clavicle', '# Forearm', '# Finger2', '# Finger21', '# Finger0'].flatMap(n => [
+  ...'UpperArm Forearm Hand Thigh Calf Foot Toe0 Clavicle Forearm Finger2 Finger21 Finger0'.split(' ').map(n => `# ${n}`).flatMap(n => [
     n.replace('#', 'L'),
     n.replace('#', 'R'),
   ]),
@@ -160,7 +160,11 @@ export function turned(a: Nums, i: number, q: Nums, j: number, o: Nums, k: numbe
 /** the turn that leads from the axes a to the axes b, seen from a */
 export function between(a: Nums, i: number, b: Nums, j: number): number[] {
   const m: number[] = [];
-  for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) m.push(a[i + r * 3] * b[j + c * 3] + a[i + r * 3 + 1] * b[j + c * 3 + 1] + a[i + r * 3 + 2] * b[j + c * 3 + 2]);
+  for (let c = 0; c < 3; c++)
+    for (let r = 0; r < 3; r++) {
+      const [k, l] = [i + r * 3, j + c * 3];
+      m.push(a[k] * b[l] + a[k + 1] * b[l + 1] + a[k + 2] * b[l + 2]);
+    }
   const t = m[0] + m[4] + m[8];
   let q: number[];
   if (t > 0) q = [m[5] - m[7], m[6] - m[2], m[1] - m[3], 1 + t];
