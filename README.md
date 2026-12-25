@@ -623,7 +623,7 @@ Players sign in with Google before the game starts, and have their settings on e
 - Whoever saves or deletes says for which player, in the header `X-Player`. A tab that was open before somebody else signed in is refused, and then shows who is playing.
 - Of what Better Auth offers, `worker/index.ts` lets through only what the game uses.
 - Staging and production have a database each (Cloudflare D1, kept in the EU): `riga-drive-test` and `riga-drive`. The tables are in `migrations/`.
-- `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The picture quality stays with the computer.
+- `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. The time and weather that the player has set by hand are one setting, `light`; an address with `?time=`, `?weather=`, `?mood=` or `?live=` goes before what is saved. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The picture quality stays with the computer.
 - From Google only the full name, the address and the account number are kept. The name is renewed at each sign-in; who has not signed in since names are kept has an empty name in the database, and the account menu then shows the address alone. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a picture or key from Google is kept.
 
 ### Switching it on
@@ -662,7 +662,7 @@ The table `plays` has one row for each session: `started` and `seen` (its last r
 | Production: https://admin.rigadrive.com | `riga-drive` |
 | Staging: https://riga-drive-admin-test.riga-block.workers.dev | `riga-drive-test` |
 
-Cloudflare Access asks for a login before anything reaches it, and `admin/access.ts` checks the signed pass of Access once more, so without the setup below nobody gets in. Email addresses are not in the list; each is shown on a click.
+Cloudflare Access asks for a login before anything reaches it, and `admin/access.ts` checks the signed pass of Access once more, so without the setup below nobody gets in. The list of players shows their full names and email addresses.
 
 The tab "Players" has the numbers. The tab "Assets" has a card for every vehicle, bicycle, animal, tree and person of the game, which can be turned, with all its variations and what is known about it.
 

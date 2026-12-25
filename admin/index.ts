@@ -1,6 +1,6 @@
 import type { Database } from '../worker/auth';
 import { admin, type Access } from './access';
-import { RANGES, email, overview, players } from './numbers';
+import { RANGES, overview, players } from './numbers';
 // The admin pages, a Worker of its own at an address of its own, see "Player stats" in README.md. It only reads the database of the game.
 interface Env extends Access {
   DB: Database;
@@ -28,10 +28,6 @@ async function answer(q: Request, env: Env): Promise<Response> {
   if (path === '/api/players') {
     const from = +(asks.get('from') ?? 0);
     return Number.isSafeInteger(from) && from >= 0 ? json(await players(env.DB, asks.get('sort') ?? '', from)) : json({ error: 'No such place' }, 400);
-  }
-  if (path === '/api/email') {
-    const r = await email(env.DB, asks.get('id') ?? '');
-    return r ? json(r) : json({ error: 'No such player' }, 404);
   }
   return path.startsWith('/api/') ? json({ error: 'Not found' }, 404) : env.ASSETS.fetch(q);
 }
