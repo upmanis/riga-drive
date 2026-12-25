@@ -5,6 +5,8 @@ dist-cloudflare
 # built by `npm run cities`
 public/*.pack
 public/world/
+# build results and the build queue, shared by all worktrees
+.cache/
 .DS_Store
 .env*
 .netlify

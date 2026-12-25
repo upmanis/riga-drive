@@ -1,7 +1,7 @@
-// Keeps the results of the build steps in node_modules/.cache/tiles. A result has one or more parts. Each part is a file named after what is in it, so two steps with the same
+// Keeps the results of the build steps in .cache/tiles of the main checkout, for all worktrees (tools/shared-cache.mjs). A result has one or more parts. Each part is a file named after what is in it, so two steps with the same
 // result share it, and a step whose inputs come out the same as last time is not run again. NAME.json: the parts of one result, under the hash of everything that went into it.
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { deflateRawSync, inflateRawSync } from 'node:zlib'; import { threadId } from 'node:worker_threads';
-const DIR = fileURLToPath(new URL('../node_modules/.cache/tiles/', import.meta.url)), KEEP = 3e9; /** raise it when the parts are written differently */ 
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { deflateRawSync, inflateRawSync } from 'node:zlib'; import { threadId } from 'node:worker_threads'; import { SHARED } from './shared-cache.mjs';
+const DIR = SHARED + '/tiles/', KEEP = 12e9; /** raise it when the parts are written differently */ 
 export const FORMAT = '3'; mkdirSync(DIR, { recursive: true });
 export const sha = (...a) => { const h = createHash('sha1'); a.forEach(q => h.update(q).update('\0')); return h.digest('hex'); };
 const write = (name, data) => { const tmp = `${DIR}${name}.${process.pid}.${threadId}`; writeFileSync(tmp, data); renameSync(tmp, DIR + name); };
@@ -27,6 +27,7 @@ const used = new Set();
 /** → { parts: { name: file }, meta } or nothing if it has to be made */
 export function find(key) { try { const r = JSON.parse(readFileSync(DIR + key + '.json', 'utf8')); return Object.values(r.parts).every(p => existsSync(DIR + p)) ? r : undefined; } catch { /* never made, or cut short */ } }
 export const save = (key, result) => write(key + '.json', JSON.stringify(result));
-export function use(key, { parts }) { for (const f of [key + '.json', ...Object.values(parts)]) used.add(f); }
-/** Throws out the oldest files over a gigabyte, but nothing this build has used. */
+/** kept: false if the result is only for this build */
+export function use(key, { parts }, kept = true) { for (const f of [...(kept ? [key + '.json'] : []), ...Object.values(parts)]) used.add(f); }
+/** Throws out the files that were not used for longest, over 12 GB, but nothing this build has used. Only one build runs at a time, so no other one can miss them. */
 export function prune() { const now = new Date(); for (const f of used) utimesSync(DIR + f, now, now); let sum = 0; for (const { n, s } of readdirSync(DIR).map(n => ({ n, s: statSync(DIR + n) })).sort((a, b) => b.s.mtimeMs - a.s.mtimeMs)) if ((sum += s.size) > KEEP && !used.has(n)) unlinkSync(DIR + n); }
