@@ -88,6 +88,7 @@ async function start() {
   if (traffic.cars.length && world.head.trams && world.head.traffic?.tram) traffic.trams = new Trams(world, traffic, world.head.trams, world.head.traffic.tram);
   traffic.folk = crowd.folk;
   crowd.others = () => traffic.solids();
+  crowd.tram = (x, y, z) => traffic.trams?.wants(x, y, z) ?? null;
   const birds = new Birds(world, car, crowd, asks.get('birds') !== '0', (x, z, r) => stream.ready(x, z, r)); /* ?birds=0: none */
   const later = (what: 'doors' | 'monument', then = () => {}, wait = 3000) => {
     world
