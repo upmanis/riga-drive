@@ -22,14 +22,15 @@ export class World {
   }
   static async load(url: string, progress: (f: number) => void, repeat?: [number, number]): Promise<World> {
     const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok || !r.body) throw new Error(`Could not load the city (${r.status})`);
-    const total = r.headers.get('content-encoding') ? 0 : +(r.headers.get('content-length') || 0), size = total || 18e6; let got = 0; // a server that compresses the file does not say how large it is unpacked: then count towards roughly its size
+    const total = r.headers.get('content-encoding') ? 0 : +(r.headers.get('content-length') || 0), size = total || 14e6; let got = 0; // a server that compresses the file does not say how large it is unpacked: then count towards roughly its size
     const counted = r.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(c, k) { got += c.length; progress(Math.min(total ? 1 : .98, got / size)); k.enqueue(c); } }));
     const p = await openPack(await new Response(counted).arrayBuffer()); progress(1); return new World(p.head as Head, p.buf, p.base, repeat);
   }
   /** Fetches the models that can wait: cars with open doors (until they are here, doors stay shut), or the finest version of the monument (until then the next one is drawn). */
   async late(what: 'doors' | 'monument', put: (name: string, m: MeshRef, bytes: (o: number, n: number) => Uint8Array) => void) {
     const L = what === 'doors' ? this.head.late : this.head.fine; if (!L) return false; const r = await fetch(`world/${what}.pack?v=${L.v}`); if (!r.ok) throw new Error(`Could not load the ${what} (${r.status})`);
-    const p = await openPack(await r.arrayBuffer()); for (const [k, [m]] of Object.entries(L.meshes)) put(k, m, (o, n) => new Uint8Array(p.buf, p.base + o, n)); return true;
+    const p = await openPack(await r.arrayBuffer(), true);
+    for (const [k, [m]] of Object.entries(L.meshes)) put(k, m, (o, n) => new Uint8Array(p.buf, p.base + o, n)); return true;
   }
   /** where a tile of the world is in the files: the same place, unless the city is repeated */
   home(i: number, j: number): [number, number] | undefined { if (this.repeat) { const [a, b] = this.period; if (i < 0 || j < 0 || i >= a * this.repeat[0] || j >= b * this.repeat[1]) return; i %= a; j %= b; } return [i, j]; }

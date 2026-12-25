@@ -61,8 +61,9 @@ export async function joinCity({ pool, map, built, frame, signs, about, folders,
   const models = (await pool.run('models', ['models'], () => ({ names, detailed: bringing }))).get('models'), designs = new Map([...signed].map(([k, r]) => [k, get(r.parts.designs)]));
   log('shared models');
   const head = { origin: [X0, Z0], size: [WX, WZ], field: [WX * 2, WZ * 2], spawn: { ...spawn, sc }, spawns, tile: TILE, region: REGION, ...models.meta, signs: { ...LOOK, w: SIGNS_W, h: signRoom(designs, NX, NZ) }, names, unit: NEAR.unit, kerb: KERB, monument: PL.monument, rim: rimV, max, trams, ...world.lists() };
-  for (const [k, l] of [['doors', head.late], ['monument', head.fine]]) l.v = world.put(k, k + '.pack', get((await pool.run('pack-base', [k], () => ({ head: {}, models: models.parts[k], level: !!process.env.RELEASE }))).get(k).parts.file)); // see World.late in src/world.ts
-  world.put('base', 'base.pack', get((await pool.run('pack-base', ['base'], () => ({ head, models: models.parts.data, level: !!process.env.RELEASE }))).get('base').parts.file)); world.tidy();
+  // the doors keep the plain layout of their corners: laid out as in planes.mjs that file is 14% larger
+  for (const [k, l] of [['doors', head.late], ['monument', head.fine]]) l.v = world.put(k, k + '.pack', get((await pool.run('pack-base', [k], () => ({ head: {}, models: models.parts[k], meshes: k === 'doors' ? {} : l.meshes, level: !!process.env.RELEASE }))).get(k).parts.file)); // see World.late in src/world.ts
+  world.put('base', 'base.pack', get((await pool.run('pack-base', ['base'], () => ({ head, models: models.parts.data, meshes: head.meshes, level: !!process.env.RELEASE }))).get('base').parts.file)); world.tidy();
   log('packed MB', Object.entries(world.sizes).map(([k, v]) => k + ' ' + (v / 1e6).toFixed(1)).join(', '), 'triangles', [0, 1].map(n => [...built.values()].reduce((s, r) => s + r.meta.tris[n], 0)).join(' and far '), 'most in one tile', JSON.stringify(max));
   return { placed: () => [...signed.values()].flatMap(r => get(r.parts.done).placed), designs };
   function square(k) { const [x, z, w, h] = frame(k).core; return [[x, z], [x + w, z + h]]; }
