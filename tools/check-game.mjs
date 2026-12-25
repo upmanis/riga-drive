@@ -71,11 +71,36 @@ async function drive(vite) {
   const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
   need(drove >= cars.size * .3, `Traffic stands still: only ${drove} of ${cars.size} cars moved in 10 s`); need(walked >= folk.length * .3, `People stand still: only ${walked} of ${folk.length} moved in 10 s`);
   // birds: they get out of the way of a slow car, and a fast one kills them
-  car.reset(true); run(1); const flock = birds.list.filter(b => b.here); need(flock.length > 20, `Only ${flock.length} birds around the start`); for (const kind of [0, 1]) need(flock.some(b => b.kind === kind), kind ? 'There are no gulls' : 'There are no pigeons');
-  /** puts one on the road before the car and drives at it */ const meet = (speed, nerve) => {
-    car.reset(true); step(); const b = birds.list.find(b => b.here && b.doing === 'ground' && b.flock.home === 'ground'), s = Math.sin(car.yaw), c = Math.cos(car.yaw), d = 6 + speed * .3; need(b, 'No bird is on the ground');
-    Object.assign(b, { x: car.x + s * d, y: car.y, z: car.z + c * d, nerve, alarm: 0, think: 9, mood: 'stand', since: 0, until: 9 }); b.y = world.groundH(b.x, b.z, car.y); car.vx = s * speed; car.vz = c * speed; for (let k = 0; k < 120 && b.doing !== 'dead'; k++) step(); return b; };
-  const killed = birds.kills, hit = meet(14, 0); need(hit.doing === 'dead' && birds.kills > killed, 'A fast car does not kill a bird in its way'); run(4); need(hit.rest, 'A dead bird does not come to rest'); const gone = meet(4, .9); need(gone.doing === 'fly', `A bird does not fly up from a slow car: ${gone.doing}`);
+  car.reset(true);
+  run(1);
+  const flock = birds.list.filter(b => b.here), circling = flock.filter(b => b.flock.home === 'air').map(b => ({ b, x: [b.x, b.x], z: [b.z, b.z] }));
+  need(flock.length > 20, `Only ${flock.length} birds around the start`);
+  need(flock.some(b => b.kind === 0), 'There are no pigeons');
+  need(flock.some(b => b.kind === 1), 'There are no gulls');
+  /** puts one on the road before the car and drives at it */
+  const meet = (speed, nerve) => {
+    car.reset(true);
+    step();
+    const b = birds.list.find(b => b.here && b.doing === 'ground' && b.flock.home === 'ground'), s = Math.sin(car.yaw), c = Math.cos(car.yaw), d = 6 + speed * .3;
+    need(b, 'No bird is on the ground');
+    Object.assign(b, { x: car.x + s * d, z: car.z + c * d, nerve, alarm: 0, think: 9, mood: 'stand', since: 0, until: 9 });
+    b.y = world.groundH(b.x, b.z, car.y);
+    car.vx = s * speed;
+    car.vz = c * speed;
+    for (let k = 0; k < 120 && b.doing !== 'dead'; k++) step();
+    return b;
+  };
+  const killed = birds.kills, hit = meet(14, 0);
+  need(hit.doing === 'dead' && birds.kills > killed, 'A fast car does not kill a bird in its way');
+  run(4);
+  need(hit.rest, 'A dead bird does not come to rest');
+  birds.crush(hit);
+  run(1);
+  need(hit.y - world.groundH(hit.x, hit.z, hit.y) < .03, 'A bird that a wheel went over floats above the road');
+  const gone = meet(4, .9);
+  need(gone.doing === 'fly', `A bird does not fly up from a slow car: ${gone.doing}`);
+  run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
+  need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
   return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds`;
 }
 

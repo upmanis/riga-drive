@@ -466,9 +466,9 @@ About 150 people at a time walk the real footpaths, pavements, squares and cross
 
 ## Birds
 
-Grey pigeons and white gulls walk and peck on the pavements and in the gutters, swim on the Daugava and circle above the roofs. At most 512 at a time, within 125 m of the player, those in the air within 190 m.
+Grey pigeons and white gulls walk and peck on the pavements and in the gutters, swim on the Daugava and circle above the roofs. At most 640 at a time, within 125 m of the player, those in the air within 190 m.
 
-- `src/bird-places.ts` deals them out to squares of 32 m from the place on the map alone, so a corner has the same flocks each time: about as many everywhere, three to four times as many round the Central Station, the bus station (`CRUMBS`) and along the Daugava (`river`, which leaves out the canal). More gulls live at the river, more pigeons at the stations.
+- `src/bird-places.ts` deals them out to squares of 32 m from the place on the map alone, so a corner has the same flocks each time: spread evenly, about 65 in reach on an ordinary street, but 430 to 480 at the Central Station and the bus station (`CRUMBS`) and 150 to 320 along the Daugava (`river`, which leaves out the canal). More gulls live at the river, more pigeons at the stations.
 - `src/bird-model.ts` makes both from code, in three levels of detail (about 2,700, 900 and 270 triangles), with wings twice: folded and spread. `src/birds.wgsl` moves and paints them. A joint that moves in one of the two files must move in the other.
 - They fly up from cars and from people who run, and the flock follows. Each has its own `nerve`: some leave too late for a fast car. Then they circle, and come back once the player is gone.
 - Above 8 km/h the player's car kills them: the bumper throws them or they go under it, with feathers and a little blood; wheels flatten those that lie on the road. Other cars only scare them. `game.birds.kills` counts.

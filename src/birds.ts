@@ -9,7 +9,7 @@ import { FLESH } from './impact';
 import { clamp, mix } from './math';
 import type { World } from './world';
 
-export const BIRDS = 512 /* at most */,
+export const BIRDS = 640 /* at most */,
   FEATHERS = 120,
   /* the same as FLOCK in birds.wgsl */ PLACES = BIRDS + FEATHERS,
   /** numbers for each: see Bird in birds.wgsl */ POSE = 20,
@@ -35,6 +35,7 @@ const FLY = [
   { cruise: 9, climb: 3.2, beat: 3.4, wide: 0.62, walk: 0.36, run: 1.4, stride: 0.24 },
 ];
 
+type Drawn = 'open' | 'arm' | 'hand' | 'fan' | 'tuck' | 'pitch' | 'roll' | 'up' | 'out' | 'nod' | 'look' | 'step';
 type Doing = 'ground' | 'fly' | 'land' | 'dead';
 export class Bird {
   here = false;
@@ -126,7 +127,7 @@ export class Birds {
     prev: new Float32Array(PLACES * POSE),
   };
   /** birds the player has run over */ kills = 0;
-  private squares = new Map<string, { i: number; j: number; ground: boolean; flocks: Flock[] }>();
+  private squares = new Map<string, { i: number; j: number; /** are its birds here? */ air: boolean; ground: boolean; flocks: Flock[] }>();
   /** those the car could touch before the next picture */ private close: Bird[] = [];
   /** the other cars, as they are in this picture */ private cars: ReturnType<Crowd['others']> = [];
   private feathers: (Feather | null)[] = Array.from({ length: FEATHERS }, () => null);
@@ -185,7 +186,8 @@ export class Birds {
       for (const b of this.list) if (b.here && s.flocks.includes(b.flock) && (d > HIGH + GONE || b.flock.home !== 'air')) this.leave(b);
     }
     let quota = this.empty ? Infinity : 3,
-      whole = true;
+      whole = true,
+      room = this.list.reduce((n, b) => n + +!b.here, 0);
     const n = Math.ceil(HIGH / SQUARE),
       [ci, cj] = [Math.floor(x / SQUARE), Math.floor(z / SQUARE)];
     for (let i = ci - n; i <= ci + n && quota > 0; i++)
@@ -193,15 +195,22 @@ export class Birds {
         const d = away(i, j),
           key = `${i},${j}`,
           known = this.squares.get(key);
-        if (d > HIGH || (known && (known.ground || d > REACH))) continue;
+        if (d > HIGH || (known?.air && (known.ground || d > REACH))) continue;
         if (!this.ready((i + 0.5) * SQUARE, (j + 0.5) * SQUARE, 122)) {
           whole = false;
           continue;
         }
-        quota--;
-        const s = known ?? { i, j, ground: false, flocks: flocksOf(this.W, i, j) };
+        const s = known ?? { i, j, air: false, ground: false, flocks: flocksOf(this.W, i, j) },
+          due = s.flocks.filter(f => (f.home === 'air' ? !s.air : !s.ground && d <= REACH)),
+          fits = due.reduce((n, f) => n + f.at.length, 0) <= room;
         this.squares.set(key, s);
-        for (const f of s.flocks) if (f.home === 'air' ? !known : d <= REACH) this.arrive(f);
+        if (!known || fits) quota--;
+        /* no room for them: they come once others have left */ if (!fits) continue;
+        for (const f of due) {
+          this.arrive(f);
+          room -= f.at.length;
+        }
+        s.air = true;
         s.ground ||= d <= REACH;
       }
     if (whole) this.empty = false;
@@ -231,7 +240,7 @@ export class Birds {
       b.ring = 13 + r() * 15;
       if (f.home === 'air') {
         b.ring = f.r + r() * 6;
-        b.height = 24 + r() * 22;
+        /* above the roofs, see steer */ b.height = 38 + r() * 20;
         const a = r() * TAU;
         b.x += Math.sin(a) * b.ring;
         b.z += Math.cos(a) * b.ring;
@@ -589,7 +598,8 @@ export class Birds {
     if (under && this.wheel(lx, lz)) this.crush(b);
     this.pluck(b, 7 + Math.min(12, v), v);
     this.crowd.spill(b.x, middle, b.z, c.vx * 0.05, c.vz * 0.05, 6 + Math.min(14, v), 0.8 + v * 0.1);
-    /* a dull knock, far softer than a person */ if (c.hits.length < 8) c.hits.push({ v: 1 + Math.min(1.3, v * 0.06), kind: FLESH, side: clamp(-lx / c.body.hw, -1, 1) });
+    /* a dull knock, far softer than a person */ const side = clamp(-lx / c.body.hw, -1, 1);
+    if (c.hits.length < 8) c.hits.push({ v: 1 + Math.min(1.3, v * 0.06), kind: FLESH, side });
     this.warn(b, 9, 0.35);
   }
   /** A wheel goes over it. */
@@ -621,7 +631,7 @@ export class Birds {
       b.pitch = wrap(b.pitch + b.spinP * dt);
       b.roll = wrap(b.roll + b.spinR * dt);
     }
-    if (b.y <= ground + 0.01) {
+    if (b.rest || b.y <= ground + 0.01) {
       b.y = ground;
       const hard = -b.vy;
       b.vy = hard > 1.2 ? hard * 0.28 : 0;
@@ -702,7 +712,7 @@ export class Birds {
   }
 
   // ---------- for the picture ----------
-  private ease(b: Bird, dt: number, rate: number, to: Partial<Record<'open' | 'arm' | 'hand' | 'fan' | 'tuck' | 'pitch' | 'roll' | 'up' | 'out' | 'nod' | 'look' | 'step', number>>) {
+  private ease(b: Bird, dt: number, rate: number, to: Partial<Record<Drawn, number>>) {
     const q = 1 - Math.exp(-dt * rate);
     for (const k of Object.keys(to) as (keyof typeof to)[]) b[k] += (to[k]! - b[k]) * q;
   }

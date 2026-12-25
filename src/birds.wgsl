@@ -1,4 +1,5 @@
-// Birds: how they are posed, and what they are painted like; follows scene.wgsl in the same module. The shapes are in bird-model.ts, what the birds do is in birds.ts.
+// Birds: how they are posed, and what they are painted like; follows scene.wgsl in the same module.
+// The shapes are in bird-model.ts, what the birds do is in birds.ts.
 struct Bird {
   at: vec4f,   // place of the feet, and the way it looks
   turn: vec4f, // nose up, left side up, how far the wings are open, size
@@ -6,7 +7,7 @@ struct Bird {
   head: vec4f, // up, forward, nod, look aside
   legs: vec4f, // step, drawn up, flattened by a wheel, blood
 };
-const FLOCK = 632u; // BIRDS + FEATHERS in birds.ts: this picture's, then those of the last one
+const FLOCK = 760u; // BIRDS + FEATHERS in birds.ts: this picture's, then those of the last one
 @group(1) @binding(9) var<storage, read> birds: array<Bird>;
 /** joints of pigeon and gull, as in bird-model.ts: shoulder and length from there to the wrist; hip; head; middle of the body */
 const SHOULDER = array<vec4f, 3>(vec4f(.034, .158, .032, .1302), vec4f(.042, .252, .05, .2646), vec4f(0.));
@@ -15,8 +16,10 @@ const HEAD = array<vec3f, 3>(vec3f(0., .243, .094), vec3f(0., .35, .142), vec3f(
 const MIDDLE = array<vec3f, 3>(vec3f(0., .135, 0.), vec3f(0., .22, 0.), vec3f(0.));
 
 struct Posed { p: vec3f, n: vec3f };
-/** turns y towards z: nose down for a > 0 */ fn nod(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x, p.y * c - p.z * s, p.y * s + p.z * c); }
-/** turns x towards y: the left side up */ fn bank(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x * c - p.y * s, p.x * s + p.y * c, p.z); }
+/** turns y towards z: nose down for a > 0 */
+fn nod(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x, p.y * c - p.z * s, p.y * s + p.z * c); }
+/** turns x towards y: the left side up */
+fn bank(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x * c - p.y * s, p.x * s + p.y * c, p.z); }
 /** turns z towards x */ fn face(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
 
 /** Puts one corner of a bird where it belongs in the world. */
@@ -94,7 +97,11 @@ fn perch(i: VI, k: u32) -> Posed {
 /** thin lines between feathers that lie side by side; n of them over q from 0 to 1 */
 fn quills(q: f32, n: f32, px: f32) -> f32 { return 1. - sst(.36, .5, abs(fract(q * n) - .5)) * sat(1.3 - px * n * 1.5); }
 /** the small round feathers of a body, like tiles on a roof: 0 at their edges */
-fn scales(q: vec2f) -> f32 { let r = floor(q.y); let c = vec2f(fract(q.x + .5 * (r % 2.)) - .5, fract(q.y)); return sst(.62, .4, length(c * vec2f(1., .55) + vec2f(0., .05))); }
+fn scales(q: vec2f) -> f32 {
+  let r = floor(q.y);
+  let c = vec2f(fract(q.x + .5 * (r % 2.)) - .5, fract(q.y));
+  return sst(.62, .4, length(c * vec2f(1., .55) + vec2f(0., .05)));
+}
 
 fn pigeon(paint: u32, i: VO, N: vec3f, v: vec3f, below: bool, near: f32, fine: f32) -> vec4f {
   let t = i.uv.y;
@@ -170,7 +177,10 @@ fn gull(paint: u32, i: VO, below: bool, near: f32, fine: f32) -> vec4f {
       return vec4f(c * mix(1., fine, sst(.25, .45, t) * .28), .75);
     }
     case 3u: { return vec4f(white * mix(1., fine, .2), .8); }
-    case 4u: { let spot = length(vec2f((t - .68) * 1.3, (u - .85) * .5)); return vec4f(mix(vec3f(.72, .46, .06), vec3f(.55, .05, .02), sst(.17, .1, spot)), .35); }
+    case 4u: {
+      let spot = length(vec2f((t - .68) * 1.3, (u - .85) * .5)); // red near the tip
+      return vec4f(mix(vec3f(.72, .46, .06), vec3f(.55, .05, .02), sst(.17, .1, spot)), .35);
+    }
     case 5u: { return vec4f(vec3f(.55, .25, .22) * (.85 + .2 * quills(t, 8., .02)), .55); }
     case 6u: { return vec4f(select(select(vec3f(.62, .53, .25), vec3f(.5, .2, .06), u > .85), vec3f(.004), u < .42), .08); }
     default: { return vec4f(white * mix(.85, 1., sst(.02, .06, abs(u - .5))), .85); }
