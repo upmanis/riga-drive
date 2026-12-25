@@ -61,6 +61,8 @@ try {
   const google = (sub, email) => {
     const part = o => Buffer.from(JSON.stringify(o)).toString('base64url'),
       now = Math.floor(Date.now() / 1000);
+    const who = { iss: 'https://accounts.google.com', aud: 'id', sub, email, email_verified: true, iat: now, exp: now + 3600 };
+    Object.assign(who, { name: 'Real Name', picture: 'https://x.test/face.jpg' }); // must not be kept
     globalThis.fetch = async u => {
       need(String(u.url ?? u).startsWith('https://oauth2.googleapis.com/token'), `Asked ${u.url ?? u}`);
       return Response.json({
@@ -68,7 +70,7 @@ try {
         token_type: 'Bearer',
         expires_in: 3600,
         scope: 'openid email',
-        id_token: `${part({ alg: 'none' })}.${part({ iss: 'https://accounts.google.com', aud: 'id', sub, email, email_verified: true, name: 'Real Name', picture: 'https://x.test/face.jpg', iat: now, exp: now + 3600 })}.x`,
+        id_token: `${part({ alg: 'none' })}.${part(who)}.x`,
       });
     };
   };

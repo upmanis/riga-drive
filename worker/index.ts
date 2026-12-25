@@ -22,7 +22,8 @@ async function answer(q: Request, env: Env): Promise<Response> {
   if (!path.startsWith('/api/') || !ready(env)) return json({ error: 'Not found' }, 404);
   if (path.startsWith('/api/auth/')) return auth(env).handler(q);
   if (what !== 'PUT /api/settings' && what !== 'DELETE /api/me') return json({ error: 'Not found' }, 404);
-  if (q.headers.get('Origin') !== new URL(env.SITE).origin) return json({ error: 'Wrong origin' }, 403); // another site must not change anything in the player's name
+  // another site must not change anything in the player's name
+  if (q.headers.get('Origin') !== new URL(env.SITE).origin) return json({ error: 'Wrong origin' }, 403);
   const s = await auth(env).api.getSession({ headers: q.headers });
   if (!s) return json({ error: 'Not signed in' }, 401);
   const id = s.user.id;
