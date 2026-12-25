@@ -1,10 +1,10 @@
 import type { EngineKind } from './vehicles';
 /** the kinds as numbers, for EngineCore.kind */
-export const KINDS: Record<EngineKind, number> = { six: 0, four: 1, diesel: 2, electric: 3 };
+export const KINDS: Record<EngineKind, number> = { six: 0, four: 1, diesel: 2, flat: 3, electric: 4 };
 /**
  * Engines, calculated sample by sample. The main one is a straight-six engine like the BMW M50 (2.5 litres, firing order 1-5-3-6-2-4), worked out from its working cycle; no recordings.
  * Each cylinder sends a pressure pulse into one of two exhaust branches (cylinders 1-3 and 4-6). The branches differ slightly in length, join, and pass a pipe and a silencer.
- * The four-cylinder petrol engine and the diesel are the same machine with other numbers; the diesel also knocks. The electric motor is a few tones that follow its turning.
+ * The four-cylinder petrol engine, the flat six and the diesel are the same machine with other numbers; the diesel also knocks. The electric motor is a few tones that follow its turning.
  * A change of engine, and switching off, first fades out, so nothing clicks; every engine is built at the start, so nothing is allocated later.
  * The class must not refer to anything outside itself: its source text is loaded into the audio thread.
  */
@@ -23,6 +23,10 @@ export class EngineCore {
       { every: 120, tick: 60, order: [0, 4, 2, 5, 1, 3], gain: [1, .96, 1.03, .98, 1.03, .96], side: [0, 0, 0, 1, 1, 1], top: 6500, rest: .2, full: .8, rough: .07, width: 7, sway: .05, air: 1, rasp: 1, valves: 1, knock: 0, vol: 1, d: lines(.0040, .0043, .0128), bq: [bp(132, .8), bp(262, 1.8), bp(540, 2), bp(190, 1.6), bp(430, 2.2), bp(960, 2.4), bp(1900, .7), bp(5200, .9)] },
       { every: 180, tick: 90, order: [0, 2, 3, 1], gain: [1, .95, 1.04, .97], side: [0, 1, 1, 0], top: 6300, rest: .2, full: .8, rough: .08, width: 8, sway: .04, air: 1.1, rasp: .8, valves: .9, knock: 0, vol: 1, d: lines(.0033, .0035, .0104), bq: [bp(118, .8), bp(300, 1.6), bp(640, 1.8), bp(230, 1.5), bp(540, 2), bp(1180, 2.2), bp(2200, .7), bp(5600, .9)] },
       { every: 180, tick: 90, order: [0, 2, 3, 1], gain: [1, .88, 1.1, .94], side: [0, 1, 1, 0], top: 4500, rest: .28, full: .72, rough: .14, width: 6, sway: .035, air: .45, rasp: .5, valves: 1.6, knock: 1.2, vol: .84, d: lines(.0047, .0051, .0156), bq: [bp(88, .8), bp(185, 1.5), bp(390, 1.7), bp(150, 1.5), bp(340, 2), bp(760, 2.2), bp(1500, .7), bp(4300, .9), bp(1250, 1.1), bp(2700, 1.3)] },
+      // flat six with two turbochargers: the cylinders fire left and right in turn, short pipes, and the turbines take the edge off
+      { every: 120, tick: 60, order: [0, 5, 1, 3, 2, 4], gain: [1, .93, 1.05, .97, 1.04, .92], side: [0, 0, 0, 1, 1, 1], top: 7500, rest: .22, full: .9, rough: .1, width: 9,
+        sway: .035, air: 1.5, rasp: 1.15, valves: 1.3, knock: 0, vol: 1.05, d: lines(.0027, .0033, .0088),
+        bq: [bp(105, .9), bp(235, 1.7), bp(610, 1.8), bp(210, 1.6), bp(500, 2), bp(1120, 2.3), bp(2300, .8), bp(6100, .9)] },
     ]; this.v = this.voices[0]; this.d = this.v.d; this.bq = this.v.bq;
   }
   /** starts the wanted engine from rest */
@@ -42,7 +46,7 @@ export class EngineCore {
     const sr = this.sr, k1 = 1 - Math.exp(-1 / (sr * .018)), k2 = 1 - Math.exp(-1 / (sr * .03)), s = this.s;
     for (let i = 0; i < out.length; i++) {
       if (!this.on || this.kind !== this.now) { this.open -= 1 / (sr * (this.on ? .04 : .25)); if (this.open <= 0) { this.open = 0; if (!this.on) { out.fill(0, i); return; } this.change(); } } else if (this.open < 1) this.open = Math.min(1, this.open + 1 / (sr * .08));
-      this.r += (this.rpm - this.r) * k1; this.l += (this.load - this.l) * k2; const slow = Math.max(0, 1 - (this.r - 600) / 1500); this.wander += ((Math.random() - .5) * 2 - this.wander) * 9 / sr * 6; if (this.now === 3) { out[i] = this.motor(sr) * this.open; continue; }
+      this.r += (this.rpm - this.r) * k1; this.l += (this.load - this.l) * k2; const slow = Math.max(0, 1 - (this.r - 600) / 1500); this.wander += ((Math.random() - .5) * 2 - this.wander) * 9 / sr * 6; if (this.now === 4) { out[i] = this.motor(sr) * this.open; continue; }
       const v = this.v, rpm = Math.max(300, this.r * (1 + this.wander * v.sway * slow)), load = this.l, hi = Math.min(1, rpm / v.top), white = Math.random() * 2 - 1, step = rpm * 6 / sr, p0 = this.ph; this.ph += step;
       const kk = Math.exp(-1 / (sr * (.00016 + v.width / (rpm * 6)))); let e0 = 0, e1 = 0; // pulse width: part time, part crank angle
       if (Math.floor(this.ph / v.every) !== Math.floor(p0 / v.every)) { // a cylinder fires

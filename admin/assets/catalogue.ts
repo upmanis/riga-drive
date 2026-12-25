@@ -85,7 +85,7 @@ const OWN_LAMPS: Option[] = [
 ];
 const OPEN = 1.1; /* radians */
 const DOORS: Option[] = [plain('Shut', [0, 0]), plain('Left open', [OPEN, 0]), plain('Right open', [0, OPEN]), plain('Both open', [OPEN, OPEN])];
-const ENGINES = { six: 'Petrol, six cylinders', four: 'Hybrid, four cylinders', diesel: 'Diesel', electric: 'Electric' };
+const ENGINES = { six: 'Petrol, six cylinders', four: 'Hybrid, four cylinders', flat: 'Petrol, flat six, two turbochargers', diesel: 'Diesel', electric: 'Electric' };
 
 function driving(p: Profile): [string, string][] {
   let power = 0,

@@ -6,10 +6,11 @@ import type { Traffic, Vehicle } from './traffic';
 import { profile, type Profile } from './vehicles';
 import { from, type Walker } from './walker';
 
-/** The two officers in every police car, and what the second one does when the player pulls the first one out. */
+/** Those who sit in cars with clear windows: one driver, or the two officers in every police car,
+ * and what the second one does when the player pulls the first one out. */
 
-/** the driver, on the left, and the officer beside them */
-export type Pair = [Person, Person];
+/** the driver, on the left, and in a police car the officer beside them */
+export type Pair = Person[];
 /** rows of `figure` in body.ts, seen from the seat: at the wheel, and with the hands in the lap */
 const DRIVES = [0, 0.53, -0.03, -0.2, 0, 0, 0.12, 0.39, 0.66, 0.3, -0.1, 0.39, 0.64, 0.2, 0.15, 0.95, 0.32, -0.15, 0.95, 0.32, 0.3, 0.5];
 const RESTS = [0, 0.53, -0.03, -0.24, 0, 0, 0.13, 0.39, 0.62, 0.2, -0.13, 0.39, 0.66, 0.3, 0.11, 0.75, 0.2, -0.1, 0.75, 0.22, 0.32, 0.6];
@@ -51,16 +52,18 @@ export class Crew {
     }
     for (const c of out) {
       if (!this.pairs.has(c)) {
-        const pair = [1, -1].flatMap(() => {
-          const p = crowd.officer();
-          if (p) crowd.appear(p, c.x, c.z, c.yaw, c.y, true);
+        const seats = traffic.seats(c.spec.id),
+          police = seats > 1;
+        const pair = [1, -1].slice(0, seats).flatMap(() => {
+          const p = police ? crowd.officer() : crowd.driver();
+          if (p) crowd.appear(p, c.x, c.z, c.yaw, c.y, police);
           return p ?? [];
         });
-        if (pair.length < 2) {
+        if (pair.length < seats) {
           for (const p of pair) p.here = p.mine = false;
           continue; // the others are still running about
         }
-        this.pairs.set(c, pair as Pair);
+        this.pairs.set(c, pair);
       }
       this.pairs.get(c)?.forEach((p, k) => this.put(p, c, profile(c.spec.id), k ? -1 : 1, c.steer));
     }
