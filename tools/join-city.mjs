@@ -1,8 +1,8 @@
 // From finished tiles to the files in public/world/. Whatever depends on the neighbours (spacing of lamps, signs, lanes, paths) is worked out tile by tile as well: each step in
 // tools/steps/ gets one tile, and the results of earlier steps for the tiles around it. Here is only the order of the steps, who needs what, and the few things that belong to the whole city:
 // which junctions have lights, which lanes and paths lead somewhere, the list of all kinds of models, and the largest numbers that the game must make room for.
-import { REGION, SIGNS_W, World, signRoom } from './world-files.mjs'; import { AREAS, PLACE as PL, areaAt } from './places.mjs'; import { KERB, NX, NZ, TILE, WX, WZ, X0, Z0, inside, ownerOf } from './shared.mjs'; import { load } from './detailed.mjs'; import { boxOf, passed, wider } from './map-index.mjs'; import { LOOK } from './signage.mjs'; import { get } from './store.mjs'; import { NEAR } from './terrain.mjs';
-import { SIDE, WIDE, isHouse, walkKind } from './steps/walk.mjs'; import { networks, strongest } from './streets.mjs'; import { forCars } from './traffic/roads.mjs'; import { junctionsOf } from './traffic/signals.mjs';
+import { REGION, SIGNS_W, World, signRoom } from './world-files.mjs'; import { AREAS, PLACE as PL, areaAt } from './places.mjs'; import { KERB, NX, NZ, TILE, WX, WZ, X0, Z0, inside, ownerOf } from './shared.mjs'; import { load } from './detailed.mjs'; import { boxOf, passed, wider } from './map-index.mjs'; import { LOOK } from './signage.mjs'; import { get } from './store.mjs'; import { NEAR, spans } from './terrain.mjs';
+import { SIDE, WIDE, isHouse, walkKind } from './steps/walk.mjs'; import { networks, strongest } from './streets.mjs'; import { forCars } from './traffic/roads.mjs'; import { junctionsOf } from './traffic/signals.mjs'; import { tramLines } from './trams.mjs';
 const ij = k => k.split(',').map(Number), add = (to, from) => { for (const [k, v] of Object.entries(from ?? {})) to[k] = (to[k] ?? 0) + v; return to; }, sum = results => [...results.values()].reduce((s, r) => add(s, r.meta.stats), {});
 /** Tiles of the same round are never next to each other. */
 const roundOf = k => { const [i, j] = ij(k); return i % 2 + j % 2 * 2; };
@@ -19,6 +19,8 @@ export async function joinCity({ pool, map, built, frame, signs, about, folders,
 
   const groups = junctionsOf({ N: map.N, roads: map.roads, inside }), groupsOf = new Map(); for (const g of groups) for (const k of new Set(g.map(id => ownerOf(...map.N.get(id).p)).flatMap(o => ring(o.join())))) (groupsOf.get(k) ?? groupsOf.set(k, []).get(k)).push(g); // a car stops up to 30 m before the light, which may be in the tile next to it
   const lights = await pool.run('lights', keys, k => { const groups = groupsOf.get(k) ?? []; return { tile: ij(k), groups, osm: groups.length ? map.around(wider(boxOf(groups.flat().map(id => map.N.get(id).p)), 64)) : [], near: groups.length ? from(ring(k), q => part(built, q, 'ground')) : {} }; }); log('traffic lights', sum(lights).lights ?? 0, 'at', groups.length, 'junctions');
+
+  const trams = tramLines({ N: map.N, Wy: map.Wy, inside, lights: keys.flatMap(k => get(part(lights, k, 'stops'))), under: spans }); log('tram lines', trams.map(l => `${l.ref} ${l.p.length / 1000 | 0} km ${l.stops.length} stops ${l.lights.length} lights`).join(', '));
 
   const lists = ks => ks.flatMap(q => [built, furnish, signed, lights].map(r => part(r, q))), solid = await pool.run('solid', keys, k => ({ tile: ij(k), lists: [...lists(ring(k)), ...(atEdge(k) ? [part(built, 'rim')] : [])] })) /* the last tiles are wider than the map, and houses invented around it can stand there */; log('colliders', JSON.stringify(sum(solid)));
 
@@ -56,7 +58,7 @@ export async function joinCity({ pool, map, built, frame, signs, about, folders,
 
   const bringing = []; for (const [n, h] of folders) { const m = await load(n); if (m.meshes || m.carvings) bringing.push([n, h]); }
   const models = (await pool.run('models', ['models'], () => ({ names, detailed: bringing }))).get('models'), designs = new Map([...signed].map(([k, r]) => [k, get(r.parts.designs)]));
-  const head = { origin: [X0, Z0], size: [WX, WZ], field: [WX * 2, WZ * 2], spawn: { ...spawn, sc }, spawns, tile: TILE, region: REGION, ...models.meta, signs: { ...LOOK, w: SIGNS_W, h: signRoom(designs, NX, NZ) }, names, unit: NEAR.unit, kerb: KERB, monument: PL.monument, rim: rimV, max, ...world.lists() };
+  const head = { origin: [X0, Z0], size: [WX, WZ], field: [WX * 2, WZ * 2], spawn: { ...spawn, sc }, spawns, tile: TILE, region: REGION, ...models.meta, signs: { ...LOOK, w: SIGNS_W, h: signRoom(designs, NX, NZ) }, names, unit: NEAR.unit, kerb: KERB, trams, monument: PL.monument, rim: rimV, max, ...world.lists() };
   for (const [k, l] of [['doors', head.late], ['monument', head.fine]]) l.v = world.put(k, k + '.pack', get((await pool.run('pack-base', [k], () => ({ head: {}, models: models.parts[k], level: !!process.env.RELEASE }))).get(k).parts.file)); // see World.late in src/world.ts
   world.put('base', 'base.pack', get((await pool.run('pack-base', ['base'], () => ({ head, models: models.parts.data, level: !!process.env.RELEASE }))).get('base').parts.file)); world.tidy();
   log('packed MB', Object.entries(world.sizes).map(([k, v]) => k + ' ' + (v / 1e6).toFixed(1)).join(', '), 'triangles', [0, 1].map(n => [...built.values()].reduce((s, r) => s + r.meta.tris[n], 0)).join(' and far '), 'most in one tile', JSON.stringify(max));

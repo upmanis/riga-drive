@@ -3556,5 +3556,807 @@
 "fit": null
 }
 ]
+},
+{
+"id": "tram_ad_bread",
+"rect": [
+4,
+4104,
+640,
+220
+],
+"bg": "#8a4a1c",
+"inks": [
+"#fff1d6",
+"#f5b942"
+],
+"items": [
+{
+"shape": "ad_bread"
+},
+{
+"t": "Īsta rudzu maize",
+"s": 64,
+"c": "#fff1d6",
+"x": 0.045,
+"y": 0.36,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.64
+},
+{
+"t": "Katru rītu silta no krāsns",
+"s": 30,
+"c": "#f5b942",
+"x": 0.047,
+"y": 0.7,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.62
+}
+]
+},
+{
+"id": "tram_ad_sea",
+"rect": [
+656,
+4104,
+640,
+220
+],
+"bg": "#1a78b8",
+"inks": [
+"#ffffff",
+"#ffd84a"
+],
+"items": [
+{
+"shape": "ad_sea"
+},
+{
+"t": "Brīvdienas pie jūras",
+"s": 64,
+"c": "#ffffff",
+"x": 0.045,
+"y": 0.36,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.64
+},
+{
+"t": "Vilciens uz Jūrmalu ik pusstundu",
+"s": 30,
+"c": "#ffd84a",
+"x": 0.047,
+"y": 0.7,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.62
+}
+]
+},
+{
+"id": "tram_ad_coffee",
+"rect": [
+1308,
+4104,
+640,
+220
+],
+"bg": "#2f2825",
+"inks": [
+"#fbeedd",
+"#f08a3c"
+],
+"items": [
+{
+"shape": "ad_coffee"
+},
+{
+"t": "Labrīt, Rīga!",
+"s": 64,
+"c": "#fbeedd",
+"x": 0.045,
+"y": 0.36,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.64
+},
+{
+"t": "Svaigi grauzdēta kafija līdzņemšanai",
+"s": 30,
+"c": "#f08a3c",
+"x": 0.047,
+"y": 0.7,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.62
+}
+]
+},
+{
+"id": "tram_ad_book",
+"rect": [
+4,
+4336,
+640,
+220
+],
+"bg": "#77204a",
+"inks": [
+"#ffffff",
+"#ffc2d4"
+],
+"items": [
+{
+"shape": "ad_book"
+},
+{
+"t": "Paņem līdzi grāmatu",
+"s": 64,
+"c": "#ffffff",
+"x": 0.045,
+"y": 0.36,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.64
+},
+{
+"t": "Lasi ceļā uz darbu un mājās",
+"s": 30,
+"c": "#ffc2d4",
+"x": 0.047,
+"y": 0.7,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.62
+}
+]
+},
+{
+"id": "tram_ad_song",
+"rect": [
+656,
+4336,
+640,
+220
+],
+"bg": "#b01f2e",
+"inks": [
+"#ffffff",
+"#ffd166"
+],
+"items": [
+{
+"shape": "ad_song"
+},
+{
+"t": "Dziedi līdzi!",
+"s": 64,
+"c": "#ffffff",
+"x": 0.045,
+"y": 0.36,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.64
+},
+{
+"t": "Koru koncerts parkā, ieeja brīva",
+"s": 30,
+"c": "#ffd166",
+"x": 0.047,
+"y": 0.7,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.62
+}
+]
+},
+{
+"id": "tram_ad_leaf",
+"rect": [
+1308,
+4336,
+640,
+220
+],
+"bg": "#23824a",
+"inks": [
+"#ffffff",
+"#c5ee6a"
+],
+"items": [
+{
+"shape": "ad_leaf"
+},
+{
+"t": "Brauc zaļi!",
+"s": 64,
+"c": "#ffffff",
+"x": 0.045,
+"y": 0.36,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.64
+},
+{
+"t": "Tramvajs – pilsētai un tīram gaisam",
+"s": 30,
+"c": "#c5ee6a",
+"x": 0.047,
+"y": 0.7,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.62
+}
+]
+},
+{
+"id": "tram_ad_honey",
+"rect": [
+4,
+4568,
+640,
+220
+],
+"bg": "#efae1a",
+"inks": [
+"#3a2208",
+"#ffffff"
+],
+"items": [
+{
+"shape": "ad_honey"
+},
+{
+"t": "Latvijas medus",
+"s": 64,
+"c": "#3a2208",
+"x": 0.045,
+"y": 0.36,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.64
+},
+{
+"t": "Tieši no bitenieka dravas",
+"s": 30,
+"c": "#ffffff",
+"x": 0.047,
+"y": 0.7,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.62
+}
+]
+},
+{
+"id": "tram_ad_cheese",
+"rect": [
+656,
+4568,
+640,
+220
+],
+"bg": "#f1e3b0",
+"inks": [
+"#1d5a35",
+"#e09a1e"
+],
+"items": [
+{
+"shape": "ad_cheese"
+},
+{
+"t": "Jāņu siers ar ķimenēm",
+"s": 64,
+"c": "#1d5a35",
+"x": 0.045,
+"y": 0.36,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.64
+},
+{
+"t": "Garšo kā pie vecmāmiņas",
+"s": 30,
+"c": "#e09a1e",
+"x": 0.047,
+"y": 0.7,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": 0.62
+}
+]
+},
+{
+"id": "tram_rt_1 Imanta",
+"rect": [
+4,
+4808,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "1",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Imanta",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_1 Jugla",
+"rect": [
+408,
+4808,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "1",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Jugla",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_5 Mīlgrāvis",
+"rect": [
+812,
+4808,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "5",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Mīlgrāvis",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_5 Iļģuciems",
+"rect": [
+1216,
+4808,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "5",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Iļģuciems",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_7 Ausekļa iela",
+"rect": [
+1620,
+4808,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "7",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Ausekļa iela",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_7 Ķengarags",
+"rect": [
+4,
+4868,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "7",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Ķengarags",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_8 Tapešu iela",
+"rect": [
+408,
+4868,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "8",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Tapešu iela",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_8 Mīlgrāvis",
+"rect": [
+812,
+4868,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "8",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Mīlgrāvis",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_10 Centrāltirgus",
+"rect": [
+1216,
+4868,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "10",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Centrāltirgus",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_10 Bišumuiža",
+"rect": [
+1620,
+4868,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "10",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Bišumuiža",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_11 Ausekļa iela",
+"rect": [
+4,
+4928,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "11",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Ausekļa iela",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_11 Mežaparks",
+"rect": [
+408,
+4928,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "11",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Mežaparks",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_14 Iļģuciems",
+"rect": [
+812,
+4928,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "14",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Iļģuciems",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "tram_rt_14 Ķengarags",
+"rect": [
+1216,
+4928,
+392,
+48
+],
+"bg": "#0b0a08",
+"inks": [
+"#ffb52e"
+],
+"items": [
+{
+"t": "14",
+"s": 42,
+"c": "#ffb52e",
+"x": 0.03,
+"y": 0.53,
+"f": "800 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "left",
+"fit": null
+},
+{
+"t": "Ķengarags",
+"s": 38,
+"c": "#ffb52e",
+"x": 0.58,
+"y": 0.53,
+"f": "600 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
 }
 ]

@@ -3,9 +3,10 @@ interface Item { t?: string; s?: number; x?: number; y?: number; f?: string; a?:
 type G = OffscreenCanvasRenderingContext2D;
 interface Sign { rect: number[]; bg: string; inks?: string[]; items: (Item & { c?: string })[] }
 const LIST = list as unknown as Sign[], PAD = 3; // PAD: empty edge around a sign in layers, so that no neighbour shines through from afar
-/** Paints every sign, number plate and road sign into one atlas, 2048 px wide and 4096 px tall (texture coordinates are pixels / 2048 both ways; scene.wgsl halves v), at start-up, using fonts already on the computer. */
+/** height of the atlas */ export const TALL = 5120;
+/** Paints every sign, number plate and road sign into one atlas, 2048 px wide and 5120 px tall (texture coordinates are pixels / 2048 both ways; scene.wgsl multiplies v by .4), at start-up, using fonts already on the computer. */
 export function paintSigns(): OffscreenCanvas {
-  const c = new OffscreenCanvas(2048, 4096), g = c.getContext('2d')!; g.fillStyle = '#555'; g.fillRect(0, 0, 2048, 4096); g.textBaseline = 'middle';
+  const c = new OffscreenCanvas(2048, TALL), g = c.getContext('2d')!; g.fillStyle = '#555'; g.fillRect(0, 0, 2048, TALL); g.textBaseline = 'middle';
   for (const s of LIST) if (s.inks) { const [x, y, w, h] = s.rect; g.putImageData(inLayers(s, w, h), x - PAD, y - PAD); } // first, because their empty edge may lie on a neighbour
   for (const s of LIST) if (!s.inks) {
     const [x, y, w, h] = s.rect; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = s.bg; g.fillRect(x, y, w, h); g.translate(x, y);
@@ -57,10 +58,23 @@ function layer(g: G, id: string, k: number, w: number, h: number) {
   else if (id === 'dial') { // Laima clock: figures at the quarters, strokes between them
     g.translate(m, m); g.font = `400 ${m * .24}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`; g.textAlign = 'center';
     for (let i = 1; i <= 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), y = -Math.cos(a); if (i % 3) line(m * .022, [x * m * .74, y * m * .74], [x * m * .9, y * m * .9]); else g.fillText(String(i), x * m * .78, y * m * .78 + m * .015); } }
+  else if (id.startsWith('ad_')) advert(g, id.slice(3), k, w, h, disc, line, black, white);
   else if (id === 'teabar') { if (!k) box(0, .1, 1, .8); } // Apsara tea house, see data/buildings/detailed/apsara
   else if (id === 'teadiamond' && !k) { // corners of the picture are cut off by the board
     const d = (q: number) => { g.beginPath(); g.moveTo(m, h * (.5 - q)); g.lineTo(w * (.5 + q), h / 2); g.lineTo(m, h * (.5 + q)); g.lineTo(w * (.5 - q), h / 2); g.fill(); }; d(.52); black(); d(.44); white();
     g.beginPath(); g.roundRect(w * .28, h * .34, w * .44, h * .32, h * .05); g.fill(); for (const x of [.27, .73]) { g.beginPath(); g.ellipse(w * x, h * .5, w * .022, h * .2, 0, 0, 7); g.fill(); } }
+}
+/** The picture at the right of an advertisement on a tram, in its two inks. */
+function advert(g: G, id: string, k: number, w: number, h: number, disc: (x: number, y: number, r: number) => void, line: (width: number, ...p: number[][]) => void, black: () => void, white: () => void) {
+  const X = w * .845, Y = h * .5, oval = (x: number, y: number, a: number, b: number, turn = 0) => { g.beginPath(); g.ellipse(x, y, a, b, turn, 0, 7); g.fill(); }, path = (d: string) => g.fill(new Path2D(d)); g.lineCap = 'round'; g.translate(X, Y);
+  if (id === 'bread') { if (k) { oval(0, 8, 78, 50); black(); g.strokeStyle = '#000'; for (const x of [-38, -6, 26]) line(9, [x, 22], [x + 22, -24]); } else { g.strokeStyle = '#fff'; line(5, [-70, 82], [70, 82]); for (const x of [-30, 0, 30]) { g.lineWidth = 6; g.beginPath(); g.moveTo(x, -58); g.quadraticCurveTo(x + 14, -72, x, -84); g.quadraticCurveTo(x - 12, -94, x, -104); g.stroke(); } } }
+  else if (id === 'sea') { if (k) { disc(14, -22, 40); for (let i = 0; i < 9; i++) { const a = Math.PI + i * Math.PI / 8; line(7, [14 + Math.cos(a) * 53, -22 + Math.sin(a) * 53], [14 + Math.cos(a) * 70, -22 + Math.sin(a) * 70]); } } else for (const y of [38, 60, 82]) { g.lineWidth = 9; g.beginPath(); g.moveTo(-88, y); for (let x = -88; x < 88; x += 44) g.quadraticCurveTo(x + 11, y - 15, x + 22, y), g.quadraticCurveTo(x + 33, y + 15, x + 44, y); g.stroke(); } }
+  else if (id === 'coffee') { if (k) for (const x of [-26, 2, 30]) { g.lineWidth = 8; g.beginPath(); g.moveTo(x - 4, -36); g.bezierCurveTo(x + 18, -54, x - 22, -68, x, -88); g.stroke(); } else { path('M-58 -18H52V20Q52 68 6 68H-12Q-58 68 -58 20Z'); g.lineWidth = 12; g.beginPath(); g.arc(56, 14, 23, -1.5, 1.6); g.stroke(); line(8, [-70, 84], [66, 84]); } }
+  else if (id === 'book') { if (!k) path('M-6 62Q-44 34 -88 46V-54Q-44 -66 -6 -38ZM6 62Q44 34 88 46V-54Q44 -66 6 -38Z'); else for (const s of [-1, 1]) for (const y of [-26, -4, 18]) line(6, [s * 24, y + 2], [s * 70, y - 8]); }
+  else if (id === 'song') { if (!k) { oval(-42, 52, 26, 19, -.35); oval(44, 36, 26, 19, -.35); line(10, [-20, 46], [-20, -56]); line(10, [66, 30], [66, -72]); path('M-25 -62L71 -80V-48L-25 -30Z'); } else for (const [x, y, r] of [[-70, -40, 9], [20, 78, 8], [-2, 4, 7], [84, 76, 10]]) disc(x, y, r); }
+  else if (id === 'leaf') { if (k) path('M-62 66C-92 -40 -10 -86 80 -80C86 8 44 84 -40 62Z'); else line(8, [-84, 90], [-40, 40], [44, -46]); }
+  else if (id === 'honey') { const hex = (x: number, y: number, r: number) => { g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + Math.sin(i * Math.PI / 3) * r, y + Math.cos(i * Math.PI / 3) * r); g.closePath(); }; for (const [x, y, full] of [[-36, -50, 0], [36, -50, 1], [0, 12, 0], [72, 12, 0], [-72, 12, 1], [36, 74, 0], [-36, 74, 0]]) if (!k) { hex(x, y, 34); g.lineWidth = 8; g.lineJoin = 'round'; g.stroke(); } else if (full) { hex(x, y, 24); g.fill(); } }
+  else if (id === 'cheese') { if (k) { oval(0, 6, 86, 58); black(); path('M0 6L96 -34V40Z'); white(); } else for (const [x, y, a] of [[-50, -8, .5], [-18, -30, 1.2], [-24, 28, -.4], [12, 38, .8], [-58, 24, 1.6], [22, -26, 0]]) oval(x, y, 11, 4.5, a); }
 }
 function shape(g: G, k: string, w: number, h: number) {
   const m = w / 2, box = (x: number, y: number, a: number, b: number, c: string) => { g.fillStyle = c; g.fillRect(x * w, y * h, a * w, b * h); };
