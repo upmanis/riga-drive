@@ -621,7 +621,7 @@ The table `plays` has one row for each session: `started` and `seen` (its last r
     select datetime("started", 'unixepoch') "began", "seconds" / 60 "minutes", "driven" / 1000.0 "km by car", "walked" / 1000.0 "km on foot"
     from "plays" where "userId" = '…' order by "started" desc
 
-- `src/played.ts` counts while something moves and for a minute after, and `src/account.ts` sends it every three minutes and when the page is left.
+- `src/played.ts` counts while something moves and for a minute after, and `src/account.ts` sends it every minute and when the page is left.
 - `worker/stats.ts` cuts down what cannot be true: more time than has passed, or speeds no car reaches. The numbers still come from the browser, so do not give prizes for them. After half an hour without a report it is a new visit and a new session.
 - Deleting an account deletes them. `public/privacy.html` says what is kept: change it when that changes.
 
