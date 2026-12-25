@@ -322,6 +322,17 @@ Key `E` (`Y` on a gamepad) gets you out of a car that stands still, and into the
 - `src/traffic.ts`: cars without a driver (`left`), six at most besides the E36, and how far their doors are open (`open`).
 - Front doors: `tools/traffic/doors.mjs` cuts them out of the finished body of each car when the city is built. The models with open doorways are drawn only while a door moves. See `docs/traffic-car-format.md`.
 
+### Bicycles
+
+`E` also takes a bicycle: one in a rack, one that lies on the ground, one you left, or one with a courier on it, who is pushed off, gets up and runs. W pedals, S brakes, A and D steer and lean, `E` gets off and leaves it on its stand. Hit something hard, or get hit, and you fall off; the bicycle stays where it falls, and you can pick it up again.
+
+- `src/cycle/bikes.ts`: the bicycles somebody has touched. The others stay part of their tile (`src/loose.ts`) until then.
+- `src/cycle/mount.ts`: getting on and off as rows of poses. Beside it, or a fallen one is picked up first: bend, grip, lift, leg over. In a tight rack it is drawn out by the saddle or the handlebar.
+- `src/cycle/riding.ts`: which bicycle can be reached, whether there is room, getting on, getting off, falling off.
+- `src/cycle/ride.ts`: pedalling, balance, lean, a foot on the ground when standing. `src/cycle/rider.ts`: the body on it; `hold` puts a palm on a grip.
+- `src/cycle/profiles.ts`: weight, speed, grip and cameras of each kind. `src/cycle/afoot.ts`: a courier without a bicycle.
+- `tools/check-bicycles.mjs`, part of `npm run check`: takes, rides, crashes, picks up and leaves bicycles, and fails if a joint jumps.
+
 ## Other cars
 
 Twenty cars of today drive around, six models in different colours: a green Bolt taxi (Toyota Corolla Touring Sports), Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3 and Mercedes Sprinter, at real size and without makers' badges. The name Bolt is a trademark of its owner, shown only because such taxis are part of the streets of Riga; `BRANDS=0 npm run cities` leaves it off. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you however fast you drive: a car left behind is moved to a street around you, mostly up ahead, where you cannot see it appear. `?traffic=0` empties the streets. Key V hides or shows them. They stop at red lights and for people on the road, and make no engine sound.
