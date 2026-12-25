@@ -2,7 +2,7 @@
 // each running from the middle of the tail round to the middle of the nose.
 // Lamps, windows, grille and panel gaps are thin patches laid over the skin.
 import { Mesh, MAT, Soup, add, box, cr, cross, curve, hex, mir, mix, mixv, mul, norm, plate, sat, smooth, sub, tube, wheelFrom } from './kit.mjs';
-import { openDoors } from './doors.mjs';
+import { openDoors } from './doors.mjs'; import { clearCabin } from './clear.mjs';
 import { emblem, letters } from './badges.mjs';
 // build() also makes the estate (4.65 m): the same nose and doors with its own longer roof and tail. In the end its middle is
 // stretched by 30 mm at each axle for the longer wheelbase.
@@ -484,4 +484,4 @@ export const DOORS = {
     s.into(open, 30); box(open, [.33, .835, .375], [.1, .09, .035], trim); // middle of the steering wheel
   },
 };
-export const doors = () => openDoors(body(), DOORS);
+export const doors = () => clearCabin(openDoors(body(), DOORS), DOORS.cabin, { seat: [.5, -.83], shelf: .9, end: -1.6, cut: true, low: .94 });

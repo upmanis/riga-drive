@@ -1,6 +1,6 @@
 // Bolt taxi: Corolla Touring Sports hybrid (2019 on), the car most often offered to Bolt drivers in Riga. 4.65 x 1.79 x 1.435 m, wheelbase 2.70 m.
 // The estate itself is built in corolla.mjs; here are its colour, lettering and roof sign. The name is a trademark of Bolt; `BRANDS=0 npm run cities` leaves it off.
-import earcut from 'earcut'; import { M, MAT, add, cross, hex, mix, mir, mul, norm, sub } from './kit.mjs'; import { cutFace, openDoors } from './doors.mjs'; import { build } from './corolla.mjs'; import { roofSign } from './octavia.mjs';
+import earcut from 'earcut'; import { M, MAT, add, cross, hex, mix, mir, mul, norm, sub } from './kit.mjs'; import { cutFace, openDoors } from './doors.mjs'; import { clearCabin } from './clear.mjs'; import { build } from './corolla.mjs'; import { roofSign } from './octavia.mjs';
 const WHITE = MAT.paint(hex('#ffffff')), arc = (cx, cy, rx, ry, a, b, n) => Array.from({ length: n + 1 }, (_, k) => { const t = mix(a, b, k / n); return [cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]; }), P = Math.PI;
 /** The word as strips [outer edge, inner edge], capitals 1 high; strips meet but never overlap, so nothing flickers. */
 const WORD = [
@@ -118,4 +118,4 @@ export const DOORS = {
   cabin: { floor: FLOOR, roof: 1.37, dash: .56, back: BACK, half: .75, top: .52, belt: .905, seat: [.37, .42, .15], wheel: [.37, .88, .42], line: () => false },
   more({ open, left, right, skinX, quad }) { clear(open); inside(open); frame(open, open, skinX, quad); frame(left, right, skinX, quad, -1); trimShoulder(left); trimShoulder(right); },
 };
-export const doors = () => { const m = body(), d = openDoors(m, DOORS); lining(d.open, m); return d; };
+export const doors = () => { const m = body(), d = openDoors(m, DOORS); lining(d.open, m); return clearCabin(d, DOORS.cabin, { seat: [.5, -.83], shelf: .9, end: -1.9, cut: true, low: .94 }); };

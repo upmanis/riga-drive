@@ -10,7 +10,8 @@ import { Mesh, M, MAT, add, cross, mul, norm, sub, hex, sat, smooth, mix, mixv, 
 import { S as signs, drawn } from '../drawn.mjs';
 import { Skin, round, inset } from './octavia.mjs';
 import { openDoors } from './doors.mjs';
-import { SHOWN, emblem, flat, letters } from './badges.mjs';
+import { clearCabin } from './clear.mjs';
+import { DARK_CHROME, SHOWN, emblem, flat, letters } from './badges.mjs';
 
 export const SPEC = {
   id: 'superb',
@@ -669,8 +670,8 @@ function badges(m) {
     const p = onTail(Math.abs(x - u), y + v, h);
     return x - u < 0 ? mir(p) : p;
   };
-  letters(m, at(0, 0.919), 'ŠKODA', 0.0265, { wide: 0.517 });
-  letters(m, at(0.4375, 0.726), 'SUPERB', 0.0195, { wide: 0.155 });
+  letters(m, at(0, 0.919), 'ŠKODA', 0.0265, { wide: 0.517, mat: DARK_CHROME });
+  letters(m, at(0.4375, 0.726), 'SUPERB', 0.0195, { wide: 0.155, mat: DARK_CHROME });
 }
 
 /** housing and glass of both mirrors, and their feet */
@@ -1728,20 +1729,4 @@ export const DOORS = {
       f.every(v => v[1] < 1.425),
   },
 };
-/**
- * How much of the front windows is drawn, 0 to 1: through the rest one sees the officers, see `fsMask` in src/scene/model.wgsl. The windows behind them
- * stay dark, because the cabin ends there.
- */
-const TINT = 0.3;
-export const doors = () => {
-  const d = openDoors(body(), DOORS),
-    [, pane] = MAT.glass;
-  for (const [{ v }, back] of [
-    [d.open, 0.1],
-    [d.left, -0.275],
-    [d.right, -0.275],
-  ])
-    for (let k = 0; k < v.length; k += 14)
-      if (v[k + 11] === M.TGLASS && v[k + 8] === pane[0] && v[k + 9] === pane[1] && v[k + 2] > back) v[k + 12] = TINT;
-  return d;
-};
+export const doors = () => clearCabin(openDoors(body(), DOORS), DOORS.cabin, { seat: [0.5, -0.85], shelf: 0.94, end: -1.85 });

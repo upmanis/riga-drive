@@ -3,7 +3,7 @@
 // The body is a net of feature lines running from the middle of the tail to the middle of the nose. Everything drawn on it (arches, lamps, windows, gaps)
 // is cut out of that one surface with exact edges, so nothing lies on top of anything else and nothing can flicker.
 import { M, MAT, Mesh, add, box, cr, cross, curve, hex, mir, mix, mixv, norm, plate, sat, smooth, sub, wheelFrom } from './kit.mjs';
-import { openDoors } from './doors.mjs';
+import { openDoors } from './doors.mjs'; import { clearCabin } from './clear.mjs';
 import { emblem } from './badges.mjs';
 const AXLE = 1.4375, FRONT = 2.2785, REAR = 2.4155, R = .335, ARCH = .384;
 export const SPEC = { id: 'model3', name: 'Model 3', length: 4.694, width: 1.849, height: 1.443, front: FRONT, rear: REAR, axle: AXLE, track: 1.58, wheelR: R, mass: 1750 };
@@ -294,4 +294,4 @@ export const DOORS = {
     box(open, [-.68, .27, -1.05], [1.36, .2, .5], [M.RUBBER, [.05, .05, .054], [0, 0]]);
   },
 };
-export const doors = () => openDoors(body(), DOORS);
+export const doors = () => clearCabin(openDoors(body(), DOORS), DOORS.cabin, { seat: [.5, -.86], shelf: .88, end: -1.7 });

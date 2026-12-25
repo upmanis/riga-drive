@@ -167,7 +167,7 @@ fn carBody(s0: Sf, i: VO, v: vec3f, dpx: vec3f, dpy: vec3f) -> Sf {
 /** the panes, with what is seen through them */
 fn carGlass(s0: Sf, i: VO, v: vec3f, dpx: vec3f, dpy: vec3f) -> Sf {
   var s = s0;
-  s.a = vec3f(.008); s.r = .05; s.em = cabin(i.l, v);
+  s.a = vec3f(.008); s.r = .05; if (i.e.x == 0.) { s.em = cabin(i.l, v); } // clear windows show the true inside
   if (i.l.z < -1.1 && abs(i.l.x) < .53) {
     let ax = abs(i.l.x);
     let px = length(vec2f(length(dpx), length(dpy))) * .5;

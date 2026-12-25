@@ -3,8 +3,8 @@
 // Emblem on the bonnet, SKODA and OCTAVIA on the tailgate. Names and emblems are trademarks of their owners; `BRANDS=0` leaves them off.
 // The skin is lofted from feature lines (sill, bumper, shoulder crease, belt); lamps, grille, windows, panel gaps and wheel arches are then cut into it.
 import { Mesh, M, MAT, add, cross, mul, norm, sub, hex, sat, smooth, mix, mixv, mir, cr, curve, Soup, box, tube, plate, wheelFrom } from './kit.mjs';
-import { openDoors } from './doors.mjs';
-import { emblem, letters } from './badges.mjs';
+import { openDoors } from './doors.mjs'; import { clearCabin } from './clear.mjs';
+import { DARK_CHROME, emblem, letters } from './badges.mjs';
 export const SPEC = {
   id: 'octavia', name: 'Octavia taxi', length: 4.689, width: 1.829, height: 1.470, front: 2.253, rear: 2.436,
   axle: 1.343, track: 1.539, wheelR: .327, mass: 1400,
@@ -354,9 +354,8 @@ export function body() {
   // lettering on the tailgate
   {
     const on = (x0, y0) => (u, v, h = 0) => onTail(aft([Math.abs(x0 - u), y0 + v])[0], y0 + v, h).map((q, i) => i ? q : x0 - u);
-    // under the lip the chrome would only mirror the road, so these are of bright matt metal
-    letters(m, on(0, .987), 'ŠKODA', .03, { wide: .53, h: .004, mat: [M.METAL, [.72, .73, .75], [0, 0]] });
-    letters(m, on(.45, .752), 'OCTAVIA', .025, { wide: .185, h: .004 });
+    letters(m, on(0, .987), 'ŠKODA', .03, { wide: .53, h: .004, mat: DARK_CHROME });
+    letters(m, on(.45, .752), 'OCTAVIA', .025, { wide: .185, h: .004, mat: DARK_CHROME });
   }
   // wipers
   { const G = (x, t) => { for (let i = K - 1; i > 0; i--) { const a = cabin(i, t), b = cabin(i - 1, t); if (Math.abs(x) <= b[0]) { const p = mixv(a, b, (Math.abs(x) - a[0]) / (b[0] - a[0])); return [x, p[1] + .009, p[2] + .008]; } } }; for (const [x0, x1] of [[.62, 0], [.0, -.52]]) for (let k = 0; k < 4; k++) { const B = u => G(mix(x0, x1, u), .035 + .06 * u), a = B(k / 4), b = B((k + 1) / 4), u = norm(sub(b, a)); tube(m, a, b, .007, MAT.black, 5); for (const [e, d] of [[a, -.004], [b, .004]]) m.tube(e, add(e, mul(u, d)), .007, .0005, 5, MAT.black[1], M.RUBBER, [0, 0]); } }
@@ -456,4 +455,4 @@ export const DOORS = {
   also: f => f.every(MIRROR), min: y => y < .9 ? .7 : .45, hinge: [.863, .865], paint: PAINT, jamb: JAMB, more: trim,
   cabin: { floor: .3, roof: 1.4, dash: .65, back: -.93, front: .97, line: f => f[0][11] !== M.RUBBER && !rim(f) && f.some(v => v[2] > -.93) && !f.every(v => v[1] < .935 && v[2] > .7) && !f.every(v => v[1] < .985 && v[2] < -.24) && !(f[0][11] === M.TGLASS && f.every(v => v[2] > .2 && Math.abs(v[0]) < .72 && Math.abs(v[3]) < .6)), half: .78, top: .5, belt: .95, trim: TRIM, lining: LINING, seat: [.37, .41, .13], wheel: [.37, .86, .47] },
 };
-export const doors = () => openDoors(body(), DOORS);
+export const doors = () => clearCabin(openDoors(body(), DOORS), DOORS.cabin, { seat: [.5, -.83], shelf: .93, end: -1.75 });

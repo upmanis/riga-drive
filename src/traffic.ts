@@ -85,6 +85,15 @@ export class Traffic {
   /** The player drives off in a car without a driver: it becomes the `Car`. */ take(c: Vehicle) {
     this.empty(c); this.left = this.left.filter(o => o !== c); c.held = c.rolling = false; const m = this.me; m.take(profile(c.spec.id), c.paint, c.x, c.z, c.yaw, c.y); m.y = c.y; m.pitch = c.pitch; m.roll = c.roll; m.steer = c.steer; m.spin = c.spin; m.spinR = c.spin + c.lag; }
   /** A parked car of the city becomes one without a driver. */ stand(id: string, paint: number[] | null, x: number, z: number, yaw: number, y: number): Vehicle { const c = this.idle(profile(id), paint, x, z, yaw, id); c.y = y; this.pose(c, 1, 1); this.shape(c); this.keep(c); return c; }
+  /** The same only for the picture: it stays a parked car of the city, see game/nearcars.ts. */
+  still(id: string, paint: number[] | null, x: number, z: number, yaw: number, y: number): Vehicle {
+    const c = this.idle(profile(id), paint, x, z, yaw, id);
+    c.y = y;
+    this.pose(c, 1, 1);
+    this.shape(c);
+    return c;
+  }
+  shows: Vehicle[] = [];
   /** whether the ground around a place is loaded; without it a car without a driver neither moves nor changes */ ready: (x: number, z: number, r?: number) => boolean = () => true;
   /** headlights of the car being driven, 0 or 1 */ lamps = 0;
   private idle(p: Profile, paint: number[] | null, x: number, z: number, yaw: number, id = p.id) { const c = new Vehicle(this.specs.find(q => q.id === id) ?? specOf(p), 0, paint); if (id === p.id) c.iz = p.body.iz; c.driverless = true; c.off = false; c.x = x; c.z = z; c.yaw = yaw; return c; }
@@ -239,13 +248,36 @@ export class Traffic {
       out.lit.push(j); const S = c.spec; out.ids.push(S.id); this.models(c, out.mats); this.hang(c, out, j); while (out.paint.length < out.mats.length) out.paint.push(c.paint); const both = c.loose > 0, turn = c.blink; out.lamps.push(+c.brake + (on && (both || turn < 0) ? 2 : 0) + (on && (both || turn > 0) ? 4 : 0) + (c.v < -.2 ? 8 : 0)); out.at.push(c.x, c.y, c.z, c.yaw, S.width / 2, S.front, S.rear, +c.brake); while (out.owner.length < out.mats.length) out.owner.push(j); }
     const add = (id: string, paint: number[] | null, mats: M4[], lamps: number, c: Vehicle | null, ...at: number[]) => { const j = out.ids.length; out.first.push(out.mats.length); out.parts.push(SHUT); out.lit.push(j); out.ids.push(id); out.mats.push(...mats); if (c) this.hang(c, out, j); else if (this.crewed(id) && id in this.doors) { out.parts[j] = OPEN; this.doorsAt({ open: [0, 0], spec: { id } }, mats[0], out.mats); } while (out.paint.length < out.mats.length) out.paint.push(paint); out.lamps.push(lamps); out.at.push(...at); while (out.owner.length < out.mats.length) out.owner.push(j); };
     const m = this.me; if (m.on && m.profile.id !== 'e36' && !m.cycle) { const B = m.body, lit = this.lamps > 0; add(m.profile.id, m.paint, m.matrices(), +m.braking + (m.reversing ? 8 : 0) + (lit ? 32 : 16) + police(m.profile.id, m.x, m.y, m.z, m.yaw), null, m.x, m.y, m.z, m.yaw, B.hw, B.hl + B.zc, B.hl - B.zc, +m.braking + (lit ? 4 : 2)); }
-    for (const c of this.left) { const S = c.spec, M = c.shown && !this.there(c) ? c.shown : this.shape(c); if (S.id === 'e36') { const open = this.ajar(c); out.e36 = { mats: M, pos: [c.x, c.y, c.z], yaw: c.yaw, brake: 0, open }; if (open) { const j = out.ids.length; out.first.push(out.mats.length); out.parts.push(DOORS); out.ids.push(S.id); out.lamps.push(0); out.at.push(c.x, c.y, c.z, c.yaw, c.hw, S.front, S.rear, 0); this.doorsAt(c, M[0], out.mats); while (out.paint.length < out.mats.length) { out.paint.push(null); out.owner.push(j); } } } else add(S.id, c.paint, M, 16, c, c.x, c.y, c.z, c.yaw, S.width / 2, S.front, S.rear, 2); } this.trams?.show(out); for (const f of this.also) f(out); return out; }
+    if (m.on && m.profile.id === 'e36') {
+      const open = m.profile.id in this.doors;
+      out.e36 = { mats: m.matrices(), pos: [m.x, m.y, m.z], yaw: m.yaw, brake: +m.braking, open };
+      if (open) {
+        const j = out.ids.length;
+        out.first.push(out.mats.length);
+        out.parts.push(DOORS);
+        out.ids.push('e36');
+        out.lamps.push(0);
+        out.at.push(m.x, m.y, m.z, m.yaw, m.body.hw, m.body.hl + m.body.zc, m.body.hl - m.body.zc, 0);
+        this.doorsAt({ open: [0, 0], spec: { id: 'e36' } }, out.e36.mats[0], out.mats);
+        while (out.paint.length < out.mats.length) {
+          out.paint.push(null);
+          out.owner.push(j);
+        }
+      }
+    }
+    for (const c of this.left) { const S = c.spec, M = c.shown && !this.there(c) ? c.shown : this.shape(c); if (S.id === 'e36') { const open = this.ajar(c); out.e36 = { mats: M, pos: [c.x, c.y, c.z], yaw: c.yaw, brake: 0, open }; if (open) { const j = out.ids.length; out.first.push(out.mats.length); out.parts.push(DOORS); out.ids.push(S.id); out.lamps.push(0); out.at.push(c.x, c.y, c.z, c.yaw, c.hw, S.front, S.rear, 0); this.doorsAt(c, M[0], out.mats); while (out.paint.length < out.mats.length) { out.paint.push(null); out.owner.push(j); } } } else add(S.id, c.paint, M, 16, c, c.x, c.y, c.z, c.yaw, S.width / 2, S.front, S.rear, 2); } this.trams?.show(out); for (const f of this.also) f(out);
+    for (const c of this.shows) {
+      const S = c.spec;
+      add(S.id, c.paint, c.shown!, 16, c, c.x, c.y, c.z, c.yaw, S.width / 2, S.front, S.rear, 0);
+      out.lit.pop(); // the ground already has its shadow
+    }
+    return out; }
   /** where the front doors of each model hang */ doors: Record<string, Door> = {};
   private ajar(c: Vehicle) { return (this.crewed(c.spec.id) || c.open[0] + c.open[1] > 0) && c.spec.id in this.doors && this.there(c); }
-  /** While a door moves, the car is drawn as a body with open doorways and two doors. One with clear windows always is. There is room for thirteen such cars at once (CARS in render/types.ts). */
+  /** While a door moves, the car is drawn as a body with open doorways and two doors. Cars with clear windows always are, and by now that is every car. */
   private hang(c: Vehicle, out: TrafficView, j: number) { if (!this.ajar(c)) return; out.parts[j] = OPEN; this.doorsAt(c, out.mats[out.first[j]], out.mats); }
   /** One can look into it: its windows are clear, and therefore it is always drawn with its cabin and doors, and with whoever sits in it. */
-  crewed(id: string) { return id === POLICE || id === 'vaz2106'; }
+  crewed(id: string) { return !this.specs.find(s => s.id === id)?.cycle; }
   /** how many sit in it: two officers, or one driver */
   seats(id: string) { return id === POLICE ? 2 : 1; }
   private doorsAt(c: { open: number[]; spec: { id: string } }, body: M4, out: M4[]) { const [hx, hz] = this.doors[c.spec.id].hinge; [1, -1].forEach((s, k) => { const S = Math.sin(c.open[k] * s), K = Math.cos(c.open[k] * s), x = s * hx; out.push(mul(body, new Float32Array([K, 0, S, 0, 0, 1, 0, 0, -S, 0, K, 0, x - x * K + hz * S, 0, hz - x * S - hz * K, 1]))); }); }

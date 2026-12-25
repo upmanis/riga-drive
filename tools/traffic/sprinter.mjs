@@ -4,6 +4,7 @@
 // are then cut into its triangles as flat outlines, so that their edges are exact and nothing lies on top of anything else.
 import { Mesh, Soup, MAT, box, tube, plate, wheelFrom, cr, curve, mir, mix, mixv, sat, smooth, norm, cross, sub, add, mul, hex } from './kit.mjs';
 import { openDoors } from './doors.mjs';
+import { clearPanes } from './clear.mjs';
 import { SHOWN, emblem, flat, letters } from './badges.mjs';
 
 const AX = 1.8325, R = .356;
@@ -605,6 +606,7 @@ export const DOORS = {
 export const body = () => stand(level());
 export const doors = () => {
   const d = openDoors(level(), DOORS);
+  clearPanes([d.open, d.left, d.right], (x, y, z) => y > 1.3 && z < 2);
   for (const m of [d.open, d.left, d.right]) stand(m);
   return d;
 };

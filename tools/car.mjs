@@ -3,7 +3,7 @@
 // Built from longitudinal feature lines, like a clay model. Lamps, grille and panel gaps are drawn in src/scene/car.wgsl (material 13).
 // The roundels are trademarks of BMW, shown only because the real car carries them; `BRANDS=0` leaves them off.
 import { Mesh, M, add, cross, mul, norm, sub } from './geom.mjs';
-import { cutFace, openDoors } from './traffic/doors.mjs';
+import { cutFace, openDoors } from './traffic/doors.mjs'; import { clearCabin } from './traffic/clear.mjs';
 import { S, drawn } from './drawn.mjs';
 import { emblem } from './traffic/badges.mjs';
 const cr = (p, n) => { const out = []; for (let i = 0; i + 1 < p.length; i++) for (let k = 0, q = typeof n === 'function' ? n(i) : n; k < q; k++) { const t = k / q, a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)]; out.push(b.map((_, j) => b[j] + .5 * t * (c[j] - a[j] + t * (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j] + t * (3 * (b[j] - c[j]) + d[j] - a[j]))))); } out.push([...p.at(-1)]); return out; };
@@ -323,7 +323,7 @@ function fittings({ open: m, skinX, quad }) {
   const q = (p, mat) => m.quad(...p, null, mat[1], mat[0], mat[2]), n = 16, X = k => -.742 + 1.484 * k / n, y = x => deck(Math.abs(x), DASH);
   for (const s of [1, -1]) { const x = s * .741, p = [[x, .64, .7], [x, .64, DASH + .06], [x, .8, DASH - .03], [x, y(x), DASH], [x, .905, .7]]; for (let k = 1; k < 4; k++) { const t = [p[0], p[k], p[k + 1]], b = m.n; for (const v of t) m.vert(v, [s, 0, 0], [v[2], v[1]], DARK[1], DARK[0], DARK[2]); s > 0 ? m.tri(b, b + 1, b + 2) : m.tri(b, b + 2, b + 1); } } // its ends
   for (let k = 0; k < n; k++) { const a = X(k), b = X(k + 1); q([[b, y(b), DASH], [b, .8, DASH - .03], [a, .8, DASH - .03], [a, y(a), DASH]], DARK); q([[b, .8, DASH - .03], [b, .64, DASH + .06], [a, .64, DASH + .06], [a, .8, DASH - .03]], DARK); }
-  for (let k = 0, end = m.i.length; k < end; k += 3) { const f = [0, 1, 2].map(j => m.v.slice(m.i[k + j] * 14, m.i[k + j] * 14 + 14)); if (f.some(v => v[2] < BACK - .1) && f.every(v => v[2] < -.8 && v[2] > -1.75 && v[1] > .97 && Math.abs(v[0]) < .75 && Math.abs(v[6] - v[2]) < 1e-6) && (f[0][11] === M.CARGLASS || f.some(v => v[1] > 1.06))) m.tri(...[0, 2, 1].map(j => { const v = f[j]; return m.vert([0, 1, 2].map(i => v[i] - v[i + 3] * .006), [-v[3], -v[4], -v[5]], [v[2], v[1]], DARK[1], DARK[0], DARK[2]); })); } // the back window and its pillars from inside
+  for (let k = 0, end = m.i.length; k < end; k += 3) { const f = [0, 1, 2].map(j => m.v.slice(m.i[k + j] * 14, m.i[k + j] * 14 + 14)); if (f.some(v => v[2] < BACK - .1) && f.every(v => v[2] < -.8 && v[2] > -1.75 && v[1] > .97 && Math.abs(v[0]) < .75 && Math.abs(v[6] - v[2]) < 1e-6) && f[0][11] !== M.CARGLASS && f.some(v => v[1] > 1.06)) m.tri(...[0, 2, 1].map(j => { const v = f[j]; return m.vert([0, 1, 2].map(i => v[i] - v[i + 3] * .006), [-v[3], -v[4], -v[5]], [v[2], v[1]], DARK[1], DARK[0], DARK[2]); })); } // the back window and its pillars from inside
   for (const x of [-.822, .74]) q([[x, .288, -.36], [x + .082, .288, -.36], [x + .082, .288, BACK], [x, .288, BACK]], DARK); // between the floor and the sill, behind the doors
   m.box([.17, .86, .33], [.34, .125, .14], DARK[1], DARK[0], DARK[2]); m.box([-.13, .7, .36], [.26, .2, .1], [.03, .03, .032], M.RUBBER, [0, 0]); // dials, middle of the dashboard
   m.box([-.7, .28, -.98], [1.4, .2, .5], SEAT[1], SEAT[0], SEAT[2]); for (const s of [1, -1]) { const x0 = s > 0 ? .02 : -.66, slab = (x, w, y0, y1, z0, z1, d) => { const A = [[x, y0, z0], [x + w, y0, z0], [x + w, y1, z1], [x, y1, z1]], B = A.map(p => [p[0], p[1], p[2] - d]); q(A, SEAT); for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; q([A[j], A[k], B[k], B[j]], SEAT); } }; slab(x0, .64, .48, 1.0, -.74, -.88, .1); slab(x0 + .21, .22, 1.02, 1.12, -.9, -.92, .05); }
@@ -343,4 +343,4 @@ export const DOORS = {
   more: fittings,
 };
 /** The glass that moves is plain dark glass: the shader traces the inside of the car behind CARGLASS, which only fits a window in its place. */
-export const doors = () => { const d = openDoors(hollow(), DOORS); for (const m of [d.left, d.right]) for (let k = 0; k < m.v.length; k += 14) if (m.v[k + 11] === M.CARGLASS) { m.v[k + 8] = .02; m.v[k + 9] = .023; m.v[k + 10] = .025; m.v[k + 11] = M.TGLASS; } return d; };
+export const doors = () => { const d = openDoors(hollow(), DOORS); for (const m of [d.left, d.right]) for (let k = 0; k < m.v.length; k += 14) if (m.v[k + 11] === M.CARGLASS) { m.v[k + 8] = .02; m.v[k + 9] = .023; m.v[k + 10] = .025; m.v[k + 11] = M.TGLASS; } return clearCabin(d, { ...DOORS.cabin, cloth: SEAT }, { from: BACK + .1, shelf: .93, end: -1.75 }); };

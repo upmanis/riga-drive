@@ -1,5 +1,5 @@
 struct Frame {
-  vp: mat4x4f, ivp: mat4x4f, vpNJ: mat4x4f, prevVP: mat4x4f, shadow: array<mat4x4f, 3>, dynPrev: array<mat4x4f, 643>,
+  vp: mat4x4f, ivp: mat4x4f, vpNJ: mat4x4f, prevVP: mat4x4f, shadow: array<mat4x4f, 3>, dynPrev: array<mat4x4f, 727>,
   cam: vec4f,      // xyz, time
   sun: vec4f,      // direction to sun, intensity
   sunCol: vec4f,   // rgb, shadow strength

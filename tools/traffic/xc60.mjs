@@ -2,7 +2,7 @@
 // `BRANDS=0` leaves them off. The skin is one half of the car, lofted from a plan outline (sill to shoulder) and a second loop (shoulder to roof),
 // then cut and coloured by outlines drawn on it: windows, lamps, gaps and arches are parts of the same surface, so nothing can flicker or float.
 import { Mesh, Soup, MAT, box, cr, cross, curve, hex, mir, mix, mixv, norm, plate, sat, smooth, sub, wheelFrom } from './kit.mjs';
-import { openDoors } from './doors.mjs';
+import { openDoors } from './doors.mjs'; import { clearCabin } from './clear.mjs';
 import { SHOWN, emblem, flat, letters } from './badges.mjs';
 export const SPEC = { id: 'xc60', name: 'XC60', length: 4.688, width: 1.902, height: 1.658, front: 2.3025, rear: 2.3855, axle: 1.4325, track: 1.655,
   wheelR: .37, mass: 1900 };
@@ -35,7 +35,8 @@ function flank(y, z, yb) { // how far the side lies inside the outline: rounded 
   const back = smooth(-1.1, -1.75, z), fore = smooth(.9, 1.5, z), wide = .13 + .15 * back + .04 * fore;
   const under = smooth(-1.8, -2.02, z) * .1 * sat((.5 - y) / .15) ** 1.4;
   return (d < wide ? (.078 + .034 * back + .02 * fore) * ((wide - d) / wide) ** (1.9 - .55 * back) : 0) + under +
-    .012 * Math.exp(-(((d - .27) / .09) ** 2)) * (.4 + .6 * door) + door * .05 * smooth(fold + .008, fold - .05, y) * smooth(.29, .40, y) + .045 * sat((.27 - y) / .07) ** 1.6 + .004;
+    .012 * Math.exp(-(((d - .27) / .09) ** 2)) * (.4 + .6 * door) +
+    door * .05 * smooth(fold + .008, fold - .05, y) * smooth(.29, .40, y) + .045 * sat((.27 - y) / .07) ** 1.6 + .004;
 }
 const LOW = [.2, .222, .25, .285, .32, .36, .41, .46, .505, .545, .58, .61, .632, .648, .666, .69, .73, .77, .8], HIGH = [.2, .4, .56, .68, .77, .85, .91, .96, 1];
 function column(i) {
@@ -337,4 +338,4 @@ export const DOORS = {
 function hollow(m) { const o = new Mesh(); o.v = [...m.v]; const near = (a, b) => Math.abs(a - b) < 1e-6; for (let k = 0; k < o.v.length;
   k += 14) if (near(Math.abs(o.v[k]), .51) && near(o.v[k + 1], .492) && (near(o.v[k + 2], -1.9) || near(o.v[k + 2], 2))) o.v[k + 1] = FLOOR - .02;
   for (let k = 0; k < m.i.length; k += 3) { const t = m.i.slice(k, k + 3); if (!t.every(i => { const v = m.v.slice(i * 14, i * 14 + 14); return bonnet(v) && Math.abs(v[0]) < .85 && v[2] < foot(v[0]) - .01; }) && !t.every(i => near(Math.abs(m.v[i * 14]), .02) && (near(m.v[i * 14 + 1], .45) || near(m.v[i * 14 + 1], 1.5)) && (near(m.v[i * 14 + 2], -.9) || near(m.v[i * 14 + 2], 0)))) o.i.push(...t); } return o; }
-export const doors = () => openDoors(hollow(body()), DOORS);
+export const doors = () => clearCabin(openDoors(hollow(body()), DOORS), DOORS.cabin, { from: -.9, shelf: 1.09, end: -2.15 });
