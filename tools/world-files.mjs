@@ -12,7 +12,7 @@ export const DIR = new URL('../public/world/', import.meta.url), CELLS = 6, REGI
 if (BLOCK % REGION) throw new Error(`LIST must be a multiple of ${REGION}`);
 const version = file => createHash('sha1').update(file).digest('hex').slice(0, 8);
 /** magic, length of the JSON, JSON, arrays */
-export const packed = (head, bufs) => { const j = Buffer.from(JSON.stringify(head)), pre = Buffer.alloc(8), padH = (4 - j.length % 4) % 4; pre.writeUInt32LE(0x41474952, 0); pre.writeUInt32LE(j.length + padH, 4); return gzipSync(Buffer.concat([pre, j, Buffer.alloc(padH, 32), ...bufs]), { level: process.env.RELEASE ? 9 : 4 }); };
+export const packed = (head, bufs) => { const j = Buffer.from(JSON.stringify(head)), pre = Buffer.alloc(8), padH = (4 - j.length % 4) % 4; pre.writeUInt32LE(0x41474952, 0); pre.writeUInt32LE(j.length + padH, 4); return gzipSync(Buffer.concat([pre, j, Buffer.alloc(padH, 32), ...bufs]), { level: process.env.RELEASE ? 6 : 4 }); }; // level 9 takes almost five times as long as 6, for files 1% smaller
 export class Pack {
   constructor() { this.bufs = []; this.off = 0; }
   add(ta) { const b = Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength), at = this.off; this.bufs.push(b); this.off += b.length; const pad = (4 - this.off % 4) % 4; if (pad) { this.bufs.push(Buffer.alloc(pad)); this.off += pad; } return at; }

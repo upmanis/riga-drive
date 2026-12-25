@@ -1,6 +1,6 @@
 # Riga Drive
 
-A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the station and the Central Market, Ķīpsala, Zaķusala and Pārdaugava, with every bridge between them, and in the east Avoti, Grīziņkalns and the Latgale suburb) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library, and no downloaded art in the city (the logo uses a photo, see `docs/logo/`). Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
+A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the station and the Central Market, Ķīpsala, Zaķusala and Pārdaugava, with every bridge between them, and in the east Avoti, Grīziņkalns and the Latgale suburb) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library. The surfaces (plaster, brick, asphalt and so on) are [photo scans](#surfaces); all shapes are made in code. The logo also uses a photo, see `docs/logo/`. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
 
     npm install
     npm run cities     # first time: build the city and the small map from the map data (about two minutes)
@@ -44,7 +44,9 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `…/detailed/dailes-theatre` | The Dailes Theatre: glass foyer on columns, the hall with its folded concrete relief (`relief.mjs`, a sheet of flat facets that checks itself for gaps), chamber hall, stage tower. The rear is a guess and the posters are invented; `BRANDS=0 npm run cities` builds it without the names |
 | `…/detailed/` left bank | `national-library`, `saules-akmens` (Swedbank), `radisson-daugava`, `lu-nature-house`, `lu-science-house`, `lu-letters-house` (almost all a guess: no open photograph), `tv-centre`, `railway-museum`. The names Swedbank and Radisson Blu are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without |
 | `data/bridges.json`, `data/bridges/`, `tools/bridges.mjs` | The bridges, see [Bridges](#bridges) |
-| `tools/tracks.mjs` | Railway and tram tracks |
+| `tools/tracks.mjs` | Railway tracks |
+| `tools/tramway.mjs` | Tram tracks in the streets: grooved rails, the wire above them, and the poles or wall hooks that hold it |
+| `tools/trams.mjs`, `tools/fetch-trams.mjs` | The tram lines: where each one runs, its stops and its traffic lights; the second downloads which tracks a line uses (`data/tram-lines.json`) |
 | `tools/draw-building.mjs`, `tools/draw-bridge.mjs` | Draws a whole building, or a bridge, without the game |
 | `…/detailed/opera/figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre |
 | `tools/fronts.mjs` | What hand-modelled house fronts share: shopfronts, number plates, and the code that puts fronts in place of plain walls |
@@ -61,6 +63,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/player.ts`, `src/walker.ts`, `src/takeover.ts`, `src/parked.ts`, `src/focus.ts` | The player on foot, getting in and out, taking over cars, parked cars that can be taken; see [On foot](#on-foot-and-driving-other-cars) |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crowd.ts`, `src/body.ts`, `src/outfit.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
+| `src/trams.ts` | The trams, see below |
 | `src/loose.ts` | Signs on posts, bus stop signs, traffic lights, tall and old-style lamp posts, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down, with their lamps off, until the page is reloaded. Trees, bollards and parked cars stay solid |
 | `src/knockable.ts` | How heavy each of those things is: one row of numbers per object (weight, speed that breaks it, what it costs the car) |
 | `src/main.ts` | Controls, cameras, ready-made pairs of hour and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
@@ -183,7 +186,7 @@ Credit for the roof heights: see [Roofs](#roofs).
 
 ## Building models
 
-Read this before adding or changing a building. Models are made in code from descriptions and measurements: no downloaded models, no photo textures, no mesh files in git.
+Read this before adding or changing a building. Models are made in code from descriptions and measurements: no downloaded models, no mesh files in git. Photo textures are welcome; the shared ones are under [Surfaces](#surfaces).
 
 ### Pick the lowest level that is enough
 
@@ -282,7 +285,7 @@ Part of the same map, 900 m north of the monument; `?place=alberta` starts there
 - `tools/shapes.mjs`: outlines for windows (oval, horseshoe, T and others) and for gables
 - `tools/street-walls.mjs`: finds the walls facing a street, from the map
 - `tools/photo/`: `straighten.py` straightens a photo and measures height, `preview.mjs` renders one description as a 3D picture without starting the game, `compare.py` puts photo and 3D side by side, `credits.mjs` collects credits
-- `data/facades/alberta-credits.json`: credits for the 75 photos used. The game contains descriptions only, no photo textures.
+- `data/facades/alberta-credits.json`: credits for the 75 photos used. The fronts contain descriptions only, nothing from the photos themselves.
 
 ## Street signs and posters
 
@@ -324,6 +327,20 @@ Twenty cars of today drive around, six models in different colours: a green Bolt
 - `tools/traffic/roads.mjs`: the lanes, from the map. Narrow two-way streets and lanes that touch a wall are left out. Where a street ends, cars turn round (`back`); where it crosses the edge of the map, they leave and others come in (`away`, `come`). At a bridge the ground decides whether a lane runs over it or under it, not the map, which does not always say so (`levels`); railings and walls of the other level do not matter. Only lanes from which a car can always drive on are kept (`strongest` in `tools/streets.mjs`), so a single blocked place can empty a whole district: the build says how many are left ("traffic lanes 1387 of 1411"). Fences on the map that stand in a street with traffic are cut there (`beside` in `tools/build-city.mjs`)
 - `tools/traffic/signals.mjs`: the traffic lights, from the map: a post and a stopping place for every road into a junction with signals, in two groups that are never green together
 - `src/traffic.ts`: which cars are out and in what colour (`FLEET`), driving, giving way, collisions, and the clock of the traffic lights (`lightsAt`). Each tile carries the lanes that begin in it. A car whose road leads out of what is loaded, or whose tile is dropped, is moved to a street that is loaded
+
+
+## Trams
+
+Eight low-floor trams (Škoda 15T, as in Riga: three bodies, 31.5 m) run on the tracks of the map along the real lines 1, 5, 7, 8, 10, 11 and 14, in both directions. They stop at the real stops, turn back at Ausekļa iela and Centrāltirgus, and leave the map where the tracks do.
+
+- **Lights**: a tram waits at the traffic lights of the cars, on the same clock (`lightsAt` in `src/traffic.ts`). `lightsOf` in `tools/trams.mjs` finds the place: beside the cars that go the same way, or, where the tracks only cross a street, in front of it, with green while the cars there have red.
+- **Right of way**: cars and couriers give way to trams. Trams brake for whoever is on the track, also for you, and for a tram that comes from another track first. They cannot be pushed off the rails or driven.
+- **Advertisements**: one tram for each, so no two are alike. An advertisement is an entry `tram_ad_…` in `src/signs.json` (`bg` is the colour of the whole film) and a drawing in `src/tram-ads.ts`; `tram_st_…` is its text on the panels over the bogies and `tram_no_…` the number of the tram. They lie on their side in the picture (`turn`) to make the most of its size, about 280 texels to the metre. `src/sign-worker.ts` paints them just after the start. All are in Latvian and made up; none is for a real company. For one more, add both, and raise the `8 * 11` in `CARS` in `src/renderer.ts` and the size of `dynPrev` in `src/common.wgsl` by 11.
+- **Displays** above the windscreen and in a side window: `tram_rt_<line> <terminus>` in `src/signs.json`. Each texel is one lamp, drawn round by `leds()` in `src/scene.wgsl`.
+- **Windows**: `aboard()` in `src/scene.wgsl` works out seats, poles and passengers for each pixel, without any triangles.
+- **Shape**: `tools/traffic/tram.mjs`; `npm run cars` puts a changed one into the finished city. `node tools/traffic/preview.mjs tram out.png` draws it.
+- **Tracks**: rails and trams follow the same smooth line, `track()` in `tools/tramway.mjs`. The street between the rails is paved with setts.
+- `npm run osm`, then `node tools/fetch-trams.mjs`, brings new map data. The build warns if a line has a gap.
 
 ## Car models
 
@@ -456,6 +473,17 @@ Everything is calculated while you play; there are no recordings. Key `N` switch
 - `src/engine.ts`: four kinds of engine (`engine` in `src/vehicles.ts`): six cylinders, four, diesel and electric. The E36 has a straight-six like the BMW M50. Six cylinders fire in the order 1-5-3-6-2-4 into two exhaust branches, a pipe and a silencer; the intake opens up with the throttle.
 - `src/impact.ts`: collisions as short bursts of noise (weight, folding metal, plastic, glass) with nothing that rings, from the speed of the blow and what was hit (stone, metal, wood or hedge), and scraping along walls.
 - `src/audio.ts`: revs, gear changes, tyres, wind, rain, volume and direction. What things are made of is stored in the city file (`kinds`).
+
+## Surfaces
+
+Asphalt, slabs, setts, plaster, brick, grass, sheet metal, ashlar, roof tiles and granite are photo scans from [Poly Haven](https://polyhaven.com/textures) (CC0: free to use, no credit needed), in `public/materials`.
+
+- `node tools/fetch-materials.mjs` makes them again, or only some: `… brick tiles`. The table `LIST` says which scan each surface uses. It needs `brew install jpeg-turbo libavif`.
+- A photo only says how much lighter or darker each spot is than the surface as a whole. The colour itself comes from the building, so one plaster serves every house. Large light and dark patches are mostly taken out, because they show that a picture repeats.
+- How many metres a picture covers is in `src/scene.wgsl`, at each `tx(...)`. It should be near the real size of the scan.
+- The seams of the metal roofs are drawn onto a photo of plain sheet metal; there was no free scan of such a roof. The joints of the ashlar are drawn too, between stones cut out of the photo, because its own are too faint to be seen from the street.
+- `src/materials.ts` loads the photos once the game runs. Until then, or if they cannot be loaded, the painted surfaces of `src/texgen.wgsl` are shown. `?photos=0` keeps those, to compare.
+- `src/compress.wgsl` packs the photos on the graphics card (BC7 and BC5), so 2048 x 2048 pixels take about as much memory as 1024 x 1024 unpacked. Cards without these formats, mostly phones, get 1024 x 1024.
 
 ## Picture quality
 

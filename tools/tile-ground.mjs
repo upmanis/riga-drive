@@ -1,10 +1,11 @@
 // The first step of the city build: map data around one tile -> its ground. Which places are road, grass, water, cobbles or building, and the surface with its kerbs and water.
 // Houses are in tile-houses.mjs, everything on the streets in build-city.mjs; neither is built again if only the other changes. The ground is built again only for a change here.
 import { M, norm } from './geom.mjs'; import { PLACE as PL } from './places.mjs'; import { CAR, cen } from './osm.mjs'; import { KERB, RES, WX, WZ, X0, Z0, heights, inside } from './shared.mjs'; import { roadW } from './roads-width.mjs'; import { groundT, lowT, spans, waterLevel } from './terrain.mjs'; import { BRIDGES, bridgeOf, clip, deckTails, inRing } from './bridges.mjs'; import { inPoly } from './geom.mjs'; import { collect, plainMesh, readJob, rimT } from './tile-common.mjs';
+import { tracksOf } from './tramway.mjs';
 const MON = PL.monument;
 /** job: see readJob. It may use only the job and the files that this one imports, or the cache would go stale. */
 export function buildGround(job) {
-const { areas, roads, pts, IX, IZ, GW, GH, gx, gz, FW, FH, samp, maskAt, decks, onDeck, waters, waterAt } = readJob(job);
+const { Wy, areas, roads, pts, IX, IZ, GW, GH, gx, gz, FW, FH, samp, maskAt, decks, onDeck, waters, waterAt } = readJob(job);
 
 // ---------- raster fields (0.25 m) ----------
 const mask = () => new Uint8Array(GW * GH);
@@ -44,6 +45,7 @@ if (decks.length) { const beside = mask(), [ground, top] = layers; for (const [a
   for (let i = 0; i < GW * GH; i++) if (!mDeck[i] && beside[i] && mRoad[i]) mLow[i] = 1; /* the road goes on on both sides, so that its kerb is found under the edge */ if (!mLow.includes(1)) mLow = null; }
 /** The boulevards of the centre are asphalt, whatever stands on the map beside them. */ const plain = (x, z) => x > -200 && x < 528 && z > -460 && z < 330;
 for (let i = 0; i < GW * GH; i++) { if (mWet[i] && (mBld[i] || mBridge[i] && !mDeck[i] || mRoad[i] && !mDeck[i])) mWet[i] = 0; if (mWater[i] && (mBridge[i] || mBld[i])) mWater[i] = 0; if (mRoad[i]) { mWater[i] = 0; if (plain(X0 + (IX + i % GW + .5) / RES, Z0 + (IZ + (i / GW | 0) + .5) / RES)) mSett[i] = 0; /* the boulevards are asphalt */ } if (mBld[i]) mRoad[i] = 0; if (mRoad[i] || mFoot[i] || mBld[i] || mWater[i]) mGrass[i] = 0; }
+/** Between and beside the rails the street is paved with setts. */ const paved = mask(); for (const l of tracksOf(Wy.values(), pts).values()) stroke(paved, l, 2.5); for (let i = 0; i < GW * GH; i++) if (paved[i] && mRoad[i]) mSett[i] = 1;
 function edt(src, inv) { // squared distance transform (Felzenszwalb)
   const INF = 1e9, f = new Float32Array(GW * GH), n = Math.max(GW, GH), v = new Int32Array(n), z = new Float64Array(n + 1), g = new Float32Array(n);
   for (let i = 0; i < f.length; i++) f[i] = (src[i] ? 1 : 0) ^ inv ? 0 : INF;

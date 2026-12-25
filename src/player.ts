@@ -29,7 +29,7 @@ export class Player {
   /** Looks for the nearest car, rather one the player faces. */
   private aim() {
     const w = this.walker, near = (b: Box) => { const d = gap(b, w.x, w.z), [a, l] = seen(w, b.x, b.z); return d > NEAR ? 1e9 : d + .4 * (1 - l / (Math.hypot(a, l) || 1)); }; let best = 1e8; this.target = null; const offer = (b: Box, t: Target) => { const d = near(b); if (d < best) { best = d; this.target = t; } };
-    for (const c of this.traffic.solids()) if (!c.spec.cycle && Math.abs(c.y - w.y) < 3 && Math.hypot(c.vx, c.vz) < SLOW) offer(c, { car: c, driver: !c.driverless }); for (const p of this.W.parked?.near(w.x, w.z, 6) ?? []) if (Math.abs(p.y - w.y) < 3) offer({ x: p.x, z: p.z, yaw: p.yaw, ...profile(p.id).body }, { parked: p, driver: false });
+    for (const c of this.traffic.solids()) if (!c.spec.cycle && !c.rails && Math.abs(c.y - w.y) < 3 && Math.hypot(c.vx, c.vz) < SLOW) offer(c, { car: c, driver: !c.driverless }); for (const p of this.W.parked?.near(w.x, w.z, 6) ?? []) if (Math.abs(p.y - w.y) < 3) offer({ x: p.x, z: p.z, yaw: p.yaw, ...profile(p.id).body }, { parked: p, driver: false });
   }
   /** Changes the player's clothes, hair or build, see outfit.ts. */ wear(o: Outfit) { this.crowd.wear(o); }
   /** 120 times a second while not driving: `right` and `ahead` from the camera's point of view, which looks along `yaw`. */
