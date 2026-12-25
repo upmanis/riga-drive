@@ -14,7 +14,7 @@ const MOODS: [hour: number, weather: number, wet?: number][] = [
   [15.5, 0.75],
   [20.75, 0.7],
   [23.5, 0.75],
-  [15, 0],
+  [8, 0],
   [14, 0.25],
 ];
 
