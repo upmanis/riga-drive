@@ -50,7 +50,7 @@ try {
   const get = async (path, token, e = env, method = 'GET') =>
     worker.fetch(new Request('https://admin.test' + path, { method, headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {} }), e);
   const user = (id, joined) =>
-    DB.prepare('insert into "user" values (?, ?, ?, 1, null, ?, ?)').bind(id, 'Player', `${id}@x.test`, joined.toISOString(), joined.toISOString()).all();
+    DB.prepare('insert into "user" values (?, ?, ?, 1, null, ?, ?)').bind(id, '', `${id}@x.test`, joined.toISOString(), joined.toISOString()).all();
   const played = (id, day, visits, seconds, metres) => DB.prepare('insert into "stats" values (?, ?, ?, ?, ?, 0)').bind(id, day, visits, seconds, metres).all();
 
   const mine = await pass();
