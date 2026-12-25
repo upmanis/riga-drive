@@ -431,3 +431,12 @@ https://riga-drive.netlify.app (Netlify site `riga-drive`). To update it after `
     npx netlify-cli deploy --prod --no-build --dir dist --site c3028076-82a2-4072-889e-dbbf9b3d845a
 
 The speedometer sits above the corner because Netlify's free plan shows a badge there.
+
+### Test copy on Cloudflare
+
+A second copy, https://riga-drive-test.riga-block.workers.dev (Worker `riga-drive-test`), tries out Cloudflare Workers static assets, which do not charge for downloads. The public site stays on Netlify. To update the copy (sign in once with `wrangler login` in place of `wrangler deploy`):
+
+    npm run cloudflare
+    npx -y -p node@22 -p wrangler@4 wrangler deploy
+
+`npm run cloudflare` builds the site and copies it to `dist-cloudflare/`, with a header that keeps the copy out of search engines. It stops if a file is over Cloudflare's limit of 25 MiB. The `riga-cloudflare` entry in `.claude/launch.json` shows the copy locally. The settings are in `wrangler.jsonc`.

@@ -14,6 +14,13 @@
       "runtimeArgs": ["-c", "exec npm run preview -- --port ${PORT:-5230} --strictPort"],
       "port": 5230,
       "autoPort": true
+    },
+    {
+      "name": "riga-cloudflare",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "exec npx -y -p node@22 -p wrangler@4 wrangler dev --port ${PORT:-5250}"],
+      "port": 5250,
+      "autoPort": true
     }
   ]
 }
