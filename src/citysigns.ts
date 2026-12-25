@@ -29,13 +29,13 @@ function parts(g: G, x: number, y: number, w: number, h: number, paint: (k: numb
 const NEAR = new Int32Array(Array.from({ length: (2 * REACH + 3) ** 2 }, (_, k) => [k % (2 * REACH + 3) - REACH - 1, Math.floor(k / (2 * REACH + 3)) - REACH - 1]).filter(([x, y]) => x * x + y * y <= (REACH + 1) ** 2).flatMap(([x, y]) => [x, y, x * x + y * y]));
 /** Distance to the nearest edge of what is painted white on black in p (rgba): 0 and 255 are REACH texels outside and inside. Only the points at an edge count, and only as far as they reach, because most of a sign is empty. */
 export function edges(p: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
-  const n = w * h, out = new Float32Array(n).fill(FAR), inn = new Float32Array(n).fill(FAR), e = new Uint8ClampedArray(n), a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = p[i * 4]; // squared distances to the white and to the black
+  const n = w * h, out = new Float32Array(n).fill(FAR), inn = new Float32Array(n).fill(FAR), e = new Uint8ClampedArray(n); // squared distances to the white and to the black
   const from = (d: Float32Array, x: number, y: number, f: number) => { for (let k = 0; k < NEAR.length; k += 3) { const X = x + NEAR[k], Y = y + NEAR[k + 1]; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const at = Y * w + X, v = f + NEAR[k + 2]; if (v < d[at]) d[at] = v; } };
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-    const c = a[i]; if (c > 0 && c < 255) { const d = .5 - c / 255; from(out, x, y, Math.max(0, d) ** 2); from(inn, x, y, Math.max(0, -d) ** 2); continue; } // half covered points tell where in them the edge runs
-    if (x && a[i - 1] !== c || x < w - 1 && a[i + 1] !== c || y && a[i - w] !== c || y < h - 1 && a[i + w] !== c) from(c ? out : inn, x, y, 0);
+    const a = p[i * 4]; if (a > 0 && a < 255) { const d = .5 - a / 255; from(out, x, y, Math.max(0, d) ** 2); from(inn, x, y, Math.max(0, -d) ** 2); continue; } // half covered points tell where in them the edge runs
+    (a ? out : inn)[i] = 0; if (x && p[i * 4 - 4] !== a || x < w - 1 && p[i * 4 + 4] !== a || y && p[(i - w) * 4] !== a || y < h - 1 && p[(i + w) * 4] !== a) from(a ? out : inn, x, y, 0);
   }
-  for (let i = 0; i < n; i++) { const c = a[i], o = c === 255 ? 0 : out[i], q = c ? inn[i] : 0; e[i] = c === 255 && q === FAR ? 255 : !c && o === FAR ? 0 : 255 * (.5 + (Math.sqrt(q) - Math.sqrt(o)) / (2 * REACH)); } // most points are far from any edge
+  for (let i = 0; i < n; i++) e[i] = 255 * (.5 + (Math.sqrt(inn[i]) - Math.sqrt(out[i])) / (2 * REACH));
   return e;
 }
 /** Paints the plates, business names and posters of one tile, using fonts already on the computer. Runs in the tile loader, away from the main thread. */

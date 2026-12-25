@@ -4,7 +4,7 @@ import { M, area, inPoly, norm } from './geom.mjs';
 import * as U from './furniture.mjs'; import { Face } from './face.mjs';
 import { PLACE as PL } from './places.mjs';
 import { CAR, isBarrier } from './osm.mjs'; import { KERB, RES, TILE, X0, Z0, heights, inside, packWorld } from './shared.mjs';
-import { roadW } from './roads-width.mjs'; import { forCars } from './traffic/open.mjs'; import { groundT, lowT, spans, waterLevel } from './terrain.mjs'; import { bridgeOf, buildBridges, inRing } from './bridges.mjs'; import { buildTracks } from './tracks.mjs'; import { buildTramway, tracksOf } from './tramway.mjs';
+import { roadW } from './roads-width.mjs'; import { forCars } from './traffic/open.mjs'; import { groundT, lowT, spans, waterLevel } from './terrain.mjs'; import { bridgeOf, buildBridges, deckTails, inRing } from './bridges.mjs'; import { buildTracks } from './tracks.mjs'; import { buildTramway, tracksOf } from './tramway.mjs';
 import { collect, layOf, readJob } from './tile-common.mjs';
 const MON = PL.monument;
 
@@ -38,7 +38,8 @@ for (const w of roads) { const t = w.tags, lanes = +t.lanes || (t.highway === 'r
   for (let k = 1; k < lanes; k++) { const off = -W / 2 + W * k / lanes, centre = t.oneway !== 'yes' && k === Math.round(lanes / 2); let acc = 0; for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; const st = centre ? 1.5 : 6, dash = centre ? 1.5 : 2; for (let s = -(acc % st); s < L; s += st) { const s0 = Math.max(0, s), s1 = Math.min(L, s + dash); if (s1 - s0 < .1) continue; const m = (s0 + s1) / 2, c = [a[0] + u[0] * m - u[1] * off, a[1] + u[1] * m + u[0] * off], [kerb, on] = levelOf(w, c); if (kerb < .8 || junctions.some(j => (j[0] - c[0]) ** 2 + (j[1] - c[1]) ** 2 < 90) || crossP.some(j => (j[0] - c[0]) ** 2 + (j[1] - c[1]) ** 2 < 14)) continue; strip([a[0] + u[0] * s0 - u[1] * off, a[1] + u[1] * s0 + u[0] * off], [a[0] + u[0] * s1 - u[1] * off, a[1] + u[1] * s1 + u[0] * off], .12, WHITE, M.MARKING, .012, on); } acc += L; } } }
 if (job.tile) for (const [x, z] of buildTramway({ mesh, lines: tracksOf(Wy.values(), pts), own, inside, strip, lowAt: under, lay, layLow, groundT, groundH, road: (x, z) => samp(sRoad, x, z), wall: (x, z) => samp(sBld, x, z), water: (x, z) => samp(sWet, x, z) })) { circles.push(x, z, .17); kind(circles, 1); }
 if (job.tile) buildTracks({ mesh, ways: Wy.values(), pts, own, inside });
-if (job.tile) buildBridges({ osm: { areas, Wy, pts }, models: bridges, mesh, far: farMesh, put, own, inside, KERB, waterAt, onRoad: (x, z) => samp(sRoad, x, z), light: (x, y, z, s = 1) => { if (own([x, z])) ownLights.push([x, y, z, s]); },
+const tails = job.tile ? deckTails(roads, pts, decks).discs : [];
+if (job.tile) buildBridges({ osm: { areas, Wy, pts }, models: bridges, mesh, far: farMesh, put, own, inside, KERB, waterAt, tail: (x, z) => tails.some(c => Math.hypot(x - c[0], z - c[1]) < c[2]), onRoad: (x, z) => samp(sRoad, x, z), light: (x, y, z, s = 1) => { if (own([x, z])) ownLights.push([x, y, z, s]); },
   solid: (a, b, k = 0, level = 0, y = 0) => { addSeg(a, b); kind(segs, k); if (level) segL.push([segs.length / 4 - 1, level, y]); }, post: (x, z, r, k = 0, level = 0, y = 0) => { circles.push(x, z, r); kind(circles, k); if (level) cirL.push([circles.length / 3 - 1, level, y]); } });
 /** bridges whose model brings its own lamps */ const lit = areas.filter(a => bridges[bridgeOf(a.key)]?.lamps === false).map(a => a.rings[0]);
 

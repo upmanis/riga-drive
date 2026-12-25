@@ -1,13 +1,14 @@
 import list from './signs.json'; import { edges, rgb } from './citysigns'; import { tramArt } from './tram-ads';
 interface Item { t?: string; s?: number; x?: number; y?: number; f?: string; a?: string; fit?: number | null; shape?: string; /** on a display of lamps: 0 the number of the line, 1 where it goes */ led?: number }
 type G = OffscreenCanvasRenderingContext2D;
-interface Sign { rect: number[]; /** lies on its side in the atlas, its top to the right */ turn?: boolean; bg: string; inks?: string[]; items: (Item & { c?: string })[] }
+interface Sign { id: string; rect: number[]; /** lies on its side in the atlas, its top to the right */ turn?: boolean; bg: string; inks?: string[]; items: (Item & { c?: string })[] }
 const LIST = list as unknown as Sign[], PAD = 3; // PAD: empty edge around a sign in layers, so that no neighbour shines through from afar
+/** the advertisements on trams: large, and not needed at the start. sign-worker.ts paints them; until then a tram has only the colour of its film */ const late = (s: Sign) => /^tram_(ad|st)_/.test(s.id);
 /** height of the atlas */ export const TALL = 8192;
 /** Paints every sign, number plate and road sign into one atlas, 2048 px wide and 8192 px tall (texture coordinates are pixels / 2048 both ways; scene.wgsl multiplies v by .25), at start-up, using fonts already on the computer. */
 export function paintSigns(): OffscreenCanvas {
   const c = new OffscreenCanvas(2048, TALL), g = c.getContext('2d')!; g.fillStyle = '#555'; g.fillRect(0, 0, 2048, TALL); g.textBaseline = 'middle';
-  for (const s of LIST) if (s.inks) { const [x, y, w, h] = s.rect; g.putImageData(inLayers(s, w, h), x - PAD, y - PAD); } // first, because their empty edge may lie on a neighbour
+  for (const s of LIST) if (s.inks && !late(s)) { const [x, y, w, h] = s.rect; g.putImageData(inLayers(s, w, h), x - PAD, y - PAD); } // first, because their empty edge may lie on a neighbour
   for (const s of LIST) if (!s.inks) {
     const [x, y, w, h] = s.rect; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = s.bg; g.fillRect(x, y, w, h); g.translate(x, y);
     for (const i of s.items) {
@@ -35,6 +36,8 @@ function inLayers(s: Sign, w: number, h: number): ImageData {
   s.inks!.forEach((c, k) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.save(); g.translate(PAD, PAD); if (s.turn) { g.translate(w, 0); g.rotate(Math.PI / 2); } for (const i of s.items) { g.fillStyle = g.strokeStyle = '#fff'; if (i.shape) layer(g, i.shape, k, ...s.turn ? [h, w] as const : [w, h] as const); else if (i.c === c) text(g, i, ...s.turn ? [h, w] as const : [w, h] as const); } g.restore(); const e = edges(g.getImageData(0, 0, W, H).data, W, H); for (let i = 0; i < W * H; i++) out.data[i * 4 + k] = e[i]; });
   return out;
 }
+/** Paints those that can come later, one by one: where in the atlas, and the picture. */
+export function* lateSigns(): Generator<[number, number, ImageData]> { for (const s of LIST) if (late(s)) { const [x, y, w, h] = s.rect; yield [x - PAD, y - PAD, inLayers(s, w, h)]; } }
 /** The colours of the signs in layers, by their place in signs.json: ground, then the three layers. Goes in front of scene.wgsl. */
 export function layerInks(): string {
   const by = new Map<string, number[]>(); LIST.forEach((s, k) => { if (s.inks) { const c = [s.bg, ...s.inks, ...s.inks.slice(-1), ...s.inks.slice(-1)].slice(0, 4).map(rgb).join(', '); by.set(c, [...by.get(c) ?? [], k]); } }); const all = [...by];
