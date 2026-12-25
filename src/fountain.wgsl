@@ -80,7 +80,7 @@ fn spill(id: f32, h: vec4f) -> Drop {
     let xz = edge(TIER[k].x - INSET, f32(j / per), (f32(j % per) + .5) / f32(per));
     let foot = vec3f(xz.x, TIER[k].y + .04, xz.y);
     let own = h21(vec2f(f32(j) * 3.7, f32(k) + 2.));
-    let high = TIER[k].w * mix(.88, 1.08, own) * (1. + .05 * sin(F.cam.w * (1.3 + own) + own * 40.)); // the pressure is never quite even
+    let high = TIER[k].w * mix(.88, 1.08, own); // may not change with time, or drops in the air would jump
     if (n % 6u == 0u) { d = splash(foot, .16, h); } else { d = thrown(foot, high, .09, id, h); }
   } else { d = spill(id, h); }
 
