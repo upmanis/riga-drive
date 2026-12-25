@@ -1,8 +1,7 @@
 // What hand-modelled house fronts share: parts that several of them use, and the table of fronts that takes the place of plain walls.
 // The table: map ID -> { h: height of the roof edge, walls: [[left, right, builder], ...] }.
-import { readFileSync } from 'node:fs';
+import { S } from './drawn.mjs';
 import { Face } from './face.mjs'; import { M } from './geom.mjs';
-const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 const DARK = [.03, .032, .035];
 /** Splits a width L by shares: [from, to] of each. */
 export const spread = (L, w) => { const s = w.reduce((a, b) => a + b, 0), out = []; let u = 0; for (const x of w) { const d = x * L / s; out.push([u, u + d]); u += d; } return out; };

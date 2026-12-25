@@ -1,7 +1,6 @@
 // Raiņa bulvāris 11, modelled from photographs (see data/photo-credits.json).
-import { readFileSync } from 'node:fs';
+import { S } from '../../../../tools/drawn.mjs'; 
 import { M, hex, mul } from '../../../../tools/geom.mjs'; import { spread } from '../../../../tools/fronts.mjs';
-const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../../../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 
 function rainis11(f, o = {}) { // peach blockwork, cream trim, ground-floor arches in brown rock-faced stone
   const W = hex('#d3a468'), T = hex('#cdb794'), P = hex('#c4a789'), BR = hex('#7d5f50'), FR = hex('#3b2a22'); const n = Math.max(1, Math.round((f.L - (o.balcony ? 3.5 : 0)) / 2.5)); const B = spread(f.L, o.balcony ? [3.5, ...Array(n).fill(2.5)] : Array(n).fill(2.5)), gw = o.balcony ? [3.5, ...Array(Math.max(1, Math.round(n / 2))).fill(5)] : Array(Math.max(1, Math.round(f.L / 5))).fill(5);

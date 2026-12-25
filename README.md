@@ -13,7 +13,7 @@ A drivable piece of Riga (2,560 × 3,328 m: the Old Town and the centre, the sta
 | Path | What it does |
 |---|---|
 | `tools/city.mjs` | Builds the city in `public/world/`: cuts the map into 256 m tiles and works out the changed ones side by side, step by step, see below |
-| `tools/build-city.mjs` | The first step, `buildTile`: turns map data into the ground, kerbs, buildings, markings and colliders of one tile |
+| `tools/tile-ground.mjs`, `tools/tile-houses.mjs`, `tools/build-city.mjs` | The first three steps, from map data to one tile: its ground with kerbs and water; its houses; everything on the streets (markings, rails, bridges, walls), put together with the first two. `tools/tile-common.mjs` is what all three use |
 | `tools/join-city.mjs`, `tools/steps/` | The steps after it, also one tile at a time: lamps and trees, signs, traffic lights, colliders, lanes, things that stand in the streets, footpaths, and the files themselves |
 | `tools/pool.mjs`, `tools/store.mjs` | Runs the steps in several threads, and keeps their results so that only what changed is worked out again |
 | `tools/shared-cache.mjs` | Finds the folder that all worktrees share, and lets only one city build run at a time |
@@ -49,7 +49,7 @@ A drivable piece of Riga (2,560 × 3,328 m: the Old Town and the centre, the sta
 | `tools/fronts.mjs` | What hand-modelled house fronts share: shopfronts, number plates, and the code that puts fronts in place of plain walls |
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
-| `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
+| `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up. City code reads the list only through `tools/drawn.mjs` |
 | `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight, or the shade under a covered sky (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure, temporal anti-aliasing |
 | `src/road.wgsl` | Wear on the streets, drawn by the ground shader without any geometry: cracks, tar seams, repaired patches, manhole covers, drains along the kerb. Places are chosen by chance from the position on the map, not from real data. The crack pattern itself is drawn once at the start (`crackMap` in `src/texgen.wgsl`) |
 | `src/wall.wgsl` | Walls seen from less than 24 m: the grain of plaster, brick and stone, small chips (most near the ground) and hairline cracks. The grain is one extra picture made at the start (`wallMap` in `src/texgen.wgsl`) |
@@ -134,13 +134,26 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 
 ## Tiles
 
-The build is a row of steps, and each runs for one tile at a time: `tile`, `furnish` (lamps, trees), `signs`, `lights` (traffic lights), `solid` (colliders), `lanes`, `things` (bins, bollards, bicycles), `parked` (cars), `walk` (footpaths) and `pack` (the files). A step gets the results of earlier steps for its own tile and the ones it needs around it. Where neighbours have to agree, as with the spacing of lamps or parked cars, the tiles take turns in four rounds, so that two neighbours never decide at once.
+The build is a row of steps, and each runs for one tile at a time: `base` (ground), `houses`, `tile` (streets, and the three put together), `furnish` (lamps, trees), `signs`, `lights` (traffic lights), `solid` (colliders), `lanes`, `things` (bins, bollards, bicycles), `parked` (cars), `walk` (footpaths) and `pack` (the files). A step gets the results of earlier steps for its own tile and the ones it needs around it. Where neighbours have to agree, as with the spacing of lamps or parked cars, the tiles take turns in four rounds, so that two neighbours never decide at once.
 
-Results are kept in `.cache/tiles` of the main checkout (at most about 12 GB), shared by all worktrees, under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept. 
+Results are kept in `.cache/tiles` of the main checkout (at most about 12 GB), shared by all worktrees, under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept.
+
+What a change builds again:
+
+| Changed | Built again |
+|---|---|
+| Text, colours or font of a sign in `src/signs.json` | Nothing: the game paints it |
+| A sign added or moved in the picture | What shows that sign |
+| `tools/detail.mjs`, the kit, `tools/tile-houses.mjs` | Houses, then `tile` to put them in; the ground stays |
+| `tools/build-city.mjs` | `tile`; ground and houses stay |
+| `tools/tile-ground.mjs` | The ground, and houses only where the masks they stand on changed |
+| `tools/geom.mjs`, `tools/shared.mjs`, `tools/tile-common.mjs` | Everything. Look at one place first, with `--near` |
+
+`npm run city -- --near alberta` builds only the tile of a place and the eight around it. The place is `monument`, an area of `tools/places.mjs`, a folder in `data/buildings/detailed/` or a point `x,z` in metres. All other tiles stay as the last build in this worktree made them, so it needs one whole build first, and beyond those tiles the city may be out of date or not fit at the edges. `npm run build` refuses such a city until a whole build has run.
 
 Because the cache is shared, a new worktree only works out what differs from what any other worktree has built. Two things keep this safe:
 
-- Only one city build runs at a time on a computer, whatever worktree it is in; another one says which build it is waiting for. The turn ends with the process, also if it is killed.
+- Only one city build runs at a time on a computer, whatever worktree it is in, first come, first served; another one says which build it is waiting for. The turn ends with the process, also if it is killed.
 - If a file in `tools/` or `data/`, or a `.json` in `src/`, changes while a build runs, the results from then on are used but not kept, and the build says so at the end. Run it again.
 
 `CACHE=folder npm run city` uses another place for both. Worktrees from before this change still have their own cache in `node_modules/.cache/tiles` and do not wait.
@@ -148,6 +161,7 @@ Because the cache is shared, a new worktree only works out what differs from wha
 Rules for a step:
 
 - It may read only its `job`, the results named in it, the modules it imports, and data files those modules name in a plain `new URL('...json', import.meta.url)` or `.bin`. `data/buildings/` is counted per building: a record by itself, a folder in `detailed/` with all the code it imports. Anything else must go into the job in `tools/join-city.mjs` or `tools/city.mjs`, or old results are used after it changes.
+- Read `src/signs.json` only through `S`, `drawn` and `signsLike` in `tools/drawn.mjs`. The file is not part of the hash; instead each result keeps the questions it asked there, and counts as long as the answers are the same.
 - Build a thing only if the tile owns its place (`own(point)`, `ownerOf`), so that no two tiles build it. Houses next door are only claimed, so that shared walls stay hidden. Ground fields are right only near what the tile owns; `tools/ground.mjs` puts neighbouring tiles together and stops with an error where one is missing.
 - For chance, use `hash` of the map element (`tools/shared.mjs`), never one random sequence for the whole city: a change in one street would then change all the others.
 - The same job must always give the same result, down to the byte.

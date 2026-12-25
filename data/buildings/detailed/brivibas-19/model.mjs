@@ -1,7 +1,6 @@
 // Brīvības bulvāris 19, modelled from photographs (see data/photo-credits.json).
-import { readFileSync } from 'node:fs';
+import { S } from '../../../../tools/drawn.mjs'; 
 import { M, hex } from '../../../../tools/geom.mjs'; import { accents, spread } from '../../../../tools/fronts.mjs';
-const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../../../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 const DARK = [.03, .032, .035];
 
 function nr19(f, pat, o = {}) { // red brick between stone dressings, arcade below, metal mansard with round dormers

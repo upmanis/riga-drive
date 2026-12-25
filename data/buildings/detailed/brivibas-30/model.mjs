@@ -1,7 +1,6 @@
 // Brīvības bulvāris 30, modelled from photographs (see data/photo-credits.json).
-import { readFileSync } from 'node:fs';
+import { S } from '../../../../tools/drawn.mjs'; 
 import { M, hex } from '../../../../tools/geom.mjs'; import { shopfront, spread } from '../../../../tools/fronts.mjs';
-const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../../../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 const CHAR = hex('#37383a'), DARK = [.03, .032, .035], IRON = [.03, .03, .032];
 
 function nr30(f) { // white rusticated blockwork, shell reliefs in the window arches, charcoal shop floor
