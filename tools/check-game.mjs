@@ -26,7 +26,7 @@ const PAGE = '/check-shaders.html', ANSWER = '/check-shaders-result';
 
 /** Files that differ from origin/main, saved or committed. */
 function changed() { const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), base = git('merge-base', 'HEAD', 'origin/main').trim(); return (git('diff', '--name-only', base) + git('ls-files', '--others', '--exclude-standard')).split('\n').filter(Boolean); }
-/** what the city is built from */ const CITY = /^(data\/|src\/.*\.json$|tools\/(?!check-|cloudflare|changelog))/;
+/** what the city is built from */ const CITY = /^(data\/|src\/.*\.json$|tools\/(?!check-|cloudflare|changelog|car-pictures))/;
 
 // ---------- types ----------
 const types = () => new Promise((ok, no) => execFile(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--noEmit'], { cwd: root }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok('no errors')));
