@@ -29,7 +29,7 @@ async function drive(vite) {
   globalThis.fetch = async (u, o) => { const m = String(u).match(/^(?:file:\/\/\/)?(world\/[^?]+)/); if (!m) return web(u, o); try { return new Response(await readFile(join(city, m[1].slice(6)))); } catch { return new Response(null, { status: 404 }); } };
   globalThis.self = { postMessage: m => { const [ok, no] = answers.get(m.id); answers.delete(m.id); if (m.u) ok(m.u); else no(new Error(m.error)); } }; // tile-worker.ts believes it is a worker
   const load = f => vite.ssrLoadModule(`/src/${f}.ts`);
-  await load('tile-worker'); const { World } = await load('world'), { Car } = await load('car'), { Traffic } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream');
+  await load('tile-worker'); const { World } = await load('world'), { Car } = await load('car'), { Traffic } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams');
   steadyRandom();
   const world = await World.load('world/base.pack', () => {}), H = world.head, T = world.T; if (place) { need(H.spawns?.[place], `No start called ${place}: ${Object.keys(H.spawns ?? {}).join(', ')}`); H.spawn = H.spawns[place]; }
   const loose = world.loose = new Loose(world); self.onmessage({ data: { reach: H.names.map(() => [1, 0, 1, 1, false]) } }); // sizes matter only for drawing
@@ -40,9 +40,9 @@ async function drive(vite) {
   need(tiles.length, 'No tiles around the start');
   for (const t of tiles) world.addTile(t, await new Promise((ok, no) => { answers.set(++n, [ok, no]); self.onmessage({ data: { id: n, url: `world/t_${t.src.replace(',', '_')}.pack`, ox: t.ox, oz: t.oz } }); }));
   const ready = (x, z, r = 9) => [-r, r].every(a => [-r, r].every(b => world.here(x + a, z + b)));
-  const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; crowd.others = () => traffic.solids(); traffic.ready = ready; new Player(world, car, traffic, crowd);
+  const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; crowd.others = () => traffic.solids(); traffic.ready = ready; if (H.trams && H.traffic?.tram) traffic.trams = new Trams(world, traffic, H.trams, H.traffic.tram); new Player(world, car, traffic, crowd);
   let n120 = 0; const step = (i = {}) => { if (!(n120++ % 4)) crowd.frame(1 / 30, [car.x, car.y + 2, car.z], [car.x + Math.sin(car.yaw), car.y + 2, car.z + Math.cos(car.yaw)], 14, 0); /* thirty pictures a second: people walk once in each */ car.step(1 / 120, { throttle: 0, brake: 0, steer: 0, hand: false, ...i }); traffic.step(1 / 120); crowd.step(); loose.step([{ ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }, ...traffic.solids()], true); };
-  const sound = () => { for (const [what, o] of [['the car', car], ...traffic.out.map(c => [c.spec.id, c]), ...crowd.folk.map((p, k) => ['person ' + k, p])]) need([o.x, o.y, o.z].every(Number.isFinite), `${what} is nowhere: ${o.x}, ${o.y}, ${o.z}`); };
+  const sound = () => { for (const [what, o] of [['the car', car], ...traffic.out.map(c => [c.spec.id, c]), ...(traffic.trams?.bodies ?? []).map((b, k) => ['tram body ' + k, b]), ...crowd.folk.map((p, k) => ['person ' + k, p])]) need([o.x, o.y, o.z].every(Number.isFinite), `${what} is nowhere: ${o.x}, ${o.y}, ${o.z}`); };
   const run = (sec, i, each) => { for (let k = 0; k < sec * 120; k++) { step(i); each?.(); } sound(); };
 
   // the car, alone on the road it starts on
@@ -51,13 +51,15 @@ async function drive(vite) {
   let still = false; for (let k = 0; k < 6 * 120 && !still; k++) { step({ brake: 1 }); still = car.speed < .5; } sound(); need(still, `The car does not stop: ${(car.speed * 3.6).toFixed(0)} km/h after 6 s of braking`);
   // everybody else
   car.reset(true); const cars = new Map(traffic.out.map(c => [c, [c.x, c.z]])), folk = crowd.folk.filter(p => p.here && !p.mine).map(p => [p, p.x, p.z]); need(cars.size, 'There are no other cars'); need(folk.length, 'There are no people');
-  run(10); const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
+  for (let k = 0; k < 6 && traffic.trams && !traffic.trams.bodies.length; k++) run(5); /* where no track is near they come after some seconds */ const trams = (traffic.trams?.bodies ?? []).map(b => [b, b.x, b.z]); if (H.trams) need(trams.length, 'There are no trams'); run(10); const rode = trams.filter(([b, x, z]) => Math.hypot(b.x - x, b.z - z) > 3).length;
+  if (trams.length) need(rode, `Trams stand still: none of ${trams.length} bodies moved in 10 s`);
+  const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
   need(drove >= cars.size * .3, `Traffic stands still: only ${drove} of ${cars.size} cars moved in 10 s`); need(walked >= folk.length * .3, `People stand still: only ${walked} of ${folk.length} moved in 10 s`);
-  return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars and ${walked} of ${folk.length} people moved`;
+  return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved`;
 }
 
 // ---------- shaders ----------
-const DRAWN = /^src\/(.*\.wgsl|(renderer|people|grass|signs|citysigns)\.ts|signs\.json)$/;
+const DRAWN = /^src\/(.*\.wgsl|(renderer|people|grass|signs|citysigns|materials|tram-ads|sign-worker)\.ts|signs\.json)$/;
 const chrome = () => [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => p && existsSync(p));
 /** The page the browser opens: it starts the renderer like main.ts, without the city, and sends back what went wrong. */
 const page = `<!doctype html><canvas width=640 height=360></canvas><script type="module">
