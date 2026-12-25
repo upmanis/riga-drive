@@ -119,6 +119,12 @@ try {
   );
   r = await a('GET', '/api/me');
   need(r.data.player.settings.cars === '1' && r.data.player.settings.language === 'lv', 'Settings are not kept');
+  need(
+    (await a('PUT', '/api/settings', { light: '1110,75,100' })).status === 200 && (await a('GET', '/api/me')).data.player.settings.light === '1110,75,100',
+    'The time and weather are not kept',
+  );
+  for (const light of ['1440,0,0', '0,101,0', '0,0', 'x', ['0,0,0']])
+    need((await a('PUT', '/api/settings', { light })).status === 400, `Takes the time and weather ${JSON.stringify(light)}`);
   for (const bad of [{ cars: '2' }, { colour: 'red' }, { constructor: 'x' }, [], {}])
     need((await a('PUT', '/api/settings', bad)).status === 400, `Takes ${JSON.stringify(bad)}`);
   need(
