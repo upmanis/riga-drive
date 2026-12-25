@@ -356,7 +356,7 @@ fn shade(i: VO, ff: bool) -> FO {
   var c = da * amb * aoc; // sky light and bounced sunlight; light also bounces inside corners
   let nl = sat(dot(s.n, F.sun.xyz));
   var sh = 0.;
-  if (nl > 0. || (flesh > 0. && nl == 0. && dot(s.n, F.sun.xyz) > -.36) || mat == 19u || (s.coat > 0. && dot(N, F.sun.xyz) > 0.)) { sh = shadow(i.w, N, i.pos.xy); }
+  if (nl > 0. || (flesh + fluff + comb.w > 0. && nl == 0. && dot(s.n, F.sun.xyz) > -.36) || mat == 19u || (s.coat > 0. && dot(N, F.sun.xyz) > 0.)) { sh = shadow(i.w, N, i.pos.xy); }
   let sunL = F.sunCol.rgb * F.sun.w * sh;
   c += sunL * da * nl / PI * 3.14;
   if (s.m > .0 || !glass) { c += sunL * ggx(s.n, v, F.sun.xyz, max(s.r, .12), f0); } else { c += sunL * ggx(s.n, v, F.sun.xyz, .1, vec3f(.05)) * .4; }

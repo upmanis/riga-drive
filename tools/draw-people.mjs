@@ -79,6 +79,8 @@ const url = `http://127.0.0.1:${vite.httpServer.address().port}${PAGE}`;
 const p = spawn(app, ['--headless=new', '--enable-unsafe-webgpu', '--no-first-run', '--mute-audio', `--user-data-dir=${dir}`, ...extra, url], {
   stdio: 'ignore',
 });
+p.once('error', e => answered({ error: e.message }));
+p.once('exit', c => answered({ error: `Chrome ended without an answer (${c})` }));
 const timer = setTimeout(() => answered({ error: 'No answer from Chrome in 3 minutes' }), 180000);
 const r = await answer;
 clearTimeout(timer);

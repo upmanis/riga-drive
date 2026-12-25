@@ -82,7 +82,7 @@ export function farTile(tile, trees) {
           const s = a => [c[0] + (a[0] - c[0]) * k, c[1] + (a[1] - c[1]) * k],
             [a, b] = [s(p), s(q)];
           far.quad([q[0], y1, q[1]], [p[0], y1, p[1]], [a[0], top, a[1]], [b[0], top, b[1]], null, roof, M.FAR);
-        } else if (lid - y1 > 0.2) far.quad([q[0], y1, q[1]], [p[0], y1, p[1]], [p[0], lid, p[1]], [q[0], lid, q[1]], null, roof, M.FAR);
+        } else if (lid > y1) far.quad([q[0], y1, q[1]], [p[0], y1, p[1]], [p[0], lid, p[1]], [q[0], lid, q[1]], null, roof, M.FAR);
       }
       if (!up || !point) {
         const s = up ? k : 1;

@@ -28,6 +28,7 @@ fn vest(l: vec3f, arm: bool) -> f32 { let ax = abs(l.x); let side = .128 + .064 
 
 // how much light comes out of skin beside where it went in, the direction of hair, and the fluff of cloth; set by `person`, used by `fleshLight`
 var<private> flesh: f32 = 0.; var<private> fluff: f32 = 0.; var<private> comb: vec4f = vec4f(0.);
+/** pow() is not defined for negative numbers */ fn sq(x: f32) -> f32 { return x * x; }
 /** What the sun does to people beyond the usual: skin glows red where the light ends, hair shines in bands, wool has a pale rim. sh: 1 = in the sun */
 fn fleshLight(s: Sf, l: vec3f, v: vec3f, sun: vec3f, sh: f32) -> vec3f {
   if (flesh + fluff + comb.w <= 0. || sh <= 0.) { return vec3f(0.); }
@@ -47,9 +48,9 @@ fn folds(q: vec2f, limb: f32, back: f32, soft: f32) -> f32 {
   var h = (1. - abs(n * 2. - 1.)) * .55 + vnoise(q * vec2f(31., 12.) + 3.) * .3; // long soft folds that hang
   let slant = q.y + (vnoise(q * vec2f(16., 6.)) - .5) * .07 + q.x * .22;
   let crease = pow(1. - abs(vnoise(vec2f(q.x * 7. + 3., slant * 42.)) * 2. - 1.), 1.6) * (.4 + .9 * vnoise(q * vec2f(14., 23.)));
-  if (limb == 1.) { h += crease * (.75 * exp(-pow((q.y - 1.12) / .065, 2.)) * mix(1., .45, back) + .5 * exp(-pow((q.y - .9) / .035, 2.)) + .3 * exp(-pow((q.y - 1.33) / .05, 2.))); }
-  else if (limb == 2.) { h += crease * (.7 * exp(-pow((q.y - .5) / .06, 2.)) * mix(.4, 1., back) + .8 * exp(-pow((q.y - .13) / .055, 2.)) + .55 * exp(-pow((q.y - .8) / .06, 2.))); }
-  else { h += pow(1. - abs(vnoise(vec2f(q.x * 5., slant * 24.)) * 2. - 1.), 1.5) * (.45 * exp(-pow((q.y - 1.06) / .08, 2.)) + .25 * exp(-pow((q.y - 1.36) / .06, 2.))); }
+  if (limb == 1.) { h += crease * (.75 * exp(-sq((q.y - 1.12) / .065)) * mix(1., .45, back) + .5 * exp(-sq((q.y - .9) / .035)) + .3 * exp(-sq((q.y - 1.33) / .05))); }
+  else if (limb == 2.) { h += crease * (.7 * exp(-sq((q.y - .5) / .06)) * mix(.4, 1., back) + .8 * exp(-sq((q.y - .13) / .055)) + .55 * exp(-sq((q.y - .8) / .06))); }
+  else { h += pow(1. - abs(vnoise(vec2f(q.x * 5., slant * 24.)) * 2. - 1.), 1.5) * (.45 * exp(-sq((q.y - 1.06) / .08)) + .25 * exp(-sq((q.y - 1.36) / .06))); }
   return h * soft;
 }
 
@@ -71,7 +72,7 @@ fn facePaint(s0: Sf, i: VO, px: f32, near: f32, id: u32) -> Sf {
     if (beard > .02) { s.a = mix(s.a, mix(hair, tone0 * .3, .22) * (.55 + .9 * grain), jaw * mix(beard, 1., step(.6, beard) * .5) * mix(.75, 1., grain)); s.r = mix(s.r, .7, jaw * beard); }
   }
   // mouth: darker at the line and the corners, a shine on the lower lip
-  let m = l.y - 1.5525 - ax * ax * 2.6; let bow = select(.0078, .0062 + .0014 * exp(-pow((ax - .0062) / .004, 2.)) - .0011 * exp(-pow(ax / .0032, 2.)), m > 0.);
+  let m = l.y - 1.5525 - ax * ax * 2.6; let bow = select(.0078, .0062 + .0014 * exp(-sq((ax - .0062) / .004)) - .0011 * exp(-sq(ax / .0032)), m > 0.);
   let lip = sst(1.06, .74, length(vec2f(ax / .0238, m / bow)));
   s.a = mix(s.a, tone0 * mix(vec3f(.78, .5, .46), vec3f(.76, .32, .33), woman) * (.92 + .16 * vnoise(vec2f(l.x * 1300., l.y * 200.))), lip * mix(.72, .85, woman));
   s.a *= 1. - .72 * stroke(m, .0006 + .0005 * sst(.012, .0, ax), px) * sst(.0245, .019, ax); s.a *= 1. - .25 * sst(.005, .001, length(vec2f(ax - .0245, m)));
@@ -94,7 +95,7 @@ fn facePaint(s0: Sf, i: VO, px: f32, near: f32, id: u32) -> Sf {
   s.a *= 1. - mix(.68, .9, woman) * stroke(q.y - top, mix(.0006, .0011, woman), px) * sst(.0162, .0135, abs(q.x)); // lashes
   s.a *= 1. - .22 * stroke(q.y - low, .0004, px) * sst(.0155, .012, abs(q.x)); s.a *= 1. - .3 * stroke(q.y - top - .0036, .0005, px) * step(abs(q.x), .0145);
   // brows: single hairs that lean outwards
-  let arch = 1.6543 + .0036 * (1. - pow(abs((ax - .037) / .021), 2.)); let thick = mix(.0036, .0023, woman) * mix(1., .5, sst(.03, .054, ax));
+  let arch = 1.6543 + .0036 * (1. - sq(abs((ax - .037) / .021))); let thick = mix(.0036, .0023, woman) * mix(1., .5, sst(.03, .054, ax));
   let brow = sst(.0215, .015, abs(ax - .0335)) * stroke(l.y - arch, thick, px + .0011); let hairs = vnoise(vec2f((ax - l.y * .7) * 1500., l.y * 260.));
   s.a = mix(s.a, mix(hair, tone0 * .2, .3), brow * mix(.62, .45 + .6 * hairs, near));
   return s;
@@ -106,7 +107,7 @@ fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf
     flesh = 1.; s.r = .52;
     let blotch = vnoise(vec2f(l.x * 55. + l.z * 41., l.y * 48.)); s.a *= mix(vec3f(1.05, .97, .95), vec3f(.97, 1.02, 1.03), blotch); // skin is never of one colour
     let pore = vnoise(vec2f(l.x * 620. + l.z * 510., l.y * 640.)); s.a *= mix(1., .95 + .1 * pore, near); s.n = normalize(s.n + (T * (pore - .5) + B * (vnoise(vec2f(l.x * 580. - l.z * 540., l.y * 610. + 9.)) - .5)) * .1 * near);
-    if (l.y < .87) { let tip = sst(.785, .72, l.y); s.a = mix(s.a, i.c * vec3f(1.02, .74, .68), .3 * tip + .25 * exp(-pow((l.y - .775) / .008, 2.))); } // knuckles and fingertips are redder
+    if (l.y < .87) { let tip = sst(.785, .72, l.y); s.a = mix(s.a, i.c * vec3f(1.02, .74, .68), .3 * tip + .25 * exp(-sq((l.y - .775) / .008))); } // knuckles and fingertips are redder
     if (l.y > 1.49 && l.z > .03) { s = facePaint(s, i, px, near, id); }
     if (i.uv.x > .5) { // the edge of the hair: hairs grow thinner towards it
       let d = i.uv.x - 1.; let a = atan2(l.x, l.z + .001); let fine = vnoise(vec2f(a * 90., l.y * 260.)) * .6 + vnoise(vec2f(a * 210., l.y * 120.)) * .4;
@@ -119,16 +120,16 @@ fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf
     s.a *= mix(.9, (.55 + .75 * strand) * (.78 + .4 * lock), max(near, .35)); s.n = normalize(s.n + T * ((strand - .5) * .9 * near + (lock - .5) * .55)); s.r = .62;
     comb = vec4f(normalize(B + T * (strand - .5) * .3), .55);
   } else if (k == 4u) { // shoes: leather or cloth, darker where the sole begins, creased where the foot bends
-    s.r = .42; let crease = 1. - abs(sin((l.z - ax * .3) * 330.)); s.a *= 1. - .22 * crease * exp(-pow((l.z - .085) / .016, 2.)) * near;
+    s.r = .42; let crease = 1. - abs(sin((l.z - ax * .3) * 330.)); s.a *= 1. - .22 * crease * exp(-sq((l.z - .085) / .016)) * near;
     s.a *= mix(.72, 1., sst(.018, .034, l.y)); s.a *= .93 + .12 * vnoise(vec2f(l.x * 90. + l.z * 70., l.y * 110.));
-    s.a *= 1. - .3 * (stroke(l.z - .128 + pow(abs(ax - .1) * 9., 2.) * .02, .0009, px) + stroke(l.z + .03 - (l.y - .03) * .35, .0009, px)) * step(.03, l.y); // toe cap and heel are sewn on
+    s.a *= 1. - .3 * (stroke(l.z - .128 + sq(abs(ax - .1) * 9.) * .02, .0009, px) + stroke(l.z + .03 - (l.y - .03) * .35, .0009, px)) * step(.03, l.y); // toe cap and heel are sewn on
   } else if (k == 7u) { s.r = .82; s.a *= mix(.75, 1.02, sst(.0, .012, l.y)) * (1. - .2 * stroke(l.y - .009, .0008, px)); }
   else if (k == 8u) { s.r = .08; s.em = vec3f(.5, .62, .8) * (.35 + .4 * F.par.y); }
   else if (k == 2u && kind == 5u && vest(l, i.uv.x > 2.5) < 0.) { // skin beside a sleeveless shirt, darker under its edge
     let d = vest(l, i.uv.x > 2.5); let blotch = vnoise(vec2f(l.x * 45. + l.z * 37., l.y * 38.)); let pore = vnoise(vec2f(l.x * 520. + l.z * 410., l.y * 540.));
     s.a = bare * mix(vec3f(1.04, .97, .95), vec3f(.97, 1.01, 1.02), blotch) * mix(1., .95 + .1 * pore, near) * (1. - .3 * sst(.007, 0., -d)); s.r = .5; flesh = 1.;
-    s.a = mix(s.a, s.a * vec3f(1.03, .82, .78), .5 * exp(-pow((l.y - 1.115) / .02, 2.)) * step(l.z, -.02) * step(.19, ax)); // elbows
-    if (l.y > 1.36 && l.z > .0) { let bone = l.y - 1.437 + ax * .06 - .006 * sin(ax * 34.); s.a *= 1. + .07 * exp(-pow(bone / .006, 2.)) * sst(.02, .035, ax) - .14 * exp(-pow((bone + .013) / .007, 2.)) * sst(.02, .035, ax) * sst(.15, .1, ax); } // collar bones
+    s.a = mix(s.a, s.a * vec3f(1.03, .82, .78), .5 * exp(-sq((l.y - 1.115) / .02)) * step(l.z, -.02) * step(.19, ax)); // elbows
+    if (l.y > 1.36 && l.z > .0) { let bone = l.y - 1.437 + ax * .06 - .006 * sin(ax * 34.); s.a *= 1. + .07 * exp(-sq(bone / .006)) * sst(.02, .035, ax) - .14 * exp(-sq((bone + .013) / .007)) * sst(.02, .035, ax) * sst(.15, .1, ax); } // collar bones
   } else { // cloth: folds, the weave, seams and fastenings
     let sleeve = k == 2u && ax > .19 && l.y < 1.4; let limb = select(select(0., 1., sleeve), 2., k == 3u && l.y < .86); let mid = select(0., select(.1, .22, sleeve), limb > .5) * sign(l.x);
     let c = vec2f(atan2(l.x - mid, l.z) * select(.13, .055, limb > .5), l.y); // round the body or limb, and up
@@ -143,7 +144,7 @@ fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf
     else if (kind == 3u) { s.a *= mix(1., .72 + .56 * vnoise(c * 620.), near); }
     else if (kind == 4u) { let g = abs(fract(c * vec2f(17., 17.)) - .5); s.a = mix(s.a, vec3f(.36, .34, .3), .55 * sst(.16, .13, g.x) + .0); s.a *= 1. - .5 * sst(.16, .13, g.y); }
     else if (kind == 0u) { let w = sin(c.x * 2600.) * sin(c.y * 2600.); s.a *= 1. + .05 * w * sst(.0012, .0004, px); }
-    if (kind == 5u) { s.a = mix(s.a, i.c * mix(1., .75, wet), .4); let d = vest(l, i.uv.x > 2.5); s.a *= 1. - .25 * stroke(d - .011, .0009, px) - .3 * stroke(l.y - .888, .0009, px); let front = sst(.03, .07, l.z); s.a *= 1. - front * (.12 * exp(-pow((l.y - 1.292 - .02 * sat(ax / .1 - .6)) / .011, 2.)) * sst(.17, .13, ax) + .08 * exp(-pow(l.x / .008, 2.)) * sst(1.0, 1.08, l.y) * sst(1.42, 1.36, l.y)); s.r = .8; } // the chest under it; a seam along its edges
+    if (kind == 5u) { s.a = mix(s.a, i.c * mix(1., .75, wet), .4); let d = vest(l, i.uv.x > 2.5); s.a *= 1. - .25 * stroke(d - .011, .0009, px) - .3 * stroke(l.y - .888, .0009, px); let front = sst(.03, .07, l.z); s.a *= 1. - front * (.12 * exp(-sq((l.y - 1.292 - .02 * sat(ax / .1 - .6)) / .011)) * sst(.17, .13, ax) + .08 * exp(-sq(l.x / .008)) * sst(1.0, 1.08, l.y) * sst(1.42, 1.36, l.y)); s.r = .8; } // the chest under it; a seam along its edges
     else if (kind == 6u) { s.r = .74; let mid = mix(mix(-.015, .012, sst(.3, .5, l.y)), -.003, sst(.5, .85, l.y)); if (ax > .115) { let q = l.z - mid; s.a = mix(s.a, trim * mix(1., .75, wet), max(stroke(q, .0052, px), stroke(abs(q) - .0185, .0052, px))); } } // three white stripes down the outside of each leg
     if (k == 2u && kind != 5u && l.z > .02 && ax < .16) { // the front of what is worn on top; uv.x tells how it is done up
       let up = l.y; if (i.uv.x > .5 && i.uv.x < 1.5) { s.a *= 1. - .65 * stroke(l.x, .0035, px); s.a = mix(s.a, vec3f(.3), stroke(l.x, .0011, px) * .7); }
