@@ -51,8 +51,8 @@ try {
     new SignJWT(who).setProtectedHeader({ alg: 'RS256', kid: 'k' }).setIssuer(iss).setAudience(aud).setIssuedAt().setExpirationTime(end).sign(key.privateKey);
   const get = async (path, token, e = env, method = 'GET') =>
     worker.fetch(new Request('https://admin.test' + path, { method, headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {} }), e);
-  const user = (id, joined) =>
-    DB.prepare('insert into "user" values (?, ?, ?, 1, null, ?, ?)').bind(id, '', `${id}@x.test`, joined.toISOString(), joined.toISOString()).all();
+  const user = (id, joined, name = '') =>
+    DB.prepare('insert into "user" values (?, ?, ?, 1, null, ?, ?)').bind(id, name, `${id}@x.test`, joined.toISOString(), joined.toISOString()).all();
   const played = (id, day, visits, seconds, metres) => DB.prepare('insert into "stats" values (?, ?, ?, ?, ?, 0)').bind(id, day, visits, seconds, metres).all();
 
   const mine = await pass();
@@ -63,7 +63,7 @@ try {
     for (let i = 0; i < 130; i++) {
       const id = Array.from({ length: 12 }, () => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(dice() * 48)]).join(''),
         ago = Math.floor(dice() ** 1.5 * 100);
-      await user(id, new Date(Date.now() - ago * DAY));
+      await user(id, new Date(Date.now() - ago * DAY), i % 5 ? `Player Number ${i}` : '');
       for (let d = ago; d >= 0; d--)
         if (d === ago || dice() < 0.12) {
           const t = Math.round(120 + dice() ** 3 * 9000);
@@ -90,7 +90,7 @@ try {
     'a pass without a person': await pass({ who: {} }),
   };
   for (const [what, token] of Object.entries(bad))
-    for (const path of ['/', '/admin.js', '/assets/assets.json', '/assets/app.js', '/api/overview', '/api/players', '/api/email?id=a'])
+    for (const path of ['/', '/admin.js', '/assets/assets.json', '/assets/app.js', '/api/overview', '/api/players'])
       need((await get(path, token)).status === 403, `${path} opens with ${what}`);
   for (const left of ['ACCESS_TEAM', 'ACCESS_AUD']) need((await get('/', mine, { ...env, [left]: undefined })).status === 403, `Opens without ${left}`);
   const page = await get('/', mine);
@@ -101,7 +101,7 @@ try {
   // the numbers, late in the evening in UTC, when it is the next day in Riga
   const now = Date.parse('2026-12-25T22:30:00Z');
   need((await overview(DB, 7, now)).days.length === 7, 'Without players there are no days');
-  await user('a', new Date('2026-12-25T22:10:00Z')); // the 26th in Riga
+  await user('a', new Date('2026-12-25T22:10:00Z'), 'Anna Test'); // the 26th in Riga
   await user('b', new Date('2026-12-20T10:00:00Z'));
   await user('c', new Date('2026-01-01T10:00:00Z'));
   await played('a', '2026-12-26', 1, 600, 5000);
@@ -115,8 +115,9 @@ try {
   need(on('2026-12-26').seconds === 660 && on('2026-12-26').players === 2 && on('2026-12-25').players === 0, 'Adds up wrongly');
   const list = async sort => (await (await get(`/api/players?sort=${sort}`, mine)).json()).players;
   need((await list('seconds')).map(p => p.id).join() === 'a,b,c' && (await list('joined')).at(-1).id === 'c', 'Sorts wrongly');
-  need((await list('"id"; drop table "user"')).length === 3 && !JSON.stringify(await list('last')).includes('@'), 'The list shows addresses');
-  need((await (await get('/api/email?id=b', mine)).json()).email === 'b@x.test' && (await get('/api/email?id=z', mine)).status === 404, 'Addresses');
+  need((await list('"id"; drop table "user"')).length === 3, 'Sorts by anything');
+  const [a, b] = await list('seconds');
+  need(a.name === 'Anna Test' && a.email === 'a@x.test' && b.name === '' && b.email === 'b@x.test', 'The list lacks names or addresses');
 
   // every asset has a card, and each variation on it is made of models that exist
   const models = listed();

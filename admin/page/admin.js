@@ -165,19 +165,12 @@ const more = fresh =>
       r = await ask(`/api/players?sort=${$('sort').value}&from=${from}`);
     if (mine !== list) return;
     const rows = r.players.map(p => {
-      const show = make('button', { type: 'button', textContent: 'Show' });
-      show.setAttribute('aria-label', `Show the email address of player ${p.id.slice(0, 6)}`);
-      show.addEventListener('click', () =>
-        doing(async () => {
-          show.replaceWith((await ask(`/api/email?id=${encodeURIComponent(p.id)}`)).email);
-        }),
-      );
       const last = p.last ? date(p.last, true) : 'Not yet',
         far = `${few(km(p.metres))} km`;
-      return [p.id.slice(0, 6), show, date(p.joined, true), last, number(p.days), number(p.visits), time(p.seconds), far];
+      return [p.id.slice(0, 6), p.name || 'Not known yet', p.email, date(p.joined, true), last, number(p.days), number(p.visits), time(p.seconds), far];
     });
     if (from) body.append(...rows.map(line));
-    else $('players').replaceChildren(...table(['Player', 'Email', 'Joined', 'Last played', 'Days', 'Visits', 'Time played', 'Distance'], rows));
+    else $('players').replaceChildren(...table(['Player', 'Name', 'Email', 'Joined', 'Last played', 'Days', 'Visits', 'Time played', 'Distance'], rows));
     if (!from && !rows.length) $('players').replaceChildren(make('caption', { textContent: 'There are no accounts yet.' }));
     $('more').hidden = !r.more;
   });
