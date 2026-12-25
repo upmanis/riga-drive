@@ -79,6 +79,19 @@ async function drive(vite) {
     traffic.beacon = false;
     need(!traffic.view().beacons.length, 'The lamps of the police car cannot be turned off');
     traffic.beacon = true;
+    const time = traffic.time, mine = car.profile, heard = [];
+    for (let k = 0; k < 50; k++) {
+      traffic.time = time + k;
+      heard.push(!!traffic.sound());
+    }
+    traffic.time = time;
+    need(heard.includes(true) && heard.includes(false), 'The police car in traffic does not sound its siren now and then');
+    car.profile = { ...mine, id: 'superb' };
+    traffic.siren = true;
+    need(traffic.sound()?.own, 'The siren of the police car does not sound for its driver');
+    traffic.siren = false;
+    need(!traffic.sound()?.own, 'The siren of the police car cannot be turned off');
+    car.profile = mine;
   }
   if (trams.length) need(rode, `Trams stand still: none of ${trams.length} bodies moved in 10 s`);
   const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;

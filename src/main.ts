@@ -173,6 +173,11 @@ async function start() {
     KeyB: () => {
       traffic.beacon = !traffic.beacon;
     },
+    KeyH: () => {
+      if (!player.driving || car.profile.id !== 'superb') return;
+      traffic.siren = !(traffic.siren && traffic.beacon);
+      if (traffic.siren) traffic.beacon = true;
+    },
     KeyN: () => snd.toggle(),
     KeyM: () => atlas.open($('atlas').hidden === true),
     Escape: () => atlas.back(),
@@ -284,6 +289,7 @@ async function start() {
     played.step(raw, player.driving ? pace * dt : 0, pace > 0.3);
     draw(dt);
     snd.update(car, i.throttle, i.hand, dt, player.driving && camera.kind === 2, sky.light.rain, player.driving);
+    snd.siren(traffic.sound(), camera.now, player.driving ? [car.vx, car.vz] : [0, 0], player.driving && camera.kind === 2);
     atlas.update(dt);
     hud.show();
     quality.adapt(t, hud.fps);
