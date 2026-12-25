@@ -340,14 +340,17 @@ fn shade(i: VO, ff: bool) -> FO {
   var gi = vec3f(0.);
   if (REFL) { gi = F.sunCol.rgb * F.sun.w * F.sunCol.a * .035 * vis; } else {
     gi = textureSampleLevel(tBounce, sC, uv, 0.).rgb;
-    if (F.sun.w == 0.) {
+    if (F.sun.w == 0.) { // no sun: how much of the sky is seen from here
       amb *= mix(1., select(mix(.22, 1., gi.r) * select(1., .72, mat == 10u), .5, mat ==
         19u) /* branches are seen from their shaded side; twigs are too fine for a value of their own */, F.own.y * select(sst(200., 150., dist), 1., mat ==
         19u));
       gi = vec3f(0.);
     }
   }
-  // no sun: how much of the sky is seen from here amb = mix(vec3f(dot(amb, vec3f(.25, .6, .15))) * vec3f(1.02, 1., .97), amb, mix(1., .5, sat(F.sun.w * 4.) * F.sunCol.a * sst(.8, .2, F.par.x))) * mix(1., 1.4, sat(F.sun.w * 4.) * F.sunCol.a * sst(.8, .2, F.par.x)); amb += gi * 1.15;
+  let sunny = sat(F.sun.w * 4.) * F.sunCol.a * sst(.8, .2, F.par.x);
+  // in the sun the blue of the sky counts half, and shade is lighter; bounced sunlight fills it with the colour of what is around
+  amb = mix(vec3f(dot(amb, vec3f(.25, .6, .15))) * vec3f(1.02, 1., .97), amb, mix(1., .5, sunny)) * mix(1., 1.4, sunny);
+  amb += gi * 1.15;
   let aoc = max(vec3f(ao), ao * ((ao * (s.a * 2.04 - .33) - s.a * 4.79 + .64) * ao + s.a * 2.76 + .69));
   var c = da * amb * aoc; // sky light and bounced sunlight; light also bounces inside corners
   let nl = sat(dot(s.n, F.sun.xyz));
