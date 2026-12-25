@@ -22,6 +22,7 @@ import { t as tr, tError } from './language';
 import { Atlas } from './game/atlas';
 import { Camera } from './game/camera';
 import { Controls } from './game/controls';
+import { Horn } from './game/horn';
 import { Hud } from './game/hud';
 import { $, msg, progress } from './game/page';
 import { Quality } from './game/settings';
@@ -176,20 +177,14 @@ async function start() {
     KeyL: () => {
       lights = lights < 0 ? (sky.light.lamps > 0 ? 0 : 1) : 1 - lights;
     },
-    KeyB: () => {
-      traffic.beacon = !traffic.beacon;
-    },
-    KeyH: () => {
-      if (!player.driving || car.profile.id !== 'superb') return;
-      traffic.siren = !(traffic.siren && traffic.beacon);
-      if (traffic.siren) traffic.beacon = true;
-    },
+    KeyH: () => horn.press(),
     KeyN: () => snd.toggle(),
     KeyM: () => atlas.open($('atlas').hidden === true),
     Escape: () => atlas.back(),
     KeyQ: () => quality.turn(),
     KeyF: () => hud.turnStats(),
   });
+  const horn = new Horn(car, player, traffic, () => controls.down('KeyH'));
   document.addEventListener('visibilitychange', () => {
     if ($('atlas').hidden) snd.hush(document.hidden);
   });
@@ -300,9 +295,11 @@ async function start() {
     played.step(raw, player.driving && !car.cycle ? pace * dt : 0, player.mode === 'foot' ? pace * dt : 0, pace > 0.3);
     draw(dt);
     snd.update(car, i.throttle, i.hand, dt, player.driving && camera.kind === 2, sky.light.rain, player.driving);
-    snd.siren(traffic.sound(), camera.now, player.driving ? [car.vx, car.vz] : [0, 0], player.driving && camera.kind === 2);
+    snd.siren(traffic.siren, camera.kind === 2);
+    snd.beep(horn.beeps, camera.kind === 2);
     atlas.update(dt);
     hud.show();
+    horn.show();
     quality.adapt(t, hud.fps);
   };
   // test hook: deterministic stepping and fixed cameras for automated checks
