@@ -28,7 +28,6 @@ export class Riding {
   offers(near: number, slow: number): Offer[] {
     const { walker: w, bikes, traffic } = this.X;
     const l = bikes.near(w.x, w.y, w.z, near);
-    if (traffic.hidden) return l;
     for (const c of traffic.out) {
       if (!c.spec.cycle || Math.abs(c.y - w.y) > 2 || Math.hypot(c.vx, c.vz) > slow || Math.hypot(c.x - w.x, c.z - w.z) > near + 2) continue;
       const [a, f] = seen(c, w.x, w.z);

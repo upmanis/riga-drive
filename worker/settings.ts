@@ -2,6 +2,7 @@ import type { Database } from './auth';
 /**
  * What is kept for a player, and the values it may have. A new one needs a line here and in src/settings.ts, no change of the database. The picture
  * quality is not among them: it belongs to the computer.
+ * `cars` is no longer in the game: it stays here so that a page from before, still open, can save its other choices.
  */
 const ALLOWED: Record<string, string[]> = { language: ['en', 'lv'], sky: ['live', 'custom'], cars: ['0', '1'] };
 

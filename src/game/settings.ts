@@ -1,9 +1,8 @@
-// What the player chooses with a key and the browser remembers: the quality of the picture, and other cars on the streets.
+// What the player chooses with a key and the browser remembers: the quality of the picture.
 import { onLanguage, t as tr, type Text } from '../language';
 import { clamp } from '../math';
 import type { Renderer } from '../renderer';
-import { choose, onSetting, setting } from '../settings';
-import type { Traffic } from '../traffic';
+import { choose, setting } from '../settings';
 import { $ } from './page';
 
 const QUALITY: Text[] = ['Automatic', 'Sharp', 'Fast'];
@@ -50,19 +49,4 @@ export class Quality {
       R.gpuMs = 0;
     }
   }
-}
-
-/** Key V: other cars on the streets, or none. Returns what turns the switch. */
-export function carSwitch(traffic: Traffic) {
-  const set = (on: boolean) => {
-    traffic.hide(!on);
-    $('cars').textContent = tr(on ? 'On' : 'Off');
-    choose('cars', on ? '1' : '0');
-  };
-  if (setting('cars') === '0') set(false);
-  onSetting('cars', v => set(v !== '0'));
-  onLanguage(() => {
-    $('cars').textContent = tr(traffic.hidden ? 'Off' : 'On');
-  });
-  return () => set(traffic.hidden);
 }

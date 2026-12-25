@@ -74,7 +74,6 @@ export class Trams {
   }
   /** For people: is this place on the track just ahead of a tram that wants to go on? Then the way off the track and how far from its middle the place is, both to the side it lies on. */
   wants(x: number, y: number, z: number): { nx: number; nz: number; off: number } | null {
-    if (this.T.hidden) return null; // switched off together with the cars: nobody steps aside for a tram that is not there
     for (const t of this.all) {
       if (t.off || t.v < 1 && !t.blocked && t.goal < .3 /* it waits for something else */ || Math.abs(t.y[0] - y) > 2.5) continue;
       const f = t.bodies[0]; if (Math.hypot(f.x - x, f.z - z) > AHEAD + 8) continue;
