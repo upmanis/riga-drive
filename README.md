@@ -76,7 +76,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/knockable.ts` | How heavy each of those things is: one row of numbers per object (weight, speed that breaks it, what it costs the car) |
 | `src/main.ts` | Starts the game and keeps it going; test hooks on `window.game` |
 | `src/guards.ts` | The two soldiers of the honour guard at the Freedom Monument: where and how they stand |
-| `src/game/` | Parts of `main.ts`: `controls` (keys, touch, gamepad), `camera`, `sky` (hour and weather, with ready-made pairs: `?mood=0..5`, key T; 4 = clear morning at 08:00, the default, 5 = bright cloud), `settings` (quality, traffic), `start` (the places where the car can stand at first, one of them chosen by chance; `?place=laima` names one), `atlas` (the maps), `horn` (key H: horn, or lamps and siren of a police car), `hud`, `page` |
+| `src/game/` | Parts of `main.ts`: `controls` (keys, touch, gamepad), `camera`, `sky` (hour and weather, with ready-made pairs: `?mood=0..5`, key T; 4 = clear morning at 08:00, the default, 5 = bright cloud), `settings` (quality, traffic), `start` (the places where the car can stand at first, one of them chosen by chance; `?place=laima` names one), `atlas` (the maps), `horn` (key H: horn, or lamps and siren of a police car), `menu` (key Escape), `hud`, `page` |
 | `src/touch.ts` | On-screen W A S D, handbrake, camera and horn keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
 | `src/live.ts` | Riga's clock and weather at this moment, see "Real time" |
@@ -509,6 +509,10 @@ Grey pigeons and white gulls walk and peck on the pavements and in the gutters, 
 - `src/bird-model.ts` makes both from code, in three levels of detail (about 2,700, 900 and 270 triangles), with wings twice: folded and spread. `src/birds.wgsl` moves and paints them. A joint that moves in one of the two files must move in the other.
 - They fly up from cars and from people who run, and the flock follows. Each has its own `nerve`: some leave too late for a fast car. Then they circle, and come back once the player is gone.
 - Above 8 km/h the player's car kills them: the bumper throws them or they go under it, with feathers and a little blood; wheels flatten those that lie on the road. Other cars only scare them. `game.birds.kills` counts.
+
+## Menu
+
+Key `Escape` opens the menu, and the game waits while it is open; Escape again, Continue or a click beside it goes on. While the big map is open, Escape closes that instead. The menu lists every car of the game with its power: your own and each model in `FLEET` (`src/traffic.ts`). A new car appears by itself, under the name in its `SPEC`; its full name goes into `NAMES` in `src/game/menu.ts`.
 
 ## Language
 
