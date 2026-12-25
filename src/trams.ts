@@ -42,7 +42,7 @@ export class Trams {
     this.onward(t); const reach = Math.max(14, t.v * t.v / 2 / BRAKE + 14); let v = FAST, held = false, behind = false, after: Box | null = null; const stopAt = (gap: number, a = BRAKE, along = 0) => { v = Math.min(v, Math.sqrt(Math.max(0, along * along + 2 * a * .85 * Math.max(0, gap)))); };
     for (let d = -LONG; d < reach; d += STEP) { const q = this.limit(t, t.s + d); v = Math.min(v, d > 0 ? Math.sqrt(q * q + 2 * BRAKE * .8 * d) : q); } // the whole tram has to be through the bend
     let base = 0; t.way.forEach((w, k) => {
-      for (const [q, phase] of w.line.lights) { const gap = base + q - t.s; if (gap < -.8 || gap > reach + 6) continue; const lit = lightsAt(this.T.clock, phase); if (!(lit & 4 || lit === 2)) { t.seen.delete(q); continue; } if (!t.seen.has(q)) t.seen.set(q, gap - .5 > t.v * t.v / 2 / SHARP); if (!t.seen.get(q)) continue; stopAt(gap - 1); if (gap < 25) held = true; } // the lights of the cars; when they change it decides once: it goes on only if it could not stop any more
+      for (const [q, phase] of w.line.lights) { const gap = base + q - t.s; if (gap < -.8 || gap > reach + 6) continue; const lit = lightsAt(this.T.clock, phase); if (!(lit & 4 || lit === 2)) { t.seen.delete(q); continue; } t.seen.set(q, t.seen.get(q) || gap - .5 > t.v * t.v / 2 / SHARP); if (!t.seen.get(q)) continue; stopAt(gap - 1); if (gap < 25) held = true; } // the lights of the cars; when they change it decides once: it goes on only if it could not stop any more, or stops after all if something slows it down first
       w.line.stops.forEach((q, n) => { const no = k * 1000 + n; if (no <= t.served) return; const gap = base + Math.min(q + PAST, w.line.then === undefined ? 1e9 : w.n * STEP - 1) - t.s; if (gap < -6) { t.served = no; return; } if (gap > reach) return; stopAt(gap); if (gap < .8 && t.v < .3) { t.served = no; t.stand = STAND; } }); base += w.n * STEP; });
     if (t.stand > 0) { t.stand -= .1; v = 0; held = true; }
     // cars, the player, other trams and people on the track ahead
@@ -53,8 +53,8 @@ export class Trams {
     t.goal = t.shock > 0 ? 0 : v; for (const b of t.bodies) { b.after = after as Vehicle | null; b.wait = t.v < .6 && held && !t.blocked; }
     t.stuck = t.v < .2 && (t.blocked || behind) ? t.stuck + (t.blocked ? .1 : .03 /* the one in front may be at a light, then at a stop */) : 0;
   }
-  /** Where two tracks come together or cross: the tram that is nearer goes first. Metres to that place if this one has to wait. */
-  private meets(t: Tram, o: Tram): number | null { for (let d = 0; d < 46; d += 2) { const [x, z] = this.at(t, t.s + d); for (let e = 0; e < 46; e += 2) { const [a, b] = this.at(o, o.s + e); if (Math.hypot(a - x, b - z) < 2.3) return d > e || d === e && t.n > o.n ? d : null; } } return null; }
+  /** Where two tracks come together or cross: the tram that is nearer goes first. Metres to that place if this one has to wait. Both trams look at the same pair of places, so that never both of them go. */
+  private meets(t: Tram, o: Tram): number | null { const [p, q] = t.n < o.n ? [t, o] : [o, t]; for (let d = 0; d < 46; d += 2) { const [x, z] = this.at(p, p.s + d); for (let e = 0; e < 46; e += 2) { const [a, b] = this.at(q, q.s + e); if (Math.hypot(a - x, b - z) < 2.3) return p === t ? d > e ? d : null : e >= d ? e : null; } } return null; }
   /** something hit this body, or it hit something */ struck(b: Vehicle) { const t = this.all.find(t => t.bodies.includes(b)); if (t) t.shock = 3; }
   // ---------- movement ----------
   step(dt: number, me: Box | null) {

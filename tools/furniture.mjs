@@ -1,7 +1,7 @@
 // Street furniture for the photographed boulevard: clipped limes, signals, signs, planters.
-import { readFileSync } from 'node:fs'; import { Mesh, M, add, cross, mul, norm, rng } from './geom.mjs';
-import { drawn } from './drawn.mjs';
-const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../src/signs.json', import.meta.url))).map(s => [s.id, s.rect])); const POLE = [.3, .31, .32], K = [.03, .032, .033];
+import { Mesh, M, add, cross, mul, norm, rng } from './geom.mjs';
+import { S, drawn } from './drawn.mjs';
+const POLE = [.3, .31, .32], K = [.03, .032, .033];
 const uv = r => (x, y) => [(r[0] + (x * .5 + .5) * r[2]) / 2048, (r[1] + (.5 - y * .5) * r[3]) / 2048];
 export function limeMesh(seed, lod) { // clipped boulevard lime: clean trunk, a fist of upright limbs, a dense brush of shoots
   const r = rng(seed * 613 + 9), m = new Mesh(), B = [.12, .1, .085], card = (p, d, s) => { const a = norm(cross(d, [r() - .5, .1, r() - .5])), b = cross(a, d); for (const q of lod ? [a] : [a, b]) { const w = mul(q, s * .42), e = mul(d, s); m.quad(add(p, mul(w, -1)), add(p, w), add(add(p, w), e), add(add(p, mul(w, -1)), e), [[0, 1], [1, 1], [1, 0], [0, 0]], [.1, .078, .062], M.TWIG, [0, 0, 0, 0], norm(add(d, [0, .4, 0]))); } };

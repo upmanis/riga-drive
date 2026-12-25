@@ -56,9 +56,11 @@ export async function joinCity({ pool, map, built, frame, signs, about, folders,
   const outside = await pool.run('solid', ['outside'], () => ({ tile: null, lists: [part(built, 'rim'), ...lists(keys.filter(atEdge))] }));
   const r = (await pool.run('pack-rim', ['rim'], () => ({ geom: part(built, 'rim', 'geom'), insts: [outside.get('outside').parts.insts], names, level: !!process.env.RELEASE }))).get('rim'); most(r); const rimV = world.put('rim', 'rim.pack', get(r.parts.file));
 
+  log('files of the tiles');
   const bringing = []; for (const [n, h] of folders) { const m = await load(n); if (m.meshes || m.carvings) bringing.push([n, h]); }
   const models = (await pool.run('models', ['models'], () => ({ names, detailed: bringing }))).get('models'), designs = new Map([...signed].map(([k, r]) => [k, get(r.parts.designs)]));
-  const head = { origin: [X0, Z0], size: [WX, WZ], field: [WX * 2, WZ * 2], spawn: { ...spawn, sc }, spawns, tile: TILE, region: REGION, ...models.meta, signs: { ...LOOK, w: SIGNS_W, h: signRoom(designs, NX, NZ) }, names, unit: NEAR.unit, kerb: KERB, trams, monument: PL.monument, rim: rimV, max, ...world.lists() };
+  log('shared models');
+  const head = { origin: [X0, Z0], size: [WX, WZ], field: [WX * 2, WZ * 2], spawn: { ...spawn, sc }, spawns, tile: TILE, region: REGION, ...models.meta, signs: { ...LOOK, w: SIGNS_W, h: signRoom(designs, NX, NZ) }, names, unit: NEAR.unit, kerb: KERB, monument: PL.monument, rim: rimV, max, trams, ...world.lists() };
   for (const [k, l] of [['doors', head.late], ['monument', head.fine]]) l.v = world.put(k, k + '.pack', get((await pool.run('pack-base', [k], () => ({ head: {}, models: models.parts[k], level: !!process.env.RELEASE }))).get(k).parts.file)); // see World.late in src/world.ts
   world.put('base', 'base.pack', get((await pool.run('pack-base', ['base'], () => ({ head, models: models.parts.data, level: !!process.env.RELEASE }))).get('base').parts.file)); world.tidy();
   log('packed MB', Object.entries(world.sizes).map(([k, v]) => k + ' ' + (v / 1e6).toFixed(1)).join(', '), 'triangles', [0, 1].map(n => [...built.values()].reduce((s, r) => s + r.meta.tris[n], 0)).join(' and far '), 'most in one tile', JSON.stringify(max));

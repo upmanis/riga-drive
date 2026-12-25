@@ -1,8 +1,6 @@
 // Shared parts for the cars in traffic. The format they follow is in docs/traffic-car-format.md.
-import { readFileSync } from 'node:fs';
-import { Mesh, M, add, cross, norm, sub } from '../geom.mjs'; import { drawn } from '../drawn.mjs';
+import { Mesh, M, add, cross, norm, sub } from '../geom.mjs'; import { S as signs, drawn } from '../drawn.mjs';
 export { Mesh, M, add, cross, mul, norm, sub, hex } from '../geom.mjs';
-const signs = Object.fromEntries(JSON.parse(readFileSync(new URL('../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 export const sat = v => Math.max(0, Math.min(1, v)), smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t, mixv = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 /** x mirrored: right side from left side */
 export const mir = p => [-p[0], p[1], p[2]];

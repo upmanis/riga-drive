@@ -2,9 +2,8 @@
 // Bays, storeys and colours were read by eye from open photographs (see data/photo-credits.json); every shape is modelled here.
 // McDonald's, McCafé and the golden arches are trademarks of McDonald's Corporation, shown only because they are on the real building.
 // `BRANDS=0 npm run cities` builds the same house without them.
-import { readFileSync } from 'node:fs';
-import { M, hex, mul } from '../../../../tools/geom.mjs'; import { drawn } from '../../../../tools/drawn.mjs'; import { shopfront, plate } from '../../../../tools/fronts.mjs'; import { carve } from '../../../../tools/described.mjs';
-const BRANDS = process.env.BRANDS !== '0', S = Object.fromEntries(JSON.parse(readFileSync(new URL('../../../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
+import { M, hex, mul } from '../../../../tools/geom.mjs'; import { S, drawn } from '../../../../tools/drawn.mjs'; import { shopfront, plate } from '../../../../tools/fronts.mjs'; import { carve } from '../../../../tools/described.mjs';
+const BRANDS = process.env.BRANDS !== '0';
 const WALL = hex('#c9b1a8'), TRIM = hex('#eee7d8'), SLATE = hex('#83838d'), BLUE = hex('#75838f'), FRAME = [.028, .02, .018], DARK = [.03, .032, .035], IRON = [.02, .021, .023], ROD = [0, .55, 0, 0];
 const EAVE = 19.9, PIL = .74;
 
