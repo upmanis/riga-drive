@@ -11,6 +11,7 @@
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { bicycles } from './check-bicycles.mjs';
 import { tryStarts } from './check-starts.mjs';
+import { onePerJunction } from './trams.mjs';
 import { checkVersions } from './changelog.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
@@ -119,6 +120,8 @@ async function drive(vite) {
     need(!traffic.sound()?.own, 'The siren of the police car cannot be turned off');
     car.profile = mine;
   }
+  const kept = onePerJunction([0, 30, 60].map(s => ({ s, phase: 2 }))).map(f => f.s).join();
+  need(kept === '0,60', `Of tram lights at 0, 30 and 60 m those at ${kept} m stay, not 0 and 60`);
   for (const { line, halts } of traffic.trams?.tracks ?? []) line.stops.forEach((q, n) => { const light = line.lights.find(([l]) => l > q - 2 && l < q + 12); if (light) need(halts?.[n] < light[0], `Tram ${line.ref} to ${line.to} lets people in past its light, ${light[0]} m along: it stands in the junction while the others have green`); });
   if (trams.length) need(rode, `Trams stand still: none of ${trams.length} bodies moved in 10 s`);
   const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
