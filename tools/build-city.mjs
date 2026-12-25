@@ -4,7 +4,7 @@ import { Mesh, M, area, inPoly, norm } from './geom.mjs';
 import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { CARVED } from './sculpt.mjs';
 import { PLACE as PL } from './places.mjs';
 import { readOsm, CAR, cen, isBuilding, isBarrier } from './osm.mjs'; import { KERB, RES, TILE, WX, WZ, X0, Z0, clean, heights, inside, ownerOf, packWorld, sampler, ss } from './shared.mjs';
-import { loadBuildings } from './buildings.mjs'; import { roadW } from './roads-width.mjs'; import { forCars } from './traffic/roads.mjs'; import { farT, groundT, lowT, overT, spans, waterLevel } from './terrain.mjs'; import { BRIDGES, bridgeOf, buildBridges, clip, inRing } from './bridges.mjs'; import { buildTracks } from './tracks.mjs';
+import { loadBuildings } from './buildings.mjs'; import { roadW } from './roads-width.mjs'; import { forCars } from './traffic/open.mjs'; import { farT, groundT, lowT, overT, spans, waterLevel } from './terrain.mjs'; import { BRIDGES, bridgeOf, buildBridges, clip, inRing } from './bridges.mjs'; import { buildTracks } from './tracks.mjs';
 import { Kit } from './detail.mjs';
 const MON = PL.monument, DETAIL = loadBuildings(); // one record per building, docs/building-format.md
 /** Height of the land beyond the edge: the fine heights at the edge itself, the coarse ones from 30 m on. */
