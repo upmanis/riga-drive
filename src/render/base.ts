@@ -2,12 +2,14 @@
 // The renderer is one class in layers, each file adding to the one before: base, programs, models, tiles, passes, and ../renderer.ts, which draws a picture.
 import { PeopleDraw } from '../people';
 import { GrassDraw } from '../grass';
+import type { BirdsDraw } from './birds';
 import type { World } from '../world';
 import type { M4 } from '../math';
 import { type Mood, type Kind, type Part, type Cell, type Draw, FU, FARS } from './types';
 
 export class RenderBase {
   /** people and blood, see people.ts */ people!: PeopleDraw;
+  /** pigeons and gulls, see birds.ts */ birds!: BirdsDraw;
   /** drawn pixels and finished pixels per page pixel; when fewer are drawn, the rest is collected from earlier frames */ scale = 1;
   out = 1;
   w = 0;
