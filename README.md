@@ -77,7 +77,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/knockable.ts` | How heavy each of those things is: one row of numbers per object (weight, speed that breaks it, what it costs the car) |
 | `src/main.ts` | Starts the game and keeps it going; test hooks on `window.game` |
 | `src/guards.ts` | The two soldiers of the honour guard at the Freedom Monument: where and how they stand |
-| `src/game/` | Parts of `main.ts`: `controls` (keys, touch, gamepad), `camera`, `sky` (hour and weather, with ready-made pairs: `?mood=0..5`, key T; 4 = clear morning at 08:00, the default, 5 = bright cloud), `settings` (quality, traffic), `start` (the places where the car can stand at first, one of them chosen by chance; `?place=laima` names one), `atlas` (the maps), `horn` (key H: horn, or lamps and siren of a police car), `hud`, `page` |
+| `src/game/` | Parts of `main.ts`: `controls` (keys, touch, gamepad), `camera`, `sky` (hour and weather, with ready-made pairs: `?mood=0..5`, key T; 4 = clear morning at 08:00, the default, 5 = bright cloud), `settings` (quality, traffic), `start` (the places where the car can stand at first, one of them chosen by chance; `?place=laima` names one), `atlas` (the maps), `horn` (key H: horn, or lamps and siren of a police car), `chase` and `pilot` (a police car that hunts the player), `hud`, `page` |
 | `src/touch.ts` | On-screen W A S D, handbrake, camera and horn keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
 | `src/live.ts` | Riga's clock and weather at this moment, see "Real time" |
@@ -364,6 +364,15 @@ Twenty cars of today drive around, seven models in different colours: a police c
 - `tools/traffic/signals.mjs`: the traffic lights, from the map: a post and a stopping place for every road into a junction with signals, in two groups that are never green together
 - `src/traffic.ts`: which cars are out and in what colour (`FLEET`), driving, giving way, collisions, and the clock of the traffic lights (`lightsAt`). Each tile carries the lanes that begin in it. A car whose road leads out of what is loaded, or whose tile is dropped, is moved to a street that is loaded
 
+
+### Police chase
+
+A trial, not yet part of the game: `?chase=1` sends the police car of the traffic after you, as soon as there is one on the streets. In the browser's console `game.chase.start()` and `game.chase.stop()` do the same at any time. There are no wanted levels, it makes no arrest, and its siren is silent.
+
+- `src/game/chase.ts`: which way it takes. Near you, with nothing in between, it drives straight at you; otherwise along the way you took; without that, the shortest way through the streets, past red lights. If it loses touch or cannot get free, it goes on from a street you do not see. `EAGER` is the strength of its engine against the real one, `CATCH` what is added when it is far behind.
+- `src/game/pilot.ts`: the officer at the wheel. It presses the pedals and turns the wheel of a `Car` as the player does, slows down for bends, steers around cars, people and walls, and backs up when it is stuck.
+- `src/traffic.ts` moves a car that has a `pilot` with that instead of its own driving, and still works out the collisions.
+- `tools/check-chase.mjs`, part of `npm run check`: it comes, flashes its lamps, stops beside you and goes back to ordinary driving. `node tools/check-chase-far.mjs` lets it hunt a fast car through the city and measures how it does; that takes minutes.
 
 ## Trams
 
