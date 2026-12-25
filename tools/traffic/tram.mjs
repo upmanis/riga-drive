@@ -2,8 +2,8 @@
 // Same axes as the cars: metres, +z forwards, +x its left, y up from the road. Each body stands on two pivots, 4.25 m before and behind its origin; src/trams.ts puts the pivots on the track.
 // Each tram is wrapped in one advertisement: the film is PAINT that takes the tram's colour, `own` paint keeps white and blue. The pictures are `tram_ad…` and the displays `tram_rt…` in src/signs.json.
 // Draw it with: node tools/traffic/preview.mjs tram out.png
-import { readFileSync } from 'node:fs'; import { M, MAT, Mesh, Soup, box, hex, mix, mir, tube, wheelFrom } from './kit.mjs'; import { drawn } from '../drawn.mjs';
-const LIST = JSON.parse(readFileSync(new URL('../../src/signs.json', import.meta.url))), rects = p => LIST.filter(s => s.id.startsWith(p));
+import { M, MAT, Mesh, Soup, box, hex, mix, mir, tube, wheelFrom } from './kit.mjs'; import { drawn, groundOf, isTurned, signsLike } from '../drawn.mjs';
+const rects = start => signsLike(start).map(([id, rect]) => ({ id, rect, turn: isTurned(id), bg: groundOf(id) }));
 /** metres from a body's origin to its pivots; from the outer pivot to the end of the tram; half a joint */ export const PIVOT = 4.25, OVER = 3, GAP = .3;
 export const SPEC = { id: 'tram', name: 'Tram', length: 4 * PIVOT + 2 * PIVOT + 2 * OVER, width: 2.48, height: 3.62, front: PIVOT + OVER, rear: PIVOT, axle: .95, track: 1.55, wheelR: .3, mass: 14000 };
 const own = c => { const [m, col] = MAT.paint(hex(c)); return [m, col, [0, 1]]; }; // [.., 1]: not covered by the film, see vs() in scene.wgsl
