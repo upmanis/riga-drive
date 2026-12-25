@@ -66,7 +66,7 @@ try {
           const t = Math.round(120 + dice() ** 3 * 9000);
           await played(id, rigaDay(Date.now() - d * DAY), 1 + Math.floor(dice() * 2.4), t, Math.round(t * dice() * 14));
         }
-      for (const [k, v] of [['language', ['en', 'lv']], ['sky', ['live', 'custom']], ['cars', ['0', '1']]])
+      for (const [k, v] of [['language', ['en', 'lv']], ['sky', ['live', 'custom']]])
         if (dice() < 0.6) await DB.prepare('insert into "settings" values (?, ?, ?)').bind(id, k, v[+(dice() < 0.5)]).all();
     }
     http(async (q, r) => {
