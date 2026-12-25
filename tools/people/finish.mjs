@@ -111,7 +111,7 @@ export function rims(tris, key) {
   return (a, b) => sides.get(name(a, b)) === 1;
 }
 
-/** Paints on the front of a cap as if with a projector, in metres from the middle of the head and up. `paint` gives a colour and how solid it is, or nothing. */
+/** Paints on the front of a cap as if with a projector, in metres from the middle of the head and up. `paint`: colour and how solid, or nothing. */
 export function project(p, tris, paint) {
   const { d, size } = p;
   for (const t of tris) {
