@@ -4,7 +4,7 @@ import { Mesh, M, area, inPoly, norm } from './geom.mjs';
 import * as U from './furniture.mjs'; import { Face } from './face.mjs'; import { CARVED } from './sculpt.mjs';
 import { PLACE as PL } from './places.mjs';
 import { readOsm, CAR, cen, isBuilding, isBarrier } from './osm.mjs'; import { KERB, RES, TILE, WX, WZ, X0, Z0, clean, heights, inside, ownerOf, packWorld, sampler, ss } from './shared.mjs';
-import { loadBuildings } from './buildings.mjs'; import { roadW } from './roads-width.mjs'; import { forCars } from './traffic/open.mjs'; import { farT, groundT, lowT, overT, spans, waterLevel } from './terrain.mjs'; import { BRIDGES, bridgeOf, buildBridges, clip, inRing } from './bridges.mjs'; import { buildTracks } from './tracks.mjs';
+import { loadBuildings } from './buildings.mjs'; import { roadW } from './roads-width.mjs'; import { forCars } from './traffic/open.mjs'; import { farT, groundT, lowT, overT, spans, waterLevel } from './terrain.mjs'; import { BRIDGES, bridgeOf, buildBridges, clip, deckTails, inRing } from './bridges.mjs'; import { buildTracks } from './tracks.mjs';
 import { Kit } from './detail.mjs';
 const MON = PL.monument, DETAIL = loadBuildings(); // one record per building, docs/building-format.md
 /** Height of the land beyond the edge: the fine heights at the edge itself, the coarse ones from 30 m on. */
@@ -33,8 +33,8 @@ function stroke(a, line, w, v = 1, cap = true) {
 }
 const isSett = t => /sett|cobble/.test(t.surface || '');
 const mRoad = mask(), mSett = mask(), mGrass = mask(), mWater = mask(), mBld = mask(), mBridge = mask(), mFoot = mask(), mDeck = mask(), mWet = mask(); /* mDeck: road bridges with a level below; mWet: water, also under them */ let mLow = null; /* roads under a bridge */
-const decks = areas.filter(a => bridgeOf(a.key) && !BRIDGES[bridgeOf(a.key)].rail).map(a => a.rings[0]), isRail = a => BRIDGES[bridgeOf(a.key)]?.rail, onDeck = t => t.bridge && t.bridge !== 'no', /** metres inside the deck of such a bridge */ deckIn = (x, z) => { let d = -1e9; for (const r of decks) d = Math.max(d, inRing(r, x, z)); return d; };
-for (const r of decks) fill(mDeck, [r]);
+const decks = areas.filter(a => bridgeOf(a.key) && !BRIDGES[bridgeOf(a.key)].rail).map(a => a.rings[0]), isRail = a => BRIDGES[bridgeOf(a.key)]?.rail, onDeck = t => t.bridge && t.bridge !== 'no', tails = deckTails(roads, pts, decks), tailIn = (x, z) => { let d = -1e9; for (const [a, b, r] of tails) d = Math.max(d, r - Math.hypot(x - a, z - b)); return d; }, /** metres inside the deck of such a bridge */ deckIn = (x, z) => { let d = tailIn(x, z); for (const r of decks) d = Math.max(d, inRing(r, x, z)); return d; };
+for (const r of decks) fill(mDeck, [r]); for (const [x, z, r] of tails) fill(mDeck, [Array.from({ length: 16 }, (_, k) => [x + Math.cos(k / 8 * Math.PI) * r, z + Math.sin(k / 8 * Math.PI) * r])]);
 for (const a of areas) { const t = a.tags;
   if (t.natural === 'water') { fill(mWater, a.rings); fill(mWet, a.rings); }
   else if (/grass|flowerbed|meadow/.test(t.landuse || '') || /grassland|scrub|shrubbery/.test(t.natural || '') || t.leisure === 'park' || t.leisure === 'garden') fill(mGrass, a.rings);
@@ -165,7 +165,7 @@ for (const w of roads) { const t = w.tags, lanes = +t.lanes || (t.highway === 'r
 const wire = (a, b) => own([(a[0] + b[0]) / 2, (a[2] + b[2]) / 2]) && mesh.tube(a, b, .012, .012, 3, [.03, .03, .03], M.METAL);
 for (const w of Wy.values()) if (w.tags.railway === 'tram') { const l = pts(w); for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1]; if (!inside(a) || !inside(b)) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, v = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; const low = under(w, ...midOf(a, b)); for (const s of [-.762, .762]) strip([a[0] + v[0] * s, a[1] + v[1] * s], [b[0] + v[0] * s, b[1] + v[1] * s], .075, [.5, .5, .52], M.RAIL, .014, low ? layLow : lay); if (!low) wire([a[0], groundT(...a) + 5.7, a[1]], [b[0], groundT(...b) + 5.7, b[1]]); } }
 if (job.tile) buildTracks({ mesh, ways: Wy.values(), pts, own, inside });
-if (job.tile) buildBridges({ osm: { areas, Wy, pts }, models: bridges, mesh, far: farMesh, put, own, inside, KERB, waterAt, onRoad: (x, z) => samp(sRoad, x, z), light: (x, y, z, s = 1) => { if (own([x, z])) ownLights.push([x, y, z, s]); },
+if (job.tile) buildBridges({ osm: { areas, Wy, pts }, models: bridges, mesh, far: farMesh, put, own, inside, KERB, waterAt, tail: (x, z) => tailIn(x, z) > 0, onRoad: (x, z) => samp(sRoad, x, z), light: (x, y, z, s = 1) => { if (own([x, z])) ownLights.push([x, y, z, s]); },
   solid: (a, b, k = 0, level = 0, y = 0) => { addSeg(a, b); kind(segs, k); if (level) segL.push([segs.length / 4 - 1, level, y]); }, post: (x, z, r, k = 0, level = 0, y = 0) => { circles.push(x, z, r); kind(circles, k); if (level) cirL.push([circles.length / 3 - 1, level, y]); } });
 /** bridges whose model brings its own lamps */ const lit = areas.filter(a => bridges[bridgeOf(a.key)]?.lamps === false).map(a => a.rings[0]);
 
