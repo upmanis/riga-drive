@@ -6,7 +6,7 @@ const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const FLEET = [['corolla', 34, 1], ['xc60', 24, 1], ['model3', 20, 1], ['octavia', 9, 0], ['sprinter', 7, 1], ['bolt', 6, 0]];
 const PAINT = ['#eceeee', '#eceeee', '#17181a', '#17181a', '#8f9498', '#8f9498', '#d9dcdd', '#4a4e52', '#4a4e52', '#23436e', '#7d1218', '#28405f', '#3d4a3c', '#5b4a3a'], BIKES = ['#1c1d1f', '#1c1d1f', '#8a1c20', '#24507a', '#d8d6cf', '#2f5a3c', '#767b80', '#b9812a'];
 const rgb = (c, p) => [1, 3, 5].map(k => (parseInt(c.slice(k, k + 2), 16) / 255) ** p);
-const CAR_ROADS = new Set(['trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street']);
+const CAR_ROADS = new Set(['trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'residential', 'unclassified', 'living_street']);
 /** a number from 0 to 1 that always is the same for the same place, so that one change on the map does not reshuffle the whole city */
 const chance = (x, z, k) => { let h = Math.imul(Math.round(x * 10), 374761393) + Math.imul(Math.round(z * 10), 668265263) + Math.imul(k, 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); h = Math.imul(h ^ h >>> 16, 2246822519); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 class Grid { constructor(c) { this.c = c; this.m = new Map(); } add(x, z, r, v) { const { c, m } = this; for (let a = Math.floor((x - r) / c); a <= (x + r) / c; a++) for (let b = Math.floor((z - r) / c); b <= (z + r) / c; b++) { const k = a * 8192 + b, l = m.get(k); if (l) l.push(v); else m.set(k, [v]); } } at(x, z) { return this.m.get(Math.floor(x / this.c) * 8192 + Math.floor(z / this.c)) || []; } }
