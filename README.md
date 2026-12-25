@@ -62,6 +62,7 @@ A drivable piece of Riga (2,560 × 3,328 m: the Old Town and the centre, the sta
 | `src/main.ts` | Controls, cameras, ready-made pairs of hour and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
+| `src/live.ts` | Riga's clock and weather at this moment, see "Real time" |
 
 `groundH` in `src/world.ts` must stay in step with `heights` in `tools/shared.mjs`.
 
@@ -370,6 +371,14 @@ The sun follows its real path over Riga in late April (`src/daytime.ts`, which g
 The slider below the clock goes from clear through bright cloud, overcast and rain to rain with fog, and works at every hour. By itself the weather wanders slowly along the same scale: the whole slider takes four minutes, with pauses, and after you set it, it stays for 45 seconds. The slider and the name above it always show the weather of the moment. Streets get wet with the rain and need up to four minutes to dry, so sun after a shower falls on wet asphalt ("After the rain"). `src/weather.ts` holds the kinds of weather and the wandering. Once no sun comes through (from 37.5 on the slider), the three shadow maps look straight up instead of at the sun, and `dome` in `src/bounce.wgsl` works out from them how much of the grey sky each spot sees: soft shade under trees and cars and along walls, in place of the bounced sunlight and at about the same cost. Rain begins a little past Overcast and gets heavier up to the end of the slider: drops slant with the wind and the speed of the camera, splash on whatever is seen below them (road, car roofs, umbrellas) and make rings on puddles (`src/rain.wgsl`). It also falls under bridges and roofs. Its sound (`src/rainsound.ts`) grows with it, from single drops to a steady wash, with drumming on the roof in the camera inside the car.
 
 `?weather=75` starts at that point of the slider (0 to 100). Key `T` steps through six ready-made pairs of hour and weather (`?mood=0..5`).
+
+## Real time
+
+The switch above the two sliders chooses between **Custom** (the sliders, as described above) and **Real time**: the time in Riga now, whatever the player's own time zone, under the sun of today's date, with the weather Riga has now. The choice is remembered in the browser; `?live=1` starts with it, and `?time=`, `?weather=` or `?mood=` start with Custom. Going back to Custom restores what was set before. Keys `[`, `]` and `T` also switch to Custom.
+
+The weather comes from [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so keep the credit in the panel). It needs no key; the browser asks it directly, every 15 minutes and only while Real time is on. Its free service is for non-commercial use, up to 10,000 requests a day. When it cannot be reached, the clock still runs, the last weather stays, and the game tries again every minute.
+
+`src/live.ts` puts the answer on the game's scale: cloud cover gives clear to overcast, the amount of rain gives its strength, the last hour's rain wets the streets, and visibility gives haze and fog. Falling snow is not drawn: the panel says "Snow", under a grey sky with short sight and damp streets.
 
 ## Small map
 
