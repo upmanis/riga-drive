@@ -1,4 +1,4 @@
-import list from './signs.json'; import { edges, rgb } from './citysigns'; import { tramArt } from './tram-ads';
+import list from './signs.json'; import { edges, rgb } from './citysigns'; import { tramArt } from './tram-ads'; import { policeFilm } from './police-film';
 interface Item { t?: string; s?: number; x?: number; y?: number; f?: string; a?: string; fit?: number | null; shape?: string; /** on a display of lamps: 0 the number of the line, 1 where it goes */ led?: number }
 type G = OffscreenCanvasRenderingContext2D;
 interface Sign { id: string; rect: number[]; /** lies on its side in the atlas, its top to the right */ turn?: boolean; bg: string; inks?: string[]; items: (Item & { c?: string })[] }
@@ -68,6 +68,7 @@ function layer(g: G, id: string, k: number, w: number, h: number) {
     g.translate(m, m); g.font = `400 ${m * .24}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`; g.textAlign = 'center';
     for (let i = 1; i <= 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), y = -Math.cos(a); if (i % 3) line(m * .022, [x * m * .74, y * m * .74], [x * m * .9, y * m * .9]); else g.fillText(String(i), x * m * .78, y * m * .78 + m * .015); } }
   else if (id.startsWith('tram_')) tramArt(g, id.slice(5), k, w, h);
+  else if (id.startsWith('police_')) policeFilm(g, id.slice(7), k, w, h);
   else if (id === 'teabar') { if (!k) box(0, .1, 1, .8); } // Apsara tea house, see data/buildings/detailed/apsara
   else if (id === 'teadiamond' && !k) { // corners of the picture are cut off by the board
     const d = (q: number) => { g.beginPath(); g.moveTo(m, h * (.5 - q)); g.lineTo(w * (.5 + q), h / 2); g.lineTo(m, h * (.5 + q)); g.lineTo(w * (.5 - q), h / 2); g.fill(); }; d(.52); black(); d(.44); white();

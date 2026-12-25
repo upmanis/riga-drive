@@ -70,6 +70,10 @@ export class Camera {
     this.eyeY = player.focus.y + (on ? car.profile.cam.near[1] : 1.7);
     this.dist = on ? car.profile.cam.near[0] : 2.9;
   }
+  /** the picture shown last */
+  get now() {
+    return this.override ?? this.shown;
+  }
   view(dt: number): View {
     if (this.override) return this.override;
     let v = this.player.driving ? this.behind(dt) : this.afoot(dt);

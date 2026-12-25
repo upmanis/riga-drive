@@ -9,6 +9,7 @@
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { bicycles } from './check-bicycles.mjs';
+import { tryStarts } from './check-starts.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
 const place = has('--place') ? args[args.indexOf('--place') + 1] : undefined;
@@ -53,14 +54,15 @@ async function drive(vite) {
   steadyRandom();
   const world = await World.load('world/base.pack', () => {}), H = world.head, T = world.T; if (place) { need(H.spawns?.[place], `No start called ${place}: ${Object.keys(H.spawns ?? {}).join(', ')}`); H.spawn = H.spawns[place]; }
   const loose = world.loose = new Loose(world); self.onmessage({ data: { reach: H.names.map(() => [1, 0, 1, 1, false]) } }); // sizes matter only for drawing
-  const [X, Z] = H.origin, { x, z } = H.spawn, tiles = [];
+  const [X, Z] = H.origin, { x, z } = H.spawn, tiles = [], all = [];
   for (const b of Object.keys(H.blocks)) for (const src of Object.keys(JSON.parse(await readFile(join(city, `l_${b.replace(',', '_')}.json`), 'utf8')).tiles)) {
-    const [i, j] = src.split(',').map(Number), ox = X + i * T, oz = Z + j * T; if (Math.hypot(Math.max(ox - x, 0, x - ox - T), Math.max(oz - z, 0, z - oz - T)) <= NEAR) tiles.push({ key: src, i, j, slot: j % 6 * 6 + i % 6, ox, oz, src });
+    const [i, j] = src.split(',').map(Number), ox = X + i * T, oz = Z + j * T, t = { key: src, i, j, slot: j % 6 * 6 + i % 6, ox, oz, src }; all.push(t); if (Math.hypot(Math.max(ox - x, 0, x - ox - T), Math.max(oz - z, 0, z - oz - T)) <= NEAR) tiles.push(t);
   }
   need(tiles.length, 'No tiles around the start');
-  for (const t of tiles) world.addTile(t, await new Promise((ok, no) => { answers.set(++n, [ok, no]); self.onmessage({ data: { id: n, url: `world/t_${t.src.replace(',', '_')}.pack`, ox: t.ox, oz: t.oz } }); }));
+  const fetchTile = t => new Promise((ok, no) => { answers.set(++n, [ok, no]); self.onmessage({ data: { id: n, url: `world/t_${t.src.replace(',', '_')}.pack`, ox: t.ox, oz: t.oz } }); });
+  for (const t of tiles) world.addTile(t, await fetchTile(t));
   const ready = (x, z, r = 9) => [-r, r].every(a => [-r, r].every(b => world.here(x + a, z + b)));
-  const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; const bikes = new Bikes(world, H.traffic?.cars ?? []); crowd.others = () => [...traffic.solids(), ...bikes.boxes()]; traffic.ready = ready; if (H.trams && H.traffic?.tram) traffic.trams = new Trams(world, traffic, H.trams, H.traffic.tram); const player = new Player(world, car, traffic, crowd, bikes); const birds = new Birds(world, car, crowd, true, ready);
+  const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; const bikes = new Bikes(world, H.traffic?.cars ?? []); crowd.others = () => [...traffic.solids(), ...bikes.boxes()]; crowd.tram = (x, y, z) => traffic.trams?.wants(x, y, z) ?? null; traffic.ready = ready; if (H.trams && H.traffic?.tram) traffic.trams = new Trams(world, traffic, H.trams, H.traffic.tram); const player = new Player(world, car, traffic, crowd, bikes); const birds = new Birds(world, car, crowd, true, ready);
   let every = 4 /* steps to a picture */;
   /** the player's own step: at the wheel, on a bicycle, or on foot, where they stand unless busy */
   const move = i => {
@@ -91,19 +93,31 @@ async function drive(vite) {
     else need(c.z > dry[p.id] * 1.2 && c.z < dry[p.id] * 1.45, `${p.id} stops from ${kmh} km/h in ${dry[p.id].toFixed(1)} m when dry and ${c.z.toFixed(1)} m when wet`);
   }
   bikes.list = [];
-  // the start of the game, on the square before the monument
-  if (!place) {
-    const { MONUMENT: at } = await load('game/start');
-    car.teleport(at.x, at.z, at.yaw);
-    run(1);
-    need(Math.hypot(car.x - at.x, car.z - at.z) < .1, 'Something pushes the car away from where the game starts');
-    need(Math.abs(car.y - world.groundH(car.x, car.z, car.y)) < .25, 'The car does not rest on the ground where the game starts');
-    run(3, { throttle: 1 });
-    need(Math.hypot(car.x - at.x, car.z - at.z) > 5, 'The car cannot drive away from where the game starts');
-  }
   // everybody else
   car.reset(true); const cars = new Map(traffic.out.map(c => [c, [c.x, c.z]])), folk = crowd.folk.filter(p => p.here && !p.mine).map(p => [p, p.x, p.z]); need(cars.size, 'There are no other cars'); need(folk.length, 'There are no people');
   for (let k = 0; k < 6 && traffic.trams && !traffic.trams.bodies.length; k++) run(5); /* where no track is near they come after some seconds */ const trams = (traffic.trams?.bodies ?? []).map(b => [b, b.x, b.z]); if (H.trams && !place) need(trams.length, 'There are no trams'); /* elsewhere none may come near in this time */ run(10); const rode = trams.filter(([b, x, z]) => Math.hypot(b.x - x, b.z - z) > 3).length;
+  { // the police car drives with its lamps flashing, unless key B turned them off
+    const police = traffic.out.filter(c => c.spec.id === 'superb').length;
+    need(police, 'There is no police car');
+    need(traffic.view().beacons.length === police * 4, 'The lamps of the police car do not flash');
+    traffic.beacon = false;
+    need(!traffic.view().beacons.length, 'The lamps of the police car cannot be turned off');
+    traffic.beacon = true;
+    const time = traffic.time, mine = car.profile, heard = [];
+    for (let k = 0; k < 50; k++) {
+      traffic.time = time + k;
+      heard.push(!!traffic.sound());
+    }
+    traffic.time = time;
+    need(heard.includes(true) && heard.includes(false), 'The police car in traffic does not sound its siren now and then');
+    car.profile = { ...mine, id: 'superb' };
+    traffic.siren = true;
+    need(traffic.sound()?.own, 'The siren of the police car does not sound for its driver');
+    traffic.siren = false;
+    need(!traffic.sound()?.own, 'The siren of the police car cannot be turned off');
+    car.profile = mine;
+  }
+  for (const { line, halts } of traffic.trams?.tracks ?? []) line.stops.forEach((q, n) => { const light = line.lights.find(([l]) => l > q - 2 && l < q + 12); if (light) need(halts?.[n] < light[0], `Tram ${line.ref} to ${line.to} lets people in past its light, ${light[0]} m along: it stands in the junction while the others have green`); });
   if (trams.length) need(rode, `Trams stand still: none of ${trams.length} bodies moved in 10 s`);
   const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
   need(drove >= cars.size * .3, `Traffic stands still: only ${drove} of ${cars.size} cars moved in 10 s`); need(walked >= folk.length * .3, `People stand still: only ${walked} of ${folk.length} moved in 10 s`);
@@ -146,7 +160,10 @@ async function drive(vite) {
   every = 2;
   const cycled = bicycles({ need, start: H.spawn, player, car, crowd, traffic, loose, bikes, world, step });
   sound();
-  return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${walk}; ${cycled}`;
+  const { STARTS } = await load('game/start'), empty = await World.load('world/base.pack', () => {});
+  empty.loose = new Loose(empty);
+  const starts = await tryStarts({ STARTS, world: empty, Car, all, fetchTile, need });
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${walk}; ${cycled}`;
 }
 
 // ---------- shaders ----------
