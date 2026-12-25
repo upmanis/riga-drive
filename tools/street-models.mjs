@@ -1,5 +1,5 @@
 // Models of the small things in the street and of parked cars. Where they stand: tools/street-objects.mjs.
-import { createHash } from 'node:crypto'; import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'; import { deserialize, serialize } from 'node:v8';
+import { signsLike } from './drawn.mjs'; import { createHash } from 'node:crypto'; import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'; import { deserialize, serialize } from 'node:v8';
 import { Mesh, M, add, cross } from './geom.mjs'; import { Soup } from './traffic/kit.mjs'; import { CARS } from './traffic/index.mjs';
 const STEEL = [.33, .34, .35], DARK = [.03, .032, .034], RUBBER = [.02, .02, .021], TINT = [1, 0, 0, 0]; // TINT: takes the colour of the single thing
 /** litter bin on a foot, open under a small roof */
@@ -64,7 +64,7 @@ const off = m => { for (let k = 11; k < m.v.length; k += 14) if (m.v[k] === M.TL
 const make = c => { const S = c.SPEC, body = off(shell(c.body())), wheel = c.wheel(); return LEVELS.map(([goal, w, sides, deg]) => { const m = lighter(body, goal, deg), q = w ? lighter(wheel, w, deg) : plainWheel(S.wheelR, sides); for (const g of [1, -1]) for (const z of [S.axle, -S.axle]) join(m, q, g, g * S.track / 2, S.wheelR, z); return m; }); };
 /** The three levels take some seconds to work out, so they are kept in node_modules/.cache/parked under a hash of the code that shapes the cars. */
 export function parkedCar(c) {
-  const here = f => readFileSync(new URL(f, import.meta.url)), h = createHash('sha1'); for (const f of ['street-models.mjs', 'geom.mjs', 'traffic/kit.mjs', ...CARS.map(q => `traffic/${q.SPEC.id}.mjs`) /* one car may borrow from another */]) h.update(here('./' + f)); h.update(here('../src/signs.json'));
+  const here = f => readFileSync(new URL(f, import.meta.url)), h = createHash('sha1'); for (const f of ['street-models.mjs', 'geom.mjs', 'traffic/kit.mjs', ...CARS.map(q => `traffic/${q.SPEC.id}.mjs`) /* one car may borrow from another */]) h.update(here('./' + f)); h.update(JSON.stringify(signsLike('plate_'))); // the only signs on cars
   const dir = new URL('../node_modules/.cache/parked/', import.meta.url), file = new URL(`${c.SPEC.id}-${h.digest('hex').slice(0, 16)}`, dir); try { return deserialize(readFileSync(file)).map(q => Object.assign(new Mesh(), q)); } catch { /* not made yet */ }
   const l = make(c); mkdirSync(dir, { recursive: true }); const tmp = new URL(file.href + '.' + process.pid); writeFileSync(tmp, serialize(l.map(({ v, i }) => ({ v, i })))); renameSync(tmp, file); return l; }
 export const PARKED = CARS;

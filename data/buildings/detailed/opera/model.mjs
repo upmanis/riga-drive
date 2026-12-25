@@ -1,9 +1,8 @@
 // The Latvian National Opera, Aspazijas bulvāris 3 (Ludwig Bohnstedt, 1863; new hall 2001). Metres, heights above the pavement.
 // The plan is the OpenStreetMap outline. Storeys, openings and ornament were measured by eye from open photographs (data/photo-credits.json).
 // The house has its own axes: x to the right along the front (towards Aspazijas bulvāris), w into the house. The columns stand on w = 0.95.
-import { readFileSync } from 'node:fs';
+import { S } from '../../../../tools/drawn.mjs'; 
 import { M, hex, mul, norm } from '../../../../tools/geom.mjs'; import { Face } from '../../../../tools/face.mjs'; import { carve } from '../../../../tools/described.mjs'; import FIGURES from './figures.mjs';
-const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../../../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 const WALL = hex('#d9d2c4'), LOWER = hex('#cfc8bc'), TRIM = hex('#eee9dd'), SHADE = hex('#bdb6a9'), PLINTH = hex('#8b8987'), STATUE = hex('#dedacf'), ROOF = hex('#717b77'), NEW = hex('#d3cfc9'), DARK = [.03, .027, .026], OAK = [.045, .02, .014], STEEL = [.42, .43, .44];
 const O = [37.505, 218.87], A = [-.8838, .46786], B = [.46786, .8838], P = M.PLASTER, { PI, cos, sin, hypot, round } = Math;
 const G = (x, w) => [O[0] + A[0] * x + B[0] * w, O[1] + A[1] * x + B[1] * w];

@@ -14,7 +14,7 @@ Several sessions work on this repository at once.
 
 - Commit and push the feature branch often, so no work exists only on one computer.
 - `main` changes only through pull requests, merged one at a time. After another one merges, run `git fetch origin && git merge origin/main` in your branch, then check again before merging.
-- Before starting, look at `gh pr list` for work on the same files. `src/renderer.ts`, `src/scene.wgsl` and `tools/build-city.mjs` are touched by most features: keep changes there small, or wait for the other branch.
+- Before starting, look at `gh pr list` for work on the same files. `src/renderer.ts`, `src/scene.wgsl`, `tools/build-city.mjs` and the two `tools/tile-*.mjs` next to it are touched by most features: keep changes there small, or wait for the other branch.
 - Do not touch another session's worktree, branch, stash or dev server.
 - The repository is public: no secrets or personal data in commits.
 
@@ -37,9 +37,15 @@ Run the smallest thing that shows the change:
 |---|---|
 | `src/*.ts`, `src/*.wgsl` | Keep `npm run dev` open and reload. No build |
 | Shape or colour of a car in traffic | `npm run cars`, reload. If its length or width changed: `npm run cities` |
-| `tools/`, `data/`, `src/signs.json`, `src/schemes.json` | `npm run city`, reload |
+| Text or colours of a sign in `src/signs.json` | Reload. No build |
+| A file that everything uses (`tools/geom.mjs`, `tools/shared.mjs`, the building kit) | `npm run city -- --near alberta`, reload, look there; repeat until it is right, then `npm run city` once |
+| Anything else in `tools/`, `data/`, `src/signs.json`, `src/schemes.json` | `npm run city`, reload |
 | `data/osm.json`, `tools/places.mjs` | `npm run cities`, which also makes the small map |
 | New worktree, merged `main`, before a pull request | `npm run cities` |
+
+`--near` takes `monument`, an area of `tools/places.mjs`, a folder in `data/buildings/detailed/` or `x,z` in metres, and builds the tile there and those around it, up to nine: about 12 s for a change to the houses, 45 s for a file that everything uses. The rest of the city stays as it was, so check only that place, and never judge or release the whole city from it: `npm run build` refuses until `npm run cities` has run.
+
+Keep the steps apart, so that a change builds little again: ground in `tools/tile-ground.mjs`, houses in `tools/tile-houses.mjs` and the kit, streets in `tools/build-city.mjs`. Do not import one from another, and read signs only through `tools/drawn.mjs`.
 
 Go straight to the place and mood: `?place=alberta&time=18:30&weather=75&traffic=0&people=0`.
 
