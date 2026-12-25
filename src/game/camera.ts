@@ -16,6 +16,7 @@ export class Camera {
   private dist = 6.2;
   private eyeY: number;
   private shake = 0;
+  /** 1 while it looks down at somebody lying on the ground */ private low = 0;
   /** the camera glides from where it was, or jumps there at once */ private glide = 1;
   private was: View | null = null;
   private shown: View | null = null;
@@ -79,6 +80,12 @@ export class Camera {
     let v = this.player.driving ? this.behind(dt) : this.afoot(dt);
     if (this.glide < 1 && this.was) {
       this.glide = Math.min(1, this.glide + dt / 0.6);
+      // goes with somebody who jumps out of a moving car
+      const { vx, vz } = this.player.focus;
+      for (const p of [this.was.eye, this.was.at]) {
+        p[0] += vx * dt;
+        p[2] += vz * dt;
+      }
       const t = this.glide * this.glide * (3 - 2 * this.glide),
         a = this.was,
         m = (p: V3, q: V3) => p.map((n, i) => mix(n, q[i], t)) as V3;
@@ -107,6 +114,7 @@ export class Camera {
       this.eyeY = y;
       return { eye: [x, y, z], at: [x + s * Math.cos(a) * 10, y + Math.sin(a) * 10, z + k * Math.cos(a) * 10], fov: 1.15, lens: 0 /* eyes have none */ };
     }
+    this.low = mix(this.low, +(w.down && player.mode === 'busy'), 1 - Math.exp(-dt * 4));
     const far = kind === 1 ? 5.4 : player.mode === 'busy' ? 4.3 : 2.9,
       side = kind === 1 ? 0 : 0.28 /* a little over the right shoulder */,
       px = w.x - k * side,
@@ -117,7 +125,7 @@ export class Camera {
       ez = pz - k * this.dist,
       ey = w.y + (kind === 1 ? 2.3 : 1.78) + this.tilt * this.dist * 0.9;
     this.eyeY = mix(this.eyeY, Math.max(ey, world.groundH(ex, ez, w.y) + 0.25), 1 - Math.exp(-dt * 12));
-    return { eye: [ex, this.eyeY, ez], at: [px + s * 2.5, w.y + 1.42, pz + k * 2.5], fov: 1.0 };
+    return { eye: [ex, this.eyeY, ez], at: [px + s * 2.5, w.y + 1.42 - this.low * 0.9, pz + k * 2.5], fov: 1.0 };
   }
   private behind(dt: number): View {
     const { car, world, kind } = this,

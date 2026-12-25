@@ -1,3 +1,4 @@
+import { coast } from './coast';
 import type { Car } from './car';
 import type { Place3 } from './focus'; import { World } from './world'; import type { Lane } from './streets';
 import { FLESH } from './impact'; import type { Trams } from './trams'; import type { Siren } from './siren'; import type { CycleShape } from './cycle/cycle'; import { profile, type Profile } from './vehicles'; import { clamp, cross, mix, mul, norm, type M4, type V3 } from './math';
@@ -29,7 +30,7 @@ interface Spot { lane: Lane; s: number; x: number; z: number }
 /** pieces a courier is drawn from */ export const PIECES = 17;
 /** where he can be wounded: the piece, and a place on its left side. Hip, ribs, shoulder and face are on the body, then thigh, shin, upper arm and forearm */ const FLANK: [number, V3][] = [[0, [.13, 1.02, -.24]], [0, [.15, 1.22, -.12]], [0, [.15, 1.43, -.03]], [0, [.05, 1.66, .15]], [7, [.075, -.2, .03]], [9, [.05, -.14, .02]], [13, [.055, -.13, 0]], [15, [.045, -.12, 0]]];
 export class Vehicle implements Body {
-  /** how far its front doors are open, left and right, in radians */ open = [0, 0]; /** nobody at the wheel: it stands, can be pushed, and never drives by itself */ driverless = false; /** one body of a tram: it follows the rails, whatever hits it, see trams.ts */ rails = false; /** the player has hold of its door: it stands still */ held = false;
+  /** how far its front doors are open, left and right, in radians */ open = [0, 0]; /** nobody at the wheel: it stands, can be pushed, and never drives by itself */ driverless = false; /** the driver has jumped out: it rolls on, see coast.ts */ rolling = false; /** one body of a tram: it follows the rails, whatever hits it, see trams.ts */ rails = false; /** the player has hold of its door: it stands still */ held = false;
   x = 0; z = 0; yaw = 0; vx = 0; vz = 0; w = 0; hw: number; hl: number; zc: number; mass: number; iz: number;
   /** without a driver: the matrices last shown, which it keeps while the ground around it is not loaded; seconds it has not moved; how much further its rear wheels have turned than its front ones */ shown: M4[] | null = null; calm = 0; lag = 0;
   y = 0; pitch = 0; roll = 0; v = 0; acc = 0; steer = 0; spin = 0; brake = false; /** seconds left of sliding and standing after a collision */ loose = 0; /** at a red light, or behind somebody who is */ wait = false; /** who it stands behind */ after: Body | null = null; dodge = 0; dodgeTo = 0; still = 0; push = 0; back = 0; /** seconds left of making room for a tram: first it goes back, then it waits */ yield = 0; goal = 0; blink = 0; lost = false; /** not on the streets: there is no loaded lane for it at the moment */ off = true;
@@ -79,7 +80,7 @@ export class Traffic {
   }
   /** draws more than traffic: bicycles of the player, couriers on foot */ also: ((out: TrafficView) => void)[] = [];
   /** The player drives off in a car without a driver: it becomes the `Car`. */ take(c: Vehicle) {
-    this.empty(c); this.left = this.left.filter(o => o !== c); c.held = false; const m = this.me; m.take(profile(c.spec.id), c.paint, c.x, c.z, c.yaw, c.y); m.y = c.y; m.pitch = c.pitch; m.roll = c.roll; m.steer = c.steer; m.spin = c.spin; m.spinR = c.spin + c.lag; }
+    this.empty(c); this.left = this.left.filter(o => o !== c); c.held = c.rolling = false; const m = this.me; m.take(profile(c.spec.id), c.paint, c.x, c.z, c.yaw, c.y); m.y = c.y; m.pitch = c.pitch; m.roll = c.roll; m.steer = c.steer; m.spin = c.spin; m.spinR = c.spin + c.lag; }
   /** A parked car of the city becomes one without a driver. */ stand(id: string, paint: number[] | null, x: number, z: number, yaw: number, y: number): Vehicle { const c = this.idle(profile(id), paint, x, z, yaw, id); c.y = y; this.pose(c, 1, 1); this.shape(c); this.keep(c); return c; }
   /** whether the ground around a place is loaded; without it a car without a driver neither moves nor changes */ ready: (x: number, z: number, r?: number) => boolean = () => true;
   /** headlights of the car being driven, 0 or 1 */ lamps = 0;
@@ -194,7 +195,7 @@ export class Traffic {
   private hold(c: Vehicle, dt: number) { c.goal = 0; c.v -= clamp(c.v, -7.5 * dt, 7.5 * dt); c.w = c.v * Math.tan(c.steer) / (2 * c.spec.axle); c.yaw += c.w * dt; c.vx = Math.sin(c.yaw) * c.v; c.vz = Math.cos(c.yaw) * c.v; c.x += c.vx * dt; c.z += c.vz * dt; }
   /** A car without a driver: pushed, it slides until it stands, and goes nowhere by itself. */
   private settle(c: Vehicle, dt: number) {
-    if (c.vx || c.vz || c.w) c.calm = 0; else if ((c.calm += dt) > 1) return; const { x, z } = c; this.rub(c, dt); if (this.wld.field(2, c.x, c.z, c.y) > .2 && this.wld.field(2, x, z) <= .2) { c.x = x; c.z = z; c.vx = c.vz = c.w = c.v = 0; } /* it stops at the edge of the canal */ this.walls(c); this.pose(c, Math.min(1, dt * 14), Math.min(1, dt * 9)); }
+    if (c.vx || c.vz || c.w) c.calm = 0; else if ((c.calm += dt) > 1) return; const { x, z } = c; if (!coast(c, dt)) this.rub(c, dt); if (this.wld.field(2, c.x, c.z, c.y) > .2 && this.wld.field(2, x, z) <= .2) { c.x = x; c.z = z; c.vx = c.vz = c.w = c.v = 0; } /* it stops at the edge of the canal */ this.walls(c); this.pose(c, Math.min(1, dt * 14), Math.min(1, dt * 9)); }
   /** A courier's feet: he pedals to keep his speed, lets the bicycle roll with level pedals to slow down, and puts a foot on the road when he stands. */
   private pedal(c: Vehicle, dt: number) { const down = c.v < .3 && c.loose <= 0 && !c.tip && (c.lost || c.goal < .3); c.stand = clamp(c.stand + (down ? 2.4 : -2.6) * dt, 0, 1); if (c.loose > 0) { c.cadence = 0; c.rest = -1; return; }
     if (c.rest < 0 && c.acc < -.6 && c.v > .3) { c.rest = (((Math.PI / 2 - c.crank) % Math.PI) + Math.PI) % Math.PI; if (c.rest < c.cadence * .17) c.rest += Math.PI; /* too near to stop there gently */ } else if (c.rest >= 0 && c.acc > -.15 && (c.goal > .3 || c.v < .05)) c.rest = -1;
