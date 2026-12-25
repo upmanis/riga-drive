@@ -612,7 +612,7 @@ A new `BETTER_AUTH_SECRET` signs everybody out. To try it locally, put the three
 
 For signed-in players the database keeps one row for each day (of Riga): visits, seconds played and metres driven, in the table `stats`. Not where somebody drives.
 
-The table `plays` has one row for each session: `started` and `seen` (its last report) in seconds since 1970, `seconds` played, and the metres `driven` and `walked`. A session ends after half an hour without a report, so loading the page again goes on with it. The totals of a player are the sums of their rows; nothing else keeps them. The game shows this session over the speed, and the totals in the account menu. The admin pages show driving only, from `stats`. All sessions of a player:
+The table `plays` has one row for each session: `started` and `seen` (its last report) in seconds since 1970, `seconds` played, and the metres `driven` and `walked`. A session ends after half an hour without a report, so loading the page again goes on with it. The totals of a player are the sums of their rows; nothing else keeps them. Riding a bicycle counts as time played, but not as kilometres. The game shows this session over the speed, and the totals in the account menu. The admin pages show driving only, from `stats`. All sessions of a player:
 
     select datetime("started", 'unixepoch') "began", "seconds" / 60 "minutes", "driven" / 1000.0 "km by car", "walked" / 1000.0 "km on foot"
     from "plays" where "userId" = '…' order by "started" desc
