@@ -46,20 +46,15 @@ export async function overview(db: Database, range: number, now = Date.now()) {
   return { accounts: total.n, active: active.n, days: [...days.values()], settings };
 }
 
-/** Fifty players from one place in the list on, without their addresses. */
+/** Fifty players from one place in the list on. The name is empty for who has not signed in since names are kept. */
 export async function players(db: Database, sort: string, from: number) {
   const { results } = await db
     .prepare(
-      `select u."id", u."createdAt" "joined", max(s."day") "last", count(s."day") "days", coalesce(sum(s."visits"), 0) "visits",
+      `select u."id", u."name", u."email", u."createdAt" "joined", max(s."day") "last", count(s."day") "days", coalesce(sum(s."visits"), 0) "visits",
         coalesce(sum(s."seconds"), 0) "seconds", coalesce(sum(s."metres"), 0) "metres"
       from "user" u left join "stats" s on s."userId" = u."id" group by u."id" order by ${SORTS[sort] ?? SORTS.last}, u."id" limit ? offset ?`,
     )
     .bind(PAGE + 1, from)
     .all<Record<string, unknown>>();
   return { players: results.slice(0, PAGE), more: results.length > PAGE };
-}
-
-export async function email(db: Database, id: string) {
-  const { results } = await db.prepare('select "email" from "user" where "id" = ?').bind(id).all<{ email: string }>();
-  return results[0] ?? null;
 }
