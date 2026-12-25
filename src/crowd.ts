@@ -2,6 +2,7 @@ import type { Car } from './car'; import type { Place3 } from './focus'; import 
 import { ANL, ANR, BONES, CIVIL, GUARD, POLICEMAN, POLICEWOMAN, ELL, ELR, HAL, HAR, HEAD, HIL, HIR, JOINTS, KNL, KNR, LOOKS, ME, REST, SHL, SHR, TOP, UMB, act, bones, figure, loosen, mend, pose, raise, stride, type Gait } from './body';
 import type { Shed } from './cycle/box';
 import { COURIER } from './cycle/courier';
+import { EYES, gaze } from './human/gaze';
 const WALK = 0, WAIT = 1, FLEE = 2, DOWN = 3, RISE = 4, NOWHERE: Corner = { x: 0, z: 0, out: [] }, NONE: Stretch = { a: NOWHERE, b: NOWHERE, half: 0, cross: false, busy: 0 }, REACH = 115 /* metres around the player that are filled with people */, G = 9.81, STEP = 1 / 120, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t: number) => t * t * (3 - 2 * t);
 /** how well people dodge: seconds ahead at which they notice the car, and how fast they run (m/s, plus their pace). Lower = easier to run over */
 const NOTICE = 1.1, DASH = 2.9;
@@ -154,6 +155,7 @@ export class Crowd {
     this.folk.forEach((p, k) => { const o = k * 4, i = k - OWN, wanted = i >= 0 && i < want; if (p.here && !p.mine) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (jump ? d > REACH : d > REACH + 14 || !wanted && d > 60 && !this.sees(p, eye, look)) p.here = false; } if (!p.here && wanted && quota > 0) { quota--; this.place(p, k, jump, eye, look); } V.at[o + 3] = +(p.here && !p.guise); if (!p.here) return; n = k + 1;
       p.time += dt; p.since += dt; if (p.mine) this.own(p, dt); else if (p.state <= FLEE) this.walk(p, dt, rain); else if (p.state === RISE) this.rise(p); else { loosen(p); this.lie(p, i < 0 ? k + FOLK : i, dt); }
       if (p.state !== DOWN) { V.at[o] = p.x; V.at[o + 1] = p.y + .9; V.at[o + 2] = p.z; } else { V.at[o] = p.x; V.at[o + 1] = (p.J[HIL * 3 + 1] + p.J[SHL * 3 + 1]) / 2; V.at[o + 2] = p.z; }
+      gaze(p.scale * 90 + k * .37, p.time, p.dead || p.asleep, V.looks, k * LOOK + EYES);
       if (p.state !== DOWN || !p.asleep || p.fresh) bones(p, p.J, V.bones, k * BONES * 12, p.state === DOWN || p.state === RISE && p.since < .6 ? undefined : p.foot, p.fresh ? 1 : dt); if (p.fresh) { V.prev.set(V.bones.subarray(k * BONES * 12, (k + 1) * BONES * 12), k * BONES * 12); p.fresh = false; } }); V.n = n; this.scare = null; this.riders().forEach((c, k) => this.bleed(c, k, dt)); this.fly(dt);
   }
   private sees(p: Person, eye: V3, look: V3) { return (p.x - eye[0]) * look[0] + (p.z - eye[2]) * look[2] > -2; }

@@ -12,6 +12,8 @@ export interface Look {
   even?: ('upper' | 'lower')[];
   /** clothes that look like skin: no skin is looked for among them */
   plain?: ('upper' | 'lower')[];
+  /** Rocketbox has only a stand-in for the picture of the loose strands, so there are none */
+  neat?: boolean;
   /** drives no car in these */
   walks?: boolean;
 }
@@ -37,7 +39,7 @@ export const LOOKS: Look[] = [
   woman('Woman in a long cardigan', 'Adults/Female_Adult_09', { even: ['lower'], plain: ['upper'] }),
   woman('Woman in a jacket', 'Adults/Female_Adult_14', { even: ['lower'], plain: ['upper'] }),
   woman('Woman in a skirt', 'Adults/Female_Adult_15', { walks: true }),
-  woman('Woman in a costume', 'Professions/Business_Female_02', { plain: ['lower'] }),
+  woman('Woman in a costume', 'Professions/Business_Female_02', { plain: ['upper', 'lower'], neat: true }),
   woman('Woman in a pinstripe suit', 'Professions/Business_Female_04', { dye: {} }),
   { name: 'Policeman', avatar: 'Professions/Security_Male_01' },
   { name: 'Policewoman', avatar: 'Professions/Security_Female_01', woman: true },

@@ -1,6 +1,6 @@
 // What people on the street wear: their clothes are photos (human/cast.ts); here are the colours these are dyed in, and how one of them is chosen.
 // The player's own colours are in outfit.ts.
-import { EXTRA, GUARD, HAIR, INNER, LOOKS, LOWER, POLICEMAN, POLICEWOMAN, SHOE, SKIN, SOLE, UPPER } from './human/cast';
+import { EXTRA, GUARD, INNER, LOOKS, LOWER, POLICEMAN, POLICEWOMAN, SHOE, SKIN, SOLE, UPPER } from './human/cast';
 import shades from './human/shades.json';
 
 /** colours are written '#rrggbb' and drawn in linear light */
@@ -42,7 +42,7 @@ export function dress(build: number, rnd: () => number, L: Float32Array, o: numb
   const set = (slot: number, c: number[]) => L.set(c, o + slot * 4);
   const [upper, lower, umbrella, some] = [pick(wardrobe(build).top), pick(wardrobe(build).trousers), pick(UMBRELLAS)!, 0.9 + rnd() * 0.3];
   L.fill(0, o, o + 36);
-  for (const k of [SKIN, HAIR, INNER, SOLE]) set(k, [0.02, 0.02, 0.02, 0]);
+  for (const k of [SKIN, INNER, SOLE]) set(k, [0.02, 0.02, 0.02, 0]);
   set(SHOE, [...hex('#17150f'), 0]);
   set(EXTRA, [...hex(chosen.umbrella ?? umbrella), 0]);
   if (build === GUARD) {

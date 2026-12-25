@@ -1,6 +1,7 @@
 // Makes the people of the game out of avatars of Microsoft Rocketbox: public/people/people.bin with their bodies in three levels of detail, and one or
 // more pictures for each. Who there is: src/human/cast.ts. How a vertex is stored: `Body` in src/people.ts.
-// Usage: node tools/people/avatars.mjs <folder of Microsoft-Rocketbox> [mesh: only the bodies, not the pictures]; after skeleton.mjs and motion.mjs
+// Usage: node tools/people/avatars.mjs <folder of Microsoft-Rocketbox> [pictures: only those whose names begin with one of these, or `mesh`: none]; after
+// skeleton.mjs and motion.mjs
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,7 @@ import { gzipSync } from 'node:zlib';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { createServer } from 'vite';
 import { load } from './fbx.mjs';
+import { eyes, hollows, rims } from './finish.mjs';
 import { dot, mul, point, unit, way } from './matrix.mjs';
 import { layersOf, picture, written } from './pictures.mjs';
 
@@ -96,8 +98,10 @@ function avatar(path, woman) {
     b.index.forEach((v, i) => share[v].set(k, (share[v].get(k) ?? 0) + b.weight[i]));
   }
   const points = [];
+  const place = v => point(base, [m.p[v * 3], m.p[v * 3 + 1], m.p[v * 3 + 2]]).map(q => q / 100);
+  const life = eyes(m.bones, place);
   for (let v = 0; v < n; v++) {
-    const p = point(base, [m.p[v * 3], m.p[v * 3 + 1], m.p[v * 3 + 2]]).map(q => q / 100);
+    const p = place(v);
     const S = share[v];
     // the skin of the forearm turns with the hand, the more the nearer it is
     for (const s of [0, 1]) {
@@ -116,7 +120,7 @@ function avatar(path, woman) {
     const sum = l.reduce((q, [, w]) => q + w, 0) || 1;
     if (!l.length) l.push([SKULL, 1]);
     while (l.length < 4) l.push([0, 0]);
-    points.push({ p, j: l.map(q => q[0]), w: l.map(q => q[1] / sum) });
+    points.push({ p, j: l.map(q => q[0]), w: l.map(q => q[1] / sum), t: life.get(v) ?? 0 });
   }
   // pieces of the picture that hang together
   const boss = Array.from({ length: m.uv.v.length / 2 }, (_, k) => k);
@@ -164,11 +168,15 @@ function sort(tris, look, body) {
     const byHand = t => held(t, HAND, FINGERS) + held(t, TIPS, THUMB) > 0.5;
     const byFoot = t => held(t, FOOT, TOE) > 0.5;
     // a cuff or a hem moves with the hand or foot, but is a piece of the sleeve or leg
-    const [hand, foot] = [byHand, byFoot].map(f => list.filter(f).length / list.length > 0.3);
+    const much = f => list.filter(f).length / list.length > 0.3;
+    const hand = much(byHand) && (list.length < 200 || much(t => held(t, FINGERS, TIPS) + held(t, THUMB) > 0.5));
+    const foot = much(byFoot);
+    // the shafts of boots are pieces of their own, which no trousers are
+    const shaft = list.every(t => !byFoot(t) && held(t, THIGH) < 0.3) && list.filter(t => held(t, CALF) > 0.5).length / list.length > 0.9;
     for (const t of list) {
       t.slot = legs > 0.45 || y < 0.8 ? LEGS : TOP;
       if (hand && byHand(t)) t.slot = HANDS;
-      else if (foot && byFoot(t)) t.slot = FEET;
+      else if (shaft || (foot && byFoot(t))) t.slot = FEET;
     }
   }
   // bare arms and legs have the colour of the hands
@@ -190,9 +198,10 @@ function sort(tris, look, body) {
   }
 }
 
-/** Every triangle becomes four, and the new points are lifted onto the curve that the normals tell of. */
+/** Every triangle becomes four, and the new points are lifted onto the curve that the normals tell of; where the net ends it keeps its line. */
 function finer(tris) {
   const key = p => p.map(q => Math.round(q * 2e4)).join();
+  const rim = rims(tris, key);
   const soft = new Map();
   for (const t of tris)
     for (const v of t.v) {
@@ -206,6 +215,7 @@ function finer(tris) {
   }
   const middle = (a, b) => {
     const q = a.p.map((x, r) => (x + b.p[r]) / 2);
+    const lift = rim(a, b) ? 0 : 0.65;
     const drop = v => {
       const n = soft.get(key(v.p));
       const d = q.reduce((s, x, r) => s + (x - v.p[r]) * n[r], 0);
@@ -220,11 +230,12 @@ function finer(tris) {
     const n = a.n.map((x, r) => x + b.n[r]);
     const len = Math.hypot(...n) || 1;
     return {
-      p: q.map((x, r) => x * 0.35 + ((A[r] + B[r]) / 2) * 0.65),
+      p: q.map((x, r) => x * (1 - lift) + ((A[r] + B[r]) / 2) * lift),
       n: n.map(x => x / len),
       uv: [(a.uv[0] + b.uv[0]) / 2, (a.uv[1] + b.uv[1]) / 2],
       j: l.map(x => x[0]),
       w: l.map(x => x[1] / sum),
+      t: (a.t + b.t) / 2,
     };
   };
   return tris.flatMap(t => {
@@ -237,6 +248,13 @@ function finer(tris) {
       [x, y, z],
     ].map(v => ({ ...t, v }));
   });
+}
+
+/** Skulls and caps stand out against the sky, so they are made round: what lies above the brow, but no eyes or lids. */
+function rounder(tris) {
+  const top = Math.max(...tris.filter(t => t.slot === FACE).flatMap(t => t.v.map(v => v.p[1])));
+  const fine = t => t.slot === GEAR || (t.slot === FACE && t.v.every(v => !v.t && v.p[1] > top - 0.13 && (v.p[1] > top - 0.07 || v.p[2] < 0.05)));
+  return [...tris.filter(t => !fine(t)), ...finer(tris.filter(fine))];
 }
 
 /** Strips of hair lie one over the other, some turned inside out: light sees them as one surface, round about the head and the neck. */
@@ -263,7 +281,7 @@ function build(tris, woman, wanted = LEVELS) {
     for (const v of t.v) {
       const l = v.l ?? moved(M, v.p, v.j, v.w);
       const row = { p: v.p, n: v.n, uv: v.uv, j: v.j, w: v.w, l, t: v.t ?? 1, code: t.slot * 256 + t.layer };
-      const key = [row.code, ...v.p.map(q => Math.round(q * 2e4)), ...v.n.map(q => Math.round(q * 60)), ...v.uv.map(q => Math.round(q * 8192)), v.j.join('.')].join();
+      const key = [row.code, ...v.p.map(q => Math.round(q * 2e4)), ...v.n.map(q => Math.round(q * 60)), ...v.uv.map(q => Math.round(q * 8192)), v.j.join('.'), Math.round((v.t ?? 1) * 64)].join();
       let k = index.get(key);
       if (k === undefined) {
         k = V.length;
@@ -406,7 +424,7 @@ const layer = (name, make) => {
   if (!pictures.has(name)) {
     pictures.set(name, files.length);
     files.push(name);
-    if (only !== 'mesh') make(join(out, name));
+    if (!only || only.split(',').some(q => name.startsWith(q))) make(join(out, name));
   }
   return pictures.get(name);
 };
@@ -414,7 +432,8 @@ const folderOf = path => {
   const dir = join(box, 'Assets/Avatars', path, 'Textures');
   const all = readdirSync(dir);
   return (part, kind) => {
-    const f = all.find(n => n.endsWith(`_${part}_${kind}.tga`));
+    // not the glasses, which are called f015_glasses_opacity_color
+    const f = all.find(n => n.replace(/^[a-z]+\d+_/i, '') === `${part}_${kind}.tga`);
     return f && join(dir, f);
   };
 };
@@ -433,7 +452,7 @@ LOOKS.forEach((look, k) => {
   const name = look.avatar.split('/')[1].toLowerCase().replaceAll('_', '-');
   let tris = avatar(look.avatar, woman);
   let shade;
-  tris = tris.filter(t => ['body', 'head', 'opacity', 'hat'].includes(t.picture));
+  tris = tris.filter(t => ['body', 'head', look.neat ? 'head' : 'opacity', 'hat'].includes(t.picture));
   sort(tris, look, picture(files0('body', 'color')));
   comb(tris);
   if (k === ME) {
@@ -441,18 +460,21 @@ LOOKS.forEach((look, k) => {
     const other = avatar(LEGS_OF, false);
     const files1 = folderOf(LEGS_OF);
     sort(other, { plain: ['lower'] }, picture(files1('body', 'color')));
-    tris = [...tris.filter(t => t.slot !== LEGS && t.slot !== FEET && !(t.slot === HANDS && t.v[0].p[1] < 0.95)), ...other.filter(t => t.picture === 'body' && (t.slot === LEGS || t.slot === FEET))];
-    tris = finer(tris);
+    tris = [...tris.filter(t => t.slot !== LEGS && t.slot !== FEET && !(t.slot === HANDS && held(t, THIGH, CALF) + held(t, FOOT, TOE) > 0.5)), ...other.filter(t => t.picture === 'body' && (t.slot === LEGS || t.slot === FEET))];
+    tris = rounder(finer(tris));
     shade = layersOf.player(tris, { files: files0, legs: files1, layer });
   } else {
     if (k === GUARD) {
       tris = tris.filter(t => t.slot === FACE || (t.slot === HANDS && t.v.some(v => v.j.some((j, i) => v.w[i] > 0.02 && (j === HAND || j === HAND + 1 || j >= FINGERS)))));
+      tris.push(...longer(tris.filter(t => t.slot === FACE)));
       const gear = coat();
       fit(tris, gear);
       tris.push(...gear);
     }
     shade = layersOf.usual(tris, { look, name, files: files0, layer, police: k === POLICEMAN || k === POLICEWOMAN });
   }
+  if (k !== ME) tris = rounder(tris);
+  hollows(tris, t => t.slot >= TOP && t.slot !== CARD);
   if (k < CIVIL || k === ME) tris.push(...things(k === ME ? 0 : 1));
   const m = build(tris, woman, k === GUARD ? GUARD_LEVELS : LEVELS);
   const first = at / 32;
@@ -460,9 +482,29 @@ LOOKS.forEach((look, k) => {
   people.push({ v0: first, n: m.n, lods: m.levels, shade });
   console.log(k, look.name, m.n, 'points', m.levels.map(([a, b]) => `${a.length / 3}+${b.length / 3}`).join(' '));
 });
+/** The neck goes on down into the collar: it ends where the shirt of the avatar began. */
+function longer(face) {
+  const rim = rims(face, p => p.map(q => Math.round(q * 2e4)).join());
+  // it ends higher behind than in front
+  const open = v => v.p[1] < (v.p[2] < 0.03 ? 1.66 : 1.57);
+  // a ring where the collar is fitted, see below, and one inside the coat
+  const ring = v => ({ ...v, p: [v.p[0], Math.min(v.p[1] - 0.001, 1.545), v.p[2]] });
+  const low = v => ({ ...v, p: [v.p[0] * 0.9, 1.45, v.p[2] * 0.9] });
+  return face.flatMap(t =>
+    [0, 1, 2].flatMap(k => {
+      const [a, b] = [t.v[k], t.v[(k + 1) % 3]];
+      if (!open(a) || !open(b) || !rim(a, b)) return [];
+      const rows = [a, ring(a), low(a)].map((v, n) => [v, [b, ring(b), low(b)][n]]);
+      return [0, 1].flatMap(n => [
+        { ...t, v: [rows[n][1], rows[n][0], rows[n + 1][0]] },
+        { ...t, v: [rows[n][1], rows[n + 1][0], rows[n + 1][1]] },
+      ]);
+    }),
+  );
+}
 /** The cap of the guard sits on the head of the avatar, and no hair looks out of it. */
 function fit(tris, gear) {
-  const cap = gear.filter(t => t.v.every(v => v.j[0] === SKULL && v.l[1] > 1.66));
+  const cap = gear.filter(t => t.v.every(v => v.j[0] === SKULL && v.l[1] > 1.6));
   const heads = tris.flatMap(t => (t.slot === FACE ? t.v : []));
   // the collar stands up round the neck of the avatar
   const near = heads.filter(v => v.p[1] > 1.53 && v.p[1] < 1.56);

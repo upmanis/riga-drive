@@ -1,6 +1,7 @@
 // people and blood; follows scene.wgsl in the same module
 struct Bone { r0: vec4f, r1: vec4f, r2: vec4f };
 /// fourth number of a colour: kind of cloth, see wardrobe.ts; wound: place on the body with the arms down, and size
+/// col[1]: how far the eyes are closed, and turned aside and up, see human/gaze.ts
 struct Person { col: array<vec4f, 9>, wound: array<vec4f, 4> };
 const FOLK = 256u; const BONES = 32u;
 @group(1) @binding(2) var<storage, read> bones: array<Bone>; // this frame's, then the last frame's
@@ -23,9 +24,21 @@ fn bent(i: Fig, first: u32) -> mat3x4f {
   }
   return m;
 }
+/// A corner in the avatar's own pose. On a head the fourth number of the normal tells how far it moves with the eyelid, or, below 0, where in the
+/// eyeball it is; LID and EYE in tools/people/finish.mjs. Elsewhere it is how much sky the spot sees.
+fn faceOf(i: Fig) -> vec4f {
+  var p = i.p.xyz * 2.;
+  if (madeOf(i).x == 9u) {
+    let life = folk[i.at].col[1];
+    let lid = max(0., i.n.w) * .012 * life.x;
+    let deep = max(0., -i.n.w) * .02;
+    p += vec3f(life.y * deep, life.z * deep - lid, lid * .22);
+  }
+  return vec4f(p, 1.);
+}
 @vertex fn vsP(i: Fig) -> VO {
   var o: VO;
-  let p = vec4f(i.p.xyz * 2., 1.);
+  let p = faceOf(i);
   let m = bent(i, 0u);
   let w = p * m;
   o.pos = V.m * vec4f(w, 1.);
@@ -38,9 +51,10 @@ fn bent(i: Fig, first: u32) -> mat3x4f {
   else if (slot == 10u) { col = folk[i.at].col[2]; }
   else if (slot == 11u) { col = folk[i.at].col[3]; }
   else if (slot == 12u) { col = folk[i.at].col[4]; } // gloves
-  o.c = col.rgb * i.n.w * 1.984;
+  o.c = col.rgb * select(1., i.n.w * 1.984, slot < 8u);
+  if (slot == 9u) { o.c = vec3f(step(i.n.w, -.004)); } // an eye
   o.mat = 36u;
-  o.e = vec2f(f32(slot), col.w);
+  o.e = vec2f(f32(slot) + select(.45, .45 * sat(i.n.w), slot > 9u && slot != 14u), col.w); // behind the point: how much sky it sees
   o.uv = i.uv;
   o.seed = f32(i.at) * .37;
   o.l = i.l.xyz * 2.;
@@ -50,7 +64,7 @@ fn bent(i: Fig, first: u32) -> mat3x4f {
   o.prev = (F.prevVP * vec4f(p * bent(i, FOLK * BONES), 1.)).xyw;
   return o;
 }
-fn deepAt(i: Fig) -> vec4f { return V.m * vec4f(vec4f(i.p.xyz * 2., 1.) * bent(i, 0u), 1.); }
+fn deepAt(i: Fig) -> vec4f { return V.m * vec4f(faceOf(i) * bent(i, 0u), 1.); }
 @vertex fn vsPDepth(i: Fig) -> @builtin(position) @invariant vec4f { return deepAt(i); }
 /// hair: loose strands on surfaces with holes
 struct HO { @builtin(position) @invariant pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) layer: u32 };
@@ -143,8 +157,9 @@ fn lettering(p: vec2f, h: f32, px: f32) -> f32 {
 }
 /** a star with eight points; r: from its middle to a point */
 fn star(p: vec2f, r: f32, px: f32) -> f32 {
-  let a = abs(fract(atan2(p.x, p.y) / TAU8 + .5) - .5) * 2.;
-  return sst(px, -px, length(p) - r * mix(1., .62, a));
+  let a = abs(fract(atan2(p.x, p.y) / TAU8 + .5) - .5) * TAU8;
+  // the straight side from a point to the notch beside it, at .66 of the way out
+  return sst(px, -px, length(p) - r * .2526 / (.2526 * cos(a) + .3902 * sin(a)));
 }
 const TAU8 = .785398;
 /** A line that shows as a band from y0 to y1. */
@@ -264,6 +279,7 @@ fn guard(s0: Sf, l: vec3f, slot: u32, sleeve: bool, px: f32, wet: f32) -> Sf {
 /** Skin, hair and clothes from photos; k: slot, kind: of cloth, 0 = as it is. i.c: the colour it is dyed in, for cloth of brightness 1 */
 fn pictured(s0: Sf, i: VO, k: u32, kind: u32, px: f32, wet: f32) -> Sf {
   var s = s0;
+  let l = i.l;
   var a = pow(photo.rgb, vec3f(2.2));
   let bright = dot(a, vec3f(.2126, .7152, .0722));
   let deep = relief * select(1., .6, k == 9u);
@@ -271,8 +287,8 @@ fn pictured(s0: Sf, i: VO, k: u32, kind: u32, px: f32, wet: f32) -> Sf {
   s.n = normalize(s.n + (across * deep.x + upward * deep.y) / max(.35, sqrt(max(0., 1. - dot(relief, relief)))));
   s.n = normalize(s.n + toEye * max(0., select(.03, .2, k == 14u) - dot(s.n, toEye))); // what we see does not turn away
   if (k == 9u) { // the head: skin shines on nose, lips and eyes
-    flesh = 1.;
-    s.r = mix(.62, .3, photo.a);
+    flesh = 1. - i.c.x;
+    s.r = mix(mix(.62, .3, photo.a), .1, i.c.x); // eyes are wet
   } else if (k == 12u) { // hands and bare arms
     flesh = 1.;
     s.r = .5;
@@ -285,15 +301,25 @@ fn pictured(s0: Sf, i: VO, k: u32, kind: u32, px: f32, wet: f32) -> Sf {
     a *= mix(1., .75, wet);
     s.r = select(.86, .5, k == 13u || k == 15u);
     fluff = select(.3, 0., k == 13u || k == 15u);
+    // threads, for whoever comes close
+    let fine = sst(.0011, .0003, px);
+    if (fine > 0. && k < 12u) {
+      let q = vec2f(atan2(l.x - sign(l.x) * step(.15, abs(l.x)) * .22, l.z) * .1, l.y) * 900.;
+      a *= mix(1., .91 + .18 * vnoise(q), fine);
+    }
   }
   s.a = a;
+  // hollows are darker, and what light there is in them has met the cloth
+  let sky = sat(fract(i.e.x) / .45);
+  s.ao *= mix(.3, 1., sky);
+  s.a *= mix(vec3f(1.), mix(vec3f(.62), vec3f(1.), sky), .7);
   if (kind == 7u && (k == 10u || k == 11u)) { s = police(s, i.l, k - 8u, k == 10u && abs(i.l.x) > .21 && i.l.y < 1.42, px, wet); }
   return s;
 }
 
 fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf {
   var s = s0;
-  let k = u32(i.e.x + .5); let l = i.l; let ax = abs(l.x); let px = px0 * .6 + 1e-5; let kind = u32(i.e.y + .5); let near = sst(.006, .0015, px);
+  let k = u32(i.e.x); let l = i.l; let ax = abs(l.x); let px = px0 * .6 + 1e-5; let kind = u32(i.e.y + .5); let near = sst(.006, .0015, px);
   if (k > 8u) { s = pictured(s, i, k, kind, px, wet); }
   else if (k == 4u) { // leather, rubber and steel, of shoes darker where the sole begins
     s.r = .42;

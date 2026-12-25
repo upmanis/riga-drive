@@ -10,7 +10,7 @@
 // Options: --place alberta (a start of the city, see tools/places.mjs), --all, --no-shaders. CHROME=path names another browser.
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { gaits } from './check-gait.mjs'; import { bicycles } from './check-bicycles.mjs';
+import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { gaits } from './check-gait.mjs'; import { bodies } from './check-bodies.mjs'; import { bicycles } from './check-bicycles.mjs';
 import { knockOff } from './check-knocked.mjs';
 import { police } from './check-police.mjs';
 import { onPost } from './check-guards.mjs';
@@ -217,6 +217,10 @@ const gait = async () => {
   const [body, { Person }] = await Promise.all(['body', 'crowd'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)));
   return gaits({ body, Person, need });
 };
+const looks = async () => {
+  const [cast, rig, gaze] = await Promise.all(['cast', 'rig', 'gaze'].map(f => vite.ssrLoadModule(`/src/human/${f}.ts`)));
+  return bodies({ cast, rig, gaze, need });
+};
 let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(9)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), part('files', files()), part('gait', gait()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+await Promise.all([part('types', types()), part('files', files()), part('gait', gait()), part('bodies', looks()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
 await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);

@@ -5,6 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { cpus } from 'node:os';
 import { FACE, FEET, HANDS, LEGS, TOP, CARD, GEAR } from '../../src/human/cast.ts';
+import { badge, project, word } from './finish.mjs';
 
 const SIZE = 1024;
 const clamp = q => Math.max(0, Math.min(1, q));
@@ -154,6 +155,20 @@ const PATCHES = {
   ],
 };
 
+/** The caps: POLICIJA in place of another word on hers, the badge on the front of his. */
+function onCap(p, tris, part) {
+  if (part === 'hat') {
+    mend(p, [0.6, 0.793, 0.085, 0.045], [0, -0.09]);
+    project(p, tris, word(0.0025, 1.6955, 0.0125));
+  } else if (!tris.some(t => t.v[0].p[1] > 1.8)) return;
+  else
+    project(
+      p,
+      tris.filter(t => t.v.every(v => v.uv[1] > 0.66 && v.p[1] > 1.76)),
+      badge(0, 1.8, 0.021),
+    );
+}
+
 /** slope from one picture, blue from a function of the place */
 function relief(normal, blue, size = SIZE) {
   const o = empty(size);
@@ -215,6 +230,7 @@ export const layersOf = {
       if (!some.length) continue;
       const l = layer(`${name}-${part}`, to => {
         const p = picture(files(part, 'color'));
+        if (police) onCap(p, some, part);
         save(slot === CARD ? spread(p) : p, `${to}-color.avif`, COLOUR);
         const r = slot === CARD ? relief(null, k => p.d[k * 4 + 3] / 255) : relief(picture(files(part, 'normal')), shine(picture(files(part, 'specular'))));
         save(r, `${to}-relief.avif`, SLOPE);

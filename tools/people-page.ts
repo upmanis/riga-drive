@@ -6,6 +6,7 @@ import surface from '../src/scene/surface.wgsl?raw';
 import { BONES, LOOKS, ME, act, bones, figure, pose, type Act } from '../src/body';
 import { Crowd, Person } from '../src/crowd';
 import { POST } from '../src/guards';
+import { EYES, gaze } from '../src/human/gaze';
 import { lookAt, mul, ortho, persp, type V3 } from '../src/math';
 import { FOLK, LOOK, PeopleDraw, type PeopleView } from '../src/people';
 
@@ -26,6 +27,8 @@ interface Shot {
   t: number;
   seed: number;
   time: number;
+  /** how far the eyes are closed, and turned aside and up; nothing: as at this time */
+  eyes?: number[];
 }
 /** A light like that of the game, without the city: one sun with a shadow, a sky, a pavement. */
 const LIGHT = `
@@ -163,6 +166,8 @@ export async function draw(shots: Shot[]) {
     const V = crowd.view as PeopleView,
       looks = V.looks.slice(s.who === ME ? 0 : LOOK, s.who === ME ? LOOK : LOOK * 2);
     V.looks.set(looks, 0);
+    gaze(s.seed, s.time, false, V.looks, EYES);
+    if (s.eyes) V.looks.set(s.eyes, EYES);
     V.variant[0] = s.who;
     V.at.set([0, 0.9, 0, 1]);
     V.n = 1;
