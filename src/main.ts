@@ -11,6 +11,7 @@ import { Traffic } from './traffic';
 import { Trams } from './trams';
 import { Player } from './player';
 import { Crowd } from './crowd';
+import { Birds } from './birds';
 import { RESTS } from './people';
 import { rainfall } from './weather';
 import { clamp } from './math';
@@ -85,6 +86,7 @@ async function start() {
   if (traffic.cars.length && world.head.trams && world.head.traffic?.tram) traffic.trams = new Trams(world, traffic, world.head.trams, world.head.traffic.tram);
   traffic.folk = crowd.folk;
   crowd.others = () => traffic.solids();
+  const birds = new Birds(world, car, crowd, asks.get('birds') !== '0', (x, z, r) => stream.ready(x, z, r)); /* ?birds=0: none */
   const later = (what: 'doors' | 'monument', then = () => {}, wait = 3000) => {
     world
       .late(what, (...m) => R.fill(...m))
@@ -197,6 +199,7 @@ async function start() {
     }
     traffic.step(1 / 120);
     crowd.step();
+    birds.step();
     knock();
   };
   const tick = (dt: number, i: Input) => {
@@ -233,6 +236,8 @@ async function start() {
     crowd.view.eyes = camera.eyes;
     crowd.frame(dt, v.eye, v.at, sky.hour, rainfall(sky.weather.at));
     R.people.update(crowd.view);
+    birds.frame(dt);
+    R.birds.update(birds.view);
     loose.show(R);
     const others = traffic.view(),
       left = others.e36;
@@ -285,6 +290,7 @@ async function start() {
       car,
       traffic,
       crowd,
+      birds,
       loose,
       world,
       R,
