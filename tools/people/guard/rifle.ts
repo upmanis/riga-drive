@@ -1,4 +1,5 @@
-import { SHOE, type Ring, type Shape } from './shape';
+import { SHOE } from '../../../src/human/cast';
+import type { Ring, Shape } from './shape';
 /** What the honour guard has besides a greatcoat: a belt, a rifle, and the mat they stand on. The buckle is painted, see `guard` in people.wgsl. */
 
 export function belt(m: Shape, around: (y: number, off: number) => Ring) {

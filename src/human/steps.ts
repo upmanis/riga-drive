@@ -1,7 +1,7 @@
 import type { Gait } from '../body';
 import { ANL, HIL, JOINTS, KNL, L1, L2, PLANT, bend } from '../body';
 import { clamp } from '../math';
-import { ease } from './shape';
+import { ease } from './curve';
 /** Steps that hold: pose() moves the feet as if everybody walked straight on at one speed. The player starts, stops and turns all the time,
  *  so here a foot on the ground stays where it came down until it is lifted, feet follow kerbs, and after a stop they are set right with a small step. */
 

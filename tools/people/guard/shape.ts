@@ -1,35 +1,9 @@
-import { clamp, cross, dot, norm } from '../math';
+import { clamp, cross, dot, norm } from '../../../src/math';
+import { LOWER, UPPER } from '../../../src/human/cast';
+import { ease } from '../../../src/human/curve';
 /** What bodies are built with: rings of points joined to skins, smooth curves and bumps. */
-export const ease = (t: number) => t * t * (3 - 2 * t);
-/** Smooth curve through the rows of a table whose first column rises. */
-export const curve = (t: number[][]) => (x: number) => {
-  let k = 0;
-  while (k < t.length - 2 && x > t[k + 1][0]) k++;
-  const a = t[k],
-    b = t[k + 1],
-    h = b[0] - a[0],
-    u = clamp((x - a[0]) / h, 0, 1),
-    p = t[k - 1] ?? a,
-    q = t[k + 2] ?? b;
-  return a.slice(1).map((v, j) => {
-    const w = b[j + 1],
-      m = p === a ? w - v : ((w - p[j + 1]) / (b[0] - p[0])) * h,
-      n = q === b ? w - v : ((q[j + 1] - v) / (q[0] - a[0])) * h;
-    return v + u * (m + u * (3 * (w - v) - 2 * m - n + u * (2 * (v - w) + m + n)));
-  });
-};
 export const steps = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, k) => a + ((b - a) * k) / n);
 
-/** colour of a surface: chosen per person, or fixed */ export const SKIN = 0,
-  HAIR = 1,
-  UPPER = 2,
-  LOWER = 3,
-  SHOE = 4,
-  EXTRA = 5,
-  INNER = 6,
-  SOLE = 7,
-  SCREEN = 8,
-  /** a second colour of the trousers: no part of the body, only painted */ TRIM = 8;
 export type P3 = [number, number, number];
 export const sst = (a: number, b: number, x: number) => ease(clamp((x - a) / (b - a), 0, 1)),
   bell = (x: number, s: number) => Math.exp((-x * x) / (s * s));

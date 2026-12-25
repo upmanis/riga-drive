@@ -1,6 +1,6 @@
 // The body of somebody on, beside or bending over a bicycle. A pose is a row of numbers as in body.ts, seen from the bicycle's place on the road.
 import { ANL, ANR, HAL, HAR, HEAD, HIL, HIR, LA, LB, ME, REST, SHL, SHR, bend } from '../body';
-import { curve } from '../human/shape';
+import { curve } from '../human/curve';
 import type { Person } from '../crowd';
 import { clamp, mix, type V3 } from '../math';
 import type { World } from '../world';
