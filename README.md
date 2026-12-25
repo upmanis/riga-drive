@@ -510,19 +510,28 @@ A Mac in Low Power Mode draws several times slower. Compare old and new versions
 
 ## Public site
 
-https://riga-drive.netlify.app (Netlify site `riga-drive`). To update it after "Releasing a batch" in `CLAUDE.md`:
+https://rigadrive.com, on Cloudflare. To update it after "Releasing a batch" in `CLAUDE.md`, from a clean checkout of the newest `main`:
 
-    npx netlify-cli deploy --prod --no-build --dir dist --site c3028076-82a2-4072-889e-dbbf9b3d845a
+    npm run release live
 
-The speedometer sits above the corner because Netlify's free plan shows a badge there.
+### Netlify, the old address
+
+https://riga-drive.netlify.app (site id `c3028076-82a2-4072-889e-dbbf9b3d845a`) sends its start page to https://rigadrive.com, for now with a temporary redirect (302). **Do not deploy `dist/` there: that removes the redirect.** The other files stay, for games that were open before. The redirect is a file `_redirects` that exists only in that deploy, because Cloudflare would read it as well and send players round in circles:
+
+    /            https://rigadrive.com/  302!
+    /index.html  https://rigadrive.com/  302!
+
+To send players back to Netlify, publish the deploy before it again, on the "Deploys" page of the site.
+
+The speedometer sits above the corner because Netlify's free plan showed a badge there.
 
 ### Cloudflare
 
-The site is to move to Cloudflare, which does not charge for downloads. Players still go to Netlify; nothing sends them to Cloudflare yet. There are two copies:
+Cloudflare does not charge for downloads. There are two copies:
 
 | Address | What it is for |
 |---|---|
-| https://riga-drive.riga-block.workers.dev | For players, once they are sent there. From the newest `main` only |
+| https://rigadrive.com | Production, for players. From the newest `main` only. Also at https://riga-drive.riga-block.workers.dev |
 | https://riga-drive-test.riga-block.workers.dev | For trying things out, from any branch. Hidden from search engines |
 
     npm run release test
@@ -533,5 +542,7 @@ Each builds the city and the site, uploads them and checks that the address serv
 To go back to the release before, city included (use the name `riga-drive-test` for the test copy):
 
     npx -y -p node@22 -p wrangler@4.177.0 wrangler rollback --name riga-drive --message "why"
+
+The domain is registered at Namecheap, and its nameservers are Cloudflare's. `npm run release live` attaches it to the live copy. Two settings are only in the Cloudflare dashboard, under `rigadrive.com`: "Always Use HTTPS" (browsers offer WebGPU on https only) and a redirect rule from `www` to `rigadrive.com`.
 
 To look at the copy locally, run `npm run cloudflare` and start `riga-cloudflare` from `.claude/launch.json`. The settings are in `wrangler.jsonc`.
