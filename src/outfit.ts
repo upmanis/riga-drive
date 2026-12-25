@@ -3,7 +3,7 @@ import { EXTRA, HAIR, INNER, LOWER, SHOE, SKIN, SOLE, TRIM, UPPER, type Look } f
  *  Colours are written '#rrggbb'. A new cut is modelled in bodyMesh (body.ts), a new cloth is painted in `person` (people.wgsl). */
 
 /** kinds of cloth, numbered as in people.wgsl */
-export const CLOTH = { plain: 0, denim: 1, knit: 2, wool: 3, check: 4, vest: 5, stripes: 6, police: 7 } as const;
+export const CLOTH = { plain: 0, denim: 1, knit: 2, wool: 3, check: 4, vest: 5, stripes: 6, police: 7, guard: 8 } as const;
 type Colour = string; type Cloth = 'plain' | 'denim' | 'knit' | 'wool' | 'check';
 export interface Outfit {
   body: { build: 'man' | 'woman' | 'athletic'; skin: Colour; /** 0 = shaved, 1 = full */ beard: number };
@@ -25,7 +25,7 @@ export const PLAYER: Outfit = {
   shoes: { colour: '#d8d4cc', sole: '#d5d2ca' },
 };
 /** how far down each top reaches, unless the outfit says otherwise */
-const HEM: Record<Look['top'], number> = { jacket: .86, coat: .55, hoodie: .84, puffer: .82, blazer: .79, dress: .5, jumper: .84, uniform: .9, vest: .87 };
+const HEM: Record<Look['top'], number> = { jacket: .86, coat: .55, greatcoat: .37, hoodie: .84, puffer: .82, blazer: .79, dress: .5, jumper: .84, uniform: .9, vest: .87 };
 
 /** the shape: what bodyMesh needs */
 export function lookOf(o: Outfit): Look {

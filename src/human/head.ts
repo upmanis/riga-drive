@@ -148,7 +148,8 @@ function shell(
   });
 }
 
-/** A peaked cap: a band round the head, a wide crown that rises in front, and a black peak. Its badge is painted, see `police` in people.wgsl. */
+/** A peaked cap: a band round the head, a wide crown that rises in front, and a black peak. Its badge is painted, see `police` in people.wgsl.
+ *  That of the honour guard is higher, with stiff sides that lean outwards and a flat top, see `guard` there. */
 function peaked(m: Shape, K: Look, lod: number) {
   const seg = [48, 18, 8][lod],
     [cz, rx, rz] = SKULL(1.69),
@@ -172,7 +173,24 @@ function peaked(m: Shape, K: Look, lod: number) {
       ),
       slot,
     );
-  rings(
+  if (K.peak === 'tall')
+    rings(
+      [
+        [1.676, 0.003, 0, 0.6],
+        [1.677, 0.0105, 0, 1],
+        [1.713, 0.0125, 0, 1],
+        [1.7145, 0.011, 0, 0.7],
+        [1.718, 0.0125, 0.001, 1],
+        [1.745, 0.0148, 0.004, 1],
+        [1.772, 0.0195, 0.008, 1],
+        [1.779, 0.0205, 0.009, 1],
+        [1.781, 0.018, 0.009, 1],
+        [1.778, 0.005, 0.007, 0.9],
+        [1.775, -0.06, 0.003, 0.9],
+      ],
+      EXTRA,
+    );
+  else rings(
     [
       [1.676, 0.003, 0, 0.6],
       [1.677, 0.0105, 0, 0.8],
