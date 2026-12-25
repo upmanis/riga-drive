@@ -79,11 +79,22 @@ Every height in the game is in metres above sea level (LAS-2000.5). The ground c
 - The height of a place is the road surface; pavements and grass lie a kerb (12 cm) higher.
 - A house stands level at the height of the pavement in front of it, and its walls go down to the lowest ground around it. Models made by hand are lifted the same way.
 - Under a bridge there are two heights, that of the deck and that of the ground or street below it; see [Bridges](#bridges).
-- Not in the scan, so worked out: ground under houses, the bed of canal and ponds. Stairwells and other pits narrower than 6 m are closed, outdoor stairs are ramps. Roof heights still come from the map and the building records.
+- Not in the scan, so worked out: ground under houses, the bed of canal and ponds. Stairwells and other pits narrower than 6 m are closed, outdoor stairs are ramps. Roof heights come from the building records, see [Roofs](#roofs), and from the map.
 - Wet roads and water are reflected in one plane, laid along the road in front of the camera (`level` in `src/renderer.ts`). Where the ground lies far from it, the reflection fades into the sky.
 - `node tools/check-terrain.mjs points.json` compares the built city with points of the scan that were left out of the grid.
 
 Ground heights © Latvian Geospatial Information Agency, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://www.lgia.gov.lv/en/atvertie-dati), evened out and filled in. Keep the on-screen credit when publishing.
+
+## Roofs
+
+Height of the roof edge (`eave_m`), height of the roof above it (`roof_m`) and roof type are in the building records. Their `notes` say where they were measured:
+
+- "laser scan of 2016": the airborne scan of LĢIA, see above. Most of the districts `castle`, `east`, `south`, `south-old-town` and `left-bank`.
+- "3D model of the city of Riga": the city's [LOD2 building models](https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli) of the neighbourhoods Centrs and Vecpilsēta, made from a laser scan of 2022. 631 buildings, mostly in `old-town`, `centre` and `north`. Only numbers were taken from it, no shapes.
+
+The roof edge is the median height of the model's roof along the outline, 0.8 m inside it, taken back to the wall along the slope. On 628 buildings that the scan of 2016 had already measured, it is typically 0.2 m off, and within 1.5 m on 95 of 100. A record was changed only if one building of the model covers more than 85 % of the outline, the edge has roughly one height, and the floors seen in a photograph or given by the map fit that height. The others are listed in `docs/roof-review.md` with the reason; take a building off the list when its record is settled.
+
+Roof heights © Rīgas valstspilsētas pašvaldība (Riga City Council), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli), simplified to one height per building. Keep the on-screen credit when publishing.
 
 ## Bridges
 
@@ -145,7 +156,7 @@ Rules for a step:
 - Read large results one after another where you can (`get` inside the loop). Six threads run at once, so whatever one job holds counts six times. Each step gets new threads, because old ones never give memory back.
 - Raise `FORMAT` in `tools/store.mjs` when results are stored in another way.
 
-Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; every building has a record in `data/buildings/` that says where its look comes from: 834 of 3,488 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
+Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are measured for many buildings (see [Roofs](#roofs)), and otherwise come from the map or are estimated; every building has a record in `data/buildings/` that says where its look comes from: 834 of 3,488 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
 
 ## Building models
 
