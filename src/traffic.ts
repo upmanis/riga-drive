@@ -242,9 +242,12 @@ export class Traffic {
     for (const c of this.left) { const S = c.spec, M = c.shown && !this.there(c) ? c.shown : this.shape(c); if (S.id === 'e36') { const open = this.ajar(c); out.e36 = { mats: M, pos: [c.x, c.y, c.z], yaw: c.yaw, brake: 0, open }; if (open) { const j = out.ids.length; out.first.push(out.mats.length); out.parts.push(DOORS); out.ids.push(S.id); out.lamps.push(0); out.at.push(c.x, c.y, c.z, c.yaw, c.hw, S.front, S.rear, 0); this.doorsAt(c, M[0], out.mats); while (out.paint.length < out.mats.length) { out.paint.push(null); out.owner.push(j); } } } else add(S.id, c.paint, M, 16, c, c.x, c.y, c.z, c.yaw, S.width / 2, S.front, S.rear, 2); } this.trams?.show(out); for (const f of this.also) f(out); return out; }
   /** where the front doors of each model hang */ doors: Record<string, Door> = {};
   private ajar(c: Vehicle) { return (this.crewed(c.spec.id) || c.open[0] + c.open[1] > 0) && c.spec.id in this.doors && this.there(c); }
-  /** While a door moves, the car is drawn as a body with open doorways and two doors. A police car always is. There is room for twelve such cars at once (CARS in render/types.ts). */
+  /** While a door moves, the car is drawn as a body with open doorways and two doors. One with clear windows always is. There is room for thirteen such cars at once (CARS in render/types.ts). */
   private hang(c: Vehicle, out: TrafficView, j: number) { if (!this.ajar(c)) return; out.parts[j] = OPEN; this.doorsAt(c, out.mats[out.first[j]], out.mats); }
-  /** Two people sit in it who can be seen: its windows are clear, and therefore it is always drawn with its cabin and doors. */ crewed(id: string) { return id === POLICE; }
+  /** One can look into it: its windows are clear, and therefore it is always drawn with its cabin and doors, and with whoever sits in it. */
+  crewed(id: string) { return id === POLICE || id === 'vaz2106'; }
+  /** how many sit in it: two officers, or one driver */
+  seats(id: string) { return id === POLICE ? 2 : 1; }
   private doorsAt(c: { open: number[]; spec: { id: string } }, body: M4, out: M4[]) { const [hx, hz] = this.doors[c.spec.id].hinge; [1, -1].forEach((s, k) => { const S = Math.sin(c.open[k] * s), K = Math.cos(c.open[k] * s), x = s * hx; out.push(mul(body, new Float32Array([K, 0, S, 0, 0, 1, 0, 0, -S, 0, K, 0, x - x * K + hz * S, 0, hz - x * S - hz * K, 1]))); }); }
   /** body and four wheels, in the same order as Car.matrices */
   private models(c: Vehicle, out: M4[]) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), cp = Math.cos(c.pitch), f: V3 = [s * cp, -Math.sin(c.pitch), k * cp], r0: V3 = [k, Math.sin(c.roll), -s], up = norm(cross(f, r0)), r = cross(up, f), S = c.spec; out.push(new Float32Array([...r, 0, ...up, 0, ...f, 0, c.x, c.y, c.z, 1]));

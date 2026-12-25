@@ -85,6 +85,35 @@ export function police({ need, player, car, crowd, traffic, step: once, Horn }) 
     const ran = Math.hypot(mate.x - from[0], mate.z - from[1]);
     need(ran > 5 && mate.state === 2, `The second officer does not run away: ${ran.toFixed(1)} m in 3 s, state ${mate.state}`);
   }
+  // the windows of a VAZ-2106 are clear too: one driver sits in it, and is the one who is pulled out
+  {
+    car.reset(true);
+    const old = () => traffic.out.find(c => c.spec.id === 'vaz2106' && player.crew.of(c));
+    need(wait(40, old), 'Nobody sits in the VAZ-2106');
+    const at = { x: car.x, y: car.y, z: car.z, yaw: car.yaw };
+    player.use();
+    need(wait(8, () => player.mode === 'foot'), 'The player does not get out');
+    const c = old();
+    traffic.left = [];
+    Object.assign(c, at, { held: true, v: 0, vx: 0, vz: 0, w: 0, loose: 0 });
+    for (let k = 0; k < 8; k++) step();
+    const sits = player.crew.of(c),
+      [a, b] = seen(c, sits[0]),
+      head = sits[0].J[1] - c.y;
+    need(sits.length === 1 && sits[0].variant < 10, 'Not one ordinary driver sits in the VAZ-2106');
+    const fits = Math.abs(a - 0.34) < 0.1 && Math.abs(b) < 0.5 && head > 0.95 && head < 1.3;
+    need(fits, `The driver of the VAZ-2106 sits wrong: ${a.toFixed(2)}, ${b.toFixed(2)}, ${head.toFixed(2)}`);
+    const s = Math.sin(c.yaw),
+      k = Math.cos(c.yaw),
+      d = c.hw + 0.7;
+    player.walker.put(c.x + d * k, c.z - d * s, c.yaw - Math.PI / 2);
+    c.held = false;
+    player.use();
+    need(wait(12, () => player.driving) && car.profile.id === 'vaz2106', 'The player does not get into the VAZ-2106');
+    need(!sits[0].mine && !sits[0].aboard, 'The driver of the VAZ-2106 is not pulled out');
+    for (let k = 0; k < 8; k++) step();
+    need(crowd.me.here && crowd.me.aboard, 'Nobody is seen at the wheel of the VAZ-2106');
+  }
   const { c, pair } = meet(1);
   need(wait(6, () => c.open[0] > 0.3), 'The door of the police car does not open');
   player.doing.cancel();
