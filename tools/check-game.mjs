@@ -1,10 +1,11 @@
 // A quick test of the game without opening it: npm run check
 //   types     the type check
+//   files     workers and other files that the code names by their path
 //   drive     loads the real city around a place in Node (that of the main checkout, if this worktree has none and does not change it) and lets the car, the other cars and the people move, as main.ts does
 //   shaders   prepares every program of the graphics card in a Chrome without a window; only if code for the graphics card differs from origin/main, or with --all
 // Options: --place alberta (a start of the city, see tools/places.mjs), --all, --no-shaders. CHROME=path names another browser.
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
-import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
+import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
@@ -18,6 +19,20 @@ function changed() { const git = (...a) => execFileSync('git', a, { cwd: root, e
 
 // ---------- types ----------
 const types = () => new Promise((ok, no) => execFile(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--noEmit'], { cwd: root }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok('no errors')));
+
+// ---------- files ----------
+/** Files that the code names in new URL('./…', import.meta.url), such as workers. Neither the type check nor the other parts notice when one is missing. */
+async function files() {
+  let n = 0;
+  for (const f of readdirSync(join(root, 'src'), { recursive: true }).filter(f => f.endsWith('.ts'))) {
+    const at = join(root, 'src', f);
+    for (const [, to] of (await readFile(at, 'utf8')).matchAll(/new URL\('(\.[^']+)', import\.meta\.url\)/g)) {
+      need(existsSync(join(at, '..', to)), `src/${f} names ${to}, which is not there`);
+      n++;
+    }
+  }
+  return `${n} named files are there`;
+}
 
 // ---------- drive ----------
 /** The same numbers every time, so that a failure can be repeated. */
@@ -51,7 +66,7 @@ async function drive(vite) {
   let still = false; for (let k = 0; k < 6 * 120 && !still; k++) { step({ brake: 1 }); still = car.speed < .5; } sound(); need(still, `The car does not stop: ${(car.speed * 3.6).toFixed(0)} km/h after 6 s of braking`);
   // everybody else
   car.reset(true); const cars = new Map(traffic.out.map(c => [c, [c.x, c.z]])), folk = crowd.folk.filter(p => p.here && !p.mine).map(p => [p, p.x, p.z]); need(cars.size, 'There are no other cars'); need(folk.length, 'There are no people');
-  for (let k = 0; k < 6 && traffic.trams && !traffic.trams.bodies.length; k++) run(5); /* where no track is near they come after some seconds */ const trams = (traffic.trams?.bodies ?? []).map(b => [b, b.x, b.z]); if (H.trams) need(trams.length, 'There are no trams'); run(10); const rode = trams.filter(([b, x, z]) => Math.hypot(b.x - x, b.z - z) > 3).length;
+  for (let k = 0; k < 6 && traffic.trams && !traffic.trams.bodies.length; k++) run(5); /* where no track is near they come after some seconds */ const trams = (traffic.trams?.bodies ?? []).map(b => [b, b.x, b.z]); if (H.trams && !place) need(trams.length, 'There are no trams'); /* elsewhere none may come near in this time */ run(10); const rode = trams.filter(([b, x, z]) => Math.hypot(b.x - x, b.z - z) > 3).length;
   if (trams.length) need(rode, `Trams stand still: none of ${trams.length} bodies moved in 10 s`);
   const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
   need(drove >= cars.size * .3, `Traffic stands still: only ${drove} of ${cars.size} cars moved in 10 s`); need(walked >= folk.length * .3, `People stand still: only ${walked} of ${folk.length} moved in 10 s`);
@@ -59,7 +74,7 @@ async function drive(vite) {
 }
 
 // ---------- shaders ----------
-const DRAWN = /^src\/(.*\.wgsl|(renderer|people|grass|signs|citysigns|materials|tram-ads|sign-worker)\.ts|signs\.json)$/;
+const DRAWN = /^src\/(.*\.wgsl|render\/.*|(renderer|people|grass|signs|citysigns|materials|tram-ads|sign-worker)\.ts|signs\.json)$/;
 const chrome = () => [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => p && existsSync(p));
 /** The page the browser opens: it starts the renderer like main.ts, without the city, and sends back what went wrong. */
 const page = `<!doctype html><canvas width=640 height=360></canvas><script type="module">
@@ -88,5 +103,5 @@ const vite = await createServer({ root, logLevel: 'error', appType: 'custom', op
 }); } }] });
 if (draws) await vite.listen();
 let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(8)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+await Promise.all([part('types', types()), part('files', files()), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
 await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);

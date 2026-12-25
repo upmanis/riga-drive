@@ -14,7 +14,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | Path | What it does |
 |---|---|
 | `tools/city.mjs` | Builds the city in `public/world/`: cuts the map into 256 m tiles and works out the changed ones side by side, step by step, see below |
-| `tools/tile-ground.mjs`, `tools/tile-houses.mjs`, `tools/build-city.mjs` | The first three steps, from map data to one tile: its ground with kerbs and water; its houses; everything on the streets (markings, rails, bridges, walls), put together with the first two. `tools/tile-common.mjs` is what all three use |
+| `tools/tile-ground.mjs`, `tools/tile-houses.mjs`, `tools/build-city.mjs` | The first three steps, from map data to one tile: its ground with kerbs and water; its houses; everything on the streets (markings, rails, bridges, walls), put together with the first two. The parts of the third are in `tools/streets/`: `markings`, `lamps`, `walls`, `furniture`, `far`. `tools/tile-common.mjs` is what all three use |
 | `tools/join-city.mjs`, `tools/steps/` | The steps after it, also one tile at a time: lamps and trees, signs, traffic lights, colliders, lanes, things that stand in the streets, footpaths, and the files themselves |
 | `tools/pool.mjs`, `tools/store.mjs` | Runs the steps in several threads, and keeps their results so that only what changed is worked out again |
 | `tools/shared-cache.mjs` | Finds the folder that all worktrees share, and lets only one city build run at a time |
@@ -53,7 +53,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up. City code reads the list only through `tools/drawn.mjs` |
-| `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight, or the shade under a covered sky (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure, temporal anti-aliasing |
+| `src/renderer.ts`, `src/render/`, `src/*.wgsl`, `src/scene/` | Renderer: shadows, one bounce of sunlight, or the shade under a covered sky (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure, temporal anti-aliasing |
 | `src/road.wgsl` | Wear on the streets, drawn by the ground shader without any geometry: cracks, tar seams, repaired patches, manhole covers, drains along the kerb. Places are chosen by chance from the position on the map, not from real data. The crack pattern itself is drawn once at the start (`crackMap` in `src/texgen.wgsl`) |
 | `src/wall.wgsl` | Walls seen from less than 24 m: the grain of plaster, brick and stone, small chips (most near the ground) and hairline cracks. The grain is one extra picture made at the start (`wallMap` in `src/texgen.wgsl`) |
 | `src/grass.ts`, `src/grass.wgsl` | Grass blades (to 26 m) and fallen leaves (to 30 m) around the camera. The graphics card makes up each one from its number and the ground map, so nothing is stored or loaded; the TypeScript half picks the square metres in view. Leaves lie under trees and along kerbs. They cast no shadow and are left out of the road mirror |
@@ -66,7 +66,8 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/trams.ts` | The trams, see below |
 | `src/loose.ts` | Signs on posts, bus stop signs, traffic lights, tall and old-style lamp posts, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down, with their lamps off, until the page is reloaded. Trees, bollards and parked cars stay solid |
 | `src/knockable.ts` | How heavy each of those things is: one row of numbers per object (weight, speed that breaks it, what it costs the car) |
-| `src/main.ts` | Controls, cameras, ready-made pairs of hour and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
+| `src/main.ts` | Starts the game and keeps it going; test hooks on `window.game` |
+| `src/game/` | Parts of `main.ts`: `controls` (keys, touch, gamepad), `camera`, `sky` (hour and weather, with ready-made pairs: `?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), `settings` (quality, traffic), `atlas` (the maps), `hud`, `page` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
 | `src/live.ts` | Riga's clock and weather at this moment, see "Real time" |
@@ -82,7 +83,7 @@ Every height in the game is in metres above sea level (LAS-2000.5). The ground c
 - A house stands level at the height of the pavement in front of it, and its walls go down to the lowest ground around it. Models made by hand are lifted the same way.
 - Under a bridge there are two heights, that of the deck and that of the ground or street below it; see [Bridges](#bridges).
 - Not in the scan, so worked out: ground under houses, the bed of canal and ponds. Stairwells and other pits narrower than 6 m are closed, outdoor stairs are ramps. Roof heights come from the building records, see [Roofs](#roofs), and from the map.
-- Wet roads and water are reflected in one plane, laid along the road in front of the camera (`level` in `src/renderer.ts`). Where the ground lies far from it, the reflection fades into the sky.
+- Wet roads and water are reflected in one plane, laid along the road in front of the camera (`level` in `src/render/passes.ts`). Where the ground lies far from it, the reflection fades into the sky.
 - `node tools/check-terrain.mjs points.json` compares the built city with points of the scan that were left out of the grid.
 
 Ground heights © Latvian Geospatial Information Agency, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://www.lgia.gov.lv/en/atvertie-dati), evened out and filled in. Keep the on-screen credit when publishing.
@@ -131,7 +132,7 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 - `doors.pack` has the cars with open front doors (5 MB). It is fetched once the game runs (`late` in `src/world.ts`), so that nobody waits for it; until it is there, doors stay shut. `monument.pack` is the finest version of the Freedom Monument (`head.fine`), drawn only within 45 m; until it is there, the next one is drawn.
 - The list of files comes in blocks of 16 x 16 tiles (`l_I_J.json`, 4 x 4 km), loaded when the car is within 4 km. `base.pack` only names the blocks. Where the list is not there yet, the car waits as it does for a tile. `LIST=4 npm run city` makes small blocks, to test this.
 - Signs belong to their tile: the tile loader paints them in the background, and `src/signstore.ts` finds each design a place in one shared picture. A design shown in several tiles is kept once; its place is free again when the last of these tiles is dropped. The build makes the picture as high as the busiest 6 x 6 tiles need.
-- Street plates, house numbers and business signs are kept as the distance to the edges of their lettering (`outline()` in `src/citysigns.ts`), and `letters()` in `src/scene.wgsl` draws the edges from it. They stay sharp at any distance with a small picture.
+- Street plates, house numbers and business signs are kept as the distance to the edges of their lettering (`outline()` in `src/citysigns.ts`), and `letters()` in `src/scene/letters.wgsl` draws the edges from it. They stay sharp at any distance with a small picture.
 - Road signs, bus stops, car number plates and shop signs have up to four colours: a ground (`bg`) and up to three layers over it (`inks` in `src/signs.json`), whose edge distances share the red, green and blue of the picture (`inLayers()` in `src/signs.ts`, `layered()` in `src/scene.wgsl`). Posters work the same way (`parts()`, `posters()`), with three colours on their ground at most. A sign without `inks` is an ordinary picture.
 - Lanes for traffic and paths for people belong to the tile they begin in (`tools/streets.mjs`), and `src/streets.ts` joins them to those of the tiles around. Cars and people are only ever on loaded tiles; after a jump the streets fill up at once, also in sight, as soon as everything around is there: within 115 m for people, 128 m for cars. `node tools/check-streets.mjs` checks the joints.
 - The build works tile by tile too, from the ground to the signs, lanes and footpaths, so its work grows in step with the area. What still covers the whole map at once is small: the OpenStreetMap extract, which is read whole, and lists such as which lane leads to which. In a test with the same map laid out 2 × 2, a full build took about 5.5 times the computing time, and its peak memory rose from 2.3 to 3.3 GB. What decides the peak is mostly the number of threads (up to six), not the size of the map.
@@ -149,7 +150,7 @@ What a change builds again:
 | Text, colours or font of a sign in `src/signs.json` | Nothing: the game paints it |
 | A sign added or moved in the picture | What shows that sign |
 | `tools/detail.mjs`, the kit, `tools/tile-houses.mjs` | Houses, then `tile` to put them in; the ground stays |
-| `tools/build-city.mjs` | `tile`; ground and houses stay |
+| `tools/build-city.mjs`, `tools/streets/` | `tile`; ground and houses stay |
 | `tools/tile-ground.mjs` | The ground, and houses only where the masks they stand on changed |
 | `tools/geom.mjs`, `tools/shared.mjs`, `tools/tile-common.mjs` | Everything. Look at one place first, with `--near` |
 
@@ -302,7 +303,7 @@ The plates follow the drawings of [Riga council regulation RD-24-289-sn](https:/
 
 ## Car
 
-A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`), lamps, panel gaps and paint in `src/scene.wgsl` (material 13), size and handling in `src/vehicles.ts` (the row `E36`). The number plate's text is the entry `plate` in `src/signs.json`. How to change it: [Car models](#car-models).
+A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`), lamps, panel gaps and paint in `src/scene/car.wgsl` (material 13), size and handling in `src/vehicles.ts` (the row `E36`). The number plate's text is the entry `plate` in `src/signs.json`. How to change it: [Car models](#car-models).
 
 ## On foot and driving other cars
 
@@ -335,9 +336,9 @@ Eight low-floor trams (Škoda 15T, as in Riga: three bodies, 31.5 m) run on the 
 
 - **Lights**: a tram waits at the traffic lights of the cars, on the same clock (`lightsAt` in `src/traffic.ts`). `lightsOf` in `tools/trams.mjs` finds the place: beside the cars that go the same way, or, where the tracks only cross a street, in front of it, with green while the cars there have red.
 - **Right of way**: cars and couriers give way to trams. Trams brake for whoever is on the track, also for you, and for a tram that comes from another track first. They cannot be pushed off the rails or driven.
-- **Advertisements**: one tram for each, so no two are alike. An advertisement is an entry `tram_ad_…` in `src/signs.json` (`bg` is the colour of the whole film) and a drawing in `src/tram-ads.ts`; `tram_st_…` is its text on the panels over the bogies and `tram_no_…` the number of the tram. They lie on their side in the picture (`turn`) to make the most of its size, about 280 texels to the metre. `src/sign-worker.ts` paints them just after the start. All are in Latvian and made up; none is for a real company. For one more, add both, and raise the `8 * 11` in `CARS` in `src/renderer.ts` and the size of `dynPrev` in `src/common.wgsl` by 11.
-- **Displays** above the windscreen and in a side window: `tram_rt_<line> <terminus>` in `src/signs.json`. Each texel is one lamp, drawn round by `leds()` in `src/scene.wgsl`.
-- **Windows**: `aboard()` in `src/scene.wgsl` works out seats, poles and passengers for each pixel, without any triangles.
+- **Advertisements**: one tram for each, so no two are alike. An advertisement is an entry `tram_ad_…` in `src/signs.json` (`bg` is the colour of the whole film) and a drawing in `src/tram-ads.ts`; `tram_st_…` is its text on the panels over the bogies and `tram_no_…` the number of the tram. They lie on their side in the picture (`turn`) to make the most of its size, about 280 texels to the metre. `src/sign-worker.ts` paints them just after the start. All are in Latvian and made up; none is for a real company. For one more, add both, and raise the `8 * 11` in `CARS` in `src/render/types.ts` and the size of `dynPrev` in `src/common.wgsl` by 11.
+- **Displays** above the windscreen and in a side window: `tram_rt_<line> <terminus>` in `src/signs.json`. Each texel is one lamp, drawn round by `leds()` in `src/scene/letters.wgsl`.
+- **Windows**: `aboard()` in `src/scene/windows.wgsl` works out seats, poles and passengers for each pixel, without any triangles.
 - **Shape**: `tools/traffic/tram.mjs`; `npm run cars` puts a changed one into the finished city. `node tools/traffic/preview.mjs tram out.png` draws it.
 - **Tracks**: rails and trams follow the same smooth line, `track()` in `tools/tramway.mjs`. The street between the rails is paved with setts.
 - `npm run osm`, then `node tools/fetch-trams.mjs`, brings new map data. The build warns if a line has a gap.
@@ -352,7 +353,7 @@ There are two separate systems. Do not mix them up:
 |---|---|---|
 | Shape | `carBody()`, `wheelMesh()` in `tools/car.mjs` | `SPEC`, `body()`, `wheel()` in `tools/traffic/<id>.mjs` |
 | Helpers | its own copies of `cr`, `curve`, `Soup` in that file, on `tools/geom.mjs` | `tools/traffic/kit.mjs`, plus cutting tools inside each file |
-| Lamps and panel gaps | drawn by position in `src/scene.wgsl`, `case 13u` | geometry, with a lamp material from `MAT` |
+| Lamps and panel gaps | drawn by position in `src/scene/car.wgsl` | geometry, with a lamp material from `MAT` |
 | Paint | black, set in the same shader block | `MAT.paint(hex(...))` in the file, other colours in `FLEET` |
 | Triangles now, body / wheel | 53,286 / 13,028 | 23,700 to 29,000 / 2,400 to 4,500 (limits 30,000 / 5,000) |
 | Names in `base.pack` | `carBody`, `wheel` | `tr_<id>`, `trw_<id>`, parked `pk_<id>` |
@@ -392,7 +393,7 @@ Things that go wrong:
 
 - The limit of 30,000 triangles is near: the Bolt taxi has 28,978, the Sprinter 28,875 and the Octavia 28,865. Take some away before adding detail, and check `bolt` after changing `corolla`.
 - A colour in `FLEET` replaces **all** `MAT.paint` surfaces, white lettering too. That is why the two taxis have no colour there.
-- Paint looks darker in the preview than in the game: `MAT.paint` stores 0.45 of the colour. The same factor is in the vertex shader in `src/scene.wgsl`; change both or neither.
+- Paint looks darker in the preview than in the game: `MAT.paint` stores 0.45 of the colour. The same factor is in the vertex shader in `src/scene/model.wgsl`; change both or neither.
 - The kind of a lamp is the second number of its `extra`, 0.1 to 0.7. `case 35u` in `src/scene.wgsl` reads it. A new kind needs both.
 - Parked cars are worked out from the same files (`tools/street-models.mjs`): unseen faces removed, three levels of detail, lamps off. There is no separate model to edit.
 
@@ -401,7 +402,7 @@ Things that go wrong:
 1. `tools/traffic/<id>.mjs`, with `SPEC.id` the same as the file name.
 2. A number plate `plate_<id>` in `src/signs.json`, in a free place of the picture. Copy another car's, `inks` included: they keep it sharp.
 3. `tools/traffic/index.mjs`: import it and add it to `CARS`.
-4. `FLEET` in `src/traffic.ts`: which cars drive. The order is the right of way, first before next. 20 at most, so replace one, or raise `CARS` in `src/renderer.ts` and the size of `dynPrev` in `src/common.wgsl`.
+4. `FLEET` in `src/traffic.ts`: which cars drive. The order is the right of way, first before next. 20 at most, so replace one, or raise `CARS` in `src/render/types.ts` and the size of `dynPrev` in `src/common.wgsl`.
 5. `FLEET` in `tools/street-objects.mjs`: how often it is parked, and whether in different colours.
 6. A row in `src/vehicles.ts`: how it drives. And `DOORS` in its file, so that its front doors open.
 6. `npm run cities`. `npm run cars` is not enough here, because parked cars have to be placed.
@@ -416,12 +417,12 @@ Some sizes are repeated by hand. Change them together:
 
 | Size | Places |
 |---|---|
-| Half the wheelbase, 1.35 | `AXLE` in `tools/car.mjs`; `a`, `b` in `src/vehicles.ts`; `arch()` in `src/scene.wgsl` |
-| Wheel radius, 0.316 | `WHEEL_R` in `tools/car.mjs`; `wr` in `src/vehicles.ts`; `arch()` in `src/scene.wgsl` |
+| Half the wheelbase, 1.35 | `AXLE` in `tools/car.mjs`; `a`, `b` in `src/vehicles.ts`; `arch()` in `src/scene/model.wgsl` |
+| Wheel radius, 0.316 | `WHEEL_R` in `tools/car.mjs`; `wr` in `src/vehicles.ts`; `arch()` in `src/scene/model.wgsl` |
 | Wheel centre to the middle of the car, 0.712 | `tr` in `src/vehicles.ts`; brake calipers in `tools/car.mjs` |
 | Body length and width | `PLAN` in `tools/car.mjs`; `body` in `src/vehicles.ts` |
-| Seats, dashboard, steering wheel | `cabin()` in `src/scene.wgsl`, seen through the windows, and `DOORS.cabin` in `tools/car.mjs`, seen through an open door |
-| Edges of the front doors | drawn in `src/scene.wgsl` (material 13), cut along the same lines by `DOORS` in `tools/car.mjs` |
+| Seats, dashboard, steering wheel | `cabin()` in `src/scene/windows.wgsl`, seen through the windows, and `DOORS.cabin` in `tools/car.mjs`, seen through an open door |
+| Edges of the front doors | drawn in `src/scene/car.wgsl`, cut along the same lines by `DOORS` in `tools/car.mjs` |
 
 The wheel arches are holes made by `arch()` in the shader; `tools/car.mjs` only adds their edge and liner. Then run `npm run city` for a changed shape, or just reload for a changed shader, and look at it in the game from all sides, by day and at night with the lamps on.
 
@@ -480,7 +481,7 @@ Asphalt, slabs, setts, plaster, brick, grass, sheet metal, ashlar, roof tiles an
 
 - `node tools/fetch-materials.mjs` makes them again, or only some: `… brick tiles`. The table `LIST` says which scan each surface uses. It needs `brew install jpeg-turbo libavif`.
 - A photo only says how much lighter or darker each spot is than the surface as a whole. The colour itself comes from the building, so one plaster serves every house. Large light and dark patches are mostly taken out, because they show that a picture repeats.
-- How many metres a picture covers is in `src/scene.wgsl`, at each `tx(...)`. It should be near the real size of the scan.
+- How many metres a picture covers is in `src/scene.wgsl` and `src/scene/`, at each `tx(...)`. It should be near the real size of the scan.
 - The seams of the metal roofs are drawn onto a photo of plain sheet metal; there was no free scan of such a roof. The joints of the ashlar are drawn too, between stones cut out of the photo, because its own are too faint to be seen from the street.
 - `src/materials.ts` loads the photos once the game runs. Until then, or if they cannot be loaded, the painted surfaces of `src/texgen.wgsl` are shown. `?photos=0` keeps those, to compare.
 - `src/compress.wgsl` packs the photos on the graphics card (BC7 and BC5), so 2048 x 2048 pixels take about as much memory as 1024 x 1024 unpacked. Cards without these formats, mostly phones, get 1024 x 1024.
@@ -504,7 +505,7 @@ In the browser console:
 - `game.R.prof` gives milliseconds per drawing step. Steps overlap on Apple chips, so do not add them up.
 - `game.R.count` gives triangles per step.
 - `game.R.skip = new Set(['refl'])` leaves a step or a model out. The time saved is its real cost. Steps: `pre` (needs `main` off too), `main`, `refl`, `shadow`, `ao`, `aoBlur`, `bounce`, `bounceSoft`, `bloom`, `final`, `hidden` (then everything behind buildings is drawn too).
-- Models are picked one by one each frame (`choose` in `src/renderer.ts`), one draw call per model and detail level. Squares of 44 m that stand fully behind buildings are left out; the answer comes a few frames late, so they have a margin of 5 m.
+- Models are picked one by one each frame (`choose` in `src/render/passes.ts`), one draw call per model and detail level. Squares of 44 m that stand fully behind buildings are left out; the answer comes a few frames late, so they have a margin of 5 m.
 
 A Mac in Low Power Mode draws several times slower. Compare old and new versions back to back.
 

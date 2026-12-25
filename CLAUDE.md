@@ -14,7 +14,7 @@ Several sessions work on this repository at once.
 
 - Commit and push the feature branch often, so no work exists only on one computer.
 - `main` changes only through pull requests. A feature session opens its pull request and stops there: it does not merge it, and it does not merge `origin/main` into its branch each time something else lands. Features are merged together, see "Releasing a batch". Merge `origin/main` only if you need something from it, or if GitHub reports a conflict.
-- Before starting, look at `gh pr list` for work on the same files. `src/renderer.ts`, `src/scene.wgsl`, `tools/build-city.mjs` and the two `tools/tile-*.mjs` next to it are touched by most features: keep changes there small, or wait for the other branch.
+- Before starting, look at `gh pr list` for work on the same files. Git merges line by line, so two features get in each other's way only on the same or neighbouring lines. Therefore: one statement per line, at most 160 characters; do not reformat or reorder code that you do not change; and give something new its own file in `src/game/`, `src/render/`, `src/scene/` or `tools/streets/` rather than making `src/main.ts`, `src/renderer.ts`, `src/scene.wgsl` or `tools/build-city.mjs` long again. The two `tools/tile-*.mjs` still have long lines: keep changes there small, or wait for the other branch.
 - Do not touch another session's worktree, branch, stash or dev server.
 - The repository is public: no secrets or personal data in commits.
 
@@ -56,7 +56,7 @@ If you do need to see the change, run the smallest thing that shows it:
 
 `--near` takes `monument`, an area of `tools/places.mjs`, a folder in `data/buildings/detailed/` or `x,z` in metres, and builds the tile there and those around it, up to nine: about 12 s for a change to the houses, 45 s for a file that everything uses. The rest of the city stays as it was, so check only that place, and never judge or release the whole city from it: `npm run build` refuses until `npm run cities` has run.
 
-Keep the steps apart, so that a change builds little again: ground in `tools/tile-ground.mjs`, houses in `tools/tile-houses.mjs` and the kit, streets in `tools/build-city.mjs`. Do not import one from another, and read signs only through `tools/drawn.mjs`.
+Keep the steps apart, so that a change builds little again: ground in `tools/tile-ground.mjs`, houses in `tools/tile-houses.mjs` and the kit, streets in `tools/build-city.mjs` and `tools/streets/`. Do not import one from another, and read signs only through `tools/drawn.mjs`.
 
 Go straight to the place and mood: `?place=alberta&time=18:30&weather=75&traffic=0&people=0`.
 

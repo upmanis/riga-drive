@@ -1,0 +1,131 @@
+// What the renderer is told, and the shapes and numbers that its files share.
+import type { Text } from '../language';
+import type { M4, V3 } from '../math';
+export interface Mood {
+  name: Text;
+  sun: V3;
+  sunI: number;
+  sunCol: V3;
+  shadow: number;
+  zenith: V3;
+  cloud: number;
+  horizon: V3;
+  haze: number;
+  glow: V3;
+  stars: number;
+  wet: number;
+  /** how hard it rains, 0 to 1 */ rain: number;
+  lamps: number;
+  lit: number;
+  /** how much the light of a covered sky is shaded by what stands around, 0 to 1; only without sun */ dome: number;
+  exposure: number;
+  contrast?: number;
+  colour?: number;
+}
+export interface View {
+  eye: V3;
+  at: V3;
+  fov: number;
+  roll?: number;
+}
+export interface CarState {
+  mats: M4[];
+  pos: V3;
+  yaw: number;
+  lights: number;
+  brake: number;
+  reverse: number;
+  time: number;
+  /** where the player is */ focus: V3;
+  /** somebody sits in it */ own: boolean;
+}
+export const HDR: GPUTextureFormat = 'rgba16float',
+  D: GPUTextureFormat = 'depth32float',
+  SH = 2048,
+  CARS =
+    27 * 5 +
+    4 * 2 +
+    20 * 17 +
+    8 *
+      11 /* moving parts of other cars (5 each: twenty in traffic, six left behind, one driven, and two open doors on up to four of them) couriers (17 each) and trams (11 each, see trams.ts) at most; dynPrev in common.wgsl has 6 more */,
+  NEAR = 8 /* of them, those that darken and light the road */,
+  DYN =
+    7 +
+    CARS /* places kept for things that move: 0 is the city, 1 to 6 the player's car, then the body and the wheels, or other moving parts, of each other car */,
+  OWN = 7 + DYN - 1 /* matrices at the start of the uniforms */,
+  FU = 16 * 4 * OWN + 16 * (20 + NEAR * 2),
+  INST = 64,
+  DROPS = 16000 /* in the heaviest rain */,
+  SPLASHES = 2200,
+  STREAK = 1 / 32;
+/** indices stored as differences to the one three places earlier */
+export const undo = (b: Uint8Array) => {
+  const o = new Uint32Array(b.slice().buffer);
+  for (let i = 3; i < o.length; i++) o[i] = (o[i] + o[i - 3]) >>> 0;
+  return o;
+};
+/** Closest shape around the painted twigs, as texture coordinates: nothing outside it is dense enough to be drawn. */
+export const OUTLINE = [
+  [0.022, 0],
+  [0.133, 0.785],
+  [0.492, 1],
+  [0.508, 1],
+  [1, 0.665],
+  [1, 0],
+];
+/** `wood`: how many of a tree's indices are solid wood, which comes first */
+export interface Lod {
+  i0: number;
+  v0: number;
+  n: number;
+  wood: number;
+}
+/** a model and how it is drawn: full detail up to `far` metres, middle up to `mid`, simplest up to `max`; `facing` models lie flat on a wall and cannot be seen from behind it */
+export interface Kind {
+  name: string;
+  lods: Lod[];
+  far: number;
+  mid: number;
+  max: number;
+  mask: boolean;
+  tree: boolean;
+  shadow: boolean;
+  trim?: boolean;
+  facing: boolean;
+  pipe: string;
+  pick: Uint32Array[];
+  got: number[];
+  /** how many are loaded */ n: number;
+  /** its finest version is not here yet */ rough: boolean;
+}
+/** geometry of one tile, or of a region of simple tiles, and the number under which its position is stored */
+export interface Part extends Geometry {
+  at: number;
+}
+/** signs: the designs it shows */
+export interface Geometry {
+  v: GPUBuffer;
+  i: GPUBuffer;
+  signs: string[];
+}
+/** a 43 m square of the city: its piece of the city mesh, the models standing in it as [kind, first, number], and whether buildings in front hid all of it when last asked */
+export interface Cell {
+  a: number[];
+  b: number[];
+  runs: number[][];
+  mesh?: number[];
+  hidden: boolean;
+  part: Part;
+  /** its number among the boxes that are asked for */ id: number;
+}
+/** the first numbers in the list of placed models: 0 stands still at the origin, up to DYN are the cars, then the 36 loaded tiles and the rim, then tiles in the distance */
+export const TILES = DYN,
+  DIST = TILES + 37,
+  FARS = 1200,
+  MODELS = DIST + FARS;
+export interface Draw {
+  k: Kind;
+  l: Lod;
+  at: number;
+  n: number;
+}
