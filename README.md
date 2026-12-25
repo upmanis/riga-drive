@@ -135,7 +135,7 @@ Map data © OpenStreetMap contributors, available under the [ODbL](https://www.o
 
 ## The eastern districts
 
-The 768 m east of x = 1064 (`avoti` north of the railway, `latgale` south of it) were added as a test of how to extend the map without a photograph of every house. Measured: streets and outlines (map), ground and bridges (laser scan of 2016), and the edge, height and type of about 1,950 of 2,004 roofs. The look of the walls is a guess that suits the height, the date on the map and the street; the records say `typical`. There are no hand-made landmarks here yet, so the churches are plain.
+The 768 m east of x = 1064 (`avoti` north of the railway, `latgale` south of it) were added as a test of how to extend the map without a photograph of every house. Measured: streets and outlines (map), ground and bridges (laser scan of 2016), and the edge, height and type of 1,913 of 2,004 roofs. The look of the walls is a guess that suits the height, the date on the map and the street; the records say `typical`. There are no hand-made landmarks here yet, so the churches are plain.
 
 - Roofs come from the city's [LOD2 building models](https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli) where they cover at least 85 % of an outline, otherwise from the laser scan of 2016; `notes` in the record says which. Only numbers were taken, no shapes. On 1,677 buildings measured in both, the two are typically 0.16 m apart at the roof edge, and within 1.5 m on 99 of 100.
 - One height per building: parts of different height are shown as one, and the record says so.
