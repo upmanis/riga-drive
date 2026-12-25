@@ -14,7 +14,7 @@ export const PLACES = [
   ...[0.095, 0.93, 0, -0.095, 0.93, 0, 0.098, 0.5, 0.01, -0.098, 0.5, 0.01, 0.1, 0.085, -0.015, -0.1, 0.085, -0.015, 0, 1, 0.4, 0, 1.75, 0.4],
 ];
 const HEM = 0.37,
-  BOOTS = 0.42,
+  /** the trousers hide the rest of them */ BOOTS = 0.165,
   THICK = 0.016;
 /** trunk: height, half width, half depth, how far forward */
 const trunk = curve([
@@ -202,7 +202,7 @@ export function guardsman(lod: number) {
       B = 11 + s;
     shoe(m, an, B, d, lod);
     m.loft(
-      [0.07, 0.11, mix(0.11, BOOTS, 0.5), BOOTS - 0.008, BOOTS].map((y, n) => {
+      [0.07, 0.11, mix(0.11, BOOTS, 0.5), BOOTS - 0.006, BOOTS].map((y, n) => {
         const wide = 0.012 * sst(0.12, 0.3, y);
         return {
           c: [an[0], y, an[2] - 0.003 - 0.008 * sst(0.12, 0.3, y)],

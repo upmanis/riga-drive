@@ -1,5 +1,6 @@
 // Makes the people of the game out of avatars of Microsoft Rocketbox: public/people/people.bin with their bodies in three levels of detail, and one or
 // more pictures for each. Who there is: src/human/cast.ts. How a vertex is stored: `Body` in src/people.ts.
+// Needs Node 22.18 or later, because it reads TypeScript.
 // Usage: node tools/people/avatars.mjs <folder of Microsoft-Rocketbox> [pictures: only those whose names begin with one of these, or `mesh`: none]; after
 // skeleton.mjs and motion.mjs
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -24,12 +25,15 @@ const cast = await vite.ssrLoadModule('/src/human/cast.ts');
 const rig = await vite.ssrLoadModule('/src/human/rig.ts');
 const figure = await vite.ssrLoadModule('/tools/people/guard/figure.ts');
 const { LOOKS, CIVIL, COURIER, GUARD, ME, POLICEMAN, POLICEWOMAN, UPPER, EXTRA, FACE, TOP, LEGS, HANDS, FEET, CARD, GEAR } = cast;
+const { duty } = await vite.ssrLoadModule('/tools/people/duty.ts');
 const { PELVIS, SPINE, SPINE1, CHEST, NECK, SKULL, ARM, FOREARM, HAND, THIGH, CALF, FOOT, TOE, CLAVICLE, WRIST, FINGERS, TIPS, THUMB, UMBRELLA, PHONE, RIG } = rig;
 const rigs = JSON.parse(readFileSync(join(root, 'src/human/rigs.json'), 'utf8'));
 await MeshoptSimplifier.ready;
 
 /** triangles for each level of detail */
-const LEVELS = [Infinity, 2400, 750];
+const LEVELS = [Infinity, 4000, 1500];
+/** how many of them are for the head, so that eyes, nose and mouth stay what they are */
+const HEADS = [Infinity, 1400, 420];
 /** and for the two guards, whose coat is made of many pieces */
 const GUARD_LEVELS = [Infinity, 5000, 2600];
 const smooth = (a, b, x) => {
@@ -272,12 +276,30 @@ function comb(tris) {
   }
 }
 
+/** whether a triangle belongs to an arm, from the shoulder down */
+const ofArm = t => {
+  const arm = j => (j >= ARM && j < THIGH) || (j >= WRIST && j < UMBRELLA);
+  return t.v.reduce((q, v) => q + v.j.reduce((s, j, i) => s + (arm(j) ? v.w[i] : 0), 0), 0) > 1.5;
+};
+/** For what is painted on the trunk or on the sleeves: sleeves are marked by a place further out, see `arm` in people.wgsl. */
+const APART = 0.2;
+function sleeves(tris, slot, woman) {
+  const M = STILL[+woman];
+  for (const t of tris)
+    if (t.slot === slot && ofArm(t))
+      t.v = t.v.map(v => {
+        const l = v.l ?? moved(M, v.p, v.j, v.w);
+        return { ...v, l: [l[0] + Math.sign(l[0]) * APART, l[1], l[2]] };
+      });
+}
+
 /** Points, triangles and levels of detail. Triangles with holes come last. */
 function build(tris, woman, wanted = LEVELS) {
   const M = STILL[+woman];
   const index = new Map();
   const V = [];
-  const parts = [[], []];
+  /** the body, the head, and what has holes; each is made simpler by itself */
+  const parts = [[], [], []];
   for (const t of tris)
     for (const v of t.v) {
       const l = v.l ?? moved(M, v.p, v.j, v.w);
@@ -289,21 +311,31 @@ function build(tris, woman, wanted = LEVELS) {
         index.set(key, k);
         V.push(row);
       }
-      parts[+(t.slot === CARD)].push(k);
+      parts[t.slot === CARD ? 2 : +(t.slot === FACE)].push(k);
     }
   const P = Float32Array.from(V.flatMap(v => v.p));
-  const attributes = Float32Array.from(V.flatMap(v => [...v.n, ...v.uv.map(q => q * 2)]));
-  const total = (parts[0].length + parts[1].length) / 3;
-  const levels = wanted.map(most =>
-    parts.map((I, part) => {
+  const attributes = Float32Array.from(V.flatMap(v => [...v.n, ...v.uv.map(q => q * 2), +ofArm({ v: [v, v, v] })]));
+  const total = parts.reduce((q, l) => q + l.length, 0) / 3;
+  // where the head meets the clothes nothing may move, or a gap would open
+  const seam = new Uint8Array(V.length);
+  const places = parts.slice(0, 2).map(l => new Set(l.map(k => V[k].p.map(q => Math.round(q * 2e3)).join())));
+  V.forEach((v, k) => {
+    const p = v.p.map(q => Math.round(q * 2e3)).join();
+    seam[k] = +(places[0].has(p) && places[1].has(p));
+  });
+  const levels = wanted.map((most, level) => {
+    const head = wanted === LEVELS ? HEADS[level] : (most * parts[1].length) / 3 / total;
+    const made = parts.map((I, part) => {
       let i = Uint32Array.from(I);
       if (most < total && i.length) {
-        const want = Math.max(part ? 90 : 300, Math.floor((most * I.length) / 3 / total)) * 3;
-        [i] = MeshoptSimplifier.simplifyWithAttributes(i, P, 3, attributes, 5, [0.5, 0.5, 0.5, 0.6, 0.6], null, Math.min(want, i.length), 0.08);
+        const share = part === 1 ? head : ((most - head) * I.length) / (parts[0].length + parts[2].length);
+        const want = Math.max(part === 2 ? 90 : 300, Math.floor(share)) * 3;
+        [i] = MeshoptSimplifier.simplifyWithAttributes(i, P, 3, attributes, 6, [0.4, 0.4, 0.4, 0.6, 0.6, 1], seam, Math.min(want, i.length), 0.08);
       }
       return i;
-    }),
-  );
+    });
+    return [Uint32Array.from([...made[0], ...made[1]]), made[2]];
+  });
   const buf = Buffer.alloc(V.length * 32);
   const s16 = q => Math.max(-32767, Math.min(32767, Math.round((q / 2) * 32767)));
   const s8 = q => Math.max(-127, Math.min(127, Math.round(q * 127)));
@@ -485,6 +517,17 @@ LOOKS.forEach((look, k) => {
   hollows(tris, t => t.slot >= TOP && t.slot !== CARD);
   if (k === COURIER) tris.push(...turban(tris.filter(t => t.slot === FACE), SKULL, EXTRA));
   if (k < CIVIL || k === ME) tris.push(...things(k === ME ? 0 : 1));
+  if (k === POLICEMAN || k === POLICEWOMAN) {
+    sleeves(tris, TOP, woman);
+    const cloth = tris.filter(t => (t.slot === TOP || t.slot === LEGS) && !ofArm(t)).flatMap(t => t.v);
+    const around = (a, y) => {
+      const near = cloth.filter(v => Math.abs(v.p[1] - y) < 0.035 && Math.cos(Math.atan2(v.p[0], v.p[2]) - a) > 0.96);
+      return Math.max(0.05, ...near.map(v => Math.hypot(v.p[0], v.p[2])));
+    };
+    const carried = made(duty(around, woman ? 0.985 : 0.975, woman), (p, n, e) => rigid(e[0] ? CHEST : PELVIS)(p, n));
+    tris.push(...carried);
+  }
+  if (k === GUARD) sleeves(tris, UPPER, woman);
   const m = build(tris, woman, k === GUARD ? GUARD_LEVELS : LEVELS);
   const first = at / 32;
   store(m.buf);

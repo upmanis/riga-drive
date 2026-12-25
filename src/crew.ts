@@ -106,7 +106,7 @@ export class Crew {
 /** seconds: until they understand, to open the door, to get out, and the door falls shut behind them */
 const REACT = 0.15,
   OPEN = 0.45,
-  OUT = 0.6,
+  OUT = 0.95,
   SHUT = 0.45;
 const soft = (t: number) => {
   t = clamp(t, 0, 1);
@@ -153,11 +153,12 @@ export class Mate {
     }
     if (!this.out && t > 0) {
       const long = this.wide ? OUT : OUT * 1.4,
-        k = soft(t / long),
+        k = soft(t / long / 0.7),
         x = this.sits * seatX(P);
       [p.x, p.z] = from(c, x + (this.side * (c.hw + 0.45) - x) * k, P.door[1]);
       p.yaw = c.yaw + ((this.side * Math.PI) / 2) * k;
-      p.act = { kind: 'out', t: clamp(t / long, 0, 1), seat: P.door[2] };
+      // first out from under the roof, then up
+      p.act = { kind: 'out', t: clamp((t / long - 0.22) / 0.78, 0, 1), seat: P.door[2] };
       if (t >= long) this.run();
     } else if (this.out) {
       const s = (t - OUT - 0.25) / SHUT;

@@ -9,6 +9,7 @@ import { riderOf, sit } from '../src/cycle/couriers';
 import { Cycle } from '../src/cycle/cycle';
 import { POST } from '../src/guards';
 import { EYES, gaze } from '../src/human/gaze';
+import { begin, rising } from '../src/human/rise';
 import { lookAt, mul, ortho, persp, type V3 } from '../src/math';
 import { FOLK, LOOK, PeopleDraw, type PeopleView } from '../src/people';
 import { Vehicle, type Spec } from '../src/traffic';
@@ -26,7 +27,7 @@ interface Shot {
   h: number;
   lod: number;
   has: '' | 'phone' | 'umbrella';
-  /** ride: a courier without his bicycle; phase is the turn of the cranks, t how far a foot is on the road */ act: '' | Act | 'post' | 'ride';
+  /** ride: a courier without his bicycle; phase is the turn of the cranks, t how far a foot is on the road */ act: '' | Act | 'post' | 'ride' | /** getting up, t seconds after they lay on their back, or with phase 1 on their belly */ 'rise';
   t: number;
   seed: number;
   time: number;
@@ -135,8 +136,9 @@ export async function draw(shots: Shot[], /** of a courier */ bicycle: Spec) {
   const D = new PeopleDraw(d, module, scene, deep, views);
   await D.init([...new Set(shots.map(s => s.who))]);
   await D.loaded;
-  // offsets in Frame, in numbers: four matrices, three of the shadow, 441 of moving parts, then rows of four
-  const REST = 16 * (4 + 3 + 441),
+  // offsets in Frame, in numbers: four matrices, three of the shadow, those of moving parts, then rows of four
+  // where the matrices of the frame end: common.wgsl knows how many there are
+  const REST = 16 * (4 + 3 + Number(/dynPrev: array<mat4x4f, (\d+)>/.exec(common)![1])),
     cols = Math.min(shots.length, Math.max(1, Math.floor(1990 / shots[0].w))),
     W = shots[0].w,
     H = shots[0].h;
@@ -181,9 +183,20 @@ export async function draw(shots: Shot[], /** of a courier */ bicycle: Spec) {
       const c = Object.assign(new Vehicle(bicycle, 0), { crank: s.phase * 2 * Math.PI, stand: s.t, cadence: s.v, rest: s.t ? 0 : -1 });
       sit(p, c, riderOf(new Cycle(c.spec, null)), world);
       figure(p, p.act!.row!, p.J, p.foot);
+    } else if (s.act === 'rise') {
+      pose(p, p.J, p.foot);
+      const lies = s.phase ? 1 : -1;
+      for (let o = 0; o < p.J.length; o += 3) [p.J[o + 1], p.J[o + 2]] = [0.12 - p.J[o + 2] * lies * 0.6, (p.J[o + 1] - 1) * lies];
+      begin(
+        p,
+        (x, z) => [x, z],
+        () => 0,
+      );
+      rising(p, s.t, () => 0);
+      V.at.set([p.x, 0.9, p.z, 1]);
     } else if (s.act) act(p, s.act, s.t, p.J, p.foot);
     else pose(p, p.J, p.foot);
-    if (s.act) p.fists = 0.9;
+    if (s.act && s.act !== 'rise') p.fists = 0.9;
     bones(p, p.J, V.bones, 0, p.foot);
     V.prev.set(V.bones.subarray(0, BONES * 12));
     D.update(V);

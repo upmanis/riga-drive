@@ -79,7 +79,12 @@ fn bead(k: u32, d: u32) -> vec3f { let a = drops[d * 2u]; let v = drops[d * 2u +
 @vertex fn vsDropDepth(@builtin(vertex_index) k: u32, @builtin(instance_index) d: u32) -> @builtin(position) @invariant vec4f { return V.m * vec4f(bead(k, d), 1.); }
 // this spot of the photo of somebody, and the directions of its sides; set in fsP, because the pipelines of the city also contain `person` but have no photos
 var<private> photo: vec4f; var<private> relief: vec2f; var<private> across: vec3f; var<private> upward: vec3f; var<private> toEye: vec3f;
-@fragment fn fsP(i: VO, @builtin(front_facing) ff: bool) -> FO {
+/// on a sleeve of a uniform: avatars.mjs has put those .2 further out
+var<private> arm: bool;
+@fragment fn fsP(i0: VO, @builtin(front_facing) ff: bool) -> FO {
+  var i = i0;
+  arm = i.e.y > 6.5 && abs(i.l.x) > .3 && (i.e.x < 3. || (i.e.x >= 10. && i.e.x < 11.));
+  if (arm) { i.l.x -= sign(i.l.x) * .2; }
   toEye = normalize(F.cam.xyz - i.w);
   let ux = dpdx(i.uv); let uy = dpdy(i.uv); let wx = dpdx(i.w); let wy = dpdy(i.w);
   if (i.xn.x < 0.) { gore = 1.; } else {
@@ -166,7 +171,7 @@ const TAU8 = .785398;
 fn hoop(y: f32, y0: f32, y1: f32, px: f32) -> f32 { return sst(-px, px, min(y - y0, y1 - y)); }
 /** The winter uniform of the State Police: dark blue with yellow panels between reflecting bands, POLICIJA on the back and chest, the flag and the
  *  emblem on the left sleeve, a badge on the chest and the cap. slot: 2 jacket, 3 trousers, 5 cap */
-fn police(s0: Sf, l: vec3f, slot: u32, sleeve: bool, px: f32, wet: f32) -> Sf {
+fn police(s0: Sf, l: vec3f, slot: u32, sleeve: bool, light: f32, px: f32, wet: f32) -> Sf {
   var s = s0;
   let dull = mix(1., .75, wet) * s0.ao;
   let yellow = vec3f(.62, .72, .035) * dull;
@@ -175,6 +180,7 @@ fn police(s0: Sf, l: vec3f, slot: u32, sleeve: bool, px: f32, wet: f32) -> Sf {
   let maroon = vec3f(.15, .008, .02);
   var bright = 0.;
   if (slot == 2u) {
+    if (!sleeve && l.z > 0. && abs(l.x) < .045 && light < .004) { return s; } // his tie
     let low = select(1.1, 1.145, sleeve);
     let high = select(1.3, 1.265, sleeve);
     s.a = mix(s.a, yellow, hoop(l.y, low, high, px));
@@ -193,7 +199,7 @@ fn police(s0: Sf, l: vec3f, slot: u32, sleeve: bool, px: f32, wet: f32) -> Sf {
       bright = max(bright, lettering(vec2f(-l.x, l.y - 1.352), .042, px));
       s.a = mix(s.a, silver * 1.25, lettering(vec2f(-l.x, l.y - 1.352), .042, px));
     } else if (!sleeve) {
-      let word = lettering(vec2f(l.x + .085, l.y - 1.345), .0155, px);
+      let word = lettering(vec2f(l.x + .1, l.y - 1.345), .0155, px);
       s.a = mix(s.a, silver * 1.25, word);
       let badge = star(vec2f(l.x - .085, l.y - 1.345), .021, px);
       s.a = mix(s.a, vec3f(.5, .5, .48), badge);
@@ -283,7 +289,6 @@ fn pictured(s0: Sf, i: VO, k: u32, kind: u32, px: f32, wet: f32) -> Sf {
   var a = pow(photo.rgb, vec3f(2.2));
   let bright = dot(a, vec3f(.2126, .7152, .0722));
   let deep = relief * select(1., .6, k == 9u);
-  if (k == 14u && dot(s.n, toEye) < 0.) { s.n = -s.n; } // the back of a strand
   s.n = normalize(s.n + (across * deep.x + upward * deep.y) / max(.35, sqrt(max(0., 1. - dot(relief, relief)))));
   s.n = normalize(s.n + toEye * max(0., select(.03, .2, k == 14u) - dot(s.n, toEye))); // what we see does not turn away
   if (k == 9u) { // the head: skin shines on nose, lips and eyes
@@ -294,7 +299,7 @@ fn pictured(s0: Sf, i: VO, k: u32, kind: u32, px: f32, wet: f32) -> Sf {
     s.r = .5;
     if (kind == 8u) { a = i.c * (.75 + bright); flesh = 0.; s.r = .4; } // in gloves
   } else if (k == 14u) {
-    s.r = .55;
+    s.r = .8;
     comb = vec4f(normalize(upward + relief.x * across * .4 + vec3f(0., 1e-5, 0.)), .45);
   } else {
     if (kind > 0u) { a = mix(a, bright * i.c, photo.a); }
@@ -313,7 +318,7 @@ fn pictured(s0: Sf, i: VO, k: u32, kind: u32, px: f32, wet: f32) -> Sf {
   let sky = sat(fract(i.e.x) / .45);
   s.ao *= mix(.3, 1., sky);
   s.a *= mix(vec3f(1.), mix(vec3f(.62), vec3f(1.), sky), .7);
-  if (kind == 7u && (k == 10u || k == 11u)) { s = police(s, i.l, k - 8u, k == 10u && abs(i.l.x) > .21 && i.l.y < 1.42, px, wet); }
+  if (kind == 7u && (k == 10u || k == 11u)) { s = police(s, i.l, k - 8u, k == 10u && arm, bright, px, wet); }
   return s;
 }
 
@@ -329,7 +334,7 @@ fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf
   } else if (k == 7u) { s.r = .82; s.a *= mix(.75, 1.02, sst(.0, .012, l.y)); }
   else if (k == 8u) { s.r = .08; s.em = vec3f(.5, .62, .8) * (.35 + .4 * F.par.y); }
   else { // cloth: folds and the weave
-    let sleeve = k == 2u && ax > .19 && l.y < 1.4;
+    let sleeve = k == 2u && select(ax > .19 && l.y < 1.4, arm, kind == 8u);
     let limb = select(select(0., 1., sleeve), 2., k == 3u && l.y < .86);
     let mid = select(0., select(.1, .22, sleeve), limb > .5) * sign(l.x);
     let c = vec2f(atan2(l.x - mid, l.z) * select(.13, .055, limb > .5), l.y); // round the body or limb, and up
@@ -343,7 +348,7 @@ fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf
     s.a *= mix(.93, 1.04, vnoise(vec2f(l.x * 9. + l.z * 7., l.y * 5.))) * mix(1., .75, wet);
     if (kind == 8u) { s.a *= mix(1., .72 + .56 * vnoise(c * 620.), near); }
   }
-  if (kind == 8u && k < 8u) { s = guard(s, l, k, k == 2u && ax > .19 && l.y < 1.4, px, wet); }
+  if (kind == 8u && k < 8u) { s = guard(s, l, k, k == 2u && arm, px, wet); }
   if (gore > 0.) {
     let f = vnoise(vec2f(l.x * 9. + l.z * 7., l.y * 5.));
     s.a = mix(s.a, mix(vec3f(.1, .005, .005), vec3f(.04, .002, .002), gore * f), gore * .96);

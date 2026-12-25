@@ -176,6 +176,9 @@ export class Riding {
     sync(car);
     if (car.hit < 1) this.before = car.speed;
     const G = { x: c.x, y: X.W.groundH(c.x, c.z, c.y), z: c.z, yaw: car.yaw };
+    const { me } = X.crowd;
+    // they look into the bend
+    me.turn += (clamp(c.steer * 0.8, -0.5, 0.5) - me.turn) * 0.04;
     wear(X.crowd.me, seated(c, car.rider, G, X.W, car.ax), G);
   }
 }

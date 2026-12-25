@@ -92,7 +92,7 @@ export class Studio extends RenderModels {
       if (said++ < 5) console.error('GPU:', e.error.message);
     };
     const s = new Studio(d, library);
-    s.people.folder = '/assets/people/';
+    s.folder = '/assets/people/';
     await s.prepare(progress);
     s.furnish();
     return s;

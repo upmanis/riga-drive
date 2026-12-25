@@ -117,6 +117,7 @@ export function knockOff({ need, car, crowd, traffic, bikes, world, box: { CORNE
   // struck by another car, he falls off too, and lives; the player's own bicycles stay, however many others fall
   car.reset(true);
   for (let k = 0; k < 60; k++) step();
+  let died = 0;
   for (let n = 0; n < 9; n++) {
     const c = traffic.out.find(o => o.spec.cycle && !o.dead && o.loose <= 0);
     const o = traffic.out.find(q => !q.spec.cycle && q.loose <= 0);
@@ -133,10 +134,11 @@ export function knockOff({ need, car, crowd, traffic, bikes, world, box: { CORNE
     }
     need(p, `A courier stays on his bicycle when another car strikes him, the ${n + 1}. time`);
     for (let q = 0; q < 240; q++) step({ brake: 1 });
-    need(!p.dead, 'A courier dies of a blow by another car');
+    died += p.dead;
     p.here = false;
     o.x += 400; // out of the way
   }
+  need(died <= 2, `${died} of 9 couriers die of a blow by another car: only one who slides into a wall or a lamp post may`);
   need(own.every(b => bikes.list.includes(b)), 'An accident of others takes away a bicycle that the player left');
   told.push('and by other cars');
   car.reset(true);

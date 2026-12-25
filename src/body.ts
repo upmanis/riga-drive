@@ -34,7 +34,8 @@ const FISTS: [number, number] = [0, 0], MADE = { scale: 1, girth: 1, turn: 0, gr
 /** how fast wrists, back and head follow the pose, 1/s */ const FOLLOW = 40;
 const upOf = (g: Build, k: 0 | 1) => (Number.isNaN(g.raised[k]) ? +(k ? g.umbrella : g.phone && !g.umbrella) : g.raised[k]);
 /** Raises or lowers what they hold in dt seconds. */
-export function raise(g: Build, dt: number) {
+export function raise(g: Gait, dt: number) {
+  g.easy = mix(g.easy ?? g.v, g.v, Math.min(1, dt * 5));
   for (const k of [0, 1] as const) {
     const to = +(k ? g.umbrella : g.phone && !g.umbrella), is = upOf(g, k);
     g.raised[k] = is + clamp(to - is, -dt * 2.2, dt * 2.2);
@@ -98,17 +99,20 @@ export interface Gait extends Build {
   limp: number;
   /** which of the walks in motion.ts is theirs */ way: number;
   /** leaning forwards as they speed up and back as they brake, and into a turn, to their left; rad */ surge?: number;
+  /** their own way of walking: how far the arms swing, 1 = as recorded, and how far they stoop, rad */ arms?: number; stoop?: number;
+  /** the speed that head and arms have got used to, m/s, see raise() */ easy?: number;
   bank?: number;
 }
 /** Set by pose() for each foot: whether it is on the ground, and the place it stands on, seen from the person: to the left, forwards. */
 export const PLANT = new Float32Array(6);
 /** metres covered by a left and a right step */
 export const stride = (g: Pick<Gait, 'v' | 'scale' | 'variant' | 'way'>) => strideOf(g.v / g.scale, !!LOOKS[g.variant].woman, g.way) * g.scale;
-const P = new Float32Array(JOINTS * 3), GO = { v: 0, phase: 0, time: 0, woman: false, way: 0, phone: 0, umbrella: 0 };
+const P = new Float32Array(JOINTS * 3), GO = { v: 0, arms: 0, phase: 0, time: 0, woman: false, way: 0, phone: 0, umbrella: 0 };
 /** Walking, running and standing, from motion capture. */
 export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
   const [LA, LB, L1, L2] = LIMBS[g.variant], c = g.crouch;
   GO.v = g.v / g.scale;
+  GO.arms = Math.max(0.3, g.easy ?? g.v) / g.scale;
   GO.phase = g.phase;
   GO.time = g.time + g.scale * 90;
   GO.woman = !!LOOKS[g.variant].woman;
@@ -116,8 +120,15 @@ export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
   GO.phone = ease(upOf(g, 0));
   GO.umbrella = g.variant === GUARD ? 0 : ease(upOf(g, 1));
   move(GO, P, foot, g.wish, PLANT);
-  const go = clamp(g.v / 0.6, 0, 1), drop = 0.47 * c, back = 0.1 * c, lean = c * 0.95 + (g.surge ?? 0);
-  if (lean || c) {
+  const go = clamp(g.v / 0.6, 0, 1), drop = 0.47 * c + g.limp * go * 0.025 * Math.max(0, Math.sin(g.phase * Math.PI * 2)), back = 0.1 * c, lean = c * 0.95 + (g.surge ?? 0) + (g.stoop ?? 0);
+  const swing = 1 + ((g.arms ?? 1) - 1) * go;
+  if (swing !== 1)
+    for (const s of [0, 1]) {
+      if (s ? GO.phone : GO.umbrella) continue;
+      const o = (SHL + s) * 3 + 2;
+      for (const j of [ELL, HAL]) P[(j + s) * 3 + 2] = P[o] + (P[(j + s) * 3 + 2] - P[o]) * swing;
+    }
+  if (lean || drop) {
     // the trunk leans from the hips, with head and arms
     const y = (P[HIL * 3 + 1] + P[HIR * 3 + 1]) / 2, z = (P[HIL * 3 + 2] + P[HIR * 3 + 2]) / 2, C = Math.cos(lean), S = Math.sin(lean);
     for (let o = 0; o < HIL * 3; o += 3) {
@@ -145,7 +156,7 @@ export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
   }
   const h = HAL * 3;
   P.set([P[h], P[h + 1] - 0.02, P[h + 2] + 0.03, P[h] - 0.05, P[h + 1] + 0.73, P[h + 2] - 0.06], UMB * 3);
-  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), roll = g.limp * Math.sin(g.phase * Math.PI * 2) * 0.05 * go + (g.bank ?? 0);
+  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), roll = g.limp * Math.sin(g.phase * Math.PI * 2) * 0.026 * go + (g.bank ?? 0);
   for (let o = 0; o < JOINTS * 3; o += 3) {
     const x = (P[o] + Math.max(0, P[o + 1] - 0.1) * roll) * g.scale, z = P[o + 2] * g.scale;
     J[o] = g.x + x * C + z * S;

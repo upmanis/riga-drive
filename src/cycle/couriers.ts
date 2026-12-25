@@ -20,7 +20,7 @@ export interface Street {
 /** how far he leans to the right when he stands on that foot, */ const LEAN = 0.22;
 /** and from one pedal to the other */ const SWAY = 0.012;
 /** a fall lays him down this far, rad, */ const FALL = 1.38;
-/** and this high, on box and handlebar, m */ const LIES = 0.3;
+/** and this high, on box and handlebar, m */ const LIES = 0.12;
 /** further than this in one picture he was put somewhere else, m */ const JUMP = 4;
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -87,7 +87,14 @@ export function sit(p: Person, c: Vehicle, { cycle, rider }: Riding, W: Bikes['W
   rider.stand = c.stand;
   rider.effort = c.rest < 0 ? clamp(0.3 + c.acc * 0.4, 0, 1) * Math.min(1, c.cadence / 3) : 0;
   const G = { x: c.x, y: c.y, z: c.z, yaw: c.yaw };
-  wear(p, seated(cycle, rider, G, W, c.acc), G);
+  const row = seated(cycle, rider, G, W, c.acc);
+  // he breathes, looks where he steers, and while he waits he looks about and moves his weight
+  const t = p.time + c.slot * 7.3;
+  const waits = ease(c.stand);
+  row[0] += Math.sin(t * 0.7) * 0.01 * waits;
+  row[3] += Math.sin(t * 1.6) * 0.012;
+  p.turn = clamp(c.steer * 0.8, -0.5, 0.5) * (1 - waits) + Math.sin(t * 0.43) * Math.abs(Math.sin(t * 0.19)) * (0.12 + 0.55 * waits);
+  wear(p, row, G);
   const down = ease(c.tip);
   if (!down) return;
   // he lies as he sat: he goes down together with the bicycle

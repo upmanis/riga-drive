@@ -18,6 +18,8 @@ interface Clip {
   time: number;
   /** ankle and way of the foot as it comes down and as it leaves, for left and right: 12 numbers each */
   edge: Float32Array;
+  /** how far the hips move to the foot that stands, m */
+  sway: number;
 }
 const POINTS = 39,
   TURNS = POINTS + 6,
@@ -50,10 +52,12 @@ const WAYS = [
 ].map(sex => sex.map(way => way.map(clip)));
 const STANDS = [
   ['m_idle_neutral_02', 'm_idle_look_around_03', 'm_idle_neutral_09'],
-  ['f_idle_neutral_01', 'f_idle_neutral_02', 'f_idle_neutral_01'],
+  ['f_idle_neutral_01', 'f_idle_neutral_02', 'f_idle_look_around_02'],
 ].map(sex => sex.map(clip));
 const PHONES = ['m_cell_phone_textmessage', 'f_cell_phone_textmessage'].map(clip),
   UMBRELLAS = ['m_umbrella_idle_01', 'f_umbrella_idle_01'].map(clip);
+/** s, after which somebody who stands does it differently */ const IDLE = 13;
+/** how much of the sprint is in the arms of a man at full speed */ const SPRINT = 0.25;
 /** the player walks upright and quick */ export const MINE = 0;
 
 // joints, as in body.ts
@@ -61,6 +65,7 @@ const HEAD = 0,
   SH = 1,
   EL = 3,
   HA = 5,
+  HI = 7,
   KN = 9,
   AN = 11;
 /** heel and ball of the foot, seen from the ankle, and how high the ankle is */
@@ -108,6 +113,20 @@ for (const c of CLIPS)
       ),
     );
 
+/** the middle of the time the left foot stands */
+const middle = (c: Clip) => c.feet[0].on + c.feet[0].share / 2;
+for (const c of CLIPS)
+  if (c.feet) {
+    // some recordings have had their way sideways taken out
+    c.sway = 0;
+    for (let k = 0; k < c.n; k++) {
+      const i = c.at + k * WIDE + HI * 3;
+      c.sway += (((N[i] + N[i + 3]) / 2) * Math.cos(2 * Math.PI * (k / c.n - middle(c))) * 2) / c.n;
+    }
+  }
+/** how far they should, walking and running */
+const SWAY = [0.019, 0.009];
+
 /** Below the slowest walk the steps become shorter, too. */
 const SHORT = 0.42;
 /** Which two clips make up a speed: the place in the list, and how much of the second. */
@@ -120,7 +139,9 @@ const wayOf = (woman: boolean, way: number) => WAYS[+woman][way % 3];
 /** metres covered by a left and a right step of somebody 1.75 m tall who goes at v m/s */
 export function strideOf(v: number, woman: boolean, way: number) {
   const [a, b, t] = gear(wayOf(woman, way), v);
-  return mix(a.stride, b.stride, t) * (v < a.v ? mix(SHORT, 1, v / a.v) : v > b.v ? Math.sqrt(v / b.v) : 1);
+  // the fastest running of the men is a sprint: at the speeds here they take fewer and longer steps
+  const long = woman ? 1 : 1 + 0.115 * clamp((v - 3) / 1.5, 0, 1);
+  return long * mix(a.stride, b.stride, t) * (v < a.v ? mix(SHORT, 1, v / a.v) : v > b.v ? Math.sqrt(v / b.v) : 1);
 }
 
 /** the phase at which the left foot (0) or the right one (1) leaves the ground, walking */
@@ -131,6 +152,8 @@ export function leaves(foot: number, woman: boolean, way: number) {
 
 export interface Goer {
   v: number;
+  /** the speed that head and arms have got used to: they do not change from walking to running at once */
+  arms: number;
   phase: number;
   time: number;
   woman: boolean;
@@ -148,23 +171,51 @@ const W = new Float32Array(WIDE),
  *  `plant`: for each foot whether it stands, and where, to the left and forwards. */
 export function move(g: Goer, P: Float32Array, foot: Float32Array, detail: Float32Array, plant: Float32Array) {
   const go = clamp(g.v / 0.55, 0, 1),
-    stand = STANDS[+g.woman][g.way % 3];
+    idle = g.time / IDLE,
+    turns = Math.floor(idle);
   S.fill(0);
-  if (go < 1) pick(stand, g.time / stand.time, 0, WIDE, 1, S);
+  if (go < 1) {
+    // from time to time they stand differently
+    const share = clamp(((idle - turns) * IDLE) / 0.9, 0, 1),
+      e = share * share * (3 - 2 * share);
+    for (const [k, part] of [
+      [0, e],
+      [-1, 1 - e],
+    ]) {
+      if (!part) continue;
+      const list = STANDS[+g.woman],
+        stand = list[(g.way + turns + k + 3) % 3];
+      pick(stand, g.time / stand.time, 0, WIDE, part, S);
+    }
+  }
   if (go > 0) {
     const way = wayOf(g.woman, g.way),
       [a, b, t] = gear(way, g.v),
       far = strideOf(g.v, g.woman, g.way);
     W.fill(0);
     // trunk, head and arms
+    const [c0, c1, q1] = gear(way, g.arms),
+      calm = c1 === way.at(-1) && !g.woman ? q1 * SPRINT : q1;
     for (const [c, share] of [
-      [a, 1 - t],
-      [b, t],
+      [c0, 1 - calm],
+      [c1, calm],
     ] as const) {
       if (!share) continue;
       pick(c, g.phase, 0, KN * 3, share, W);
       pick(c, g.phase, turn(0), turn(THIGH), share, W);
     }
+    const shift =
+      (mix(SWAY[0], SWAY[1], clamp((g.v - 1.8) / 0.6, 0, 1)) - mix(c0.sway, c1.sway, calm)) *
+      Math.cos(2 * Math.PI * (g.phase - mix(middle(a), middle(b), t)));
+    for (let j = 0; j < KN; j++) W[j * 3] += shift;
+    // running, the elbows stay near the ribs
+    const near = clamp((g.arms - 2.2) / 0.8, 0, 1) * 0.3;
+    if (near)
+      for (const s of [0, 1])
+        for (const j of [EL, HA]) {
+          const o = (SH + s) * 3;
+          W[(j + s) * 3] = mix(W[(j + s) * 3], j === EL ? W[o] : W[o] * 0.7, near);
+        }
     for (const s of [0, 1]) {
       const A = a.feet[s],
         B = b.feet[s],
@@ -221,8 +272,8 @@ export function move(g: Goer, P: Float32Array, foot: Float32Array, detail: Float
       plant[s * 3 + 2] = S[(AN + s) * 3 + 2];
     }
   }
-  if (g.phone > 0) hold(PHONES[+g.woman], g.phone, 1);
-  if (g.umbrella > 0) hold(UMBRELLAS[+g.woman], g.umbrella, 0);
+  if (g.phone > 0) hold(PHONES[+g.woman], g.phone, 1, g.time);
+  if (g.umbrella > 0) hold(UMBRELLAS[+g.woman], g.umbrella, 0, g.time);
   P.set(W.subarray(0, POINTS));
   foot.set(W.subarray(POINTS, TURNS));
   detail.set(W.subarray(TURNS));
@@ -234,9 +285,9 @@ export function blend(a: Float32Array, i: number, b: Float32Array, j: number, o:
 }
 /** The left arm (0) with an umbrella, or the right one (1) with a telephone and the head,
  *  as in a clip of somebody who stands and holds it; seen from the chest. */
-function hold(c: Clip, share: number, arm: 0 | 1) {
+function hold(c: Clip, share: number, arm: 0 | 1, t: number) {
   H.fill(0);
-  pick(c, 0, 0, WIDE, 1, H);
+  pick(c, t / c.time, 0, WIDE, 1, H);
   plain(H, undefined, 0, FA);
   plain(W, undefined, 0, FB);
   const C = 27,

@@ -34,17 +34,25 @@ interface Foot {
   fromX: number;
   fromZ: number;
   fromYaw: number;
+  /** where it was in the last picture, in the city, how high, and how far the toes pointed up */
+  last: [number, number, number, number];
+  /** what is left of that height and of that turn, 1 to 0, when they stop while it is in the air */
+  drop: number;
+  high: number;
+  toes: number;
 }
-const foot = (): Foot => ({ down: false, x: 0, z: 0, yaw: 0, dx: 0, dz: 0, turn: 0, up: 0, t: -1, lift: 0, fromX: 0, fromZ: 0, fromYaw: 0 });
+const foot = (): Foot => ({ down: false, x: 0, z: 0, yaw: 0, dx: 0, dz: 0, turn: 0, up: 0, t: -1, lift: 0, fromX: 0, fromZ: 0, fromYaw: 0, last: [0, 0, 0, 0], drop: 0, high: 0, toes: 0 });
 
 export class Steps {
   readonly feet = [foot(), foot()];
   private fresh = true;
   private still = 0;
   private sunk = 0;
+  /** the last picture was of somebody who walks, too */ private airs = false;
   /** forgets where the feet are: the person has been put somewhere else, or did something other than walking */
   reset() {
     this.fresh = true;
+    this.airs = false;
   }
 
   /** Right after pose(): moves the feet in J and `dir` to where they stand. `ground` gives the height of the street. */
@@ -78,6 +86,17 @@ export class Steps {
         f.x = x + f.dx;
         f.z = z + f.dz;
         f.yaw = g.yaw + f.turn;
+        if (g.v < 0.12 && this.airs) {
+          // they stop with this foot in the air: it finishes its step
+          f.t = 0;
+          [f.fromX, f.fromZ] = f.last;
+          f.x = f.fromX;
+          f.z = f.fromZ;
+          f.fromYaw = f.yaw;
+          f.drop = 1;
+          f.high = f.last[2];
+          f.toes = f.last[3];
+        }
       }
       f.down = down;
       if (down) {
@@ -103,6 +122,7 @@ export class Steps {
           f.yaw = g.yaw + a;
         }
         const wrong = g.v < 0.12 ? (this.still > 0.1 ? Math.max(l / OFF, Math.abs(a) / TURNED) : 0) : Math.max(l / LATE, Math.abs(a) / WOUND);
+        f.drop = f.t >= 0 && f.drop ? 1 - ease(clamp(f.t, 0, 1)) : 0;
         f.lift = f.t >= 0 ? Math.sin(Math.PI * f.t) * 0.05 * g.scale : 0;
         if (wrong > 1 && wrong > most) {
           most = wrong;
@@ -119,6 +139,7 @@ export class Steps {
     }
     if (this.fresh) this.sunk = 0;
     this.fresh = false;
+    this.airs = true;
     if (worst >= 0 && !busy && this.feet[1 - worst].down) {
       const f = this.feet[worst];
       f.t = 0;
@@ -141,6 +162,7 @@ export class Steps {
       dir[d] = dx * c + dz * s;
       dir[d + 2] = dz * c - dx * s;
       if (f.down) {
+        if (f.drop) dir[d + 1] += (f.toes - dir[d + 1]) * f.drop;
         // it rolls over the heel, then over the ball, the way it points
         const tip = clamp(dir[d + 1], -1, 1),
           flatly = Math.sqrt(1 - tip * tip),
@@ -151,12 +173,14 @@ export class Steps {
           bz = PLANT[d + 2] * g.scale;
         J[a] = g.x + bx * C + bz * S + f.dx + Math.sin(yaw) * on;
         J[a + 1] = g.y + (HIGH * flatly - b * tip) * g.scale;
+        if (f.drop) J[a + 1] = Math.max(J[a + 1], g.y + (f.high - f.up) * f.drop + HIGH * g.scale * (1 - f.drop));
         J[a + 2] = g.z - bx * S + bz * C + f.dz + Math.cos(yaw) * on;
       } else {
         J[a] += f.dx;
         J[a + 2] += f.dz;
       }
       J[a + 1] += f.up + f.lift;
+      f.last = [J[a], J[a + 2], J[a + 1] - g.y, dir[d + 1]];
       if (!f.down || f.t >= 0) continue;
       const flat = Math.hypot(J[a] - J[h], J[a + 2] - J[h + 2]),
         R = REACH * g.scale;

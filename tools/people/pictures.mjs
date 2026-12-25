@@ -100,9 +100,33 @@ function areas(tris, size, around = 5) {
   return from;
 }
 
+/** The colours of one cloth, evened out over `wide` points, for one that is woven of several. */
+function blurred({ d, size }, map, slot, wide) {
+  let from = new Float32Array(size * size * 4);
+  for (let k = 0; k < size * size; k++) if (map[k] === slot) for (let c = 0; c < 4; c++) from[k * 4 + c] = c < 3 ? d[k * 4 + c] : 1;
+  for (const step of [1, size]) {
+    const to = new Float32Array(from.length);
+    for (let line = 0; line < size; line++) {
+      const o = line * (step === 1 ? size : 1);
+      const sum = [0, 0, 0, 0];
+      for (let n = -wide; n < size; n++) {
+        for (let c = 0; c < 4; c++) {
+          if (n + wide < size) sum[c] += from[(o + (n + wide) * step) * 4 + c];
+          if (n - wide - 1 >= 0) sum[c] -= from[(o + (n - wide - 1) * step) * 4 + c];
+          if (n >= 0) to[(o + n * step) * 4 + c] = sum[c];
+        }
+      }
+    }
+    from = to;
+  }
+  const o = Buffer.from(d);
+  for (let k = 0; k < size * size; k++) if (map[k] === slot && from[k * 4 + 3] > 0.5) for (let c = 0; c < 3; c++) o[k * 4 + c] = from[k * 4 + c] / from[k * 4 + 3];
+  return o;
+}
 /** How far each point takes a dye: like the cloth that there is most of. Returns the mask and how light that cloth is. */
-function dyed(p, map, slot, all) {
-  const { d, size } = p;
+function dyed(p, map, slot, all, wide = 0) {
+  const { size } = p;
+  const d = wide ? blurred(p, map, slot, wide) : p.d;
   const tone = o => {
     const s = d[o] + d[o + 1] + d[o + 2] + 1;
     return [d[o] / s, d[o + 1] / s];
@@ -241,7 +265,7 @@ export const layersOf = {
       [TOP, LEGS].forEach((slot, k) => {
         if (!(police || look.dye?.[k ? 'lower' : 'upper'])) return;
         const own = name === 'male-adult-17' && slot === TOP;
-        const m = own ? oneCloth(p, map) : dyed(p, map, slot, (police && !look.woman) || look.even?.includes(k ? 'lower' : 'upper'));
+        const m = own ? oneCloth(p, map) : dyed(p, map, slot, (police && !look.woman) || look.even?.includes(k ? 'lower' : 'upper'), name === 'female-adult-05' && !k ? 9 : 0);
         shade[k] = +m.shade.toFixed(4);
         masks.push(m.mask);
       });
@@ -294,9 +318,9 @@ export const layersOf = {
         other[1].d.copy(normal.d, o, o, o + 4);
         continue;
       }
-      if (map[k] !== TOP) continue;
+      // beyond the edge of the vest its blue goes on, and would be seen as a dark line
       const b = blue(o);
-      if (!b) continue;
+      if (!b || (map[k] !== TOP && b < 0.6)) continue;
       const l = light(p.d, o);
       const near = Math.min(...[dark, pale].map(q => Math.abs(Math.log((l + 0.004) / (q + 0.004)))));
       const f = l < Math.sqrt(dark * pale) ? l / dark : l / pale;

@@ -1,4 +1,5 @@
 // Turns motion capture of Microsoft Rocketbox into src/human/motion.bin: walks, runs and ways of standing on the joints of body.ts.
+// Needs Node 22.18 or later, because it reads TypeScript.
 // Usage: node tools/people/motion.mjs <folder of Microsoft-Rocketbox>, after skeleton.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
