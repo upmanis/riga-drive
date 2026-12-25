@@ -268,7 +268,7 @@ async function start() {
     controls.poll();
     const i = controls.drive(),
       sweep = +controls.keys.has('BracketRight') - +controls.keys.has('BracketLeft');
-    if (sweep) sky.setTime(sky.hour + sweep * dt * 2, true);
+    if (sweep) sky.turnTime(sweep * dt * 2);
     sky.step(dt);
     tick(dt, i);
     draw(dt);

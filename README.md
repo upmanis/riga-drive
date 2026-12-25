@@ -561,6 +561,8 @@ Players can sign in with Google, and then have their settings on every computer.
 | `DELETE /api/me` | Deletes the player and everything known about them |
 | `/api/auth/…` | Signing in and out, by [Better Auth](https://better-auth.com) |
 
+- Whoever saves or deletes says for which player, in the header `X-Player`. A tab that was open before somebody else signed in is refused, and then shows who is playing.
+- Of what Better Auth offers, `worker/index.ts` lets through only what the game uses.
 - The test copy and production have a database each (Cloudflare D1, kept in the EU): `riga-drive-test` and `riga-drive`. The tables are in `migrations/`.
 - `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The picture quality stays with the computer.
 - From Google only the address and the account number are kept. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a name, picture or key from Google is kept.

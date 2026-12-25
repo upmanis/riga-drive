@@ -54,8 +54,14 @@ export class Sky {
     onSetting('sky', v => {
       if (!asked) this.setLive(v === 'live');
     });
-    this.dial.addEventListener('input', () => this.setTime(+this.dial.value / 60, true));
-    this.vane.addEventListener('input', () => this.setWeather(+this.vane.value / 100, true));
+    this.dial.addEventListener('input', () => {
+      this.byHand();
+      this.setTime(+this.dial.value / 60, true);
+    });
+    this.vane.addEventListener('input', () => {
+      this.byHand();
+      this.setWeather(+this.vane.value / 100, true);
+    });
     for (const s of document.querySelectorAll<HTMLInputElement>('#source input'))
       s.addEventListener('change', () => {
         this.setLive(s.value === 'live');
@@ -113,8 +119,18 @@ export class Sky {
     this.weather.set(w, wet);
     this.relight();
   }
+  /** The player changes the light, which also chooses custom over live. */
+  private byHand() {
+    choose('sky', 'custom', true);
+  }
   nextMood() {
+    this.byHand();
     this.setMood((this.mood + 1) % 6);
+  }
+  /** the keys [ and ] */
+  turnTime(by: number) {
+    this.byHand();
+    this.setTime(this.hour + by, true);
   }
   setTime(h: number, smooth = false) {
     this.setLive(false, true);

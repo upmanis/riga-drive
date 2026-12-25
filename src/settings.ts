@@ -6,7 +6,8 @@ export const SHARED = ['language', 'sky', 'cars'] as const satisfies Setting[];
 export type Shared = (typeof SHARED)[number];
 const UNSAVED = 'unsaved',
   heard: Partial<Record<Setting, (v: string) => void>> = {};
-let changed = () => {};
+let changed = () => {},
+  answered = false;
 const get = (k: string) => {
     try {
       return localStorage.getItem(k);
@@ -24,8 +25,12 @@ const get = (k: string) => {
   };
 
 export const setting = (k: Setting) => get(k);
-export function choose(k: Setting, v: string) {
-  if (get(k) === v) return;
+/**
+ * meant: the player did something for it, so that it counts even where nothing changes: until the account has answered, that could still bring
+ * another value
+ */
+export function choose(k: Setting, v: string, meant = false) {
+  if (get(k) === v && (!meant || answered || unsaved().includes(k as Shared))) return;
   put(k, v);
   if (!(SHARED as readonly string[]).includes(k)) return;
   put(UNSAVED, [...new Set([...unsaved(), k])].join());
@@ -39,15 +44,21 @@ export const saved = (sent: Partial<Record<Shared, string>>) => {
   const left = unsaved().filter(k => get(k) !== sent[k]);
   put(UNSAVED, left.join() || null);
 };
-/** Takes over what the account says, except where this browser has a newer choice. */
+/** It is known who is playing: nothing will come any more that a choice has to be guarded against. */
+export const settled = () => {
+  answered = true;
+};
+/** Takes over what the account says, except where this browser has a newer choice. What the account does not know yet counts as such a choice. */
 export function receive(from: Partial<Record<Shared, string>>) {
   const mine = unsaved();
   for (const k of SHARED) {
     const v = from[k];
+    if (v === undefined && get(k) !== null) mine.push(k);
     if (v === undefined || mine.includes(k) || get(k) === v) continue;
     put(k, v);
     heard[k]?.(v);
   }
+  put(UNSAVED, [...new Set(mine)].join() || null);
 }
 /** f runs when the account brings another value while the game is already going. */
 export const onSetting = (k: Shared, f: (v: string) => void) => {

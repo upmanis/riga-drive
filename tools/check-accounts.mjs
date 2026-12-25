@@ -30,12 +30,18 @@ try {
   /** a browser: it keeps its cookies */
   const browser = () => {
     const jar = new Map();
-    return async (method, path, body, origin = SITE) => {
+    let player = '';
+    return async (method, path, body, origin = SITE, as = player) => {
       const r = await worker.fetch(
         new Request(new URL(path, SITE), {
           method,
           redirect: 'manual',
-          headers: { Origin: origin, Cookie: [...jar].map(c => c.join('=')).join('; '), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+          headers: {
+            Origin: origin,
+            'X-Player': as,
+            Cookie: [...jar].map(c => c.join('=')).join('; '),
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
+          },
           body: body && JSON.stringify(body),
         }),
         env,
@@ -55,7 +61,8 @@ try {
       } catch {
         /* a redirect */
       }
-      return { status: r.status, data, to: r.headers.get('Location') };
+      if (method === 'GET' && path === '/api/me') player = data.player?.id ?? '';
+      return { status: r.status, data, to: r.headers.get('Location'), renewed: r.headers.getSetCookie().length > 0 };
     };
   };
   const google = (sub, email) => {
@@ -120,6 +127,22 @@ try {
     (await c('GET', '/api/me')).data.player.settings.language === 'lv' && (await rows('user')).length === 2,
     'The second computer of a player is a stranger',
   );
+  // an old tab still believes that somebody else is playing
+  const bid = (await b('GET', '/api/me')).data.player.id;
+  need(
+    (await a('DELETE', '/api/me', undefined, SITE, bid)).status === 409 && (await a('PUT', '/api/settings', { cars: '0' }, SITE, bid)).status === 409,
+    'An old tab can change another player',
+  );
+  need((await a('GET', '/api/me')).data.player.settings.cars === '1' && (await rows('user')).length === 2, 'An old tab has changed another player');
+  need((await a('PUT', '/api/settings', { cars: '1', ' ': ' '.repeat(2000) })).status === 413, 'Reads a body of any length');
+  for (const p of ['link-social', 'update-user', 'delete-user'])
+    need((await a('POST', `/api/auth/${p}`, { provider: 'google' })).status === 404, `${p} is open`);
+  // saving makes the sign-in last longer in the browser as well as in the database
+  need(!(await a('PUT', '/api/settings', { cars: '1' })).renewed, 'Renews the sign-in each time');
+  await DB.prepare('update "session" set "expiresAt" = ?')
+    .bind(new Date(Date.now() + 10 * 864e5).toISOString())
+    .all();
+  need((await a('PUT', '/api/settings', { cars: '1' })).renewed, 'Saving renews the sign-in only in the database');
   const kept = JSON.stringify([await rows('user'), await rows('account'), await rows('session')]);
   for (const s of ['Real Name', 'face.jpg', 'google-key']) need(!kept.includes(s), `Keeps from Google: ${s}`);
   need(
@@ -137,6 +160,24 @@ try {
   need((await a('DELETE', '/api/me')).status === 200 && (await a('GET', '/api/me')).data.player === null, 'Deleting');
   for (const t of ['user', 'account', 'session']) need((await rows(t)).length === 1, `Something of the deleted player is left in ${t}`);
   need(!(await rows('settings')).length, 'Settings of the deleted player are left');
+  // the choices in the browser, src/settings.ts
+  const store = new Map();
+  globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
+  const S = await vite.ssrLoadModule('/src/settings.ts'),
+    heard = [];
+  S.onSetting('sky', v => heard.push(v));
+  S.onSetting('cars', v => heard.push(v));
+  S.choose('sky', 'custom');
+  S.forget();
+  S.choose('sky', 'custom', true);
+  S.choose('language', 'lv');
+  S.forget();
+  S.choose('sky', 'custom', true);
+  S.receive({ sky: 'live', cars: '0' });
+  need(S.setting('sky') === 'custom' && heard.join() === '0', 'The account overrules what the player has just chosen');
+  need(S.unsaved().sort().join() === 'language,sky', 'What the account does not know is not sent to it');
+  S.saved({ language: 'lv', sky: 'live' });
+  need(S.unsaved().join() === 'sky', 'A choice made while saving is forgotten');
   console.log('signing in, settings, signing out, deleting');
 } catch (e) {
   quiet(e.message, errors.length ? '\n' + errors.join('\n') : '');
