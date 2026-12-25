@@ -1625,4 +1625,20 @@ export const DOORS = {
       f.every(v => v[1] < 1.48),
   },
 };
-export const doors = () => openDoors(body(), DOORS);
+/**
+ * How much of the front windows is drawn, 0 to 1: through the rest one sees the officers, see `fsMask` in src/scene/model.wgsl. The windows behind them
+ * stay dark, because the cabin ends there.
+ */
+const TINT = 0.3;
+export const doors = () => {
+  const d = openDoors(body(), DOORS),
+    [, pane] = MAT.glass;
+  for (const [{ v }, back] of [
+    [d.open, 0.1],
+    [d.left, -0.275],
+    [d.right, -0.275],
+  ])
+    for (let k = 0; k < v.length; k += 14)
+      if (v[k + 11] === M.TGLASS && v[k + 8] === pane[0] && v[k + 9] === pane[1] && v[k + 2] > back) v[k + 12] = TINT;
+  return d;
+};

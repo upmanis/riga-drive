@@ -9,6 +9,7 @@
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { bicycles } from './check-bicycles.mjs';
+import { police } from './check-police.mjs';
 import { tryStarts } from './check-starts.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
@@ -154,6 +155,9 @@ async function drive(vite) {
   need(circling.length, 'No gulls circle in the air');
   run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
   need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
+  car.reset(true);
+  run(1);
+  const officers = police({ need, player, car, crowd, traffic, step });
   // bicycles, last: the car stays where the player gets out of it
   car.reset(true);
   run(1);
@@ -163,7 +167,7 @@ async function drive(vite) {
   const { STARTS } = await load('game/start'), empty = await World.load('world/base.pack', () => {});
   empty.loose = new Loose(empty);
   const starts = await tryStarts({ STARTS, world: empty, Car, all, fetchTile, need });
-  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${walk}; ${cycled}`;
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${walk}; ${officers}; ${cycled}`;
 }
 
 // ---------- shaders ----------

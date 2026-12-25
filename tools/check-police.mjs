@@ -1,0 +1,84 @@
+// Part of `npm run check`: two officers sit in every police car, and when the player takes it, one is pulled out and the other gets out by the
+// door on their own side and runs away. Tried from both sides, and given up halfway.
+export function police({ need, player, car, crowd, traffic, step: once }) {
+  const t0 = Date.now();
+  let steps = 0;
+  const step = () => {
+    steps++;
+    once();
+  };
+  const seen = (c, p) => {
+    const s = Math.sin(c.yaw),
+      k = Math.cos(c.yaw);
+    return [(p.x - c.x) * k - (p.z - c.z) * s, (p.x - c.x) * s + (p.z - c.z) * k];
+  };
+  const wait = (sec, until) => {
+    for (let k = 0; k < sec * 120; k++) {
+      step();
+      if (until()) return true;
+    }
+    return false;
+  };
+  const crewed = () => traffic.out.find(c => c.spec.id === 'superb' && player.crew.of(c));
+  /** the police car stands where the player's car was, and the player beside it */
+  const meet = side => {
+    car.reset(true);
+    need(wait(40, crewed), 'No officers sit in a police car');
+    const at = { x: car.x, y: car.y, z: car.z, yaw: car.yaw };
+    player.use();
+    need(wait(8, () => player.mode === 'foot'), 'The player does not get out');
+    const c = crewed();
+    traffic.left = [];
+    Object.assign(c, at, { held: true, v: 0, vx: 0, vz: 0, w: 0, loose: 0 });
+    for (let k = 0; k < 8; k++) step(); // they are seated once for each picture
+    const pair = [...player.crew.of(c)];
+    pair.forEach((p, k) => {
+      const [a, b] = seen(c, p);
+      need(p.here && p.aboard && p.variant >= 10 && p.variant < 12, 'Somebody else than an officer sits in the police car');
+      need(Math.abs(a - (k ? -0.38 : 0.38)) < 0.1 && Math.abs(b) < 0.5, `An officer sits beside the seat: ${a.toFixed(2)}, ${b.toFixed(2)}`);
+      const head = p.J[1] - c.y;
+      need(head > 1 && head < 1.3, `The head of an officer is ${head.toFixed(2)} m above the road`);
+    });
+    const s = Math.sin(c.yaw),
+      k = Math.cos(c.yaw),
+      a = side * (c.hw + 0.7);
+    player.walker.put(c.x + a * k, c.z - a * s, c.yaw - (side * Math.PI) / 2);
+    c.held = false;
+    player.use();
+    need(player.mode === 'busy', 'The player cannot take the police car');
+    return { c, pair };
+  };
+  for (const side of [1, -1]) {
+    const { c, pair } = meet(side),
+      [first, mate] = side > 0 ? pair : [pair[1], pair[0]],
+      other = +(side > 0);
+    let opened = 0,
+      way = 0;
+    const inside = wait(12, () => {
+      opened = Math.max(opened, c.open[other]);
+      if (!mate.aboard && !way) way = Math.sign(seen(c, mate)[0]);
+      return player.driving;
+    });
+    need(inside && car.profile.id === 'superb', 'The player does not get into the police car');
+    need(!first.mine && !mate.mine, 'An officer is still held when the player sits at the wheel');
+    need(opened > 0.5, 'The second officer does not open the door');
+    need(way === -side, 'The second officer gets out on the wrong side');
+    const from = [mate.x, mate.z];
+    for (let k = 0; k < 8; k++) step();
+    need(crowd.me.here && crowd.me.aboard, 'Nobody is seen at the wheel of the police car');
+    wait(3, () => false);
+    const ran = Math.hypot(mate.x - from[0], mate.z - from[1]);
+    need(ran > 5 && mate.state === 2, `The second officer does not run away: ${ran.toFixed(1)} m in 3 s, state ${mate.state}`);
+  }
+  const { c, pair } = meet(1);
+  need(wait(6, () => c.open[0] > 0.3), 'The door of the police car does not open');
+  player.doing.cancel();
+  player.doing = null;
+  player.mode = 'foot';
+  for (let k = 0; k < 8; k++) step();
+  need(player.crew.of(c)?.every((p, k) => p === pair[k] && p.here && p.aboard), 'The officers do not stay when the player gives up');
+  wait(1, () => false);
+  car.reset(true);
+  while (steps % 4) step(); // whatever comes next starts with a new picture, as before
+  return `both officers leave the police car (${((Date.now() - t0) / 1000).toFixed(1)} s)`;
+}

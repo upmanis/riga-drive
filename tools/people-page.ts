@@ -136,8 +136,8 @@ export async function draw(shots: Shot[]) {
       { binding: 1, resource: d.createSampler({ compare: 'less', magFilter: 'linear', minFilter: 'linear' }) },
     ],
   });
-  // offsets in Frame, in numbers: four matrices, three of the shadow, 577 of moving parts, then rows of four
-  const REST = 16 * (4 + 3 + 577),
+  // offsets in Frame, in numbers: four matrices, three of the shadow, 641 of moving parts, then rows of four
+  const REST = 16 * (4 + 3 + 641),
     cols = Math.min(shots.length, Math.max(1, Math.floor(1980 / shots[0].w))),
     W = shots[0].w,
     H = shots[0].h;

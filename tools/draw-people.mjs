@@ -1,5 +1,5 @@
 // Draws people without starting the game: the meshes of src/body.ts, moved by pose() and act(), painted by src/people.wgsl, in a plain light.
-// Usage: node tools/draw-people.mjs [out.png] [set]    set: all (default), me, faces, walk, run, move, sides, far, or a list of pictures as JSON, see SHOT
+// Usage: node tools/draw-people.mjs [out.png] [set]    set: all (default), me, faces, police, walk, run, move, sides, far, or a list of pictures as JSON, see SHOT
 // CHROME=path names another browser. How somebody looks in the city itself is decided by its light: this shows shape, paint and movement.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,20 +10,21 @@ import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('../', import.meta.url)),
   [out = join(tmpdir(), 'people.png'), set = 'all'] = process.argv.slice(2);
-/** one picture. who: build, 10 = the player; v: speed; at: height looked at; yaw: where the camera stands, 0 = in front;
+/** one picture. who: build, 10 and 11 = police officers, 12 = the player; v: speed; at: height looked at; yaw: where the camera stands, 0 = in front;
  *  has: phone, umbrella or pockets; act: see body.ts */
-const SHOT = { who: 10, v: 0, phase: 0, yaw: 0.5, up: 0.12, at: 0.92, dist: 5.4, fov: 0.42, w: 260, h: 520, lod: 0, has: '', act: '', t: 0, seed: 1, time: 3 };
-const BUILDS = [10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+const SHOT = { who: 12, v: 0, phase: 0, yaw: 0.5, up: 0.12, at: 0.92, dist: 5.4, fov: 0.42, w: 260, h: 520, lod: 0, has: '', act: '', t: 0, seed: 1, time: 3 };
+const BUILDS = [12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
   face = { at: 1.6, dist: 1.5, fov: 0.28, w: 330, h: 380 };
 const SETS = {
   all: BUILDS.map(who => ({ who, seed: who + 3 })),
   me: [0, 0.8, 1.57, 2.4, 3.14].map(yaw => ({ yaw, w: 330, h: 640 })),
-  faces: [10, 0, 3, 4, 5, 6, 7].flatMap(who => [0, 0.75].map(yaw => ({ who, yaw, seed: who + 3, ...face }))),
+  faces: [12, 0, 3, 4, 5, 6, 7].flatMap(who => [0, 0.75].map(yaw => ({ who, yaw, seed: who + 3, ...face }))),
+  police: [10, 11].flatMap(who => [0.4, 1.57, 3.14].map(yaw => ({ who, yaw, seed: who + 3, w: 330, h: 640 }))),
   walk: Array.from({ length: 8 }, (_, k) => ({ v: 1.5, phase: k / 8, yaw: 1.57 })),
   run: Array.from({ length: 8 }, (_, k) => ({ v: 4.5, phase: k / 8, yaw: 1.57 })),
   move: [0, 1.5, 3, 4.5].flatMap(v => [3.6, 2.6].map((yaw, k) => ({ v, phase: 0.1 + k * 0.35, yaw }))),
   sides: [1, 4, 6, 7].flatMap(who => [1.57, 3.14].map(yaw => ({ who, yaw, seed: who + 3 }))),
-  far: [0, 1, 2].flatMap(lod => [10, 3, 6].map(who => ({ who, lod, seed: who + 3 }))),
+  far: [0, 1, 2].flatMap(lod => [12, 3, 6].map(who => ({ who, lod, seed: who + 3 }))),
 };
 const shots = (SETS[set] ?? JSON.parse(set)).map(s => ({ ...SHOT, ...s }));
 

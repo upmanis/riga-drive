@@ -1,14 +1,15 @@
 import { clamp, mix, type V3 } from './math';
 import { head, type Face } from './human/head';
 import { hand, leg, shoe } from './human/limbs';
+import { gear } from './human/gear';
 import { EXTRA, INNER, LOWER, SCREEN, SHOE, Shape, UPPER, bell, curve, ease, sst, steps, type Ring } from './human/shape';
 export { EXTRA, HAIR, INNER, LOWER, SCREEN, SHOE, SKIN, SOLE, TRIM, UPPER } from './human/shape';
 /** The people of the city: one skeleton for walking and for falling, and their bodies as meshes. All are adults. Metres; a person looks towards +z, their left is +x. */
 export const HEAD = 0, SHL = 1, SHR = 2, ELL = 3, ELR = 4, HAL = 5, HAR = 6, HIL = 7, HIR = 8, KNL = 9, KNR = 10, ANL = 11, ANR = 12, UMB = 13, TOP = 14;
-export const JOINTS = 15, BONES = 15 /* the last two: umbrella and telephone */, VARIANTS = 11, ME = 10 /* the player's own, see fit(); those before it walk the streets */, LODS = 3;
+export const JOINTS = 15, BONES = 15 /* the last two: umbrella and telephone */, CIVIL = 10 /* builds that walk the streets */, POLICEMAN = 10, POLICEWOMAN = 11, VARIANTS = 13, ME = 12 /* the player's own, see fit() */, LODS = 3;
 const rest = (woman: boolean, broad = 0) => { const s = woman ? .16 : .185 + broad, h = woman ? .1 : .095; return new Float32Array([0, 1.62, .02, s, 1.43, 0, -s, 1.43, 0, s + .03 + broad, 1.115, -.012, -s - .03 - broad, 1.115, -.012, s + .042 + broad, .862, .028, -s - .042 - broad, .862, .028, h, .93, 0, -h, .93, 0, h + .003, .5, .01, -h - .003, .5, .01, h + .005, .085, -.015, -h - .005, .085, -.015, 0, 1, .4, 0, 1.75, .4]); };
 /** a strong build: how much further out each shoulder is, and again the elbow from it */ const BROAD = .011;
-export const REST = Array.from({ length: VARIANTS }, (_, k) => rest(k > 4 && k < ME));
+export const REST = Array.from({ length: VARIANTS }, (_, k) => rest(k > 4 && k < CIVIL || k === POLICEWOMAN));
 export const LA = .3166, LB = .2565; // upper arm and forearm
 /** thigh and shin */ export const L1 = .43, L2 = .416;
 
@@ -135,10 +136,12 @@ export function figure(g: Gait, v: number[], J: Float32Array, foot: Float32Array
 /** what the shader draws on a jacket or coat (spare.x) */ const PLAIN = 0, ZIP = 1, BUTTONS = 2, SEAMS = 3;
 
 /** What each build wears. `hem`: how far down the top reaches. */
-export interface Look { woman?: boolean; /** muscular */ strong?: boolean; top: 'jacket' | 'coat' | 'hoodie' | 'puffer' | 'blazer' | 'dress' | 'jumper' | 'vest' /* tight and without sleeves; the shader paints its edges, `vest` in people.wgsl */; hem: number; hair: 'crop' /* very short */ | 'short' | 'swept' | 'long' | 'bob' | 'bun' | 'tail'; beard?: boolean; hat?: boolean; scarf?: boolean; pack?: boolean; bag?: boolean; boots?: number; /** wide or narrow trouser legs */ leg?: number; face?: Face }
+export interface Look { woman?: boolean; /** muscular */ strong?: boolean; top: 'jacket' | 'coat' | 'hoodie' | 'puffer' | 'blazer' | 'dress' | 'jumper' | 'uniform' /* of the police: closed, its panels are painted by `police` in people.wgsl */ | 'vest' /* tight and without sleeves; the shader paints its edges, `vest` in people.wgsl */; hem: number; hair: 'crop' /* very short */ | 'short' | 'swept' | 'long' | 'bob' | 'bun' | 'tail'; beard?: boolean; hat?: boolean; /** the hat is a peaked cap with a badge */ peak?: boolean; /** belt with holster and radio */ belt?: boolean; scarf?: boolean; pack?: boolean; bag?: boolean; boots?: number; /** wide or narrow trouser legs */ leg?: number; face?: Face }
 export const LOOKS: Look[] = [
   { top: 'jacket', hem: .86, hair: 'swept', face: { jaw: .2, nose: .4 } }, { top: 'coat', hem: .55, hair: 'short', hat: true, scarf: true, face: { jaw: .8, brow: .6, wide: .5, chin: .5 } }, { top: 'hoodie', hem: .84, hair: 'short', pack: true, leg: .95, face: { jaw: -.7, nose: -.3, cheeks: .5 } }, { top: 'puffer', hem: .82, hair: 'swept', beard: true, face: { wide: .7, lips: .5, brow: .7 } }, { top: 'blazer', hem: .79, hair: 'short', leg: .97, face: { jaw: -.3, nose: .8, cheeks: -.7 } },
-  { woman: true, top: 'jacket', hem: .88, hair: 'long', leg: .84, boots: .2, face: { cheeks: .4, lips: .3 } }, { woman: true, top: 'coat', hem: .52, hair: 'bun', bag: true, leg: .76, boots: .34, face: { jaw: -.5, nose: .5, lips: -.4 } }, { woman: true, top: 'dress', hem: .5, hair: 'bob', leg: .7, face: { jaw: .4, lips: .8, cheeks: .7 } }, { woman: true, top: 'puffer', hem: .74, hair: 'tail', hat: true, leg: .8, boots: .26, face: { nose: -.6, wide: .3, cheeks: .6 } }, { woman: true, top: 'jumper', hem: .84, hair: 'bob', scarf: true, bag: true, leg: 1.12, face: { jaw: .5, nose: .3, wide: .4, chin: .4 } }];
+  { woman: true, top: 'jacket', hem: .88, hair: 'long', leg: .84, boots: .2, face: { cheeks: .4, lips: .3 } }, { woman: true, top: 'coat', hem: .52, hair: 'bun', bag: true, leg: .76, boots: .34, face: { jaw: -.5, nose: .5, lips: -.4 } }, { woman: true, top: 'dress', hem: .5, hair: 'bob', leg: .7, face: { jaw: .4, lips: .8, cheeks: .7 } }, { woman: true, top: 'puffer', hem: .74, hair: 'tail', hat: true, leg: .8, boots: .26, face: { nose: -.6, wide: .3, cheeks: .6 } }, { woman: true, top: 'jumper', hem: .84, hair: 'bob', scarf: true, bag: true, leg: 1.12, face: { jaw: .5, nose: .3, wide: .4, chin: .4 } },
+  { top: 'uniform', hem: .9, hair: 'crop', hat: true, peak: true, belt: true, boots: .16, face: { jaw: .5, brow: .4, chin: .3 } },
+  { woman: true, top: 'uniform', hem: .9, hair: 'tail', hat: true, peak: true, belt: true, leg: .92, boots: .16, face: { cheeks: .4, nose: -.2 } }];
 
 /** trunk: height, half width, half depth, how far forward */
 const TRUNK = [[[.8, .166, .116, -.012], [.87, .17, .124, -.014], [.93, .166, .12, -.011], [1.02, .154, .11, -.002], [1.12, .154, .108, .003], [1.22, .165, .115, .005], [1.32, .177, .121, .003], [1.38, .185, .113, -.002],
@@ -172,7 +175,7 @@ function muscles(m: Shape, from: number, to: number) {
 
 export function bodyMesh(K: Look, lod: number) {
   const woman = !!K.woman, strong = !!K.strong, R = rest(woman, strong ? BROAD : 0), m = new Shape([20, 12, 7][lod], [1, 1, 2][lod]), at = (k: number) => [R[k * 3], R[k * 3 + 1], R[k * 3 + 2]], fine = lod < 2, best = lod === 0, limb = [14, 9, 5][lod], trunk = TRUNK[strong ? 2 : +woman];
-  const open = K.top === 'jacket' || K.top === 'blazer', long = K.hem < .7, bare = K.top === 'vest', quilt = K.top === 'puffer', thick = { jacket: .014, coat: .016, hoodie: .012, puffer: .024, blazer: .011, dress: .003, jumper: .01, vest: .003 }[K.top];
+  const open = K.top === 'jacket' || K.top === 'blazer', long = K.hem < .7, bare = K.top === 'vest', quilt = K.top === 'puffer', thick = { jacket: .014, coat: .016, hoodie: .012, puffer: .024, blazer: .011, dress: .003, jumper: .01, uniform: .014, vest: .003 }[K.top];
   const puff = (y: number) => quilt && fine ? .013 * (Math.sqrt(Math.abs(Math.sin(y / .075 * Math.PI))) - .7) : 0, on = (a: number[], b: number[], t: number) => a.map((q, k) => mix(q, b[k], t));
 
   // ---- trunk: hips in trousers, a shirt, and over it whatever is worn; below the hips cloth follows the thighs
@@ -181,7 +184,7 @@ export function bodyMesh(K: Look, lod: number) {
   const ys = (a: number, b: number, d: number[]) => steps(a, b, Math.max(2, Math.round((b - a) / d[lod])));
   if (!long) m.loft([[.79, .03, .05, -.004, .7], [.805, .085, .085, -.007, .85], [.83, .135, .108, -.01, 1], [.87, .16, .117, -.013, 1], [.93, .16, .114, -.011, 1], [1, .15, .105, -.004, 1]].map(([y, x, z, c, t]) => ({ c: [0, y, c], r: [x, z], a: 0, t, ...(y < .92 ? { pull: pull(y) } : {}) })), LOWER, { caps: false });
   if (open && fine) m.loft(ys(.95, 1.485, [.045, .08]).map(y => { const c = cloth(y, best ? .001 : -.006), q = { ...c, r: [c.r[0] - .022 * sst(1.37, 1.42, y), c.r[1]] }, h = sst(1.27, 1.35, y); return h ? { ...q, a: 1, pull: (x: number): [number, number] => [x > 0 ? 3 : 4, h * follow(R[SHL * 3], Math.abs(x) * q.r[0], y)] } : q; } /* the arms take it along, like the jacket */), INNER, { square: .94, caps: false });
-  const shut = K.top === 'blazer' ? (y: number) => Math.max(.05, mix(.06, .5, sst(1.08, 1.4, y)) + .25 * sst(1.0, K.hem, y)) : (y: number) => .3 + .12 * sst(1.2, 1.46, y), line = { jacket: SEAMS, blazer: SEAMS, coat: BUTTONS, puffer: ZIP, hoodie: PLAIN, dress: PLAIN, jumper: PLAIN, vest: PLAIN }[K.top];
+  const shut = K.top === 'blazer' ? (y: number) => Math.max(.05, mix(.06, .5, sst(1.08, 1.4, y)) + .25 * sst(1.0, K.hem, y)) : (y: number) => .3 + .12 * sst(1.2, 1.46, y), line = { jacket: SEAMS, blazer: SEAMS, coat: BUTTONS, puffer: ZIP, hoodie: PLAIN, dress: PLAIN, jumper: PLAIN, uniform: ZIP, vest: PLAIN }[K.top];
   const waist = (y: number) => K.top === 'coat' && woman ? -.012 * bell(y - 1.09, .07) : 0, rib = (y: number) => K.top === 'jacket' || K.top === 'hoodie' || K.top === 'jumper' ? -.004 * sst(K.hem + .055, K.hem + .02, y) : 0;
   const off = (y: number) => (bare ? 1 + 4 * sst(1, .89, y) /* loose over the trousers */ : 1) - .75 * sst(1.4, 1.484, y), trunk0 = m.c.length;
   m.loft([...ys(K.hem, 1.38, quilt ? [.0187, .0375, .15] : best && bare ? [.022, .075, .15] : [.04, .075, .15]), ...(fine ? [1.4, 1.42, 1.44, 1.46] : [1.43]), 1.484].map((y, k) => cloth(y, (thick + puff(y) + waist(y) + rib(y)) * off(y), k ? 1 : .8)), UPPER, { square: .94, gap: open && fine ? shut : undefined, x: line, ...(bare && best ? { seg: 40 } : {}) }); const trunk1 = m.c.length;
@@ -215,6 +218,7 @@ export function bodyMesh(K: Look, lod: number) {
   if (bare && strong && fine) muscles(m, trunk0, trunk1);
 
   head(m, K, lod);
+  if (K.belt && fine) gear(m, (y, off) => cloth(y, off));
 
   // ---- what they carry
   if (K.pack && fine) { m.loft([[.99, .115, .04, -.165], [1.005, .14, .062, -.178], [1.1, .15, .078, -.19], [1.25, .148, .074, -.19], [1.37, .135, .06, -.178], [1.425, .11, .038, -.165], [1.435, .08, .02, -.16]].map(([y, x, z, c]) => ({ c: [0, y, c], r: [x, z], a: 1, b: 0, w: 1 - share(y) })), EXTRA, { square: .55 }); m.loft([[1.03, .09, .02], [1.045, .108, .03], [1.17, .108, .03], [1.185, .09, .02]].map(([y, x, z]) => ({ c: [0, y, -.25], r: [x, z], a: 1, b: 0, w: 1 - share(y), t: .88 })), EXTRA, { square: .5 });
