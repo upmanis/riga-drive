@@ -55,7 +55,8 @@ export function farTile(tile, trees) {
           return (q[0] - p[0]) * (o[1] - q[1]) - (q[1] - p[1]) * (o[0] - q[0]) > -0.5;
         }),
         k = point ? 0 : 0.45,
-        up = top - y1 > 0.4 && bulge;
+        up = top - y1 > 0.4 && bulge,
+        lid = up ? top : y1 + Math.max(0, top - y1) * 0.6; // a flat top at mid-roof height where the outline is too crooked for a sloping one, closed at the sides
       let u = 0;
       for (let i = 0; i < n; i++) {
         const p = r[i],
@@ -81,11 +82,11 @@ export function farTile(tile, trees) {
           const s = a => [c[0] + (a[0] - c[0]) * k, c[1] + (a[1] - c[1]) * k],
             [a, b] = [s(p), s(q)];
           far.quad([q[0], y1, q[1]], [p[0], y1, p[1]], [a[0], top, a[1]], [b[0], top, b[1]], null, roof, M.FAR);
-        }
+        } else if (lid > y1) far.quad([q[0], y1, q[1]], [p[0], y1, p[1]], [p[0], lid, p[1]], [q[0], lid, q[1]], null, roof, M.FAR);
       }
       if (!up || !point) {
         const s = up ? k : 1;
-        far.polygon([r.map(p => [c[0] + (p[0] - c[0]) * s, c[1] + (p[1] - c[1]) * s])], up ? top : Math.max(y1, top - 0.8), roof, M.FAR);
+        far.polygon([r.map(p => [c[0] + (p[0] - c[0]) * s, c[1] + (p[1] - c[1]) * s])], lid, roof, M.FAR);
       }
     }
     for (const { x, z, y } of trees) {

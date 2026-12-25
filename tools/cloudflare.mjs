@@ -26,5 +26,5 @@ if (to) {
   const same = async n => { try { const r = await fetch(site + (n === 'index.html' ? '' : n), { cache: 'no-store' }); return r.ok && (r.headers.get('x-robots-tag') === 'noindex') === (to === 'test') && Buffer.from(await r.arrayBuffer()).equals(readFileSync(new URL(n, OUT))); } catch { return false; } };
   let left = look; for (;;) { const ok = await Promise.all(left.map(same)); left = left.filter((_, i) => !ok[i]); if (!left.length) break; if (Date.now() > end) throw new Error(`${site} does not serve what was built: ${left.join(', ')}`); await new Promise(f => setTimeout(f, 5000)); }
   const api = await fetch(site + 'api/me', { cache: 'no-store' }).then(r => r.json()).catch(() => null); if (typeof api?.signIn !== 'boolean') throw new Error(`${site}api/me does not answer`);
-  console.log(`${site} serves ${commit}: ${look.length} files checked, ${api.signIn ? 'players can sign in' : 'nobody can sign in, because its secrets are missing ("Accounts" in README.md)'}`);
+  console.log(`${site} serves ${commit}: ${look.length} files checked, ${api.signIn ? 'players can sign in' : 'EVERYBODY CAN PLAY WITHOUT SIGNING IN, because its secrets are missing ("Accounts" in README.md)'}`);
 }

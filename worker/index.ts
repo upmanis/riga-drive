@@ -1,5 +1,6 @@
 import { auth, ready, type Env } from './auth';
 import { readSettings, writeSettings } from './settings';
+import { addStats } from './stats';
 // The part of the site that runs on the server, see "Accounts" in README.md. Cloudflare sends only /api/ here, and addresses for which there is no
 // file; the game itself is files.
 const json = (body: unknown, status = 200) =>
@@ -43,7 +44,7 @@ async function answer(q: Request, env: Env): Promise<Response> {
   if (what === 'GET /api/me') return me(q, env);
   if (!path.startsWith('/api/') || !ready(env)) return json({ error: 'Not found' }, 404);
   if (SIGN.includes(what)) return auth(env).handler(q);
-  if (what !== 'PUT /api/settings' && what !== 'DELETE /api/me') return json({ error: 'Not found' }, 404);
+  if (!['PUT /api/settings', 'POST /api/stats', 'DELETE /api/me'].includes(what)) return json({ error: 'Not found' }, 404);
   // another site must not change anything in the player's name
   if (q.headers.get('Origin') !== new URL(env.SITE).origin) return json({ error: 'Wrong origin' }, 403);
   const s = await auth(env).api.getSession({ headers: q.headers, returnHeaders: true }),
@@ -54,7 +55,7 @@ async function answer(q: Request, env: Env): Promise<Response> {
   if (what === 'DELETE /api/me') {
     // everything that is known about the player
     await env.DB.batch([
-      ...['settings', 'session', 'account'].map(t => env.DB.prepare(`delete from "${t}" where "userId" = ?`).bind(id)),
+      ...['stats', 'settings', 'session', 'account'].map(t => env.DB.prepare(`delete from "${t}" where "userId" = ?`).bind(id)),
       env.DB.prepare('delete from "user" where "id" = ?').bind(id),
     ]);
     return json({ ok: true });
@@ -65,9 +66,9 @@ async function answer(q: Request, env: Env): Promise<Response> {
   try {
     given = JSON.parse(body);
   } catch {
-    /* writeSettings says so */
+    /* the next lines say so */
   }
-  const wrong = await writeSettings(env.DB, id, given),
+  const wrong = await (what === 'POST /api/stats' ? addStats : writeSettings)(env.DB, id, given),
     r = wrong ? json({ error: wrong }, 400) : json({ ok: true });
   for (const c of s.headers.getSetCookie()) r.headers.append('Set-Cookie', c); // as in me()
   return r;

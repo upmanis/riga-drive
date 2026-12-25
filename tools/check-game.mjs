@@ -3,11 +3,12 @@
 //   files     workers and other files that the code names by their path
 //   drive     loads the real city around a place in Node (that of the main checkout, if this worktree has none and does not change it) and lets the car, the other cars and the people move, as main.ts does
 //   accounts  signs a player in and out and saves settings, see tools/check-accounts.mjs
+//   admin     tries to get into the admin pages and compares their numbers, see tools/check-admin.mjs
 //   shaders   prepares every program of the graphics card in a Chrome without a window; only if code for the graphics card differs from origin/main, or with --all
 // Options: --place alberta (a start of the city, see tools/places.mjs), --all, --no-shaders. CHROME=path names another browser.
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { bicycles } from './check-bicycles.mjs';
+import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { bicycles } from './check-bicycles.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
 const place = has('--place') ? args[args.indexOf('--place') + 1] : undefined;
@@ -21,8 +22,8 @@ function changed() { const git = (...a) => execFileSync('git', a, { cwd: root, e
 // ---------- types ----------
 const types = () => new Promise((ok, no) => execFile(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--noEmit'], { cwd: root }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok('no errors')));
 
-// ---------- accounts ----------
-const accounts = () => new Promise((ok, no) => execFile(process.execPath, ['--no-warnings', join(root, 'tools/check-accounts.mjs')], { cwd: root, timeout: 60000 }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok(out.trim()))); // on its own, because drive() replaces fetch
+// ---------- accounts, admin ----------
+const alone = file => new Promise((ok, no) => execFile(process.execPath, ['--no-warnings', join(root, 'tools', file)], { cwd: root, timeout: 60000 }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok(out.trim()))); // on its own, because drive() replaces fetch
 
 // ---------- files ----------
 /** Files that the code names in new URL('./…', import.meta.url), such as workers. Neither the type check nor the other parts notice when one is missing. */
@@ -67,7 +68,7 @@ async function drive(vite) {
     car.step(1 / 120, player.steer(i));
     player.carried();
   };
-  let n120 = 0; const step = (i = {}) => { const f = player.focus; if (!(n120++ % every)) crowd.frame(every / 120, [f.x, f.y + 2, f.z], [f.x + Math.sin(f.yaw), f.y + 2, f.z + Math.cos(f.yaw)], 14, 0), birds.frame(every / 120); /* thirty pictures a second: people walk once in each */ move({ throttle: 0, brake: 0, steer: 0, hand: false, ...i }); traffic.step(1 / 120); crowd.step(); birds.step(); const own = { ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }, solid = [...(car.on ? [own] : []), ...traffic.solids()]; loose.step(solid, car.on); bikes.step(solid); };
+  let n120 = 0; const step = (i = {}) => { const f = player.focus; if (!(n120++ % every)) crowd.frame(every / 120, [f.x, f.y + 2, f.z], [f.x + Math.sin(f.yaw), f.y + 2, f.z + Math.cos(f.yaw)], 14, 0), birds.frame(every / 120); /* thirty pictures a second: people walk once in each */ if (i) move({ throttle: 0, brake: 0, steer: 0, hand: false, ...i }); traffic.step(1 / 120); crowd.step(); birds.step(); const own = { ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }, solid = [...(car.on ? [own] : []), ...traffic.solids()]; loose.step(solid, car.on); bikes.step(solid); };
   const sound = () => { for (const [what, o] of [['the car', car], ...traffic.out.map(c => [c.spec.id, c]), ...(traffic.trams?.bodies ?? []).map((b, k) => ['tram body ' + k, b]), ...crowd.folk.map((p, k) => ['person ' + k, p]), ...birds.list.filter(b => b.here).map((b, k) => ['bird ' + k, b])]) need([o.x, o.y, o.z].every(Number.isFinite), `${what} is nowhere: ${o.x}, ${o.y}, ${o.z}`); };
   const run = (sec, i, each) => { for (let k = 0; k < sec * 120; k++) { step(i); each?.(); } sound(); };
 
@@ -81,6 +82,7 @@ async function drive(vite) {
   if (trams.length) need(rode, `Trams stand still: none of ${trams.length} bodies moved in 10 s`);
   const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
   need(drove >= cars.size * .3, `Traffic stands still: only ${drove} of ${cars.size} cars moved in 10 s`); need(walked >= folk.length * .3, `People stand still: only ${walked} of ${folk.length} moved in 10 s`);
+  const walk = walkAbout({ player, crowd, car, step: () => step(null) /* it moves the player itself */, need });
   // birds: they get out of the way of a slow car, and a fast one kills them
   car.reset(true);
   run(1);
@@ -119,7 +121,7 @@ async function drive(vite) {
   every = 2;
   const cycled = bicycles({ need, start: H.spawn, player, car, crowd, traffic, loose, bikes, world, step });
   sound();
-  return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${cycled}`;
+  return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${walk}; ${cycled}`;
 }
 
 // ---------- shaders ----------
@@ -152,5 +154,5 @@ const vite = await createServer({ root, logLevel: 'error', appType: 'custom', op
 }); } }] });
 if (draws) await vite.listen();
 let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(9)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), part('files', files()), part('accounts', accounts()), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+await Promise.all([part('types', types()), part('files', files()), part('accounts', alone('check-accounts.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
 await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);
