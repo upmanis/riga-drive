@@ -3,8 +3,8 @@
 // Shapes, proportions and colours were read by eye from open photographs (see data/photo-credits.json), so expect small errors. The state shown
 // is that of about 2013. The name was the sign of the real tea house; `BRANDS=0 npm run cities` builds it without the signs.
 // Local metres: x east, y up, z south; the middle of the house is the origin. Angles: 0 = south, 90 = east, as Math.atan2(x, z).
-import { readFileSync } from 'node:fs'; import { Mesh, M, hex, add, sub, mul, norm, cross, len, rng } from '../../../../tools/geom.mjs'; import { drawn } from '../../../../tools/drawn.mjs';
-const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../../../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect])), BRANDS = process.env.BRANDS !== '0';
+import { Mesh, M, hex, add, sub, mul, norm, cross, len, rng } from '../../../../tools/geom.mjs'; import { S, drawn } from '../../../../tools/drawn.mjs';
+const BRANDS = process.env.BRANDS !== '0';
 /** The middle of the regular octagon, measured from the mean of its mapped corners. */
 const OFF = [.2, -.5];
 

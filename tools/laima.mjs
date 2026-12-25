@@ -1,7 +1,6 @@
 // The Laima clock (Laimas pulkstenis), Riga's meeting place, as rebuilt in 2017. Metres, y up; all four sides are alike except for the bronze plaque.
 // Proportions were measured by eye from a photograph (see data/photo-credits.json); the height of 7.7 m is an estimate.
-import { readFileSync } from 'node:fs'; import earcut from 'earcut'; import { Mesh, M, add, mul, norm } from './geom.mjs'; import { drawn } from './drawn.mjs';
-const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
+import earcut from 'earcut'; import { Mesh, M, add, mul, norm } from './geom.mjs'; import { S, drawn } from './drawn.mjs';
 const BROWN = [.075, .031, .022], DARK = [.014, .012, .013], CREAM = [.86, .82, .7], RED = [.95, .05, .025], STEEL = [.62, .63, .65], BRONZE = [.16, .1, .05], WHITE = [1, 1, 1], GLOW = [0, .6, 0, 0];
 const SIDES = [[[0, 0, 1], [1, 0, 0]], [[1, 0, 0], [0, 0, -1]], [[0, 0, -1], [-1, 0, 0]], [[-1, 0, 0], [0, 0, 1]]]; // outward normal, direction to the right
 const COL = .31, Y0 = 1.38, BAND = .13, PANEL = .712, PW = .265; // half width of the column, its foot, height of a name band and of a letter panel, half width of a panel
