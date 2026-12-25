@@ -47,7 +47,7 @@ const pull = (T: number, kW: number, full: number, top: number) => (rpm: number)
 /** Body below the windows and cabin above, each a point [height, z] on the face and how steeply it falls: bonnet, top of the body, windscreen, roof, rear window. */
 const hull = (b: Shape, bonnet: number[], top: number, cabin: number, screen: number[], roof: number, back: number[]): Hull[] => { const ends = [face(0, 1, 0, b.hl + b.zc), face(0, -1, 0, b.zc - b.hl)], slope = ([y, z, k]: number[], e: number) => face(1, k * e, y, z);
   return [{ hw: b.hw, faces: [...ends, slope(bonnet, 1), face(1, 0, top, 0), face(-1, 0, .2, 0)] }, { hw: cabin, faces: [...ends, slope(screen, 1), face(1, 0, roof, 0), slope(back, -1), face(-1, 0, .6, 0)] }]; };
-const O = shape(2.253, 2.436, 1.829, 1400), C = shape(2.25, 2.12, 1.79, 1350), T = shape(2.28, 2.37, 1.79, 1430), X = shape(2.3025, 2.3855, 1.902, 1900), M = shape(2.2785, 2.4155, 1.849, 1750), S = shape(2.8325, 3.0995, 2.02, 2300), P = shape(2.3255, 2.5435, 1.864, 1640);
+const O = shape(2.253, 2.436, 1.829, 1400), C = shape(2.255, 2.115, 1.79, 1350), T = shape(2.285, 2.365, 1.79, 1430), X = shape(2.3025, 2.3855, 1.902, 1900), M = shape(2.2785, 2.4155, 1.849, 1750), S = shape(2.8325, 3.0995, 2.02, 2300), P = shape(2.3255, 2.5435, 1.864, 1640);
 /** 2.0 diesel, 150 hp, front drive: calm, runs wide at the limit */
 const OCTAVIA: Profile = {
   id: 'octavia', body: O, ...on(1.343, 1.539), wr: .327, cg: .54, torque: pull(340, 110, 1700, 4600), idle: 820, limit: 4600, up: 3900, down: 1350, shiftUp: .2, shiftDown: .15, launch: 900,
@@ -71,7 +71,7 @@ const BOLT: Profile = {
 };
 /** diesel, 235 hp, all wheels: heavy, sure grip, leans */
 const XC60: Profile = {
-  id: 'xc60', body: X, ...on(1.4325, 1.63), wr: .37, cg: .68, torque: pull(480, 173, 1700, 4700), idle: 780, limit: 4700, up: 4100, down: 1500, shiftUp: .14, shiftDown: .12, launch: 1000,
+  id: 'xc60', body: X, ...on(1.4325, 1.655), wr: .37, cg: .68, torque: pull(480, 173, 1700, 4700), idle: 780, limit: 4700, up: 4100, down: 1500, shiftUp: .14, shiftDown: .12, launch: 1000,
   gears: [5.25, 3.03, 1.95, 1.46, 1.22, 1, .81, .67], final: 3.1, efficiency: .85, front: .5, reverse: [6500, 9], brake: 19500, brakeFront: .73,
   grip: [.96, .86, .63], rear: 1.12, stiff: [8.6, 11.8], hand: .72, calm: 9, traction: .75, lock: .59, lockAt: 10.5, lockLeast: .034, lockRate: 2.4, drag: .5, roll: 240, rollGrass: 600,
   heave: [180, 18], pitching: [115, 13], rolling: [95, 11.5], dive: .0078, lean: .0118,
@@ -87,7 +87,7 @@ const MODEL3: Profile = {
 };
 /** diesel van, 163 hp, rear drive: slow, tall, long to brake and to turn */
 const SPRINTER: Profile = {
-  id: 'sprinter', body: S, ...on(1.8325, 1.7), wr: .356, cg: .85, torque: pull(360, 120, 1500, 4500), idle: 760, limit: 4500, up: 3800, down: 1350, shiftUp: .34, shiftDown: .22, launch: 800,
+  id: 'sprinter', body: S, ...on(1.8325, 1.73), wr: .356, cg: .85, torque: pull(360, 120, 1500, 4500), idle: 760, limit: 4500, up: 3800, down: 1350, shiftUp: .34, shiftDown: .22, launch: 800,
   gears: [5, 2.6, 1.52, 1, .79, .68], final: 3.9, efficiency: .87, front: 0, reverse: [6000, 7], brake: 19000, brakeFront: .73,
   grip: [.8, .7, .47], rear: 1.16, stiff: [7.4, 10.6], hand: .78, calm: 9, traction: .7, lock: .65, lockAt: 9.5, lockLeast: .03, lockRate: 1.9, drag: .95, roll: 320, rollGrass: 900,
   heave: [170, 18], pitching: [110, 13], rolling: [85, 11], dive: .0068, lean: .0125,
