@@ -7,7 +7,6 @@ import { BONES, bones, figure, pose } from '../../src/body';
 import { Person } from '../../src/crowd';
 import { daylight } from '../../src/daytime';
 import { invert, lookAt, mul, norm, ortho, persp, planes, type M4, type V3 } from '../../src/math';
-import { PLAYER, lookOf } from '../../src/outfit';
 import { FOLK, LOOK, STAINS, type PeopleView } from '../../src/people';
 import { RenderModels } from '../../src/render/models';
 import { D, HDR, NEAR, OWN, SH, undo } from '../../src/render/types';
@@ -70,7 +69,6 @@ export class Studio extends RenderModels {
   private rows!: GPUBuffer;
   private flock = { n: 0, kind: new Uint8Array(PLACES).fill(NOBODY), pose: new Float32Array(PLACES * POSE), prev: new Float32Array(PLACES * POSE) };
   private folk: PeopleView = {
-    me: lookOf(PLAYER),
     n: 0,
     at: new Float32Array(FOLK * 4),
     variant: new Uint8Array(FOLK),
@@ -92,6 +90,7 @@ export class Studio extends RenderModels {
       if (said++ < 5) console.error('GPU:', e.error.message);
     };
     const s = new Studio(d, library);
+    s.people.folder = '/assets/people/';
     await s.prepare(progress);
     s.furnish();
     return s;
@@ -260,7 +259,7 @@ export class Studio extends RenderModels {
   }
   /** Fetches what a scene needs. After that it can be drawn at once, from any side. */
   async load(s: Scene) {
-    await Promise.all((s.parts ?? []).map(p => this.model(p)));
+    await Promise.all([...(s.parts ?? []).map(p => this.model(p)), s.person && this.people.loaded]);
   }
 
   // ---------- a picture ----------
@@ -418,7 +417,6 @@ export class Studio extends RenderModels {
     P.n = person ? 1 : 0;
     if (person) {
       const p = Object.assign(new Person(), person.pose, { yaw });
-      if (person.me) P.me = person.me;
       if (p.act?.row) figure(p, p.act.row, p.J, p.foot);
       else pose(p, p.J, p.foot);
       bones(p, p.J, P.bones, 0, p.foot);

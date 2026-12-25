@@ -36,8 +36,8 @@ export function wardrobe(build: number) {
   };
 }
 
-/** Dresses somebody: nine rows of four numbers from L[o] on. The fourth of each is the kind of cloth. `chosen`: colours that are not left to chance. */
-export function dress(build: number, rnd: () => number, L: Float32Array, o: number, chosen: { top?: string; trousers?: string; umbrella?: string } = {}) {
+/** Dresses somebody: nine rows of four numbers from L[o] on. The fourth of each is the kind of cloth. `chosen`: colours that are not left to chance; null: as in the photo. */
+export function dress(build: number, rnd: () => number, L: Float32Array, o: number, chosen: { top?: string | null; trousers?: string | null; umbrella?: string } = {}) {
   const pick = (l: string[]): string | undefined => l[Math.floor(rnd() * l.length)];
   const set = (slot: number, c: number[]) => L.set(c, o + slot * 4);
   const [upper, lower, umbrella, some] = [pick(wardrobe(build).top), pick(wardrobe(build).trousers), pick(UMBRELLAS)!, 0.9 + rnd() * 0.3];
@@ -54,7 +54,7 @@ export function dress(build: number, rnd: () => number, L: Float32Array, o: numb
     [UPPER, LOWER].forEach((slot, part) => set(slot, on(build, part, hex(NAVY), CLOTH.police)));
     return;
   }
-  const [top, trousers] = [chosen.top ?? upper, chosen.trousers ?? lower];
+  const [top, trousers] = [chosen.top === undefined ? upper : chosen.top, chosen.trousers === undefined ? lower : chosen.trousers];
   if (top) set(UPPER, on(build, 0, hex(top).map(v => v * (chosen.top ? 1 : some))));
   if (trousers) set(LOWER, on(build, 1, hex(trousers).map(v => v * (chosen.trousers ? 1 : some))));
 }

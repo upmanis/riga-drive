@@ -1,7 +1,6 @@
 // What a card shows: models of the city with their places, or a person, or a bird. The studio draws it, the catalogue makes it.
 import type { M4, V3 } from '../../src/math';
 import type { Person } from '../../src/crowd';
-import type { Look } from '../../src/body';
 
 /** the same model once or several times */
 export interface Part {
@@ -16,7 +15,6 @@ export interface Scene {
   parts?: Part[];
   person?: {
     pose: Partial<Person>;
-    /** the player's own shape */ me?: Look;
     /** nine colours of four numbers, see people.wgsl */ colours: Float32Array;
     lod: number;
   };

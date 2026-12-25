@@ -45,6 +45,20 @@ const BALL = 0.125;
 const HIGH = 0.085;
 const mid = (a, b) => scale(add(a, b), 0.5);
 
+/** the axis across each foot, towards the left, seen from its bone: measured on somebody who stands */
+const asides = {};
+function asideOf(sex) {
+  if (asides[sex]) return asides[sex];
+  const a = read(sex, STANDS[sex][0], 'static');
+  const world = a.world(a.start);
+  return (asides[sex] = ['L', 'R'].map(s => {
+    const m = world.get(`Bip01 ${s} Foot`);
+    const f = sub(origin(world.get(`Bip01 ${s} Toe0`)), origin(m));
+    const v = unit([f[2], 0, -f[0]]);
+    return [0, 4, 8].map(c => (m[c] * v[0] + m[c + 1] * v[1] + m[c + 2] * v[2]) / unitOf(m));
+  }));
+}
+
 /** One picture: joints in the lengths of the game, both feet, and the details of the bones */
 function picture(world, sex) {
   const { LA, LB, L1, L2, back, neck: NECK, k, pitch, wide, over } = SEX[sex];
@@ -72,9 +86,12 @@ function picture(world, sex) {
     const F = go(E, kn[s], an[s], L2);
     [A, B, C, D, E, F].forEach((p, n) => set(1 + n * 2 + s, p));
     const f = sub(toe[s], an[s]);
-    const flat = Math.hypot(f[0], f[2]);
-    const tip = Math.atan2(f[1], flat) + pitch;
-    foot.push((f[0] / flat) * Math.cos(tip), Math.sin(tip), (f[2] / flat) * Math.cos(tip));
+    // which way the foot points is told by the axis across it, also while its toes hang straight down
+    const a = way(world.get(`Bip01 ${s ? 'R' : 'L'} Foot`), asideOf(sex)[s]);
+    const l = Math.hypot(a[0], a[2]) || 1;
+    const [x, z] = [-a[2] / l, a[0] / l];
+    const tip = Math.atan2(f[1], f[0] * x + f[2] * z) + pitch;
+    foot.push(x * Math.cos(tip), Math.sin(tip), z * Math.cos(tip));
   }
   for (let j = 39; j < 45; j++) J.push(0);
   const F = new Float64Array(180);

@@ -29,6 +29,7 @@ type Mode = 'pre' | 'main' | 'refl' | 'shadow';
 /** Draws people, flying drops and the blood picture, with buffers and pipelines of its own so that the city's stay as they are. */
 export class PeopleDraw {
   /** what the city needs to show blood */ readonly blood: GPUBindGroupEntry[];
+  /** where bodies and pictures are, seen from the page */ folder = 'people/';
   /** when everybody can be seen; until then those whose pictures are missing are left out */ loaded: Promise<void> = Promise.resolve();
   /** the pictures each build still waits for; none before the bodies are here */ private missing: (Set<number> | undefined)[] = [];
   private P: Record<string, GPURenderPipeline> = {};
@@ -83,7 +84,7 @@ export class PeopleDraw {
   }
   /** The bodies, then the pictures: first those of the player. */
   private async load(only?: number[]) {
-    const r = await fetch('people/people.bin');
+    const r = await fetch(`${this.folder}people.bin`);
     if (!r.ok || !r.body) throw new Error(`Could not load the people (${r.status})`);
     let bytes = new Uint8Array(await r.arrayBuffer());
     // some servers send it unpacked already
@@ -98,7 +99,7 @@ export class PeopleDraw {
     this.B.i = this.d.createBuffer({ size: (triangles.byteLength + 3) & ~3, usage: 0x18 });
     this.d.queue.writeBuffer(this.B.v, 0, corners);
     this.d.queue.writeBuffer(this.B.i, 0, triangles, 0, triangles.byteLength & ~3);
-    const S = skins(this.d, pictures);
+    const S = skins(this.d, pictures, this.folder);
     this.group = this.with(S.views);
     this.builds = people;
     this.missing = people.map((p, k) => {
