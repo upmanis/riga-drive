@@ -1,5 +1,6 @@
 import type { V3 } from './math';
 import { CYCLES, type Pace } from './cycle/profiles';
+/** How much of its grip a soaked surface takes away: asphalt, setts, grass. */ export const WET = [.25, .3, .2];
 /**
  * How each vehicle drives: one row per model. Change a number here and only that model changes.
  * Metres, kilograms, seconds, newtons, radians. +x is the vehicle's left, +z forwards; the origin is on the road midway between the axles.

@@ -2,14 +2,12 @@ import { World } from './world';
 import type { Hit } from './impact';
 import { clamp, cross, norm, type M4, type V3 } from './math';
 export interface Input { throttle: number; brake: number; steer: number; hand: boolean }
-import { E36, type Profile } from './vehicles';
+import { E36, WET, type Profile } from './vehicles';
 import type { Cycle } from './cycle/cycle';
 import { ride, Rider } from './cycle/ride';
 const G = 9.81;
 /** The one vehicle that is being driven; its numbers come from vehicles.ts. Planar rigid body with slip-angle tyres and load transfer, plus sprung ride height, pitch and roll. */
 export const EDGE = 5; // the car is stopped this many metres inside the end of the map
-/** How much of its grip a soaked surface takes away: asphalt, setts, grass. */
-const WET = [.25, .3, .2];
 export class Car {
   /** how wet the streets are, 0 to 1, as in weather.ts */ wet = 0;
   x = 0; z = 0; yaw = 0; vx = 0; vz = 0; w = 0; y = 0; vy = 0; pitch = 0; roll = 0; vp = 0; vr = 0; steer = 0; spin = 0; spinR = 0; ax = 0; ay = 0; rpm = 900; gear = 1; slip = 0; hit = 0; braking = false; reversing = false; wetT = 0; shiftT = 0; safe: number[] = []; hits: Hit[] = []; scrape = 0; scrapeKind = 0; // for the sounds: new collisions, and speed along whatever the body is touching

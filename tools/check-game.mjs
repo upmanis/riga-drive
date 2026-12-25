@@ -85,11 +85,14 @@ async function drive(vite) {
   for (const p of Object.values(PROFILES)) for (const wet of [0, 1]) {
     const c = new Car(flat);
     c.take(p, null, 0, 0, 0);
-    Object.assign(c, { wet, vz: 100 / 3.6 });
+    if (p.cycle) c.cycle = bikes.adopt(p.id, null, { o: [0, 0, 0], R: [1, 0, 0, 0, 1, 0, 0, 0, 1] }).cycle;
+    const kmh = p.cycle ? 25 : 100;
+    Object.assign(c, { wet, vz: kmh / 3.6 });
     for (let k = 0; k < 20 * 120 && c.speed > .1; k++) c.step(1 / 120, { throttle: 0, brake: 1, steer: 0, hand: false });
     if (!wet) dry[p.id] = c.z;
-    else need(c.z > dry[p.id] * 1.2 && c.z < dry[p.id] * 1.45, `${p.id} stops from 100 km/h in ${dry[p.id].toFixed(0)} m when dry and ${c.z.toFixed(0)} m when wet`);
+    else need(c.z > dry[p.id] * 1.2 && c.z < dry[p.id] * 1.45, `${p.id} stops from ${kmh} km/h in ${dry[p.id].toFixed(1)} m when dry and ${c.z.toFixed(1)} m when wet`);
   }
+  bikes.list = [];
   // everybody else
   car.reset(true); const cars = new Map(traffic.out.map(c => [c, [c.x, c.z]])), folk = crowd.folk.filter(p => p.here && !p.mine).map(p => [p, p.x, p.z]); need(cars.size, 'There are no other cars'); need(folk.length, 'There are no people');
   for (let k = 0; k < 6 && traffic.trams && !traffic.trams.bodies.length; k++) run(5); /* where no track is near they come after some seconds */ const trams = (traffic.trams?.bodies ?? []).map(b => [b, b.x, b.z]); if (H.trams && !place) need(trams.length, 'There are no trams'); /* elsewhere none may come near in this time */ run(10); const rode = trams.filter(([b, x, z]) => Math.hypot(b.x - x, b.z - z) > 3).length;

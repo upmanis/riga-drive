@@ -320,7 +320,7 @@ Key `E` (`Y` on a gamepad) gets you out of a car that stands still, and into the
 - Drivers watch the player closely: whoever is on their lane, or will be within `WATCH` seconds (`src/traffic.ts`) if they walk on like this, is let across.
 - `src/takeover.ts`: the sequence of getting in and out, with the time each part takes. The poses are in `act()` in `src/body.ts`.
 - `src/vehicles.ts`: one row per model with weight, engine, gears, brakes, grip, steering, suspension and cameras. A new model needs a row here.
-- Wet streets take grip away from every model, for braking, bends and pulling away: `WET` in `src/car.ts`. It follows how wet the streets look, so it lasts until they have dried.
+- Wet streets take grip away from every model, for braking, bends and pulling away: `WET` in `src/vehicles.ts`; bicycles too, in `src/cycle/ride.ts`. It follows how wet the streets look, so it lasts until they have dried.
 - `src/traffic.ts`: cars without a driver (`left`), six at most besides the E36, and how far their doors are open (`open`).
 - Front doors: `tools/traffic/doors.mjs` cuts them out of the finished body of each car when the city is built. The models with open doorways are drawn only while a door moves. See `docs/traffic-car-format.md`.
 
@@ -616,7 +616,7 @@ A new `BETTER_AUTH_SECRET` signs everybody out. To try it locally, put the three
 
 For signed-in players the database keeps one row for each day (of Riga): visits, seconds played and metres driven, in the table `stats`. Not where somebody drives.
 
-The table `plays` has one row for each session: `started` and `seen` (its last report) in seconds since 1970, `seconds` played, and the metres `driven` and `walked`. A session ends after half an hour without a report, so loading the page again goes on with it. The totals of a player are the sums of their rows; nothing else keeps them. The game shows this session over the speed, and the totals in the account menu. The admin pages show driving only, from `stats`. All sessions of a player:
+The table `plays` has one row for each session: `started` and `seen` (its last report) in seconds since 1970, `seconds` played, and the metres `driven` and `walked`. A session ends after half an hour without a report, so loading the page again goes on with it. The totals of a player are the sums of their rows; nothing else keeps them. Riding a bicycle counts as time played, but not as kilometres. The game shows this session over the speed, and the totals in the account menu. The admin pages show driving only, from `stats`. All sessions of a player:
 
     select datetime("started", 'unixepoch') "began", "seconds" / 60 "minutes", "driven" / 1000.0 "km by car", "walked" / 1000.0 "km on foot"
     from "plays" where "userId" = '…' order by "started" desc
