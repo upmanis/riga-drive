@@ -17,8 +17,6 @@ export interface Env {
   BETTER_AUTH_SECRET?: string;
 }
 const DAY = 86400;
-/** the name in the database of a player whose name is not known: everybody who has not signed in since names are kept */
-export const NAMELESS = 'Player';
 
 /** Without its secrets a copy of the site works as before, only nobody can sign in. */
 export const ready = (e: Env) => !!(e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET && (e.BETTER_AUTH_SECRET?.length ?? 0) >= 32);
@@ -39,7 +37,7 @@ const make = (env: Env) =>
         scope: ['openid', 'email', 'profile'],
         prompt: 'select_account',
         overrideUserInfoOnSignIn: true, // who joined before names were kept gets theirs, and a changed name follows
-        mapProfileToUser: p => ({ name: p.name?.trim() || NAMELESS, image: undefined }),
+        mapProfileToUser: p => ({ name: p.name?.trim() ?? '' /* empty: not known */, image: undefined }),
       },
     },
     onAPIError: { errorURL: `${env.SITE}/?signin=failed` }, // back to the game, also when the sign-in was left open too long
