@@ -1,3 +1,4 @@
+import { LOOKS } from './body';
 import type { Car } from './car';
 import type { Crowd, Person } from './crowd';
 import { clamp } from './math';
@@ -16,9 +17,9 @@ const DRIVES = [0, 0.53, -0.03, -0.2, 0, 0, 0.12, 0.39, 0.66, 0.3, -0.1, 0.39, 0
 const RESTS = [0, 0.53, -0.03, -0.24, 0, 0, 0.13, 0.39, 0.62, 0.2, -0.13, 0.39, 0.66, 0.3, 0.11, 0.75, 0.2, -0.1, 0.75, 0.22, 0.32, 0.6];
 /** height of the seat for which they are made */
 const SEAT = 0.52;
-/** the top of their head then, for somebody of ordinary size, and how thick a roof is */
-const HEAD = 1.31,
-  UNDER = 0.08;
+/** from the hips to the top of the head of a man and a woman who sit, and how far the roof of a car stays above that, m */
+const SITS = [0.917, 0.832],
+  CLEAR = 0.07;
 /** how far to the side of the car's middle somebody sits in front */
 export const seatX = (P: Profile) => P.seatX ?? P.body.hw - 0.4;
 
@@ -85,7 +86,8 @@ export class Crew {
   }
   private put(p: Person, c: { x: number; y: number; z: number; yaw: number }, P: Profile, side: number, steer: number) {
     [p.x, p.z] = from(c, side * seatX(P), P.door[1]);
-    p.y = c.y + Math.min(P.door[2] - SEAT, P.tops.roof - UNDER - HEAD * p.scale); // tall ones sink into the seat of a low car
+    const head = DRIVES[1] + SITS[+!!LOOKS[p.variant].woman];
+    p.y = c.y + Math.min(P.door[2] - SEAT, P.tops.roof - CLEAR - head * p.scale); // tall ones sink into the seat of a low car
     p.yaw = c.yaw;
     p.aboard = true;
     const row = side > 0 ? [...DRIVES] : [...RESTS];

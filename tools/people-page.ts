@@ -1,13 +1,17 @@
-// The page behind tools/draw-people.mjs: draws people of src/body.ts with src/people.wgsl into one picture, in the light of a bright day.
+// The page behind tools/draw-people.mjs: draws people with src/people.ts and src/people.wgsl into one picture, in the light of a bright day.
 import common from '../src/common.wgsl?raw';
 import model from '../src/scene/model.wgsl?raw';
 import people from '../src/people.wgsl?raw';
 import surface from '../src/scene/surface.wgsl?raw';
-import { BONES, LOOKS, ME, act, bodyMesh, bones, figure, pose, type Act } from '../src/body';
+import { BONES, LOOKS, ME, act, bones, figure, pose, type Act } from '../src/body';
 import { Crowd, Person } from '../src/crowd';
+import { riderOf, sit } from '../src/cycle/couriers';
+import { Cycle } from '../src/cycle/cycle';
 import { POST } from '../src/guards';
+import { EYES, gaze } from '../src/human/gaze';
 import { lookAt, mul, ortho, persp, type V3 } from '../src/math';
-import { FOLK, LOOK } from '../src/people';
+import { FOLK, LOOK, PeopleDraw, type PeopleView } from '../src/people';
+import { Vehicle, type Spec } from '../src/traffic';
 
 interface Shot {
   who: number;
@@ -21,15 +25,17 @@ interface Shot {
   w: number;
   h: number;
   lod: number;
-  has: '' | 'phone' | 'umbrella' | 'pockets';
-  act: '' | Act | 'post';
+  has: '' | 'phone' | 'umbrella';
+  /** ride: a courier without his bicycle; phase is the turn of the cranks, t how far a foot is on the road */ act: '' | Act | 'post' | 'ride';
   t: number;
   seed: number;
   time: number;
+  /** how far the eyes are closed, and turned aside and up; nothing: as at this time */
+  eyes?: number[];
 }
 /** A light like that of the game, without the city: one sun with a shadow, a sky, a pavement. */
 const LIGHT = `
-@group(2) @binding(0) var tS: texture_depth_2d; @group(2) @binding(1) var sS2: sampler_comparison;
+@group(0) @binding(40) var tS: texture_depth_2d; @group(0) @binding(41) var sS2: sampler_comparison;
 fn skyOf(d: vec3f) -> vec3f { return mix(vec3f(.30, .28, .25), mix(vec3f(.78, .84, .92), vec3f(.42, .58, .86), sat(d.y)), sst(-.25, .15, d.y)); }
 fn shadeOf(w: vec3f, n: vec3f) -> f32 {
   let q = F.shadow[0] * vec4f(w + n * .006, 1.); let uv = q.xy * vec2f(.5, -.5) + .5; var s = 0.;
@@ -57,89 +63,81 @@ struct GO { @builtin(position) pos: vec4f, @location(0) w: vec3f };
   let s = Sf(vec3f(.3, .29, .275) * mix(.6, 1., sst(.0, .012, g)), .9, 0., vec3f(0., 1., 0.), vec3f(0.), 1., 0.);
   let c = lit(s, i.w, s.n, normalize(F.cam.xyz - i.w)); return FO(vec4f(mix(tone(c), vec3f(.8, .84, .88), sst(4., 22., length(i.w.xz))), 1.), vec2f(0.));
 }`;
+/** makes the large picture small */
+const SMALL = `
+@group(0) @binding(0) var big: texture_2d<f32>;
+@vertex fn vs(@builtin(vertex_index) k: u32) -> @builtin(position) vec4f { return vec4f(f32(k & 1u) * 4. - 1., f32(k >> 1u) * 4. - 1., 0., 1.); }
+@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  var s = vec4f(0.);
+  for (var y = 0u; y < ZOOMu; y++) { for (var x = 0u; x < ZOOMu; x++) { s += textureLoad(big, vec2u(p.xy) * ZOOMu + vec2u(x, y), 0); } }
+  return vec4f(s.rgb / f32(ZOOMu * ZOOMu), 1.);
+}`;
 
-export async function draw(shots: Shot[]) {
+export async function draw(shots: Shot[], /** of a courier */ bicycle: Spec) {
   const ad = await navigator.gpu?.requestAdapter();
   if (!ad) throw new Error('This browser has no WebGPU here');
-  const d = await ad.requestDevice(),
+  const packed = 'texture-compression-bc',
+    d = await ad.requestDevice({ requiredFeatures: ad.features.has(packed) ? [packed] : [] }),
     errs: string[] = [];
   d.onuncapturederror = e => errs.push(e.error.message);
   const light = LIGHT.replace('/*SKIN*/vec3f(0.)', 'fleshLight(s, l, v, sun, sh)');
   const code = `${common}\n${model}\n${surface}\n${people}\n${light}`;
-  const module = d.createShaderModule({ code }),
-    FMT: GPUTextureFormat = 'rgba8unorm',
-    S = 2048;
+  const module = d.createShaderModule({ code });
+  for (const m of (await module.getCompilationInfo()).messages) if (m.type === 'error') throw new Error(`${m.message}: ${code.split('\n')[m.lineNum - 1]}`);
+  const HDR: GPUTextureFormat = 'rgba16float',
+    S = 2048,
+    Z = 3;
   const buf = (size: number, usage: number) => d.createBuffer({ size, usage: usage | 8 });
   const send = (b: GPUBuffer, at: number, a: Float32Array | Uint32Array) => d.queue.writeBuffer(b, at, a as Float32Array<ArrayBuffer>);
-  const corner: GPUVertexBufferLayout[] = [
-    {
-      arrayStride: 32,
-      attributes: [
-        { shaderLocation: 0, offset: 0, format: 'float32x3' },
-        { shaderLocation: 1, offset: 12, format: 'snorm8x4' },
-        { shaderLocation: 2, offset: 16, format: 'float32x2' },
-        { shaderLocation: 3, offset: 24, format: 'unorm8x4' },
-        { shaderLocation: 4, offset: 28, format: 'unorm8x4' },
-      ],
-    },
-    { arrayStride: 4, stepMode: 'instance', attributes: [{ shaderLocation: 5, offset: 0, format: 'uint32' }] },
-  ];
-  const entry = (binding: number, visibility: number, type: GPUBufferBindingType) => ({ binding, visibility, buffer: { type } });
-  const g0 = d.createBindGroupLayout({ entries: [entry(0, 3, 'uniform')] });
-  const g1 = d.createBindGroupLayout({ entries: [entry(0, 1, 'uniform'), entry(2, 1, 'read-only-storage'), entry(3, 3, 'read-only-storage')] });
-  const g2 = d.createBindGroupLayout({
-    entries: [
-      { binding: 0, visibility: 2, texture: { sampleType: 'depth' } },
-      { binding: 1, visibility: 2, sampler: { type: 'comparison' } },
-    ],
-  });
-  const lay = (l: GPUBindGroupLayout[]) => d.createPipelineLayout({ bindGroupLayouts: l });
-  const targets: GPUColorTargetState[] = [{ format: FMT }, { format: 'rg16float', writeMask: 0 }];
-  const main = (vs: string, fs: string, buffers: GPUVertexBufferLayout[], topology: GPUPrimitiveTopology) =>
-    d.createRenderPipeline({
-      layout: lay([g0, g1, g2]),
-      vertex: { module, entryPoint: vs, buffers },
-      fragment: { module, entryPoint: fs, targets },
-      primitive: { topology },
-      multisample: { count: 4 },
-      depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' },
-    });
-  const body = main('vsP', 'fsP', corner, 'triangle-list'),
-    ground = main('vsG', 'fsG', [], 'triangle-strip');
-  const deep = d.createRenderPipeline({
-    layout: lay([g0, g1]),
-    vertex: { module, entryPoint: 'vsPDepth', buffers: corner },
-    depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less' },
-  });
   const frame = buf(65536, 64),
-    view = buf(64, 64),
-    sunView = buf(64, 64),
-    B = buf(FOLK * BONES * 96, 128),
-    L = buf(FOLK * LOOK * 4, 128),
-    at = buf(4, 32);
-  const shadow = d.createTexture({ size: [S, S], format: 'depth32float', usage: 20 });
-  const G0 = d.createBindGroup({ layout: g0, entries: [{ binding: 0, resource: { buffer: frame } }] });
-  const group1 = (v: GPUBuffer) =>
-    d.createBindGroup({
-      layout: g1,
+    views = buf(256 * 5, 64),
+    shadow = d.createTexture({ size: [S, S], format: 'depth32float', usage: 20 });
+  const base: GPUBindGroupLayoutEntry[] = [
+      { binding: 0, visibility: 3, buffer: {} },
+      { binding: 1, visibility: 2, sampler: {} },
+    ],
+    given: GPUBindGroupEntry[] = [
+      { binding: 0, resource: { buffer: frame } },
+      { binding: 1, resource: d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 }) },
+    ];
+  const deep = d.createBindGroupLayout({ entries: base }),
+    scene = d.createBindGroupLayout({
       entries: [
-        { binding: 0, resource: { buffer: v } },
-        { binding: 2, resource: { buffer: B } },
-        { binding: 3, resource: { buffer: L } },
+        ...base,
+        { binding: 40, visibility: 2, texture: { sampleType: 'depth' } },
+        { binding: 41, visibility: 2, sampler: { type: 'comparison' } },
       ],
     });
-  const G1 = group1(view),
-    G1s = group1(sunView);
-  const G2 = d.createBindGroup({
-    layout: g2,
-    entries: [
-      { binding: 0, resource: shadow.createView() },
-      { binding: 1, resource: d.createSampler({ compare: 'less', magFilter: 'linear', minFilter: 'linear' }) },
-    ],
-  });
-  // offsets in Frame, in numbers: four matrices, three of the shadow, 641 of moving parts, then rows of four
-  const REST = 16 * (4 + 3 + 641),
-    cols = Math.min(shots.length, Math.max(1, Math.floor(1980 / shots[0].w))),
+  const G0 = d.createBindGroup({ layout: deep, entries: given }),
+    G1 = d.createBindGroup({
+      layout: scene,
+      entries: [
+        ...given,
+        { binding: 40, resource: shadow.createView() },
+        { binding: 41, resource: d.createSampler({ compare: 'less', magFilter: 'linear', minFilter: 'linear' }) },
+      ],
+    });
+  const eyes = d.createBindGroupLayout({ entries: [{ binding: 0, visibility: 1, buffer: { hasDynamicOffset: true } }] }),
+    G2 = d.createBindGroup({ layout: eyes, entries: [{ binding: 0, resource: { buffer: views, size: 64 } }] });
+  const ground = d.createRenderPipeline({
+      layout: d.createPipelineLayout({ bindGroupLayouts: [scene, eyes] }),
+      vertex: { module, entryPoint: 'vsG' },
+      fragment: { module, entryPoint: 'fsG', targets: [{ format: HDR }, { format: 'rg16float', writeMask: 0 }] },
+      primitive: { topology: 'triangle-strip' },
+      depthStencil: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' },
+    }),
+    less = d.createShaderModule({ code: SMALL.replaceAll('ZOOM', String(Z)) }),
+    small = d.createRenderPipeline({
+      layout: 'auto',
+      vertex: { module: less, entryPoint: 'vs' },
+      fragment: { module: less, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
+    });
+  const D = new PeopleDraw(d, module, scene, deep, views);
+  await D.init([...new Set(shots.map(s => s.who))]);
+  await D.loaded;
+  // offsets in Frame, in numbers: four matrices, three of the shadow, 441 of moving parts, then rows of four
+  const REST = 16 * (4 + 3 + 441),
+    cols = Math.min(shots.length, Math.max(1, Math.floor(1990 / shots[0].w))),
     W = shots[0].w,
     H = shots[0].h;
   const cv = Object.assign(document.createElement('canvas'), { width: W * cols, height: H * Math.ceil(shots.length / cols) }),
@@ -168,23 +166,27 @@ export async function draw(shots: Shot[]) {
     seed = s.seed * 7919;
     if (s.who === ME) crowd.wear(crowd.outfit);
     else (crowd as unknown as { dress(p: Person, k: number): void }).dress(p, 1);
-    const look = crowd.view.looks.slice(s.who === ME ? 0 : LOOK, s.who === ME ? LOOK : LOOK * 2),
-      mat = new Float32Array(BONES * 12);
+    const V = crowd.view as PeopleView,
+      looks = V.looks.slice(s.who === ME ? 0 : LOOK, s.who === ME ? LOOK : LOOK * 2);
+    V.looks.set(looks, 0);
+    gaze(s.seed, s.time, false, V.looks, EYES);
+    if (s.eyes) V.looks.set(s.eyes, EYES);
+    V.variant[0] = s.who;
+    V.at.set([0, 0.9, 0, 1]);
+    V.n = 1;
     if (s.act === 'post') {
       p.umbrella = true;
       figure(p, POST, p.J, p.foot);
+    } else if (s.act === 'ride') {
+      const c = Object.assign(new Vehicle(bicycle, 0), { crank: s.phase * 2 * Math.PI, stand: s.t, cadence: s.v, rest: s.t ? 0 : -1 });
+      sit(p, c, riderOf(new Cycle(c.spec, null)), world);
+      figure(p, p.act!.row!, p.J, p.foot);
     } else if (s.act) act(p, s.act, s.t, p.J, p.foot);
     else pose(p, p.J, p.foot);
-    bones(p, p.J, mat, 0, p.foot);
-    send(B, 0, mat);
-    send(B, FOLK * BONES * 48, mat);
-    send(L, 0, look);
-    send(at, 0, new Uint32Array([0]));
-    const mesh = bodyMesh(s.who === ME ? crowd.view.me : LOOKS[s.who], s.lod),
-      vb = buf(mesh.v.byteLength, 32),
-      ib = buf(mesh.i.byteLength, 16);
-    send(vb, 0, mesh.v);
-    send(ib, 0, mesh.i);
+    if (s.act) p.fists = 0.9;
+    bones(p, p.J, V.bones, 0, p.foot);
+    V.prev.set(V.bones.subarray(0, BONES * 12));
+    D.update(V);
     const mid: V3 = [0, s.at, 0],
       c = Math.cos(s.up),
       eye: V3 = [Math.sin(s.yaw) * c * s.dist, s.at + Math.sin(s.up) * s.dist, Math.cos(s.yaw) * c * s.dist];
@@ -199,53 +201,52 @@ export async function draw(shots: Shot[]) {
     F.set([...eye, s.time], REST);
     F.set([sun[0] / sl, sun[1] / sl, sun[2] / sl, 1], REST + 4);
     send(frame, 0, F);
-    send(view, 0, M);
-    send(sunView, 0, SM);
-    const z = 2,
-      tex = (format: GPUTextureFormat, sampleCount: number, usage: number) => d.createTexture({ size: [W * z, H * z], format, sampleCount, usage });
-    const ms = tex(FMT, 4, 16),
-      mv = tex('rg16float', 4, 16),
-      mz = tex('depth32float', 4, 16),
-      done = tex(FMT, 1, 17),
-      row = Math.ceil((W * z * 4) / 256) * 256;
-    const back = d.createBuffer({ size: row * H * z, usage: 9 }),
-      q = d.createCommandEncoder();
-    const put = (r: GPURenderPassEncoder) => {
-      r.setVertexBuffer(0, vb);
-      r.setVertexBuffer(1, at);
-      r.setIndexBuffer(ib, 'uint32');
-      r.drawIndexed(mesh.i.length);
-    };
-    const r1 = q.beginRenderPass({
-      colorAttachments: [],
-      depthStencilAttachment: { view: shadow.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
-    });
-    r1.setPipeline(deep);
+    send(views, 0, M);
+    send(views, 512, SM);
+    const tex = (format: GPUTextureFormat, usage: number, z = Z) => d.createTexture({ size: [W * z, H * z], format, usage });
+    const big = tex(HDR, 20),
+      way = tex('rg16float', 16),
+      far = tex('depth32float', 16).createView(),
+      done = tex('rgba8unorm', 17, 1),
+      row = Math.ceil((W * 4) / 256) * 256;
+    const back = d.createBuffer({ size: row * H, usage: 9 }),
+      q = d.createCommandEncoder(),
+      from: V3 = [0, 0, [0, 20, 50][s.lod]],
+      none = () => {};
+    const only = (view: GPUTextureView, depthClearValue: number) =>
+      q.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view, depthClearValue, depthLoadOp: 'clear', depthStoreOp: 'store' } });
+    const r1 = only(shadow.createView(), 1);
     r1.setBindGroup(0, G0);
-    r1.setBindGroup(1, G1s);
-    put(r1);
+    D.draw(r1, [], from, 'shadow', 2, 1e9, none);
     r1.end();
-    const r2 = q.beginRenderPass({
-      colorAttachments: [
-        { view: ms.createView(), resolveTarget: done.createView(), loadOp: 'clear', storeOp: 'discard', clearValue: [0.8, 0.84, 0.88, 1] },
-        { view: mv.createView(), loadOp: 'clear', storeOp: 'discard' },
-      ],
-      depthStencilAttachment: { view: mz.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' },
-    });
+    const r2 = only(far, 0);
     r2.setBindGroup(0, G0);
-    r2.setBindGroup(1, G1);
-    r2.setBindGroup(2, G2);
-    r2.setPipeline(ground);
-    r2.draw(4);
-    r2.setPipeline(body);
-    put(r2);
+    D.draw(r2, [], from, 'pre', 0, 1e9, none);
     r2.end();
-    q.copyTextureToBuffer({ texture: done }, { buffer: back, bytesPerRow: row }, [W * z, H * z]);
+    const r3 = q.beginRenderPass({
+      colorAttachments: [
+        { view: big.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0.8, 0.84, 0.88, 1] },
+        { view: way.createView(), loadOp: 'clear', storeOp: 'discard' },
+      ],
+      depthStencilAttachment: { view: far, depthLoadOp: 'load', depthStoreOp: 'discard' },
+    });
+    r3.setBindGroup(0, G1);
+    D.draw(r3, [], from, 'main', 0, 1e9, none);
+    r3.setBindGroup(1, G2, [0]);
+    r3.setPipeline(ground);
+    r3.draw(4);
+    r3.end();
+    const r4 = q.beginRenderPass({ colorAttachments: [{ view: done.createView(), loadOp: 'clear', storeOp: 'store' }] });
+    r4.setPipeline(small);
+    r4.setBindGroup(0, d.createBindGroup({ layout: small.getBindGroupLayout(0), entries: [{ binding: 0, resource: big.createView() }] }));
+    r4.draw(3);
+    r4.end();
+    q.copyTextureToBuffer({ texture: done }, { buffer: back, bytesPerRow: row }, [W, H]);
     d.queue.submit([q.finish()]);
     await back.mapAsync(1);
     const px = new Uint8Array(back.getMappedRange()),
-      im = new ImageData(W * z, H * z);
-    for (let y = 0; y < H * z; y++) im.data.set(px.subarray(y * row, y * row + W * z * 4), y * W * z * 4);
+      im = new ImageData(W, H);
+    for (let y = 0; y < H; y++) im.data.set(px.subarray(y * row, y * row + W * 4), y * W * 4);
     pen.drawImage(await createImageBitmap(im), (n % cols) * W, Math.floor(n / cols) * H, W, H);
   }
   if (errs.length) throw new Error(errs.join('\n'));

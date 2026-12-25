@@ -1,4 +1,4 @@
-// The box on a courier's back. It is part of him as long as he rides, walks or flies; the people of crowd.ts know nothing of it.
+// The box on a courier's back. It hangs on him as long as he rides, walks or flies; the people of crowd.ts know nothing of it.
 // Where he falls on it the straps give way: it comes off, tumbles over the road by itself (loose.ts) and stays there while he is about.
 import { HEAD, HIL, HIR, SHL, SHR } from '../body';
 import { DOWN } from '../rolling';

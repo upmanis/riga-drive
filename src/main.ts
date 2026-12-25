@@ -17,12 +17,12 @@ import { Bikes } from './cycle/bikes';
 import { Knocked } from './cycle/knocked';
 import { Crowd } from './crowd';
 import { Birds } from './birds';
-import { RESTS } from './people';
 import { rainfall } from './weather';
 import { clamp } from './math';
 import { t as tr, tError } from './language';
 import { Atlas } from './game/atlas';
 import { Camera } from './game/camera';
+import { Chase } from './game/chase';
 import { Controls } from './game/controls';
 import { Horn } from './game/horn';
 import { Hud } from './game/hud';
@@ -118,10 +118,11 @@ async function start() {
   later('monument');
   traffic.ready = (x, z, r) => stream.ready(x, z, r);
   const player = new Player(world, car, traffic, crowd, bikes);
+  const chase = new Chase(world, traffic, car);
+  let hunted = asks.get('chase') === '1'; /* ?chase=1: a police car comes after the player as soon as there is one */
   crowd.riders = () => traffic.out.filter(c => c.spec.cycle);
   traffic.struck = (...hit) => crowd.struck(...hit);
   const knocked = new Knocked({ crowd, traffic, bikes });
-  traffic.rest.forEach((m, k) => crowd.view.stains.set(m, RESTS + k * 16));
   if (+(ask ?? 0) > 0) crowd.want = Math.min(256, +ask!);
   const knock = () => {
     const cars = [
@@ -223,6 +224,7 @@ async function start() {
       const w = controls.walk();
       player.step(1 / 120, w.right, w.ahead, w.run, camera.yaw + camera.orbit);
     }
+    if (hunted && chase.start()) hunted = false;
     traffic.step(1 / 120);
     knocked.step(1 / 120);
     crowd.step();
@@ -325,6 +327,7 @@ async function start() {
       keys: controls.keys,
       car,
       traffic,
+      chase,
       crowd,
       birds,
       loose,

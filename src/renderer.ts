@@ -315,7 +315,6 @@ export class Renderer extends RenderPasses {
       }
       di[k * 16 + 13] = k < 6 ? 0 : others.lamps[others.owner[k - 6]];
       di[k * 16 + 14] = k + 1;
-      di[k * 16 + 15] = k < 6 ? 0 : -(others.hurt[k - 6] ?? 0);
     });
     d.queue.writeBuffer(this.placed, INST, di);
     const e = d.createCommandEncoder(),

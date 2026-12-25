@@ -1,90 +1,60 @@
-// What people on the street wear: the colours there are, which build wears which, and how one of them is chosen.
-// The cuts are LOOKS in body.ts, the player's own clothes are in outfit.ts.
-import { EXTRA, HAIR, INNER, LOWER, SHOE, SKIN, SOLE, UPPER, type Look } from './body';
-import { CLOTH } from './outfit';
+// What people on the street wear: their clothes are photos (human/cast.ts); here are the colours these are dyed in, and how one of them is chosen.
+// The player's own colours are in outfit.ts.
+import { EXTRA, GUARD, INNER, LOOKS, LOWER, POLICEMAN, POLICEWOMAN, SHOE, SKIN, SOLE, UPPER } from './human/cast';
+import shades from './human/shades.json';
 
 /** colours are written '#rrggbb' and drawn in linear light */
 export const hex = (s: string) => [1, 3, 5].map(i => (parseInt(s.slice(i, i + 2), 16) / 255) ** 2.2);
+const light = (c: number[]) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
 
-const SKINS = ['#e8bfa2', '#dcae90', '#eccbb2', '#d6a583', '#b98361', '#7d5138'];
-const HAIRS = ['#2a1f18', '#4a3524', '#6e5236', '#a3835a', '#c9ab78', '#8e8a85', '#18130f', '#5a3826'];
-const DARK_HAIRS = ['#18130f', '#2a1f18'];
-const GREY_HAIR = '#a8a5a0';
-const COATS = [
+/** kinds of cloth, numbered as in people.wgsl: as in the photo, dyed, the uniform of the police, the greatcoat of the guard */
+export const CLOTH = { photo: 0, dyed: 1, police: 7, guard: 8 } as const;
+const TOPS = [
   ...['#22262d', '#39424e', '#1d2b44', '#5b4a3a', '#6a3331', '#3d4f3c', '#8a7c66'],
-  ...['#b9a98d', '#46546b', '#2f2f31', '#6f4a37', '#6d6f73', '#c4bfb4', '#365a63'],
+  ...['#b9a98d', '#46546b', '#2f2f31', '#6f4a37', '#6d6f73', '#c4bfb4', '#365a63', '#dedcd6', '#8f9499'],
 ];
-const SUITS = ['#1f2530', '#2b2d33', '#3a3f4a', '#4a3d33', '#26304a', '#5c5a55'];
-const DRESSES = ['#6a3331', '#1d2b44', '#2f5140', '#22262d', '#8a6a4a', '#7d3a52', '#46546b'];
-const TROUSERS = ['#23262c', '#2c3a52', '#3d4f6b', '#1c1c1e', '#57503f', '#4b4b4e', '#6a5b47'];
-const JEANS = ['#2c3a52', '#3d4f6b', '#566b8a', '#22293a', '#30343c'];
-const TIGHTS = ['#1b1a1c', '#8d6a55', '#2b2b30'];
-const SHOES = ['#17150f', '#2f2219', '#4a3322', '#d8d4cc', '#26262a', '#5d6470', '#a9a59c'];
-const EXTRAS = ['#7a2230', '#20303f', '#c39a35', '#2f5140', '#1d1d20', '#8b3f2c', '#3c5f86'];
-const SHIRTS = ['#dedcd6', '#1f2126', '#8f9499', '#c9bda6', '#3c4b63', '#6c2f33', '#4d5a48'];
-const DRESS_SHIRTS = ['#e6e6e4', '#c3d2e4', '#e6e6e4', '#d9c9cf'];
-const { plain: PLAIN, denim: DENIM, knit: KNIT, wool: WOOL, check: CHECK, police: POLICE, guard: GUARD } = CLOTH;
-/** the winter uniform of the police: dark blue, its yellow panels and bands are painted in people.wgsl */
+const TROUSERS = ['#23262c', '#2c3a52', '#3d4f6b', '#1c1c1e', '#57503f', '#4b4b4e', '#6a5b47', '#22293a'];
+const UMBRELLAS = ['#1d1d20', '#20303f', '#7a2230', '#1d1d20', '#2f5140', '#3c5f86', '#c39a35'];
+/** the uniform of the State Police: dark blue, its yellow panels and bands are painted in people.wgsl */
 const NAVY = '#1b2540';
-const POLICE_BOOTS = '#141416';
-/** the honour guard: greatcoat and cap of one brown cloth, black leather */
+/** the honour guard: greatcoat and cap of one brown cloth, black leather and gloves */
 const GUARD_BROWN = '#3b3529';
 const GUARD_BLACK = '#121213';
 
-/** from this skin on, hair is always dark */
-const DARK_FROM = 4;
-/** the first shoes are leather with a dark sole */
-const LEATHER = 3;
+/** A colour as the shader wants it, for cloth that is `shade` bright in the photo: dyed keeps its folds and becomes this bright. `part`: 0 top, 1 trousers. */
+export const on = (build: number, part: number, c: number[], kind: number = CLOTH.dyed) => [...c.map(v => v / Math.max(shades[build][part], 0.004)), kind];
 
-/** Everything that somebody of this build may wear. A colour that is listed twice is worn twice as often. */
-export function wardrobe(K: Look) {
-  const suit = K.top === 'blazer';
-  const dressed = K.top === 'dress';
-  const guard = K.top === 'greatcoat';
-  const uniform = K.top === 'uniform' || guard;
-  const cloth = guard ? GUARD : POLICE;
-  const colour = guard ? GUARD_BROWN : NAVY;
+/** Everything that somebody of this build may wear. Nothing in a list: as in the photo. */
+export function wardrobe(build: number) {
+  const { dye } = LOOKS[build];
+  /** dark cloth has too few shades in its photo to become light, and bright cloth would lose its folds in the dark */
+  const fits = (list: string[], part: number) => list.filter(c => light(hex(c)) < shades[build][part] * 7 + 0.01 && light(hex(c)) > shades[build][part] * 0.05);
   return {
-    skin: SKINS,
-    hair: HAIRS,
-    darkHair: DARK_HAIRS,
-    greyHair: GREY_HAIR,
-    upper: uniform ? [colour] : suit ? SUITS : dressed ? DRESSES : COATS,
-    upperCloth: uniform ? cloth : K.top === 'jumper' ? KNIT : K.top === 'coat' ? WOOL : PLAIN,
-    trousers: uniform ? [colour] : dressed ? TIGHTS : TROUSERS,
-    trouserCloth: uniform ? cloth : PLAIN,
-    /** none under a dress or with a uniform */ jeans: dressed || uniform ? [] : JEANS,
-    /** belt, gloves and rifle are of the colour of the boots */ shoeCloth: guard ? GUARD : PLAIN,
-    shoes: guard ? [GUARD_BLACK] : uniform ? [POLICE_BOOTS] : K.boots || suit || K.top === 'coat' ? SHOES.slice(0, LEATHER) : SHOES,
-    /** hat, scarf, backpack and bag */ extras: uniform ? [colour] : EXTRAS,
-    extraCloth: uniform ? cloth : K.hat || K.scarf ? KNIT : PLAIN,
-    /** what shows under the top */ inner: uniform ? ['#c3d2e4'] : suit ? DRESS_SHIRTS : SHIRTS,
-    /** all of the same shade */ even: uniform,
-    /** the shirt can be checked */ checked: K.top === 'jacket' && !K.woman,
+    top: dye?.upper ? fits(TOPS, 0) : [],
+    trousers: dye?.lower ? fits(TROUSERS, 1) : [],
+    umbrellas: UMBRELLAS,
   };
 }
-export const soleOf = (shoe: string) => (shoe === POLICE_BOOTS || shoe === GUARD_BLACK ? '#0d0d0e' : SHOES.indexOf(shoe) >= LEATHER ? '#d5d2ca' : '#141312');
 
-/** Dresses somebody: nine rows of four numbers from L[o] on. The fourth of each is the kind of cloth (people.wgsl), or how much beard shows on the skin. */
-export function dress(K: Look, rnd: () => number, L: Float32Array, o: number) {
-  const W = wardrobe(K);
-  const pick = <T>(l: T[]) => l[Math.floor(rnd() * l.length)];
-  const set = (slot: number, c: number[], kind = 0, m = 1) => {
-    for (let j = 0; j < 3; j++) L[o + slot * 4 + j] = c[j] * m;
-    L[o + slot * 4 + 3] = kind;
-  };
-  const some = () => (W.even ? 1 : 0.85 + rnd() * 0.4);
-  const old = rnd() < 0.2 && K.top !== 'greatcoat'; // soldiers are young
-  const jeans = W.jeans.length > 0 && rnd() < 0.5;
-  const tone = Math.floor(rnd() ** 1.7 * W.skin.length);
-  set(SKIN, hex(W.skin[tone]), K.woman ? 0 : K.beard ? 1 : rnd() ** 2 * 0.4);
-  set(HAIR, hex(old ? W.greyHair : pick(tone >= DARK_FROM ? W.darkHair : W.hair)));
-  set(UPPER, hex(pick(W.upper)), W.upperCloth, some());
-  set(LOWER, hex(pick(jeans ? W.jeans : W.trousers)), jeans ? DENIM : W.trouserCloth, some());
-  if (K.top === 'blazer' && rnd() < 0.6) L.copyWithin(o + LOWER * 4, o + UPPER * 4, o + UPPER * 4 + 4); // a suit
-  const shoe = pick(W.shoes);
-  set(SHOE, hex(shoe), W.shoeCloth);
-  set(EXTRA, hex(pick(W.extras)), W.extraCloth);
-  set(INNER, hex(pick(W.inner)), W.checked && rnd() < 0.35 ? CHECK : PLAIN);
-  set(SOLE, hex(soleOf(shoe)));
+/** Dresses somebody: nine rows of four numbers from L[o] on. The fourth of each is the kind of cloth. `chosen`: colours that are not left to chance; null: as in the photo. */
+export function dress(build: number, rnd: () => number, L: Float32Array, o: number, chosen: { top?: string | null; trousers?: string | null; umbrella?: string } = {}) {
+  const pick = (l: string[]): string | undefined => l[Math.floor(rnd() * l.length)];
+  const set = (slot: number, c: number[]) => L.set(c, o + slot * 4);
+  const [upper, lower, umbrella, some] = [pick(wardrobe(build).top), pick(wardrobe(build).trousers), pick(UMBRELLAS)!, 0.9 + rnd() * 0.3];
+  L.fill(0, o, o + 36);
+  for (const k of [SKIN, INNER, SOLE]) set(k, [0.02, 0.02, 0.02, 0]);
+  set(SHOE, [...hex('#17150f'), 0]);
+  set(EXTRA, [...hex(chosen.umbrella ?? umbrella), 0]);
+  if (build === GUARD) {
+    for (const k of [UPPER, LOWER, EXTRA]) set(k, [...hex(GUARD_BROWN), CLOTH.guard]);
+    for (const k of [SHOE, SOLE]) set(k, [...hex(GUARD_BLACK), CLOTH.guard]);
+    return;
+  }
+  if (build === POLICEMAN || build === POLICEWOMAN) {
+    [UPPER, LOWER].forEach((slot, part) => set(slot, on(build, part, hex(NAVY), CLOTH.police)));
+    return;
+  }
+  const [top, trousers] = [chosen.top === undefined ? upper : chosen.top, chosen.trousers === undefined ? lower : chosen.trousers];
+  if (top) set(UPPER, on(build, 0, hex(top).map(v => v * (chosen.top ? 1 : some))));
+  if (trousers) set(LOWER, on(build, 1, hex(trousers).map(v => v * (chosen.trousers ? 1 : some))));
 }
