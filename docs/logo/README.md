@@ -11,3 +11,5 @@ Each is an SVG (scales) and a PNG with a transparent background. The letters are
 - Photo: [Kristīne Kozaka on Unsplash](https://unsplash.com/photos/cityscape-with-a-river-and-bridge-at-sunset-OWuzqW4PLF8), free to use under the [Unsplash License](https://unsplash.com/license). It shows Riga Cathedral and the Vanšu Bridge.
 - Lettering: Yellowtail by Astigmatic, Apache License 2.0.
 - Colours: cream `#fffaf0` to `#ffdf9e`, red `#b3202f`, dark `#2b0a12`.
+
+The web page uses smaller copies: `src/logo.webp` on the loading screen, `src/icon.png` in the browser tab and `src/icon-large.png` on a phone's home screen. Make them again if the logo changes.
