@@ -1,11 +1,12 @@
 // Food courier on a bicycle: a man with a full beard and a wrapped turban, green insulated box on his back. He rides in traffic; the game turns his cranks and bends his legs (src/traffic.ts).
 // Same axes as the cars: metres, +z forwards, +x his left. Moving parts: PARTS below, each around its own joint. Draw it with: node tools/traffic/preview.mjs courier
 // The box says BOLT in plain capitals drawn here, not the company's logo; `BRANDS=0` leaves the word off.
+import { face } from './courier-face.mjs';
 import { MAT, M, Mesh, Soup, add, cross, hex, mix, mixv, mul, norm, sub } from './kit.mjs';
 export const SPEC = { id: 'courier', name: 'Bicycle courier', front: .9, rear: .9, axle: .53, track: 0, width: .66, height: 1.86, wheelR: .35, mass: 105, length: 1.8,
   /** joints for the game: hip (x, y, z), lengths of thigh and shin, middle of the cranks (y, z) and their length, foot sideways, ankle above and behind the pedal. With these legs his knee is still bent by some 35 degrees at the bottom, as on a well set saddle */ cycle: { hip: [.088, 1, -.28], thigh: .415, shin: .39, hub: [.29, -.1], crank: .165, foot: [.135, .1, -.085], /** toes down: on average, and how much more behind than in front */ toe: [.25, .18], /** what he steers around: a place on it and its direction */ head: [[0, .9, .325], [0, .9521, -.306]], /** shoulder and wrist, lengths between them, and the way his elbows point */ arm: { shoulder: [.175, 1.4322, -.0486], wrist: [.262, 1.075, .245], upper: .3, fore: .275, out: [.7, -.7, -.2] } } };
 const cloth = c => [M.RUBBER, hex(c).map(v => v * .55), [0, 0]];
-const SKIN = cloth('#87563a'), LIP = cloth('#6b3d30'), BEARD = cloth('#17120f'), EYE = cloth('#f2ece4'), /** white cloth that the game dyes: each courier has colours of his own (src/traffic.ts) */ dyed = v => [M.RUBBER, [v * .55, v * .55, v * .55], [1, 0]], TURBAN = dyed(1), FOLD = dyed(.8), JACKET = dyed(1), COLLAR = dyed(.75), TROUSERS = cloth('#26324a'), SHOE = cloth('#1c1d20'), SOLE = cloth('#e6e4de'), GREEN = cloth('#27c24c'), STRAP = cloth('#4fe07c'), BAND = cloth('#a9aaa6'), WHITE = cloth('#ffffff'), FRAME = MAT.paint(hex('#24272b')), SADDLE = cloth('#7a4526');
+const SKIN = cloth('#87563a'), BEARD = cloth('#17120f'), /** white cloth that the game dyes: each courier has colours of his own (src/traffic.ts) */ dyed = v => [M.RUBBER, [v * .55, v * .55, v * .55], [1, 0]], TURBAN = dyed(1), FOLD = dyed(.8), JACKET = dyed(1), COLLAR = dyed(.75), TROUSERS = cloth('#26324a'), SHOE = cloth('#1c1d20'), SOLE = cloth('#e6e4de'), GREEN = cloth('#27c24c'), STRAP = cloth('#4fe07c'), BAND = cloth('#a9aaa6'), WHITE = cloth('#ffffff'), FRAME = MAT.paint(hex('#24272b')), SADDLE = cloth('#7a4526');
 const len = v => Math.hypot(...v), X = [1, 0, 0], at = (o, ...p) => p.reduce((s, [v, k]) => add(s, mul(v, k)), o);
 /** Closed skin through rings [centre, half axis a, half axis b]. */
 function skin(s, rings, mat, seg = 16) {
@@ -39,26 +40,22 @@ function bicycle(s, f) {
   limb(f, [[.02, 1.02, .35], [.05, .98, .43], [.02, .84, .42], [.03, .72, .4]], [.0035], MAT.black, 5);
 }
 const U = norm([0, .86, .5]), O = [0, U[2], -U[1]]; // up along his back, and out of it
+/** his head: its middle, and which way is up and forwards on it */
+const H = [0, 1.665, .075], NOD = .12, hy = [0, Math.cos(NOD), Math.sin(NOD)], hz = [0, -Math.sin(NOD), Math.cos(NOD)], onHead = (x, y, z) => at(H, [X, x], [hy, y], [hz, z]);
 function rider(s, jacket, turban, hands) {
   const hip = [0, 1.0, -.3], up = k => at(hip, [U, k]);
   for (const g of [1, -1]) {
     const m = (a, b, t) => mixv(a, b, t);
     const sh = at(up(.5), [X, g * .175]), wrist = [g * .262, 1.075, .245], elbow = bend(sh, wrist, .3, .275, [g * .7, -.7, -.2]);
-    limb(jacket, [at(sh, [X, -g * .05], [U, .005]), at(sh, [X, g * .01]), m(sh, elbow, .06)], [.06, .068, .055], JACKET, 14); // the arms themselves are parts, below
+    limb(jacket, [at(sh, [X, -g * .075], [U, .012]), at(sh, [X, -g * .04], [U, .008]), at(sh, [X, -g * .008], [U, .003]), m(sh, elbow, .05), m(sh, elbow, .14)], [.044, .055, .064, .063, .05], JACKET, 14); // the arms themselves are parts, below
     limb(hands, [m(elbow, wrist, .9), wrist, [g * .262, 1.062, .28]], [.026, .029, .034], SKIN, 10); ball(hands, [g * .26, 1.043, .305], [.045, 0, -g * .012], [0, .026, 0], [0, 0, .035], SKIN, 12); // fist on the grip
     for (let k = 0; k < 4; k++) { const x = g * (.228 + k * .021), z = .322 - k * .006; limb(hands, [[x, 1.055, z], [x, 1.04, z + .018], [x, 1.015, z + .01], [x, 1.01, z - .01]], [.0105], SKIN, 7); } limb(hands, [[g * .232, 1.045, .285], [g * .212, 1.03, .3], [g * .205, 1.015, .315]], [.012], SKIN, 7);
   }
-  const body = [[-.09, .13, .1], [-.03, .16, .125], [.06, .158, .122], [.2, .16, .116], [.34, .182, .122], [.45, .182, .11], [.52, .14, .085], [.565, .07, .062]]; skin(jacket, body.map(([k, a, b]) => [at(up(k), [O, -.01]), [a, 0, 0], mul(O, b)]), JACKET, 24);
+  const body = [[-.09, .13, .1], [-.06, .152, .117], [-.03, .162, .124], [.02, .162, .122], [.08, .154, .114], [.14, .15, .109], [.2, .153, .111], [.27, .165, .118], [.34, .175, .123], [.4, .179, .12], [.45, .172, .11], [.49, .15, .097], [.52, .122, .083], [.545, .094, .071], [.565, .07, .062]]; skin(jacket, body.map(([k, a, b]) => [at(up(k), [O, -.01]), [a, 0, 0], mul(O, b)]), JACKET, 24);
   limb(jacket, [at(up(.55), [O, -.01]), at(up(.59), [O, -.02])], [.069, .064], COLLAR, 16);
-  const H = [0, 1.665, .075], nod = .12, hy = [0, Math.cos(nod), Math.sin(nod)], hz = [0, -Math.sin(nod), Math.cos(nod)], q = (x, y, z) => at(H, [X, x], [hy, y], [hz, z]);
+  const q = onHead;
   limb(s, [up(.53), at(up(.6), [O, -.02]), q(0, -.05, -.015)], [.055, .052, .052], SKIN, 14);
-  skin(s, [[-.112, .03, .03, .035], [-.095, .05, .055, .025], [-.06, .064, .078, .013], [-.02, .072, .09, .004], [.03, .076, .096, 0], [.075, .072, .092, -.002], [.11, .05, .07, -.004]].map(([y, a, b, z]) => [q(0, y, z), [a, 0, 0], mul(hz, b)]), SKIN, 22);
-  // face: nose, eyes with lids and brows, ears, beard with moustache
-  skin(s, [[.022, .008, .008, .092], [0, .011, .013, .098], [-.02, .016, .018, .101], [-.031, .013, .012, .099]].map(([y, a, b, z]) => [q(0, y, z), [a, 0, 0], mul(hz, b)]), SKIN, 10);
-  for (const g of [1, -1]) { ball(s, q(g * .029, .017, .083), [.0125, 0, 0], mul(hy, .0065), mul(hz, .009), EYE, 10); ball(s, q(g * .028, .017, .0885), [.0055, 0, 0], mul(hy, .006), mul(hz, .0045), BEARD, 8); limb(s, [q(g * .013, .034, .094), q(g * .03, .039, .09), q(g * .047, .032, .079)], [.004, .005, .003], BEARD, 6); ball(s, q(g * .077, .0, -.005), [.009, 0, 0], mul(hy, .03), mul(hz, .018), SKIN, 10); limb(s, [q(0, -.037, .102), q(g * .018, -.041, .098), q(g * .037, -.053, .083)], [.0075, .0085, .004], BEARD, 8); }
-  ball(s, q(0, -.052, .092), [.019, 0, 0], mul(hy, .006), mul(hz, .008), LIP, 10);
-  skin(s, [[-.165, .018, .02, .052], [-.145, .042, .042, .045], [-.115, .061, .064, .033], [-.085, .072, .079, .019], [-.062, .0755, .08, .011]].map(([y, a, b, z]) => [q(0, y, z), [a, 0, 0], mul(hz, b)]), BEARD, 20);
-  for (const g of [1, -1]) limb(s, [q(g * .069, .035, .02), q(g * .0715, .0, .024), q(g * .07, -.035, .028), q(g * .064, -.07, .035)], [.006, .009, .013, .016], BEARD, 10);
+  for (const g of [1, -1]) skin(s, [[-.045, .005, .007, -.001], [-.025, .0075, .011, .001], [.0, .008, .015, .004], [.02, .0065, .0155, .006], [.03, .004, .009, .006]].map(([y, w, d, z]) => [q(g * (.0735 + y * .12), y, -.004 - z), [w, 0, 0], mul(hz, d)]), SKIN, 10); // ears
   // turban: a full crown, then long folds that rise from the ears and cross over the forehead
   ball(turban, q(0, .095, -.016), [.108, 0, 0], mul(hz, .122), mul(hy, .1), TURBAN, 26, -.5, 1, 12);
   for (let k = 0; k < 6; k++) for (const g of [1, -1]) { const n = 34, tilt = g * (.34 - k * .035), y0 = .052 + k * .02, r = [1.0, 1.04, 1.03, .97, .87, .72][k] * (g > 0 ? 1 : .975), p = [], w = []; for (let j = 0; j <= n; j++) { const t = -Math.PI / 2 + j / n * 2 * Math.PI, c = Math.cos(t), d = Math.sin(t); p.push(q(.102 * r * c, y0 + tilt * .115 * c + .012 * d, -.014 + .117 * r * d)); w.push(.0165); } limb(turban, p, w, (k + (g > 0)) % 2 ? TURBAN : FOLD, 10, hy); }
@@ -80,15 +77,19 @@ function box(s) {
 const made = f => () => { const m = new Mesh(), s = new Soup(); f(s); s.into(m, 42); return m; };
 const none = () => new Soup();
 /** Everything that does not move against the frame: bicycle, rider down to the hips and without arms, box. */
-export const body = made(s => { bicycle(s, none()); rider(s, none(), none(), none()); box(s); });
+export const body = () => {
+  const m = made(s => { bicycle(s, none()); rider(s, none(), none(), none()); box(s); })();
+  face(m, ([x, y, z]) => onHead(x, y - 1.6165, z), SKIN[1], BEARD[1]);
+  return m;
+};
 const jacket = made(s => rider(none(), s, none(), none())), turban = made(s => rider(none(), none(), s, none())), /** fork, mudguard, lamp and handlebar with his hands on it */ bars = made(s => { bicycle(none(), s); rider(none(), none(), none(), s); });
 const { thigh, shin, crank: CRANK, foot: FOOT, hip: HIP, toe: TOE, arm: ARM, head: HEAD } = SPEC.cycle, down = (l, k) => [0, -l * k, 0];
 /** Around the middle of the cranks, the left one pointing up. */
 const crank = made(s => { limb(s, [[-.056, 0, 0], [-.05, 0, 0]], [.09], MAT.grey, 24, [0, 0, 1]); limb(s, [[-.09, 0, 0], [.09, 0, 0]], [.015], MAT.alloy, 8); for (const g of [1, -1]) { limb(s, [[g * .08, 0, 0], [g * .088, g * CRANK, 0]], [.011], MAT.alloy, 8); limb(s, [[g * .085, g * CRANK, 0], [g * .12, g * CRANK, 0]], [.007], MAT.alloy, 6); } });
 /** From the hip down, from the knee down, and the shoe around the middle of its pedal. The same for both sides. */
-const upper = made(s => limb(s, [[0, .03, 0], down(thigh, .1), down(thigh, .35), down(thigh, .7), down(thigh, 1), down(thigh, 1.05)], [.075, .098, .09, .072, .061, .04], TROUSERS, 16)), lower = made(s => { limb(s, [[0, .035, 0], down(shin, .03), down(shin, .3), down(shin, .7), down(shin, .92)], [.042, .06, .06, .048, .047], TROUSERS, 16); limb(s, [down(shin, .88), down(shin, 1.03)], [.036, .038], SOLE, 10); });
+const upper = made(s => limb(s, [[0, .03, 0], down(thigh, .05), down(thigh, .15), down(thigh, .35), down(thigh, .6), down(thigh, .8), down(thigh, .93), down(thigh, 1), down(thigh, 1.05)], [.072, .092, .096, .09, .077, .068, .063, .06, .042], TROUSERS, 16)), lower = made(s => { limb(s, [[0, .035, 0], down(shin, .03), down(shin, .15), down(shin, .32), down(shin, .5), down(shin, .7), down(shin, .85), down(shin, .92)], [.042, .06, .0595, .0625, .057, .049, .046, .048], TROUSERS, 16); limb(s, [down(shin, .88), down(shin, 1.03)], [.036, .038], SOLE, 10); });
 /** sleeves, from the shoulder and from the elbow down */
-const sleeve = made(s => limb(s, [[0, .045, 0], [0, .025, 0], down(ARM.upper, .06), down(ARM.upper, .35), down(ARM.upper, .8), down(ARM.upper, 1), down(ARM.upper, 1.1)], [.03, .055, .067, .06, .052, .051, .034], JACKET, 14)), cuff = made(s => limb(s, [[0, .034, 0], [0, .015, 0], down(ARM.fore, .06), down(ARM.fore, .4), down(ARM.fore, .95)], [.034, .049, .051, .046, .036], JACKET, 14));
+const sleeve = made(s => limb(s, [[0, .045, 0], [0, .025, 0], down(ARM.upper, .06), down(ARM.upper, .2), down(ARM.upper, .4), down(ARM.upper, .6), down(ARM.upper, .8), down(ARM.upper, 1), down(ARM.upper, 1.1)], [.03, .054, .063, .061, .057, .054, .05, .049, .034], JACKET, 14)), cuff = made(s => limb(s, [[0, .034, 0], [0, .015, 0], down(ARM.fore, .06), down(ARM.fore, .22), down(ARM.fore, .45), down(ARM.fore, .7), down(ARM.fore, .92), down(ARM.fore, .95)], [.034, .048, .05, .0505, .046, .04, .0355, .033], JACKET, 14));
 const shoe = made(s => { block(s, [0, 0, 0], [.045, 0, 0], [0, .011, 0], [0, 0, .04], MAT.black); const f = [0, .02, 0]; skin(s, [[-.125, .03, .03, .03], [-.1, .04, .045, .042], [-.04, .042, .048, .047], [.04, .046, .034, .032], [.1, .046, .026, .024], [.145, .022, .014, .014]].map(([z, a, b, y]) => [at(f, [[0, 1, 0], y + .012], [[0, 0, 1], z]), [a, 0, 0], [0, b, 0]]), SHOE, 14); skin(s, [[-.13, .028], [-.1, .042], [.05, .049], [.11, .045], [.15, .018]].map(([z, a]) => [at(f, [[0, 1, 0], .003], [[0, 0, 1], z]), [a, 0, 0], [0, .012, 0]]), SOLE, 14); });
 /** [name of the model in the game, its shape, how many], in the order in which src/traffic.ts places them */
 export const PARTS = [['trj_', jacket, 1], ['tru_', turban, 1], ['trh_', bars, 1], ['trw_', () => wheel(), 2], ['trc_', crank, 1], ['trt_', upper, 2], ['trs_', lower, 2], ['trf_', shoe, 2], ['tra_', sleeve, 2], ['tre_', cuff, 2]];
