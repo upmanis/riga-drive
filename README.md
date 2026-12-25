@@ -312,12 +312,13 @@ A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without b
 
 ## On foot and driving other cars
 
-Key `E` (`Y` on a gamepad) gets you out of a car that stands still, and into the nearest one within 1.3 m: your own, one you left, a parked one, or one in traffic that stands or nearly stands. If somebody sits at the wheel, you open the door and pull them out; they fall, get up and run. Walk with W A S D, run with Shift; `R` puts you back at the wheel of the car you drove last. How it was planned, and its limits: `docs/on-foot-plan.md`.
+Key `E` (`Y` on a gamepad) gets you out of a car, by a jump if it moves, and into the nearest one within 1.3 m: your own, one you left, a parked one, or one in traffic that stands or nearly stands. If somebody sits at the wheel, you open the door and pull them out; they fall, get up and run. Walk with W A S D, run with Shift; `R` puts you back at the wheel of the car you drove last. How it was planned, and its limits: `docs/on-foot-plan.md`.
 
 - `src/player.ts`: driving, on foot or busy, and which car `E` would take. More things to do on foot begin in `use()`.
 - `src/outfit.ts`: what the player looks like, all in one place (`PLAYER`): build, skin, beard, hair, top, trousers with or without stripes, shoes, hat, scarf and bags. `game.player.wear({ ...outfit, ... })` changes any of it while the game runs; `src/people.ts` then builds the body anew.
 - The walk and the run are `pose` in `src/body.ts`, shared with everybody else in the city.
 - Drivers watch the player closely: whoever is on their lane, or will be within `WATCH` seconds (`src/traffic.ts`) if they walk on like this, is let across.
+- `src/bailout.ts`: jumping out of a car that moves, with the same key. Below 13 km/h (`RUNS`) the player lands on their feet and runs it off. Faster, they dive out, fall, roll and slide with the physics of `src/crowd.ts`. How badly the road hurts them follows from the speed over the ground (`harm`): bruises, then grazes that leave drops and a trail, then a pool where they come to lie. The worse it was, the longer they lie there and the more they limp afterwards; the limp goes away in about a minute. They always get up again. The empty car rolls on until it has lost its speed or hits something (`src/coast.ts`). With a wall or a car on both sides there is no way out. `tools/check-bailout.mjs`, part of `npm run check`, jumps at four speeds.
 - `src/takeover.ts`: the sequence of getting in and out, with the time each part takes. The poses are in `act()` in `src/body.ts`.
 - `src/vehicles.ts`: one row per model with weight, engine, gears, brakes, grip, steering, suspension and cameras. A new model needs a row here.
 - Wet streets take grip away from every model, for braking, bends and pulling away: `WET` in `src/vehicles.ts`; bicycles too, in `src/cycle/ride.ts`. It follows how wet the streets look, so it lasts until they have dried.
