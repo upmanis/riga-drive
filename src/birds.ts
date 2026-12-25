@@ -232,7 +232,7 @@ export class Birds {
       b.yaw = r() * TAU;
       b.phase = r();
       b.beat = r() * TAU;
-      b.nerve = 0.18 + r() ** 1.4 * 0.75;
+      b.nerve = 0.14 + r() ** 1.6 * 0.66;
       b.until = r() * 4;
       b.think = r() * 0.15;
       b.way = r() < 0.5 ? -1 : 1;
@@ -376,7 +376,7 @@ export class Birds {
     b.vz = Math.cos(a) * 1.6;
     b.vy = 1.8;
     Object.assign(b, { doing: 'fly', since: 0, until: 11 + this.rnd() * 16, alarm: 0, think: 0.1, glide: 0, hurry: false });
-    this.warn(b, 3, 0.45);
+    this.warn(b, 3, 0.6);
   }
   /** Birds within r metres fly up too, within t seconds. */
   private warn(b: Bird, r: number, t: number) {
