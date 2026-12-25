@@ -24,6 +24,7 @@ import { Hud } from './game/hud';
 import { $, msg, progress } from './game/page';
 import { Quality, carSwitch } from './game/settings';
 import { Sky } from './game/sky';
+import { startAt } from './game/start';
 
 const cv = $<HTMLCanvasElement>('view');
 
@@ -71,8 +72,7 @@ async function start() {
   programs.catch(() => {});
   /* reported below */ const world = await city;
   /* ?repeat=11x10 sets the city down 110 times, to test a large map */ {
-    const at = world.head.spawns?.[new URLSearchParams(location.search).get('place') ?? ''];
-    if (at) world.head.spawn = at;
+    world.head.spawn = startAt(world, new URLSearchParams(location.search).get('place'));
   }
   /* ?place=alberta starts there */ msg('Preparing surfaces and light…');
   await programs;

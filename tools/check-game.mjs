@@ -69,6 +69,16 @@ async function drive(vite) {
   need(world.field(0, car.x, car.z) > 0, 'The car does not start on a road'); run(1); need(Math.abs(car.y - world.groundH(car.x, car.z, car.y)) < .25, 'The car does not rest on the ground');
   let top = 0; const from = [car.x, car.z]; run(4, { throttle: 1 }, () => { top = Math.max(top, car.speed); }); need(top > 5 && Math.hypot(car.x - from[0], car.z - from[1]) > 5, `The car hardly moves: ${(top * 3.6).toFixed(0)} km/h after 4 s at full throttle`);
   let still = false; for (let k = 0; k < 6 * 120 && !still; k++) { step({ brake: 1 }); still = car.speed < .5; } sound(); need(still, `The car does not stop: ${(car.speed * 3.6).toFixed(0)} km/h after 6 s of braking`);
+  // the start of the game, on the square before the monument
+  if (!place) {
+    const { MONUMENT: at } = await load('game/start');
+    car.teleport(at.x, at.z, at.yaw);
+    run(1);
+    need(Math.hypot(car.x - at.x, car.z - at.z) < .1, 'Something pushes the car away from where the game starts');
+    need(Math.abs(car.y - world.groundH(car.x, car.z, car.y)) < .25, 'The car does not rest on the ground where the game starts');
+    run(3, { throttle: 1 });
+    need(Math.hypot(car.x - at.x, car.z - at.z) > 5, 'The car cannot drive away from where the game starts');
+  }
   // everybody else
   car.reset(true); const cars = new Map(traffic.out.map(c => [c, [c.x, c.z]])), folk = crowd.folk.filter(p => p.here && !p.mine).map(p => [p, p.x, p.z]); need(cars.size, 'There are no other cars'); need(folk.length, 'There are no people');
   for (let k = 0; k < 6 && traffic.trams && !traffic.trams.bodies.length; k++) run(5); /* where no track is near they come after some seconds */ const trams = (traffic.trams?.bodies ?? []).map(b => [b, b.x, b.z]); if (H.trams && !place) need(trams.length, 'There are no trams'); /* elsewhere none may come near in this time */ run(10); const rode = trams.filter(([b, x, z]) => Math.hypot(b.x - x, b.z - z) > 3).length;
