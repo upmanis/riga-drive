@@ -159,6 +159,7 @@ const period = days =>
 let list = 0;
 const more = fresh =>
   doing(async () => {
+    if (fresh) $('more').hidden = true; // the old list must not go on in the new order
     const mine = ++list,
       body = $('players').tBodies[0],
       from = fresh || !body ? 0 : body.rows.length,

@@ -6,6 +6,8 @@ export class Played {
   private seconds = 0;
   private metres = 0;
   private still = AWAY;
+  /** changes with whoever plays */ private who = {};
+  private from = new WeakMap<Report, object>();
 
   /** One picture, sec after the last one. metres: driven in it. */
   step(sec: number, metres: number, moving: boolean) {
@@ -20,16 +22,19 @@ export class Played {
     if (!this.on || this.seconds < 5) return null;
     const r = { seconds: Math.round(this.seconds), metres: Math.round(this.metres) };
     this.seconds = this.metres = 0;
+    this.from.set(r, this.who);
     return r;
   }
-  /** It did not arrive. */
+  /** It did not arrive. If somebody else plays by now, it is not theirs. */
   back(r: Report) {
+    if (this.from.get(r) !== this.who) return;
     this.seconds += r.seconds;
     this.metres += r.metres;
   }
   /** Who is playing has changed, or is known now. */
   start(on: boolean) {
     this.on = on;
+    this.who = {};
     this.seconds = this.metres = 0;
     this.still = AWAY;
   }

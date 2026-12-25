@@ -215,7 +215,11 @@ try {
   need(Math.abs(r1.seconds - 160) < 2 && r1.metres === 1000, `Counts ${JSON.stringify(r1)} for 100 s of driving and a long rest`);
   need(!P.take(), 'Sends the same twice');
   P.back(r1);
-  need(P.take()?.metres === 1000, 'Forgets what did not arrive');
+  const late = P.take();
+  need(late?.metres === 1000, 'Forgets what did not arrive');
+  P.start(true);
+  P.back(late);
+  need(!P.take(), 'Gives one player what another has played');
   console.log('signing in, settings, time played, signing out, deleting');
 } catch (e) {
   quiet(e.message, errors.length ? '\n' + errors.join('\n') : '');

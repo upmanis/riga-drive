@@ -22,7 +22,7 @@ execFileSync('npx', [...wrangler, 'deploy', ...copy, '--message', commit + (chan
 // it must be there, and shut for anybody who has not logged in: 403 from the Worker, or a redirect to the login of Access
 const end = Date.now() + 180000 /* a new address needs a minute for its certificate */;
 for (;;) {
-  const r = await fetch(SITES[to] + 'api/overview', { redirect: 'manual', cache: 'no-store' }).catch(() => null);
+  const r = await fetch(SITES[to] + 'api/overview', { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(15000) }).catch(() => null);
   if (r?.ok) throw new Error(`${SITES[to]} IS OPEN TO EVERYBODY. Take it down: "wrangler delete" with ${JSON.stringify(copy)}`);
   const login = r?.status === 302 && new URL(r.headers.get('Location')).host.endsWith('.cloudflareaccess.com');
   if (login || r?.status === 403) {

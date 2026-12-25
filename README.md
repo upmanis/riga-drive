@@ -570,7 +570,7 @@ Players sign in with Google before the game starts, and have their settings on e
 |---|---|
 | `GET /api/me` | Whether one can sign in here, who is signed in, and their settings. Asked once per visit |
 | `PUT /api/settings` | Saves the settings that are named |
-| `POST /api/stats` | Adds minutes and metres to today, see "Player stats" |
+| `POST /api/stats` | Adds seconds and metres to today, see "Player stats" |
 | `DELETE /api/me` | Deletes the player and everything known about them |
 | `/api/auth/…` | Signing in and out, by [Better Auth](https://better-auth.com) |
 
