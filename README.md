@@ -76,11 +76,22 @@ Every height in the game is in metres above sea level (LAS-2000.5). The ground c
 - The height of a place is the road surface; pavements and grass lie a kerb (12 cm) higher.
 - A house stands level at the height of the pavement in front of it, and its walls go down to the lowest ground around it. Models made by hand are lifted the same way.
 - Under a bridge there are two heights, that of the deck and that of the ground or street below it; see [Bridges](#bridges).
-- Not in the scan, so worked out: ground under houses, the bed of canal and ponds. Stairwells and other pits narrower than 6 m are closed, outdoor stairs are ramps. Roof heights still come from the map and the building records.
+- Not in the scan, so worked out: ground under houses, the bed of canal and ponds. Stairwells and other pits narrower than 6 m are closed, outdoor stairs are ramps. Roof heights come from the building records, see [Roofs](#roofs), and from the map.
 - Wet roads and water are reflected in one plane, laid along the road in front of the camera (`level` in `src/renderer.ts`). Where the ground lies far from it, the reflection fades into the sky.
 - `node tools/check-terrain.mjs points.json` compares the built city with points of the scan that were left out of the grid.
 
 Ground heights © Latvian Geospatial Information Agency, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://www.lgia.gov.lv/en/atvertie-dati), evened out and filled in. Keep the on-screen credit when publishing.
+
+## Roofs
+
+Height of the roof edge (`eave_m`), height of the roof above it (`roof_m`) and roof type are in the building records. Their `notes` say where they were measured:
+
+- "laser scan of 2016": the airborne scan of LĢIA, see above. Most of the districts `castle`, `east`, `south`, `south-old-town` and `left-bank`.
+- "3D model of the city of Riga": the city's [LOD2 building models](https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli) of the neighbourhoods Centrs and Vecpilsēta, made from a laser scan of 2022. 631 buildings, mostly in `old-town`, `centre` and `north`. Only numbers were taken from it, no shapes.
+
+The roof edge is the median height of the model's roof along the outline, 0.8 m inside it, taken back to the wall along the slope. On 628 buildings that the scan of 2016 had already measured, it is typically 0.2 m off, and within 1.5 m on 95 of 100. A record was changed only if one building of the model covers more than 85 % of the outline, the edge has roughly one height, and the floors seen in a photograph or given by the map fit that height. The others are listed in `docs/roof-review.md` with the reason; take a building off the list when its record is settled.
+
+Roof heights © Rīgas valstspilsētas pašvaldība (Riga City Council), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli), simplified to one height per building. Keep the on-screen credit when publishing.
 
 ## Bridges
 
@@ -142,7 +153,7 @@ Rules for a step:
 - Read large results one after another where you can (`get` inside the loop). Six threads run at once, so whatever one job holds counts six times. Each step gets new threads, because old ones never give memory back.
 - Raise `FORMAT` in `tools/store.mjs` when results are stored in another way.
 
-Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are estimated where the map has none; every building has a record in `data/buildings/` that says where its look comes from: 834 of 3,488 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
+Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are measured for many buildings (see [Roofs](#roofs)), and otherwise come from the map or are estimated; every building has a record in `data/buildings/` that says where its look comes from: 834 of 3,488 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
 
 ## The eastern districts
 
@@ -152,7 +163,7 @@ The 768 m east of x = 1064 (`avoti` north of the railway, `latgale` south of it)
 - One height per building: parts of different height are shown as one, and the record says so.
 - Buildings newer than both sources have a guessed height.
 
-Roof heights © Rīgas valstspilsētas pašvaldība (Riga City Council), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli), simplified to one height per building. Keep the on-screen credit when publishing.
+Credit for the roof heights: see [Roofs](#roofs).
 
 ## Building models
 
@@ -294,7 +305,7 @@ Twenty cars of today drive around, six models in different colours: a green Bolt
 - `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds, parked ones too. How they are built: [Car models](#car-models)
 - `tools/traffic/bolt.mjs`: the Bolt taxi's colour, lettering and roof sign; the estate body comes from `build({ estate: true })` in `corolla.mjs`
 - `tools/traffic/courier.mjs`: the bicycle courier, a bearded man in a turban with a green box on his back. Turban, jacket and bicycle come in different colours (`TURBANS`, `JACKETS`, `BIKES` in `src/traffic.ts`). There are as many of them as cars (`COURIERS` in `src/traffic.ts`). They ride at the right edge of the lane and obey the lights; cars pass them when the road is free. The game turns the cranks and the handlebar and bends legs and arms from the joints in `SPEC.cycle`. He pedals to keep his speed, rolls with level pedals to slow down and stands with his right foot on the road (`pedal` and `cyclist` in `src/traffic.ts`). Hit one and he falls over, then gets up and rides on; a blow of more than about 22 km/h kills him, with blood as for people on foot (`struck` and `bleed` in `src/crowd.ts`, wounds on him from `cut` in `src/traffic.ts`), and he lies there until the player has gone. The box says BOLT in plain capitals, not the company's logo; `BRANDS=0` leaves the word off. Key V and `?traffic=0` take them away with the cars
-- `tools/traffic/roads.mjs`: the lanes, from the map. Dead ends, narrow two-way streets and lanes that touch a wall are left out
+- `tools/traffic/roads.mjs`: the lanes, from the map. Narrow two-way streets and lanes that touch a wall are left out. Where a street ends, cars turn round (`back`); where it crosses the edge of the map, they leave and others come in (`away`, `come`). At a bridge the ground decides whether a lane runs over it or under it, not the map, which does not always say so (`levels`); railings and walls of the other level do not matter. Only lanes from which a car can always drive on are kept (`strongest` in `tools/streets.mjs`), so a single blocked place can empty a whole district: the build says how many are left ("traffic lanes 1387 of 1411"). Fences on the map that stand in a street with traffic are cut there (`beside` in `tools/build-city.mjs`)
 - `tools/traffic/signals.mjs`: the traffic lights, from the map: a post and a stopping place for every road into a junction with signals, in two groups that are never green together
 - `src/traffic.ts`: which cars are out and in what colour (`FLEET`), driving, giving way, collisions, and the clock of the traffic lights (`lightsAt`). Each tile carries the lanes that begin in it. A car whose road leads out of what is loaded, or whose tile is dropped, is moved to a street that is loaded
 
@@ -453,11 +464,22 @@ https://riga-drive.netlify.app (Netlify site `riga-drive`). To update it after `
 
 The speedometer sits above the corner because Netlify's free plan shows a badge there.
 
-### Test copy on Cloudflare
+### Cloudflare
 
-A second copy, https://riga-drive-test.riga-block.workers.dev (Worker `riga-drive-test`), tries out Cloudflare Workers static assets, which do not charge for downloads. The public site stays on Netlify. To update the copy (sign in once with `wrangler login` in place of `wrangler deploy`):
+The site is to move to Cloudflare, which does not charge for downloads. Players still go to Netlify; nothing sends them to Cloudflare yet. There are two copies:
 
-    npm run cloudflare
-    npx -y -p node@22 -p wrangler@4 wrangler deploy
+| Address | What it is for |
+|---|---|
+| https://riga-drive.riga-block.workers.dev | For players, once they are sent there. From the newest `main` only |
+| https://riga-drive-test.riga-block.workers.dev | For trying things out, from any branch. Hidden from search engines |
 
-`npm run cloudflare` builds the site and copies it to `dist-cloudflare/`, with a header that keeps the copy out of search engines. It stops if a file is over Cloudflare's limit of 25 MiB. The `riga-cloudflare` entry in `.claude/launch.json` shows the copy locally. The settings are in `wrangler.jsonc`.
+    npm run release test
+    npm run release live
+
+Each builds the city and the site, uploads them and checks that the address serves what was built. `live` refuses to run with changes that are not committed, or if the checkout is not the newest `main`. A file over Cloudflare's limit of 25 MiB stops the release. Sign in once before the first release: `npx -y -p node@22 -p wrangler@4.177.0 wrangler login`.
+
+To go back to the release before, city included (use the name `riga-drive-test` for the test copy):
+
+    npx -y -p node@22 -p wrangler@4.177.0 wrangler rollback --name riga-drive --message "why"
+
+To look at the copy locally, run `npm run cloudflare` and start `riga-cloudflare` from `.claude/launch.json`. The settings are in `wrangler.jsonc`.

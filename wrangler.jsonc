@@ -1,5 +1,5 @@
 {
-  // the test copy on Cloudflare, see "Test copy on Cloudflare" in README.md: files only, no code runs on the server
+  // the site on Cloudflare, see "Cloudflare" in README.md: files only, no code runs on the server. tools/cloudflare.mjs gives the name of the live copy, so that a plain `wrangler deploy` can only reach the test copy
   "name": "riga-drive-test",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,

@@ -1,6 +1,6 @@
 import type { Tile } from './stream'; import type { StreetFile } from './tile-worker';
 /** One right-hand lane between two junctions, in metres. `next`: the curves that lead on from its end, and the lanes there, which may be in a tile that is not loaded */
-export interface Lane { v: number; /** passes under a bridge */ under?: boolean; p: number[]; /** traffic lights: metres from the start, phase */ stop?: [number, number]; next: { to: string; turn: number; p: number[] }[] }
+export interface Lane { v: number; /** passes under a bridge, or a way on from its end does */ under?: boolean; p: number[]; /** traffic lights: metres from the start, phase */ stop?: [number, number]; next: { to: string; turn: number; p: number[] }[] }
 /** a point of the paths people walk on, and what leads away from it */
 export interface Corner { x: number; z: number; out: Stretch[] }
 export interface Stretch { a: Corner; b: Corner; half: number; /** crosses a road */ cross: boolean; busy: number }
