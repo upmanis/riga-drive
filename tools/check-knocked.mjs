@@ -26,6 +26,7 @@ export function knockOff({ need, car, crowd, traffic, bikes, step: once }) {
   };
   need(car.on, 'Nobody is at the wheel');
   const told = [];
+  /** bicycles that fell because of the player */ const own = [];
   /** radians, after each fast blow: they differ, because no two falls are alike */ const rolls = [];
   for (const [kmh, side] of BLOWS) {
     const what = `at ${kmh} km/h from ${FROM[side]}`;
@@ -52,6 +53,7 @@ export function knockOff({ need, car, crowd, traffic, bikes, step: once }) {
     need(!traffic.out.includes(c), `A courier is there twice after a blow ${what}`);
     const b = bikes.list.at(-1);
     need(b?.body && (bikes.list.length > count || count > 6), `The bicycle does not fall ${what}`);
+    own.push(b);
     const { J } = p;
     const from = [p.x, p.z];
     let last = null;
@@ -92,6 +94,31 @@ export function knockOff({ need, car, crowd, traffic, bikes, step: once }) {
     p.here = false;
     told.push(line);
   }
+  // struck by another car, he falls off too, and lives; the player's own bicycles stay, however many others fall
+  car.reset(true);
+  for (let k = 0; k < 60; k++) step();
+  for (let n = 0; n < 9; n++) {
+    const c = traffic.out.find(o => o.spec.cycle && !o.dead && o.loose <= 0);
+    const o = traffic.out.find(q => !q.spec.cycle && q.loose <= 0);
+    need(c && o, 'There is no courier or no car to drive into him');
+    const s = Math.sin(car.yaw);
+    const k = Math.cos(car.yaw);
+    const at = d => ({ x: car.x + s * d, z: car.z + k * d, y: car.y, yaw: car.yaw, v: 0, w: 0 });
+    Object.assign(o, at(12), { vx: s * 9, vz: k * 9, loose: 2 });
+    Object.assign(c, at(12 + o.spec.front + 1.3), { vx: 0, vz: 0, tip: 0, fell: 0 });
+    let p;
+    for (let q = 0; q < 60 && !p; q++) {
+      step({ brake: 1 });
+      p = crowd.folk.find(f => f.here && f.guise === c);
+    }
+    need(p, `A courier stays on his bicycle when another car strikes him, the ${n + 1}. time`);
+    for (let q = 0; q < 240; q++) step({ brake: 1 });
+    need(!p.dead, 'A courier dies of a blow by another car');
+    p.here = false;
+    o.x += 400; // out of the way
+  }
+  need(own.every(b => bikes.list.includes(b)), 'An accident of others takes away a bicycle that the player left');
+  told.push('and by other cars');
   car.reset(true);
   while (steps % 4) step(); // whatever comes next starts with a new picture, as before
   need(rolls.reduce((a, b) => a + b, 0) > 4, `Couriers slide and do not roll: ${rolls.map(r => r.toFixed(1)).join(' and ')} rad`);
