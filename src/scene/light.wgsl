@@ -111,7 +111,7 @@ fn lampLight(c0: vec3f, i: VO, s: Sf, mat: u32, v: vec3f, da: vec3f, f0: vec3f, 
       let beam = sst(.55, .0, abs(cx)) * sst(.035, -.03, cy) * sst(-.42, -.02, cy) * step(0., cz);
       let at = beam * 1500. / (d2 + 45.) * sat(1. - d2 / 6400.);
       let col = vec3f(1., .87, .68) * at * F.carI.x;
-      c += col * da * (sat(dot(s.n, -ln)) / PI + film) + col * ggx(s.n, v, -ln, max(s.r, .2), f0) * .25;
+      c += col * da * (sat(dot(s.n, -ln)) / PI + film * sst(0., .3, dot(s.n, -ln))) + col * ggx(s.n, v, -ln, max(s.r, .2), f0) * .25;
     }
   }
   {
@@ -135,7 +135,7 @@ fn lampLight(c0: vec3f, i: VO, s: Sf, mat: u32, v: vec3f, da: vec3f, f0: vec3f, 
         let d2 = dot(d, d);
         let ln = d * inverseSqrt(d2);
         let fade = sat(1. - d2 / 1600.);
-        let col = select(BEACON_BLUE, BEACON_RED, j == 1) * beacon(F.cam.w, f32(j) * .5) * 34. * fade * fade / (d2 + 4.) * F.par.y;
+        let col = select(BEACON_BLUE, BEACON_RED, j == 1) * beacon(F.cam.w, f32(j) * .5) * 28. * fade * fade / (d2 + 4.) * F.par.y;
         c += col * da * sat(dot(s.n, ln)) / PI;
         if (!glass || ground) { c += col * ggx(s.n, v, ln, max(s.r, .14), f0) * .4; }
       }

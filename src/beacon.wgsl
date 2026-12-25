@@ -1,5 +1,6 @@
 // The glow of the blue and red lamps on a police car, drawn over the finished picture so that it can be seen from far away, by day too.
-// Built together with post.wgsl, whose bindings it uses. The lamps themselves are in scene.wgsl (case 35u), their light on the surroundings in scene/light.wgsl.
+// Built together with post.wgsl, whose bindings it uses. The lamps themselves are in scene.wgsl (case 35u), their light on the surroundings in
+// scene/light.wgsl.
 struct BO {
   @builtin(position) p: vec4f,
   @location(0) q: vec2f, // from the lamp, 1 at the edge
@@ -42,14 +43,14 @@ fn lampSeen(at: vec2f, size: vec2f, near: f32) -> f32 {
   let seen = lampSeen(at * vec2f(.5, -.5) + .5, flat * zoom * .5 * select(.1, .05, grille) / clip.w, front.z / front.w);
   let k0 = on * seen * facing * mix(.8, 1., sat(F.par.y)) * exp(-dist * .0018);
   if (k0 < .004) { return none; }
-  let size = max(mix(.85, 1.15, sat(F.par.y)), dist * .062) * select(1., .45, grille); // never smaller than this share of the view
+  let size = max(mix(.85, 1.15, sat(F.par.y)), dist * mix(.14, .11, sat(F.par.y))) * select(1., .45, grille); // never smaller than this share of the view
   let q = vec2f(f32(i & 1u), f32(i >> 1u)) * 2. - 1.;
   return BO(vec4f(at + q * flat * zoom * size / clip.w * vec2f(1.6, 1.), 0., 1.), q * vec2f(1.6, 1.), select(BEACON_BLUE, BEACON_RED, k == 1u) * k0);
 }
 @fragment fn fsBeacon(i: BO) -> @location(0) vec4f {
   let d2 = dot(i.q, i.q);
   let edge = sst(1.6, 1., abs(i.q.x)) * sst(1., .7, abs(i.q.y));
-  let halo = (exp(-7. * d2) * .75 + exp(-2.6 * d2) * .22) * edge;
+  let halo = (exp(-7. * d2) * .8 + exp(-2.6 * d2) * .25) * edge;
   let streak = exp(-abs(i.q.y) * 34.) * exp(-abs(i.q.x) * 2.6) * .5 * edge;
   let core = exp(-130. * d2);
   let k = max(i.c.r, i.c.b);
