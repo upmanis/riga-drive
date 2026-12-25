@@ -1,7 +1,15 @@
 // Part of `npm run check`: two officers sit in every police car, and when the player takes it, one is pulled out and the other gets out by the
-// door on their own side and runs away. Tried from both sides, and given up halfway.
-export function police({ need, player, car, crowd, traffic, step: once }) {
+// door on their own side and runs away. Tried from both sides, and given up halfway. Its lamps and siren are off until the player switches them on.
+export function police({ need, player, car, crowd, traffic, step: once, Horn }) {
   const t0 = Date.now();
+  let pressed = false;
+  const horn = new Horn(car, player, traffic, () => pressed);
+  const alarm = () => traffic.siren && traffic.view().beacons.length === 4;
+  const quiet = () => !traffic.siren && !traffic.view().beacons.length;
+  pressed = true;
+  need(horn.kind === 'beep' && horn.beeps, 'The horn of an ordinary car does not sound');
+  pressed = false;
+  need(!horn.beeps, 'The horn sounds although nobody presses it');
   let steps = 0;
   const step = () => {
     steps++;
@@ -27,6 +35,7 @@ export function police({ need, player, car, crowd, traffic, step: once }) {
     const at = { x: car.x, y: car.y, z: car.z, yaw: car.yaw };
     player.use();
     need(wait(8, () => player.mode === 'foot'), 'The player does not get out');
+    need(horn.kind === 'none' && quiet(), 'The lamps or the siren stay on when the player gets out');
     const c = crewed();
     traffic.left = [];
     Object.assign(c, at, { held: true, v: 0, vx: 0, vz: 0, w: 0, loose: 0 });
@@ -63,6 +72,12 @@ export function police({ need, player, car, crowd, traffic, step: once }) {
     need(!first.mine && !mate.mine, 'An officer is still held when the player sits at the wheel');
     need(opened > 0.5, 'The second officer does not open the door');
     need(way === -side, 'The second officer gets out on the wrong side');
+    need(horn.kind === 'police' && quiet(), 'The lamps or the siren are on before the player switches them on');
+    horn.press();
+    need(alarm() && !horn.beeps, 'The key H does not switch on the lamps and the siren of the police car');
+    horn.press();
+    need(quiet(), 'The key H does not switch off the lamps and the siren');
+    horn.press(); // still on when the player leaves this car, see below
     const from = [mate.x, mate.z];
     for (let k = 0; k < 8; k++) step();
     need(crowd.me.here && crowd.me.aboard, 'Nobody is seen at the wheel of the police car');

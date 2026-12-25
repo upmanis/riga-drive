@@ -102,27 +102,8 @@ async function drive(vite) {
   // everybody else
   car.reset(true); const cars = new Map(traffic.out.map(c => [c, [c.x, c.z]])), folk = crowd.folk.filter(p => p.here && !p.mine).map(p => [p, p.x, p.z]); need(cars.size, 'There are no other cars'); need(folk.length, 'There are no people');
   for (let k = 0; k < 6 && traffic.trams && !traffic.trams.bodies.length; k++) run(5); /* where no track is near they come after some seconds */ const trams = (traffic.trams?.bodies ?? []).map(b => [b, b.x, b.z]); if (H.trams && !place) need(trams.length, 'There are no trams'); /* elsewhere none may come near in this time */ run(10); const rode = trams.filter(([b, x, z]) => Math.hypot(b.x - x, b.z - z) > 3).length;
-  { // the police car drives with its lamps flashing, unless key B turned them off
-    const police = traffic.out.filter(c => c.spec.id === 'superb').length;
-    need(police, 'There is no police car');
-    need(traffic.view().beacons.length === police * 4, 'The lamps of the police car do not flash');
-    traffic.beacon = false;
-    need(!traffic.view().beacons.length, 'The lamps of the police car cannot be turned off');
-    traffic.beacon = true;
-    const time = traffic.time, mine = car.profile, heard = [];
-    for (let k = 0; k < 50; k++) {
-      traffic.time = time + k;
-      heard.push(!!traffic.sound());
-    }
-    traffic.time = time;
-    need(heard.includes(true) && heard.includes(false), 'The police car in traffic does not sound its siren now and then');
-    car.profile = { ...mine, id: 'superb' };
-    traffic.siren = true;
-    need(traffic.sound()?.own, 'The siren of the police car does not sound for its driver');
-    traffic.siren = false;
-    need(!traffic.sound()?.own, 'The siren of the police car cannot be turned off');
-    car.profile = mine;
-  }
+  need(traffic.out.some(c => c.spec.id === 'superb'), 'There is no police car');
+  need(!traffic.view().beacons.length && !traffic.siren, 'The police car in traffic flashes or sounds its siren');
   const kept = onePerJunction([0, 30, 60].map(s => ({ s, phase: 2 }))).map(f => f.s).join();
   need(kept === '0,60', `Of tram lights at 0, 30 and 60 m those at ${kept} m stay, not 0 and 60`);
   for (const { line, halts } of traffic.trams?.tracks ?? []) line.stops.forEach((q, n) => { const light = line.lights.find(([l]) => l > q - 2 && l < q + 12); if (light) need(halts?.[n] < light[0], `Tram ${line.ref} to ${line.to} lets people in past its light, ${light[0]} m along: it stands in the junction while the others have green`); });
@@ -165,7 +146,7 @@ async function drive(vite) {
   const jumps = jumpOut({ need, player, car, crowd, step });
   car.reset(true);
   run(1);
-  const officers = police({ need, player, car, crowd, traffic, step });
+  const officers = police({ need, player, car, crowd, traffic, step, Horn: (await load('game/horn')).Horn });
   // bicycles, last: the car stays where the player gets out of it
   car.reset(true);
   run(1);

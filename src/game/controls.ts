@@ -11,13 +11,13 @@ export class Controls {
   private touch: TouchKeys;
   private pads = false;
 
-  /** wake: any touch of the page, before which browsers allow no sound. actions: what a key does once per press, by its code; C and E have buttons on touch screens too */
+  /** wake: any touch of the page, before which browsers allow no sound. actions: what a key does once per press, by its code; C, E and H have buttons on touch screens too */
   constructor(
     wake: () => void,
     private actions: Record<string, (e?: KeyboardEvent) => void>,
   ) {
     this.touch = new TouchKeys($('touch'), wake, c => {
-      if (c === 'KeyC' || c === 'KeyE') actions[c]();
+      if (c === 'KeyC' || c === 'KeyE' || c === 'KeyH') actions[c]();
     });
     addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey) return;
@@ -38,8 +38,12 @@ export class Controls {
     this.keys.clear();
     this.touch.clear();
   }
+  /** is this key, or its button on a touch screen, held down? */
+  down(code: string) {
+    return this.keys.has(code) || this.touch.has(code);
+  }
   private held(...c: string[]) {
-    return +c.some(q => this.keys.has(q) || this.touch.has(q));
+    return +c.some(q => this.down(q));
   }
   /** gamepad Y, once per press: in or out */
   poll() {
