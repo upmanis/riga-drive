@@ -50,13 +50,21 @@ export class Bikes {
     this.thin(b);
     return b;
   }
+  /** the next one makes another one go, see thin() */
+  get full() {
+    return this.list.length > MOST;
+  }
+  /** Takes one away. */
+  remove(b: Free) {
+    if (b.body) this.W.loose?.drop(b.body);
+    this.list = this.list.filter(o => o !== b);
+  }
   /** Beyond MOST, the one furthest from the player goes. */
   private thin(but: Free) {
     while (this.list.length > MOST + 1) {
       const far = (b: Free) => (b === but || b.held ? -1 : Math.hypot(b.cycle.x - but.cycle.x, b.cycle.z - but.cycle.z));
       const go = this.list.reduce((a, b) => (far(b) > far(a) ? b : a));
-      if (go.body) this.W.loose?.drop(go.body);
-      this.list = this.list.filter(b => b !== go);
+      this.remove(go);
     }
   }
   /** what lies or stands within reach of a place */
