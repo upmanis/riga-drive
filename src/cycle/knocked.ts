@@ -38,12 +38,17 @@ export class Knocked {
   }
   /** An accident of others must not take away what the player left or looks at: is there room for one more bicycle and one more person? */
   private room(c: Vehicle) {
-    const { crowd, traffic, bikes } = this.X;
+    const { crowd, traffic } = this.X;
     const { focus } = traffic;
     const far = (o: { x: number; z: number }) => Math.hypot(o.x - focus.x, o.z - focus.z);
     if (c.held || far(c) > NEAR) return false; // held: the player is about to push him off
     const p = crowd.driver();
     if (p.here && (p.mine || far(p) < NEAR)) return false;
+    return this.clear();
+  }
+  /** Room for one more bicycle: the oldest from an accident of others goes. False if there is none, only what the player left. */
+  private clear() {
+    const { bikes } = this.X;
     this.others = this.others.filter(b => bikes.list.includes(b) && b.body); // no longer one that the player has taken
     if (!bikes.full) return true;
     const old = this.others.shift();
@@ -52,6 +57,7 @@ export class Knocked {
   }
   private fell(c: Vehicle, player: boolean) {
     const { crowd, bikes } = this.X;
+    if (player) this.clear(); // for others, room() has done it
     const b = unseat(this.X, c, 0, 0);
     if (!b) return; // no bicycle to leave behind: he falls over together with his
     if (!player) this.others.push(b);

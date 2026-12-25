@@ -22,7 +22,7 @@ interface Model {
   n: number;
   /** a tree: how many of its indices are solid wood */ wood: number;
   tree: boolean;
-  /** the wheel arches of the E36 are cut out while drawing */ mask: boolean;
+  /** the wheel arches of the E36 and clear windows are cut out while drawing */ mask: boolean;
   pipeline: string;
   box: [V3, V3];
 }
@@ -253,7 +253,7 @@ export class Studio extends RenderModels {
       n: i.length,
       wood,
       tree,
-      mask: ['carBody', 'wheel', 'tro_e36'].includes(mesh),
+      mask: mesh === 'carBody' || mesh === 'wheel' || /^tr[olr]_/.test(mesh),
       pipeline: this.pipe({ v: 0, nv: v.length / 32 }, (o, n) => v.subarray(o, o + n)),
       box,
     };

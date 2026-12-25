@@ -15,10 +15,12 @@ export const flat = (c, out, up = [0, 1, 0]) => {
   return (u, v, h = 0) => add(c, add(mul(r, u), add(mul(t, v), mul(n, h))));
 };
 
+/** for names on white paint, where chrome looks darker than the car */
+export const DARK_CHROME = [M.METAL, [.2, .205, .215], [0, 0]];
 const face = (m, at, h, p, [mat, col, e]) => {
   const q = p.map(([u, v]) => at(u, v, h)), flat = norm(cross(sub(q[1], q[0]), sub(q[2], q[0])));
   // real chrome letters are rounded and catch the sky: flat ones would only mirror the dark street
-  const n = mat === M.CHROME ? norm(add(flat, mul(norm(sub(at(0, .01, h), at(0, 0, h))), .75))) : flat;
+  const n = mat === M.CHROME ? norm(add(flat, [0, .75, 0])) : flat;
   const i = q.map(v => m.vert(v, n, [v[2], v[1]], col, mat, e));
   for (let k = 1; k + 1 < i.length; k++) m.tri(i[0], i[k], i[k + 1]);
 };

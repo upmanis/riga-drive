@@ -6,7 +6,7 @@ import type { Traffic, Vehicle } from './traffic';
 import { profile, type Profile } from './vehicles';
 import { from, type Walker } from './walker';
 
-/** Those who sit in cars with clear windows: one driver, or the two officers in every police car,
+/** Those who sit in the cars, whose windows are all clear: one driver, or the two officers in every police car,
  * and what the second one does when the player pulls the first one out. */
 
 /** the driver, on the left, and in a police car the officer beside them */
@@ -14,13 +14,18 @@ export type Pair = Person[];
 /** rows of `figure` in body.ts, seen from the seat: at the wheel, and with the hands in the lap */
 const DRIVES = [0, 0.53, -0.03, -0.2, 0, 0, 0.12, 0.39, 0.66, 0.3, -0.1, 0.39, 0.64, 0.2, 0.15, 0.95, 0.32, -0.15, 0.95, 0.32, 0.3, 0.5];
 const RESTS = [0, 0.53, -0.03, -0.24, 0, 0, 0.13, 0.39, 0.62, 0.2, -0.13, 0.39, 0.66, 0.3, 0.11, 0.75, 0.2, -0.1, 0.75, 0.22, 0.32, 0.6];
+/** height of the seat for which they are made */
+const SEAT = 0.52;
+/** the top of their head then, for somebody of ordinary size, and how thick a roof is */
+const HEAD = 1.31,
+  UNDER = 0.08;
 /** how far to the side of the car's middle somebody sits in front */
 export const seatX = (P: Profile) => P.seatX ?? P.body.hw - 0.4;
 
 export class Crew {
   /** null: they have been taken out of it */
   private pairs = new Map<Vehicle, Pair | null>();
-  /** the player is shown at the wheel of a police car, because one can look into it */
+  /** the player is shown at the wheel, because one can look into it */
   private shown = false;
   constructor(
     private traffic: Traffic,
@@ -80,7 +85,7 @@ export class Crew {
   }
   private put(p: Person, c: { x: number; y: number; z: number; yaw: number }, P: Profile, side: number, steer: number) {
     [p.x, p.z] = from(c, side * seatX(P), P.door[1]);
-    p.y = c.y;
+    p.y = c.y + Math.min(P.door[2] - SEAT, P.tops.roof - UNDER - HEAD * p.scale); // tall ones sink into the seat of a low car
     p.yaw = c.yaw;
     p.aboard = true;
     const row = side > 0 ? [...DRIVES] : [...RESTS];
