@@ -1,6 +1,6 @@
 import { clamp, mix } from '../math';
 import type { Look } from '../body';
-import { EXTRA, HAIR, SKIN, Shape, bell, curve, sst, steps, type Ring } from './shape';
+import { EXTRA, HAIR, SHOE, SKIN, Shape, bell, curve, sst, steps, type Ring } from './shape';
 /** Heads: skull, face, ears, hair and hats. The face is modelled here; eyes, brows, lips, stubble and the edge of the hair are painted on it in people.wgsl,
  *  at fixed places: eyes 1.6325 m up and .0315 to each side, mouth at 1.5525. The crown is at 1.748, the chin at 1.508. */
 
@@ -146,6 +146,58 @@ function shell(
   told.forEach((q, k) => {
     m.u[(first + k) * 2] = q;
   });
+}
+
+/** A peaked cap: a band round the head, a wide crown that rises in front, and a black peak. Its badge is painted, see `police` in people.wgsl. */
+function peaked(m: Shape, K: Look, lod: number) {
+  const seg = [48, 18, 8][lod],
+    [cz, rx, rz] = SKULL(1.69),
+    narrow = K.woman ? 0.95 : 1;
+  /** rows: height, how far outside the skull, how much it rises in front, tint; `reach`: how far out the peak is at this row */
+  const rings = (rows: [number, number, number, number, number?][], slot: number) =>
+    m.skin(
+      rows.map(([y, out, rise, t, reach = 0]) =>
+        Array.from({ length: seg }, (_, k) => {
+          const s = (k / seg) * Math.PI * 2,
+            S = -Math.sin(s),
+            C = Math.cos(s),
+            a = Math.PI - Math.abs(Math.PI - s),
+            peak = reach * sst(1.3, 0.35, a);
+          return {
+            p: [S * (rx * narrow + out + peak * 0.35), y + rise * C - 0.012 * sst(0.7, 2, a) - peak * 0.4, cz + C * (rz + out + peak)],
+            e: [2, 2, 0],
+            t,
+          };
+        }),
+      ),
+      slot,
+    );
+  rings(
+    [
+      [1.676, 0.003, 0, 0.6],
+      [1.677, 0.0105, 0, 0.8],
+      [1.709, 0.012, 0, 0.8],
+      [1.711, 0.0105, 0, 0.6],
+      [1.716, 0.015, 0.002, 1],
+      [1.737, 0.031, 0.007, 1],
+      [1.746, 0.036, 0.009, 1],
+      [1.752, 0.034, 0.01, 1],
+      [1.763, 0.01, 0.01, 1],
+      [1.767, -0.03, 0.007, 1],
+      [1.768, -0.06, 0.003, 1],
+    ],
+    EXTRA,
+  );
+  if (lod < 2)
+    rings(
+      [
+        [1.6765, 0.004, 0, 0.6],
+        [1.6765, 0.006, 0, 0.6, 0.05],
+        [1.68, 0.006, 0, 1, 0.05],
+        [1.682, 0.004, 0, 1],
+      ],
+      SHOE,
+    );
 }
 
 /** Neck, head, hair and hat. */
@@ -311,7 +363,8 @@ export function head(m: Shape, K: Look, lod: number) {
       [1, 0, 0],
       { seg: limb },
     );
-  if (K.hat) {
+  if (K.peak) peaked(m, K, lod);
+  else if (K.hat) {
     const ys = best
       ? [1.67, 1.672, 1.678, 1.69, 1.702, 1.706, 1.709, 1.718, 1.726, 1.734, 1.742, TOP]
       : fine

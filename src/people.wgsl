@@ -101,6 +101,91 @@ fn facePaint(s0: Sf, i: VO, px: f32, near: f32, id: u32) -> Sf {
   return s;
 }
 
+// the lettering of the police: POLICIJA, each letter up to four lines in a box .56 wide and 1 high
+const WORD = array<u32, 8>(0u, 1u, 2u, 3u, 4u, 3u, 5u, 6u);
+const LETTERS = array<vec4f, 28>(
+  vec4f(0., 0., 0., 1.), vec4f(0., 1., .54, 1.), vec4f(.54, 1., .54, .46), vec4f(0., .46, .54, .46),
+  vec4f(0., 0., 0., 1.), vec4f(0., 1., .56, 1.), vec4f(.56, 1., .56, 0.), vec4f(0., 0., .56, 0.),
+  vec4f(0., 0., 0., 1.), vec4f(0., 0., .5, 0.), vec4f(0., 0., .5, 0.), vec4f(0., 0., .5, 0.),
+  vec4f(.28, 0., .28, 1.), vec4f(.28, 0., .28, 1.), vec4f(.28, 0., .28, 1.), vec4f(.28, 0., .28, 1.),
+  vec4f(0., 0., 0., 1.), vec4f(0., 1., .54, 1.), vec4f(0., 0., .54, 0.), vec4f(0., 0., .54, 0.),
+  vec4f(.5, 0., .5, 1.), vec4f(0., 0., .5, 0.), vec4f(0., 0., 0., .26), vec4f(0., 0., 0., .26),
+  vec4f(0., 0., .29, 1.), vec4f(.29, 1., .58, 0.), vec4f(.12, .32, .46, .32), vec4f(.12, .32, .46, .32));
+fn toLine(p: vec2f, l: vec4f) -> f32 { let d = l.zw - l.xy; let q = p - l.xy; return length(q - d * sat(dot(q, d) / dot(d, d))); }
+/** how much of a point is covered by the word, its middle at 0; h: height of the letters, in metres */
+fn lettering(p: vec2f, h: f32, px: f32) -> f32 {
+  let q = p / h + vec2f(3.36, .5);
+  let n = floor(q.x / .84);
+  if (n < 0. || n > 7. || abs(q.y - .5) > .7) { return 0.; }
+  let first = WORD[u32(n)] * 4u;
+  let c = vec2f(q.x - n * .84 - .14, q.y);
+  var d = 9.;
+  for (var j = 0u; j < 4u; j++) { d = min(d, toLine(c, LETTERS[first + j])); }
+  return stroke(d, .095, px / h);
+}
+/** a star with eight points; r: from its middle to a point */
+fn star(p: vec2f, r: f32, px: f32) -> f32 {
+  let a = abs(fract(atan2(p.x, p.y) / TAU8 + .5) - .5) * 2.;
+  return sst(px, -px, length(p) - r * mix(1., .62, a));
+}
+const TAU8 = .785398;
+/** A line that shows as a band from y0 to y1. */
+fn hoop(y: f32, y0: f32, y1: f32, px: f32) -> f32 { return sst(-px, px, min(y - y0, y1 - y)); }
+/** The winter uniform of the State Police: dark blue with yellow panels between reflecting bands, POLICIJA on the back and chest, the flag and the
+ *  emblem on the left sleeve, a badge on the chest and the cap. slot: 2 jacket, 3 trousers, 5 cap */
+fn police(s0: Sf, l: vec3f, slot: u32, sleeve: bool, px: f32, wet: f32) -> Sf {
+  var s = s0;
+  let dull = mix(1., .75, wet) * s0.ao;
+  let yellow = vec3f(.62, .72, .035) * dull;
+  let silver = vec3f(.52, .54, .55) * dull;
+  let gold = vec3f(.55, .4, .12);
+  let maroon = vec3f(.15, .008, .02);
+  var bright = 0.;
+  if (slot == 2u) {
+    let low = select(1.1, 1.145, sleeve);
+    let high = select(1.3, 1.265, sleeve);
+    s.a = mix(s.a, yellow, hoop(l.y, low, high, px));
+    bright = max(hoop(l.y, low + .014, low + .044, px), hoop(l.y, high - .044, high - .014, px));
+    s.a = mix(s.a, silver, bright);
+    if (sleeve && l.x > 0.) {
+      let q = vec2f(l.z + .005, l.y - 1.37);
+      let flag = sst(-px, px, min(.03 - abs(q.x), .0165 - abs(q.y)));
+      s.a = mix(s.a, mix(maroon, vec3f(.62), sst(.0035 + px, .0035 - px, abs(q.y))), flag);
+      let e = q + vec2f(0., .052);
+      let shield = max(abs(e.x) - .024, max(e.y - .022, abs(e.x) * .8 - e.y - .036));
+      s.a = mix(s.a, gold, sst(px, -px, shield));
+      s.a = mix(s.a, maroon, sst(px, -px, shield + .003));
+      s.a = mix(s.a, vec3f(.5, .5, .48), star(e, .015, px));
+    } else if (!sleeve && l.z < 0.) {
+      bright = max(bright, lettering(vec2f(-l.x, l.y - 1.352), .042, px));
+      s.a = mix(s.a, silver * 1.25, lettering(vec2f(-l.x, l.y - 1.352), .042, px));
+    } else if (!sleeve) {
+      let word = lettering(vec2f(l.x + .085, l.y - 1.345), .0155, px);
+      s.a = mix(s.a, silver * 1.25, word);
+      let badge = star(vec2f(l.x - .085, l.y - 1.345), .021, px);
+      s.a = mix(s.a, vec3f(.5, .5, .48), badge);
+      s.a = mix(s.a, maroon, sst(.007 + px, .007 - px, length(vec2f(l.x - .085, l.y - 1.345))));
+      s.r = mix(s.r, .35, badge);
+    }
+  } else if (slot == 3u && l.y < .7) {
+    s.a = mix(s.a, yellow, hoop(l.y, .3, .365, px));
+    bright = hoop(l.y, .315, .35, px);
+    s.a = mix(s.a, silver, bright);
+  } else if (slot == 5u) {
+    s.a = mix(s.a, silver, hoop(l.y, 1.7065, 1.711, px));
+    if (l.z > 0.) {
+      let q = vec2f(l.x, l.y - 1.727);
+      let badge = star(q, .021, px);
+      s.a = mix(s.a, vec3f(.5, .5, .48), badge);
+      s.a = mix(s.a, gold, sst(.0105 + px, .0105 - px, length(q)));
+      s.a = mix(s.a, maroon, sst(.008 + px, .008 - px, length(q)));
+      s.r = mix(s.r, .3, badge);
+    }
+  }
+  s.r = mix(s.r, .4, bright);
+  return s;
+}
+
 fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf {
   var s = s0; let k = u32(i.e.x + .5); let l = i.l; let ax = abs(l.x); let px = px0 * .6 + 1e-5; let id = u32(i.xn.x + .5); let kind = u32(i.e.y + .5); let near = sst(.006, .0015, px);
   if (k == 0u) { // skin; uv.y: 0 man, 1 woman, 2 bearded man; uv.x: 1 + how far inside the hair, in metres, and 0 where none grows
@@ -144,6 +229,7 @@ fn person(s0: Sf, i: VO, N: vec3f, T: vec3f, B: vec3f, wet: f32, px0: f32) -> Sf
     else if (kind == 3u) { s.a *= mix(1., .72 + .56 * vnoise(c * 620.), near); }
     else if (kind == 4u) { let g = abs(fract(c * vec2f(17., 17.)) - .5); s.a = mix(s.a, vec3f(.36, .34, .3), .55 * sst(.16, .13, g.x) + .0); s.a *= 1. - .5 * sst(.16, .13, g.y); }
     else if (kind == 0u) { let w = sin(c.x * 2600.) * sin(c.y * 2600.); s.a *= 1. + .05 * w * sst(.0012, .0004, px); }
+    if (kind == 7u) { s = police(s, l, k, sleeve, px, wet); }
     if (kind == 5u) { s.a = mix(s.a, i.c * mix(1., .75, wet), .4); let d = vest(l, i.uv.x > 2.5); s.a *= 1. - .25 * stroke(d - .011, .0009, px) - .3 * stroke(l.y - .888, .0009, px); let front = sst(.03, .07, l.z); s.a *= 1. - front * (.12 * exp(-sq((l.y - 1.292 - .02 * sat(ax / .1 - .6)) / .011)) * sst(.17, .13, ax) + .08 * exp(-sq(l.x / .008)) * sst(1.0, 1.08, l.y) * sst(1.42, 1.36, l.y)); s.r = .8; } // the chest under it; a seam along its edges
     else if (kind == 6u) { s.r = .74; let mid = mix(mix(-.015, .012, sst(.3, .5, l.y)), -.003, sst(.5, .85, l.y)); if (ax > .115) { let q = l.z - mid; s.a = mix(s.a, trim * mix(1., .75, wet), max(stroke(q, .0052, px), stroke(abs(q) - .0185, .0052, px))); } } // three white stripes down the outside of each leg
     if (k == 2u && kind != 5u && l.z > .02 && ax < .16) { // the front of what is worn on top; uv.x tells how it is done up

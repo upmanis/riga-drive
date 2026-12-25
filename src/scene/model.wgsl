@@ -95,5 +95,6 @@ override BOOST: f32 = 0.; struct TO { @builtin(position) @invariant pos: vec4f, 
 @fragment fn fsMask(i: MO) {
   let a = textureSample(tTwig, sR, i.uv).a;
   if (i.mat == 19u && a < ign(i.pos.xy)) { discard; }
+  if (i.mat == 34u && i.e > 0. && ign(i.pos.xy) > i.e) { discard; } // clear windows: only this share of their points is drawn, and the temporal filter blends them
   if (arch(i.mat, i.l, i.e)) { discard; }
 }

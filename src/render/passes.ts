@@ -204,7 +204,7 @@ export class RenderPasses extends RenderTiles {
             next += count;
             const k = this.kinds.find(q => q.name === n);
             if (!k || this.skip.has('traffic')) continue;
-            pipe(a + (colour ? k.pipe : ''));
+            pipe((k.clear ? b : a) + (colour ? k.pipe : ''));
             draw(k.lods[0], count, first);
           }
         });

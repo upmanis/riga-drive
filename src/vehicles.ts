@@ -22,6 +22,7 @@ export interface Profile {
   /** spring and damping of height, pitch and roll; how much it dives and leans */ heave: [number, number]; pitching: [number, number]; rolling: [number, number]; dive: number; lean: number;
   /** the body as people hit it; bonnet, roof and boot heights for things that fall on it: [in front of z, height], roof, [behind z, height] */ hull: Hull[]; tops: { bonnet: [number, number]; roof: number; boot: [number, number] };
   /** where the driver's seat is, on the left side: x of the outside of the door, z of the seat, height of the seat */ door: V3;
+  /** how far from the middle the front seats are; otherwise .4 m inside the body */ seatX?: number;
   /** camera: distance and height near and far, then forwards and up on the bonnet */ cam: { near: [number, number]; far: [number, number]; bonnet: [number, number] };
   engine: EngineKind;
   /** a bicycle: it moves by src/cycle/ride.ts, and most of the numbers above mean nothing */ cycle?: Pace;
@@ -94,7 +95,7 @@ const SPRINTER: Profile = {
 };
 /** police car: 2.0 diesel, 200 hp, all wheels: quick, sure and stiffer than the taxi */
 const SUPERB: Profile = {
-  ...OCTAVIA, id: 'superb', body: P, ...on(1.4205, 1.576), wr: .334, cg: .55, torque: pull(400, 147, 1700, 4800), limit: 4800, up: 4200, down: 1500, shiftUp: .1, shiftDown: .08, launch: 1300,
+  ...OCTAVIA, id: 'superb', seatX: .38, body: P, ...on(1.4205, 1.576), wr: .334, cg: .55, torque: pull(400, 147, 1700, 4800), limit: 4800, up: 4200, down: 1500, shiftUp: .1, shiftDown: .08, launch: 1300,
   gears: [3.56, 2.53, 1.68, 1.02, .79, .64, .55], final: 4.05, front: .55, reverse: [6200, 9], brake: 18600, brakeFront: .7,
   grip: [1.03, .91, .6], rear: 1.12, stiff: [10.8, 13.8], hand: .66, calm: 8, traction: .85, lock: .6, lockRate: 3, drag: .36, roll: 195, rollGrass: 540,
   heave: [260, 25], pitching: [175, 18], rolling: [160, 17], dive: .0052, lean: .0068,
