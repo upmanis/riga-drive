@@ -4,11 +4,11 @@
 // Two questions need the whole network: can a car go on for ever, and does a path lead anywhere. They are answered here from bare lists of links, without any geometry.
 import { TILE, X0, Z0 } from './shared.mjs';
 const local = (p, k, i, j) => p.map((v, q) => Math.round(v - (q % 2 ? Z0 + j * TILE : X0 + i * TILE) * k));
-/** links: Map of lane → lanes that follow. Returns the largest set in which every lane can be reached from every other (Kosaraju). */
+/** links: Map of lane → lanes that follow. Returns the largest set in which every lane can be reached from every other (Kosaraju), and the lanes that lead into it. */
 export function strongest(links) {
   const next = new Map([...links].map(([l, n]) => [l, n.filter(q => links.has(q))])), prev = new Map([...links.keys()].map(l => [l, []])); for (const [l, n] of next) for (const q of n) prev.get(q).push(l);
   const seen = new Set(), order = []; for (const s of next.keys()) { if (seen.has(s)) continue; seen.add(s); const st = [[s, 0]]; while (st.length) { const top = st.at(-1), n = next.get(top[0])[top[1]++]; if (n === undefined) { order.push(top[0]); st.pop(); } else if (!seen.has(n)) { seen.add(n); st.push([n, 0]); } } }
-  const done = new Set(); let best = []; for (const s of order.reverse()) { if (done.has(s)) continue; const set = [s]; done.add(s); for (let i = 0; i < set.length; i++) for (const q of prev.get(set[i])) if (!done.has(q)) { done.add(q); set.push(q); } if (set.length > best.length) best = set; } return new Set(best);
+  const done = new Set(); let best = []; for (const s of order.reverse()) { if (done.has(s)) continue; const set = [s]; done.add(s); for (let i = 0; i < set.length; i++) for (const q of prev.get(set[i])) if (!done.has(q)) { done.add(q); set.push(q); } if (set.length > best.length) best = set; } const use = new Set(best); for (const s of use) for (const q of prev.get(s)) use.add(q); /* and those that lead into it: nobody drives there, but cars that start there can always go on */ return use;
 }
 /** nets: Map of tile → { ends: the points that also other tiles may have, as [point, group], len: metres of each group }, where a group is what hangs together within one tile.
  *  Returns for each tile the groups that belong to a network longer than `least`, and the length of every network. */

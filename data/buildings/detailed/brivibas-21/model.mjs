@@ -1,7 +1,6 @@
 // Brīvības bulvāris 21, modelled from photographs (see data/photo-credits.json).
-import { readFileSync } from 'node:fs';
+import { S } from '../../../../tools/drawn.mjs'; 
 import { M, hex, mul } from '../../../../tools/geom.mjs'; import { accents, shopfront, spread } from '../../../../tools/fronts.mjs';
-const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../../../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 const DARK = [.03, .032, .035];
 
 function nr21(f, pat, o = {}) { // khaki stucco, aedicules with balconies, scroll-bracketed attic

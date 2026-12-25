@@ -13,7 +13,7 @@ A drivable piece of Riga (2,560 × 3,328 m: the Old Town and the centre, the sta
 | Path | What it does |
 |---|---|
 | `tools/city.mjs` | Builds the city in `public/world/`: cuts the map into 256 m tiles and works out the changed ones side by side, step by step, see below |
-| `tools/build-city.mjs` | The first step, `buildTile`: turns map data into the ground, kerbs, buildings, markings and colliders of one tile |
+| `tools/tile-ground.mjs`, `tools/tile-houses.mjs`, `tools/build-city.mjs` | The first three steps, from map data to one tile: its ground with kerbs and water; its houses; everything on the streets (markings, rails, bridges, walls), put together with the first two. `tools/tile-common.mjs` is what all three use |
 | `tools/join-city.mjs`, `tools/steps/` | The steps after it, also one tile at a time: lamps and trees, signs, traffic lights, colliders, lanes, things that stand in the streets, footpaths, and the files themselves |
 | `tools/pool.mjs`, `tools/store.mjs` | Runs the steps in several threads, and keeps their results so that only what changed is worked out again |
 | `tools/shared-cache.mjs` | Finds the folder that all worktrees share, and lets only one city build run at a time |
@@ -49,7 +49,7 @@ A drivable piece of Riga (2,560 × 3,328 m: the Old Town and the centre, the sta
 | `tools/fronts.mjs` | What hand-modelled house fronts share: shopfronts, number plates, and the code that puts fronts in place of plain walls |
 | `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
-| `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up |
+| `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up. City code reads the list only through `tools/drawn.mjs` |
 | `src/renderer.ts`, `src/*.wgsl` | Renderer: shadows, one bounce of sunlight, or the shade under a covered sky (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure, temporal anti-aliasing |
 | `src/road.wgsl` | Wear on the streets, drawn by the ground shader without any geometry: cracks, tar seams, repaired patches, manhole covers, drains along the kerb. Places are chosen by chance from the position on the map, not from real data. The crack pattern itself is drawn once at the start (`crackMap` in `src/texgen.wgsl`) |
 | `src/wall.wgsl` | Walls seen from less than 24 m: the grain of plaster, brick and stone, small chips (most near the ground) and hairline cracks. The grain is one extra picture made at the start (`wallMap` in `src/texgen.wgsl`) |
@@ -65,6 +65,7 @@ A drivable piece of Riga (2,560 × 3,328 m: the Old Town and the centre, the sta
 | `src/main.ts` | Controls, cameras, ready-made pairs of hour and weather (`?mood=0..5`, key T; 4 = sunny day, the default, 5 = bright cloud), test hooks on `window.game` |
 | `src/touch.ts` | On-screen W A S D, handbrake and camera keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
+| `src/live.ts` | Riga's clock and weather at this moment, see "Real time" |
 
 `groundH` in `src/world.ts` must stay in step with `heights` in `tools/shared.mjs`.
 
@@ -133,13 +134,26 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 
 ## Tiles
 
-The build is a row of steps, and each runs for one tile at a time: `tile`, `furnish` (lamps, trees), `signs`, `lights` (traffic lights), `solid` (colliders), `lanes`, `things` (bins, bollards, bicycles), `parked` (cars), `walk` (footpaths) and `pack` (the files). A step gets the results of earlier steps for its own tile and the ones it needs around it. Where neighbours have to agree, as with the spacing of lamps or parked cars, the tiles take turns in four rounds, so that two neighbours never decide at once.
+The build is a row of steps, and each runs for one tile at a time: `base` (ground), `houses`, `tile` (streets, and the three put together), `furnish` (lamps, trees), `signs`, `lights` (traffic lights), `solid` (colliders), `lanes`, `things` (bins, bollards, bicycles), `parked` (cars), `walk` (footpaths) and `pack` (the files). A step gets the results of earlier steps for its own tile and the ones it needs around it. Where neighbours have to agree, as with the spacing of lamps or parked cars, the tiles take turns in four rounds, so that two neighbours never decide at once.
 
-Results are kept in `.cache/tiles` of the main checkout (at most about 12 GB), shared by all worktrees, under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept. 
+Results are kept in `.cache/tiles` of the main checkout (at most about 12 GB), shared by all worktrees, under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept.
+
+What a change builds again:
+
+| Changed | Built again |
+|---|---|
+| Text, colours or font of a sign in `src/signs.json` | Nothing: the game paints it |
+| A sign added or moved in the picture | What shows that sign |
+| `tools/detail.mjs`, the kit, `tools/tile-houses.mjs` | Houses, then `tile` to put them in; the ground stays |
+| `tools/build-city.mjs` | `tile`; ground and houses stay |
+| `tools/tile-ground.mjs` | The ground, and houses only where the masks they stand on changed |
+| `tools/geom.mjs`, `tools/shared.mjs`, `tools/tile-common.mjs` | Everything. Look at one place first, with `--near` |
+
+`npm run city -- --near alberta` builds only the tile of a place and the eight around it. The place is `monument`, an area of `tools/places.mjs`, a folder in `data/buildings/detailed/` or a point `x,z` in metres. All other tiles stay as the last build in this worktree made them, so it needs one whole build first, and beyond those tiles the city may be out of date or not fit at the edges. `npm run build` refuses such a city until a whole build has run.
 
 Because the cache is shared, a new worktree only works out what differs from what any other worktree has built. Two things keep this safe:
 
-- Only one city build runs at a time on a computer, whatever worktree it is in; another one says which build it is waiting for. The turn ends with the process, also if it is killed.
+- Only one city build runs at a time on a computer, whatever worktree it is in, first come, first served; another one says which build it is waiting for. The turn ends with the process, also if it is killed.
 - If a file in `tools/` or `data/`, or a `.json` in `src/`, changes while a build runs, the results from then on are used but not kept, and the build says so at the end. Run it again.
 
 `CACHE=folder npm run city` uses another place for both. Worktrees from before this change still have their own cache in `node_modules/.cache/tiles` and do not wait.
@@ -147,6 +161,7 @@ Because the cache is shared, a new worktree only works out what differs from wha
 Rules for a step:
 
 - It may read only its `job`, the results named in it, the modules it imports, and data files those modules name in a plain `new URL('...json', import.meta.url)` or `.bin`. `data/buildings/` is counted per building: a record by itself, a folder in `detailed/` with all the code it imports. Anything else must go into the job in `tools/join-city.mjs` or `tools/city.mjs`, or old results are used after it changes.
+- Read `src/signs.json` only through `S`, `drawn` and `signsLike` in `tools/drawn.mjs`. The file is not part of the hash; instead each result keeps the questions it asked there, and counts as long as the answers are the same.
 - Build a thing only if the tile owns its place (`own(point)`, `ownerOf`), so that no two tiles build it. Houses next door are only claimed, so that shared walls stay hidden. Ground fields are right only near what the tile owns; `tools/ground.mjs` puts neighbouring tiles together and stops with an error where one is missing.
 - For chance, use `hash` of the map element (`tools/shared.mjs`), never one random sequence for the whole city: a change in one street would then change all the others.
 - The same job must always give the same result, down to the byte.
@@ -295,7 +310,7 @@ Twenty cars of today drive around, six models in different colours: a green Bolt
 - `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds, parked ones too. How they are built: [Car models](#car-models)
 - `tools/traffic/bolt.mjs`: the Bolt taxi's colour, lettering and roof sign; the estate body comes from `build({ estate: true })` in `corolla.mjs`
 - `tools/traffic/courier.mjs`: the bicycle courier, a bearded man in a turban with a green box on his back. Turban, jacket and bicycle come in different colours (`TURBANS`, `JACKETS`, `BIKES` in `src/traffic.ts`). There are as many of them as cars (`COURIERS` in `src/traffic.ts`). They ride at the right edge of the lane and obey the lights; cars pass them when the road is free. The game turns the cranks and the handlebar and bends legs and arms from the joints in `SPEC.cycle`. He pedals to keep his speed, rolls with level pedals to slow down and stands with his right foot on the road (`pedal` and `cyclist` in `src/traffic.ts`). Hit one and he falls over, then gets up and rides on; a blow of more than about 22 km/h kills him, with blood as for people on foot (`struck` and `bleed` in `src/crowd.ts`, wounds on him from `cut` in `src/traffic.ts`), and he lies there until the player has gone. The box says BOLT in plain capitals, not the company's logo; `BRANDS=0` leaves the word off. Key V and `?traffic=0` take them away with the cars
-- `tools/traffic/roads.mjs`: the lanes, from the map. Dead ends, narrow two-way streets and lanes that touch a wall are left out
+- `tools/traffic/roads.mjs`: the lanes, from the map. Narrow two-way streets and lanes that touch a wall are left out. Where a street ends, cars turn round (`back`); where it crosses the edge of the map, they leave and others come in (`away`, `come`). At a bridge the ground decides whether a lane runs over it or under it, not the map, which does not always say so (`levels`); railings and walls of the other level do not matter. Only lanes from which a car can always drive on are kept (`strongest` in `tools/streets.mjs`), so a single blocked place can empty a whole district: the build says how many are left ("traffic lanes 1387 of 1411"). Fences on the map that stand in a street with traffic are cut there (`beside` in `tools/build-city.mjs`)
 - `tools/traffic/signals.mjs`: the traffic lights, from the map: a post and a stopping place for every road into a junction with signals, in two groups that are never green together
 - `src/traffic.ts`: which cars are out and in what colour (`FLEET`), driving, giving way, collisions, and the clock of the traffic lights (`lightsAt`). Each tile carries the lanes that begin in it. A car whose road leads out of what is loaded, or whose tile is dropped, is moved to a street that is loaded
 
@@ -394,6 +409,14 @@ The slider below the clock goes from clear through bright cloud, overcast and ra
 
 `?weather=75` starts at that point of the slider (0 to 100). Key `T` steps through six ready-made pairs of hour and weather (`?mood=0..5`).
 
+## Real time
+
+The switch above the two sliders chooses between **Custom** (the sliders, as described above) and **Real time**: the time in Riga now, whatever the player's own time zone, under the sun of today's date, with the weather Riga has now. The choice is remembered in the browser; `?live=1` starts with it, and `?time=`, `?weather=` or `?mood=` start with Custom. Going back to Custom restores what was set before. Keys `[`, `]` and `T` also switch to Custom.
+
+The weather comes from [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so keep the credit in the panel). It needs no key; the browser asks it directly, every 15 minutes and only while Real time is on. Its free service is for non-commercial use, up to 10,000 requests a day. When it cannot be reached, the clock still runs, the last weather stays, and the game tries again every minute.
+
+`src/live.ts` puts the answer on the game's scale: cloud cover gives clear to overcast, the amount of rain gives its strength, the last hour's rain wets the streets, and visibility gives haze and fog. Falling snow is not drawn: the panel says "Snow", under a grey sky with short sight and damp streets.
+
 ## Small map
 
 The round map in the bottom left corner turns with the car; N marks north, and the current street is named below it. `npm run map` rebuilds its data (`public/world/map/`, one file per 512 m square and an overview for the big map) from the saved OpenStreetMap extract. Run it after changing `data/` or `tools/places.mjs`. Drawing is in `src/minimap.ts`.
@@ -454,11 +477,22 @@ https://riga-drive.netlify.app (Netlify site `riga-drive`). To update it after `
 
 The speedometer sits above the corner because Netlify's free plan shows a badge there.
 
-### Test copy on Cloudflare
+### Cloudflare
 
-A second copy, https://riga-drive-test.riga-block.workers.dev (Worker `riga-drive-test`), tries out Cloudflare Workers static assets, which do not charge for downloads. The public site stays on Netlify. To update the copy (sign in once with `wrangler login` in place of `wrangler deploy`):
+The site is to move to Cloudflare, which does not charge for downloads. Players still go to Netlify; nothing sends them to Cloudflare yet. There are two copies:
 
-    npm run cloudflare
-    npx -y -p node@22 -p wrangler@4 wrangler deploy
+| Address | What it is for |
+|---|---|
+| https://riga-drive.riga-block.workers.dev | For players, once they are sent there. From the newest `main` only |
+| https://riga-drive-test.riga-block.workers.dev | For trying things out, from any branch. Hidden from search engines |
 
-`npm run cloudflare` builds the site and copies it to `dist-cloudflare/`, with a header that keeps the copy out of search engines. It stops if a file is over Cloudflare's limit of 25 MiB. The `riga-cloudflare` entry in `.claude/launch.json` shows the copy locally. The settings are in `wrangler.jsonc`.
+    npm run release test
+    npm run release live
+
+Each builds the city and the site, uploads them and checks that the address serves what was built. `live` refuses to run with changes that are not committed, or if the checkout is not the newest `main`. A file over Cloudflare's limit of 25 MiB stops the release. Sign in once before the first release: `npx -y -p node@22 -p wrangler@4.177.0 wrangler login`.
+
+To go back to the release before, city included (use the name `riga-drive-test` for the test copy):
+
+    npx -y -p node@22 -p wrangler@4.177.0 wrangler rollback --name riga-drive --message "why"
+
+To look at the copy locally, run `npm run cloudflare` and start `riga-cloudflare` from `.claude/launch.json`. The settings are in `wrangler.jsonc`.
