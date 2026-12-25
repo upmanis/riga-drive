@@ -5,6 +5,13 @@ for (const k in S) S[k] = new Set(S[k].split(' ')); S.door = new Set(LEAVES); S.
 const D = loadBuildings(), only = process.argv[2], byId = new Map(buildings.map(b => [String(b.id), b])), err = [], say = (id, t) => err.push(`${id} ${D[id]?.label || ''}: ${t}`);
 const one = (id, set, v, f) => { if (v !== undefined && !S[set].has(v)) say(id, `${f} "${v}" is not allowed`); }, range = (id, v, a, b, f) => { if (v !== undefined && !(typeof v === 'number' && v >= a && v <= b)) say(id, `${f} ${v} is outside ${a} to ${b}`); };
 for (const [id, r] of Object.entries(D)) {
+  if (r.planes) {
+    const { v, t } = r.planes;
+    if (!v.every(p => p.length === 3 && p.every(Number.isFinite) && p[1] >= 0)) say(id, 'its roof in data/roofs has a bad corner');
+    if (!t.every(q => q.length === 3 && q.every(i => v[i]))) say(id, 'its roof in data/roofs names a corner that does not exist');
+    if (r.parts || r.detail) say(id, 'has a roof in data/roofs, which parts or a detailed folder would hide');
+    delete r.planes;
+  }
   if (!byId.has(id)) { say(id, 'no such building on the map'); continue; } for (const k in r) if (!FIELDS.has(k)) say(id, `unknown field ${k}`);
   for (const k of ['style', 'material', 'ground', 'entrance', 'corner', 'ornament', 'cornice', 'source']) one(id, k, r[k], k); one(id, 'material', r.base_material, 'base_material');
   for (const k of ['wall', 'trim', 'frame', 'base']) if (r[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(r[k])) say(id, `${k} "${r[k]}" is not #rrggbb`); if (r.roof?.colour && !/^#[0-9a-f]{6}$/i.test(r.roof.colour)) say(id, 'roof.colour is not #rrggbb');

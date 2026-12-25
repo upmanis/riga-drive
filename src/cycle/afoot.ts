@@ -4,6 +4,7 @@ import type { Crowd, Person } from '../crowd';
 import { cross, norm, type M4, type V3 } from '../math';
 import { PIECES, type Traffic, type TrafficView, type Vehicle } from '../traffic';
 import type { Bikes, Free } from './bikes';
+import { lying } from './box';
 
 type V = V3;
 const col = (m: M4, k: number): V => [m[k * 4], m[k * 4 + 1], m[k * 4 + 2]];
@@ -60,6 +61,26 @@ export function unseat(X: { crowd: Crowd; traffic: Traffic; bikes: Bikes }, c: V
   return b;
 }
 
+type Shape = NonNullable<Vehicle['spec']['cycle']>;
+const pin = (from: V, y: number, z: number, u: V, f: V): V => along(along(from, u, -y), f, -z);
+/** How the trunk lies between the joints. */
+function trunkOf(J: Float32Array, S: Shape) {
+  const at = (j: number): V => [J[j * 3], J[j * 3 + 1], J[j * 3 + 2]];
+  const hips = mid(at(HIL), at(HIR));
+  const neck = mid(at(SHL), at(SHR));
+  // the pieces are modelled as he rides, with the trunk forwards: turned until hips and shoulders fit
+  const trunk = norm(sub(neck, hips));
+  const wide = norm(sub(at(SHL), at(SHR)));
+  const back = norm(cross(wide, trunk));
+  const left = norm(cross(trunk, back));
+  const ride = norm([0, S.arm.shoulder[1] - S.hip[1], S.arm.shoulder[2] - S.hip[2]]);
+  const up = norm([0, 1, 2].map(i => trunk[i] * ride[1] - back[i] * ride[2]) as V);
+  const front = cross(left, up);
+  return { neck, back, left, up, body: matrix(pin(hips, S.hip[1], S.hip[2], up, front), left, up) };
+}
+/** where his trunk is, with what he has on his back */
+export const backOf = (J: Float32Array, c: Vehicle): M4 => trunkOf(J, c.spec.cycle!).body;
+
 /** Draws those of them who are about: with the clothes, turban and box they rode with. */
 export function show(folk: Person[], out: TrafficView) {
   for (const p of folk) {
@@ -68,18 +89,7 @@ export function show(folk: Person[], out: TrafficView) {
     const J = p.J;
     const at = (j: number): V => [J[j * 3], J[j * 3 + 1], J[j * 3 + 2]];
     const S = c.spec.cycle!;
-    const hips = mid(at(HIL), at(HIR));
-    const neck = mid(at(SHL), at(SHR));
-    // the pieces are modelled as he rides, with the trunk forwards: turned until hips and shoulders fit
-    const trunk = norm(sub(neck, hips));
-    const wide = norm(sub(at(SHL), at(SHR)));
-    const back = norm(cross(wide, trunk));
-    const left = norm(cross(trunk, back));
-    const ride = norm([0, S.arm.shoulder[1] - S.hip[1], S.arm.shoulder[2] - S.hip[2]]);
-    const up = norm([0, 1, 2].map(i => trunk[i] * ride[1] - back[i] * ride[2]) as V);
-    const front = cross(left, up);
-    const pin = (from: V, y: number, z: number, u: V, f: V): V => along(along(from, u, -y), f, -z);
-    const body = matrix(pin(hips, S.hip[1], S.hip[2], up, front), left, up);
+    const { neck, back, left, up, body } = trunkOf(J, S);
     const nod = norm(sub(along(at(HEAD), back, -0.03), neck));
     const hx = norm(cross(nod, norm(cross(left, nod))));
     const hz = cross(hx, nod);
@@ -94,7 +104,7 @@ export function show(folk: Person[], out: TrafficView) {
       const sole = cross(f, x);
       return matrix(along(along(at(j), sole, -S.foot[1]), f, -S.foot[2]), x, sole);
     };
-    const add = (id: string, parts: [string, number][], paint: (number[] | null)[], pieces: number[], mats: M4[]) => {
+    const add = (id: string, parts: [string, number][], paint: (number[] | null)[], pieces: number[], mats: M4[], [x, y, z]: V = [p.x, p.y, p.z]) => {
       const j = out.ids.length;
       const n = out.mats.length;
       out.ids.push(id);
@@ -103,7 +113,7 @@ export function show(folk: Person[], out: TrafficView) {
       out.paint.push(...paint);
       out.mats.push(...mats);
       out.lamps.push(0);
-      out.at.push(p.x, p.y, p.z, p.yaw, 0.2, 0.2, 0.2, 0);
+      out.at.push(x, y, z, p.yaw, 0.2, 0.2, 0.2, 0);
       mats.forEach((_, k) => {
         out.owner.push(j);
         if (c.cuts && pieces[k] >= 0) out.hurt[n + k] = 1 + c.slot * PIECES + pieces[k];
@@ -130,6 +140,8 @@ export function show(folk: Person[], out: TrafficView) {
       m.set(at(b), 12);
       return m;
     };
-    add('man', [['tr_', 1], ['trk_', 1], ['trg_', 2]], [null, null, null, null], [0, 0, -1, -1], [body, head, hand(ELL, HAL), hand(ELR, HAR)]);
+    // a box that came off has a place of its own: it is still in the picture when he is not
+    add('man', [['tr_', 1]], [null], [0], [p.box ? lying(p.box) : body], p.box?.body.p);
+    add('man', [['trk_', 1], ['trg_', 2]], [null, null, null], [0, -1, -1], [head, hand(ELL, HAL), hand(ELR, HAR)]);
   }
 }

@@ -31,7 +31,7 @@ export interface Offer {
 export class Bikes {
   list: Free[] = [];
   constructor(
-    private W: World,
+    readonly W: World,
     private specs: Spec[],
   ) {}
   private spec(id: string) {

@@ -102,11 +102,19 @@ Ground heights © Latvian Geospatial Information Agency, [CC BY 4.0](https://cre
 Height of the roof edge (`eave_m`), height of the roof above it (`roof_m`) and roof type are in the building records. Their `notes` say where they were measured:
 
 - "laser scan of 2016": the airborne scan of LĢIA, see above. Most of the districts `castle`, `east`, `south`, `south-old-town` and `left-bank`.
-- "3D model of the city of Riga": the city's [LOD2 building models](https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli) of the neighbourhoods Centrs and Vecpilsēta, made from a laser scan of 2022. 631 buildings, mostly in `old-town`, `centre` and `north`. Only numbers were taken from it, no shapes.
+- "3D model of the city of Riga": the city's [LOD2 building models](https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli) of the neighbourhoods Centrs and Vecpilsēta, made from a laser scan of 2022. 631 buildings, mostly in `old-town`, `centre` and `north`. The records take only numbers from it; for shapes see below.
 
 The roof edge is the median height of the model's roof along the outline, 0.8 m inside it, taken back to the wall along the slope. On 628 buildings that the scan of 2016 had already measured, it is typically 0.2 m off, and within 1.5 m on 95 of 100. A record was changed only if one building of the model covers more than 85 % of the outline, the edge has roughly one height, and the floors seen in a photograph or given by the map fit that height. The other 429 were settled one by one from the model's roof planes, the photographs and the map: those with wings of different height or roof have `parts`, and where a photograph clearly contradicts the model, the photograph wins and `notes` says so.
 
-Roof heights © Rīgas valstspilsētas pašvaldība (Riga City Council), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli), simplified to one height per building or part. Keep the on-screen credit when publishing.
+### Roofs in their measured shape
+
+Houses in `data/roofs/*.json` do not get one of the roof types but the real shape from the city's LOD2 model: ridges, mansards, turrets, large dormers. So far that is a trial on Elizabetes iela, 43 houses.
+
+- `node tools/fetch-roofs.mjs elizabetes "Elizabetes iela"` makes the file again; another name and other words from the labels add another street of the neighbourhood Centrs. It downloads 100 MB once. It lists the houses that it leaves out and why: flat roofs, records with `parts` or a detailed folder, outlines that differ from the model, edges of two heights.
+- The file holds the part of the model above the roof edge, with heights counted from there. The edge itself stays where `eave_m` of the record puts it, and so do the colour and material of the roof. `shape` and `roof_m` are not used then.
+- `tools/roof-planes.mjs` builds it, with a flat lid at the edge below, so that no house is open. Dormers of the record are added only where the slope is free.
+
+Roof heights © Rīgas valstspilsētas pašvaldība (Riga City Council), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli), simplified to one height per building or part, or cut off at the roof edge (`data/roofs`). Keep the on-screen credit when publishing.
 
 ## Bridges
 
