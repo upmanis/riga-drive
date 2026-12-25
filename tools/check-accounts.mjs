@@ -65,24 +65,24 @@ try {
       return { status: r.status, data, to: r.headers.get('Location'), renewed: r.headers.getSetCookie().length > 0 };
     };
   };
-  const google = (sub, email) => {
+  const google = (sub, email, name) => {
     const part = o => Buffer.from(JSON.stringify(o)).toString('base64url'),
       now = Math.floor(Date.now() / 1000);
     const who = { iss: 'https://accounts.google.com', aud: 'id', sub, email, email_verified: true, iat: now, exp: now + 3600 };
-    Object.assign(who, { name: 'Real Name', picture: 'https://x.test/face.jpg' }); // must not be kept
+    Object.assign(who, { name, picture: 'https://x.test/face.jpg' }); // the picture must not be kept
     globalThis.fetch = async u => {
       need(String(u.url ?? u).startsWith('https://oauth2.googleapis.com/token'), `Asked ${u.url ?? u}`);
       return Response.json({
         access_token: 'google-key',
         token_type: 'Bearer',
         expires_in: 3600,
-        scope: 'openid email',
+        scope: 'openid email profile',
         id_token: `${part({ alg: 'none' })}.${part(who)}.x`,
       });
     };
   };
-  const signIn = async (b, sub, email) => {
-    google(sub, email);
+  const signIn = async (b, sub, email, name = 'Real Name') => {
+    google(sub, email, name);
     const r = await b('POST', '/api/auth/sign-in/social', {
         provider: 'google',
         callbackURL: '/?place=alberta',
@@ -90,7 +90,7 @@ try {
       }),
       u = new URL(r.data.url);
     need(u.origin === 'https://accounts.google.com' && u.searchParams.get('redirect_uri') === `${SITE}/api/auth/callback/google`, `Goes to ${u}`);
-    need(u.searchParams.get('scope').split(' ').sort().join() === 'email,openid', `Asks Google for ${u.searchParams.get('scope')}`);
+    need(u.searchParams.get('scope').split(' ').sort().join() === 'email,openid,profile', `Asks Google for ${u.searchParams.get('scope')}`);
     return b('GET', `/api/auth/callback/google?code=x&state=${encodeURIComponent(u.searchParams.get('state'))}`);
   };
 
@@ -103,6 +103,7 @@ try {
   r = await signIn(a, '1', 'a@x.test');
   need(r.status === 302 && /\/\?place=alberta$/.test(r.to), `After signing in: ${r.status} ${r.to} ${errors.join('\n')}`);
   r = await a('GET', '/api/me');
+  need(r.data.player?.name === 'Real Name', `The name from Google is not kept: ${r.data.player?.name}`);
   need(r.data.player?.email === 'a@x.test' && !Object.keys(r.data.player.settings).length, 'Not signed in after signing in');
   need(
     (await a('PUT', '/api/settings', { cars: '0', language: 'lv' })).status === 200 && (await a('PUT', '/api/settings', { cars: '1' })).status === 200,
@@ -127,6 +128,12 @@ try {
     (await c('GET', '/api/me')).data.player.settings.language === 'lv' && (await rows('user')).length === 2,
     'The second computer of a player is a stranger',
   );
+  // a player from before names were kept, whose address at Google is now that of another player
+  await DB.prepare('update "user" set "name" = ? where "email" = ?').bind('Player', 'a@x.test').all();
+  need((await a('GET', '/api/me')).data.player.name === null, 'Shows a name that nobody has');
+  await signIn(c, '1', 'b@x.test', 'New Name');
+  r = await c('GET', '/api/me');
+  need(r.data.player?.name === 'New Name' && r.data.player.email === 'a@x.test', `Signing in again: ${JSON.stringify(r.data)} ${errors.join('\n')}`);
   // an old tab still believes that somebody else is playing
   const bid = (await b('GET', '/api/me')).data.player.id;
   need(
@@ -164,7 +171,7 @@ try {
     seen = await overview(DB, 7);
   need(seen.accounts === 2 && seen.active === 1 && seen.days.at(-1).joined === 2, `The admin pages do not see the players: ${JSON.stringify(seen)}`);
   const kept = JSON.stringify([await rows('user'), await rows('account'), await rows('session')]);
-  for (const s of ['Real Name', 'face.jpg', 'google-key']) need(!kept.includes(s), `Keeps from Google: ${s}`);
+  for (const s of ['face.jpg', 'google-key']) need(!kept.includes(s), `Keeps from Google: ${s}`);
   need(
     (await rows('session')).every(s => !s.ipAddress && !s.userAgent) && (await rows('account')).every(s => !s.idToken),
     'Keeps more than the privacy page says',

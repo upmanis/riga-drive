@@ -572,7 +572,7 @@ Players sign in with Google before the game starts, and have their settings on e
 
 | Address | What it does |
 |---|---|
-| `GET /api/me` | Whether one can sign in here, who is signed in, and their settings. Asked once per visit |
+| `GET /api/me` | Whether one can sign in here, who is signed in, with their name and address, and their settings. Asked once per visit |
 | `PUT /api/settings` | Saves the settings that are named |
 | `POST /api/stats` | Adds seconds and metres to today, see "Player stats" |
 | `DELETE /api/me` | Deletes the player and everything known about them |
@@ -582,7 +582,7 @@ Players sign in with Google before the game starts, and have their settings on e
 - Of what Better Auth offers, `worker/index.ts` lets through only what the game uses.
 - Staging and production have a database each (Cloudflare D1, kept in the EU): `riga-drive-test` and `riga-drive`. The tables are in `migrations/`.
 - `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The picture quality stays with the computer.
-- From Google only the address and the account number are kept. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a name, picture or key from Google is kept.
+- From Google only the full name, the address and the account number are kept. The name is renewed at each sign-in; who has not signed in since names are kept is called `Player` in the database, and the account menu then shows the address alone. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a picture or key from Google is kept.
 
 ### Switching it on
 
