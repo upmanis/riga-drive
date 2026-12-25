@@ -240,7 +240,7 @@ export class Pilot {
     return { free: 99, pace: 0, off };
   }
   /** a wall or a tree at this place, or the water */
-  private wall(x: number, z: number, room = 0.12) {
+  wall(x: number, z: number, room = 0.12) {
     const { W, car, found } = this,
       r = car.body.hw + room;
     if (W.field(2, x, z, car.y) > -0.8) return true;

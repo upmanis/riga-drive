@@ -269,7 +269,8 @@ export class Chase {
     const ux = (p.x - car.x) / (far || 1),
       uz = (p.z - car.z) / (far || 1);
     for (const s of [-1, 1]) if (far > 3 && W.ray(car.x + uz * s, car.z - ux * s, ux, uz, far, car.y) < far - 1.5) return false;
-    for (let d = 3; d < far; d += 3) if (W.field(2, car.x + ux * d, car.z + uz * d, car.y) > -0.8) return false;
+    // a tree or a post in between also counts: it would drive against it again and again
+    for (let d = 3; d < far - 3; d += 1.5) if (this.pilot.wall(car.x + ux * d, car.z + uz * d)) return false;
     return true;
   }
   /** everybody it goes around, all but the player */
