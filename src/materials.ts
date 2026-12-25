@@ -9,9 +9,10 @@ export async function photos(d: GPUDevice, paint: (layer: number, size: number, 
   const tex = (usage: number, size = N, mips = 1, format: GPUTextureFormat = 'rgba8unorm', n = 1) => d.createTexture({ size: [size, size, n], mipLevelCount: mips, format, usage }), size = packed ? N : N / 2, levels = packed ? 10 : 9;
   const out = (['bc7-rgba-unorm', 'bc5-rg-unorm'] as const).map(f => tex(6, size, levels, packed ? f : 'rgba8unorm', layers)), up = [0, 1].map(() => tex(0x16)), work = [0, 1].map(() => tex(0x1d, N, 10)), buf = packed ? d.createBuffer({ size: 6 << 20, usage: 0x84 }) : null, level = (t: GPUTexture, m: number) => t.createView({ baseMipLevel: m, mipLevelCount: 1 });
   const free = () => { [...up, ...work].forEach(t => t.destroy()); buf?.destroy(); };
+  const maps = (l: number) => Promise.all(['color', 'relief'].map(k => get(`${NAMES[l]}-${k}`))), coming: ReturnType<typeof maps>[] = [], ahead = (l: number) => { for (let k = l; k < Math.min(l + 4, NAMES.length); k++) if (!coming[k]) (coming[k] = maps(k)).catch(() => {}); }; // four surfaces at a time
   try {
-    for (let l = 0; l < layers; l++) { // one after another, so that the game does not stop for them
-      if (l < NAMES.length) { const maps = await Promise.all(['color', 'relief'].map(k => get(`${NAMES[l]}-${k}`))); maps.forEach((source, k) => { d.queue.copyExternalImageToTexture({ source }, { texture: up[k] }, [N, N]); source.close(); }); } else paint(l, N, work.map(t => level(t, 0)));
+    for (let l = 0; l < layers; l++) { // packed one after another, so that the game does not stop for them
+      if (l < NAMES.length) { ahead(l); (await coming[l]).forEach((source, k) => { d.queue.copyExternalImageToTexture({ source }, { texture: up[k] }, [N, N]); source.close(); }); } else paint(l, N, work.map(t => level(t, 0)));
       const e = d.createCommandEncoder(), go = (k: string, side: number, entries: GPUBindGroupEntry[]) => { const c = e.beginComputePass(); c.setPipeline(P[k]); c.setBindGroup(0, d.createBindGroup({ layout: P[k].getBindGroupLayout(0), entries })); c.dispatchWorkgroups(Math.ceil(side / 8), Math.ceil(side / 8)); c.end(); };
       if (l < NAMES.length) go('join', N, [{ binding: 0, resource: up[0].createView() }, { binding: 1, resource: up[1].createView() }, { binding: 2, resource: level(work[0], 0) }, { binding: 3, resource: level(work[1], 0) }]);
       work.forEach((t, k) => { for (let m = 1; m < 10; m++) go('half', N >> m, [{ binding: 0, resource: level(t, m - 1) }, { binding: 2, resource: level(t, m) }]);

@@ -463,7 +463,7 @@ Asphalt, slabs, setts, plaster, brick, grass, sheet metal, ashlar, roof tiles an
 - `node tools/fetch-materials.mjs` makes them again, or only some: `… brick tiles`. The table `LIST` says which scan each surface uses. It needs `brew install jpeg-turbo libavif`.
 - A photo only says how much lighter or darker each spot is than the surface as a whole. The colour itself comes from the building, so one plaster serves every house. Large light and dark patches are mostly taken out, because they show that a picture repeats.
 - How many metres a picture covers is in `src/scene.wgsl`, at each `tx(...)`. It should be near the real size of the scan.
-- The seams of the metal roofs are drawn onto a photo of plain sheet metal; there was no free scan of such a roof.
+- The seams of the metal roofs are drawn onto a photo of plain sheet metal; there was no free scan of such a roof. The joints of the ashlar are drawn too, between stones cut out of the photo, because its own are too faint to be seen from the street.
 - `src/materials.ts` loads the photos once the game runs. Until then, or if they cannot be loaded, the painted surfaces of `src/texgen.wgsl` are shown. `?photos=0` keeps those, to compare.
 - `src/compress.wgsl` packs the photos on the graphics card (BC7 and BC5), so 2048 x 2048 pixels take about as much memory as 1024 x 1024 unpacked. Cards without these formats, mostly phones, get 1024 x 1024.
 
