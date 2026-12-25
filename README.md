@@ -149,7 +149,7 @@ What a change builds again:
 | `tools/tile-ground.mjs` | The ground, and houses only where the masks they stand on changed |
 | `tools/geom.mjs`, `tools/shared.mjs`, `tools/tile-common.mjs` | Everything. Look at one place first, with `--near` |
 
-`npm run city -- --near alberta` builds only the tile of a place and the eight around it. The place is `monument`, an area of `tools/places.mjs`, a folder in `data/buildings/detailed/` or a point `x,z` in metres. All other tiles stay as the last build in this worktree made them, so it needs one whole build first, and beyond those nine tiles the city may be out of date or not fit at the edges. `npm run build` refuses such a city until a whole build has run.
+`npm run city -- --near alberta` builds only the tile of a place and the eight around it. The place is `monument`, an area of `tools/places.mjs`, a folder in `data/buildings/detailed/` or a point `x,z` in metres. All other tiles stay as the last build in this worktree made them, so it needs one whole build first, and beyond those tiles the city may be out of date or not fit at the edges. `npm run build` refuses such a city until a whole build has run.
 
 Because the cache is shared, a new worktree only works out what differs from what any other worktree has built. Two things keep this safe:
 

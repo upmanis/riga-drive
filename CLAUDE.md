@@ -43,7 +43,7 @@ Run the smallest thing that shows the change:
 | `data/osm.json`, `tools/places.mjs` | `npm run cities`, which also makes the small map |
 | New worktree, merged `main`, before a pull request | `npm run cities` |
 
-`--near` takes `monument`, an area of `tools/places.mjs`, a folder in `data/buildings/detailed/` or `x,z` in metres, and builds nine tiles there. The rest of the city stays as it was, so check only that place, and never judge or release the whole city from it: `npm run build` refuses until `npm run cities` has run.
+`--near` takes `monument`, an area of `tools/places.mjs`, a folder in `data/buildings/detailed/` or `x,z` in metres, and builds the tile there and those around it, up to nine: about 12 s for a change to the houses, 45 s for a file that everything uses. The rest of the city stays as it was, so check only that place, and never judge or release the whole city from it: `npm run build` refuses until `npm run cities` has run.
 
 Keep the steps apart, so that a change builds little again: ground in `tools/tile-ground.mjs`, houses in `tools/tile-houses.mjs` and the kit, streets in `tools/build-city.mjs`. Do not import one from another, and read signs only through `tools/drawn.mjs`.
 
