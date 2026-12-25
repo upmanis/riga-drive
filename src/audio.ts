@@ -1,4 +1,5 @@
-import type { Car } from './car'; import { EngineCore, KINDS } from './engine'; import { impact, scrape } from './impact'; import { RAIN, rainLevels, type RainLayer } from './rainsound'; import type { Profile } from './vehicles'; import { wail } from './siren'; import { beep } from './beep';
+import type { Car } from './car'; import { EngineCore, KINDS } from './engine'; import { impact, scrape } from './impact'; import { RAIN, rainLevels, type RainLayer } from './rainsound'; import type { Profile } from './vehicles'; import { wail } from './siren'; import { beep } from './beep'; import type { View } from './renderer';
+import { LONG, falling, fountainHeard } from './fountainsound';
 /** revs heard at rest and at most; the straight six keeps its own, a little inside those of the car */
 const revs = (p: Profile) => p.engine === 'six' ? [720, 6500] : p.engine === 'electric' ? [0, p.limit] : [p.idle, p.limit];
 const SPEEDS = [1.2, 4, 11], approach = (a: number, b: number, up: number, down: number) => a + Math.max(-down, Math.min(up, b - a));
@@ -26,7 +27,7 @@ export function click(sr: number) {
 export class Sound {
   private c?: AudioContext; private out!: GainNode; private eng?: AudioWorkletNode; private eg!: GainNode; private sk!: GainNode; private wd!: GainNode; private sc!: GainNode; private scr!: AudioBufferSourceNode; private echo!: GainNode; private rain!: Record<RainLayer, GainNode>; private veil!: BiquadFilterNode; private bank = new Map<string, AudioBuffer>(); private last = -1; private lastV = 0; private cut = 0; private quiet = false; private on = true; private seat?: Profile; muted = false; rpm = 720; load = 0;
   /** Works out the collision sounds while the city is loading, so that a crash never makes the picture stutter. */
-  async prepare() { const sr = 48000, make = (d: Float32Array) => { const b = new AudioBuffer({ length: d.length, sampleRate: sr }); b.getChannelData(0).set(d); return b; }; this.bank.set('scrape', make(scrape(sr))); this.bank.set('door', make(doorShut(sr))); this.bank.set('rattle', make(rattle(sr))); this.bank.set('click', make(click(sr))); await breathe(); this.bank.set('siren', make(wail(sr))); this.bank.set('beep', make(beep(sr))); await breathe(); for (const k of [0, 1, 2, 3]) for (const g of [0, 1]) this.bank.set(`step${g}${k}`, make(footstep(sr, !!g))); for (const k of Object.keys(RAIN) as RainLayer[]) { await breathe(); const l = RAIN[k](sr); await breathe(); const r = RAIN[k](sr), b = new AudioBuffer({ length: l.length, numberOfChannels: 2, sampleRate: sr }); b.getChannelData(0).set(l); b.getChannelData(1).set(r); this.bank.set(k, b); } for (const k of [0, 1, 2, 3, 4]) for (const s of [0, 1, 2]) for (const n of [0, 1]) { await breathe(); this.bank.set([k, s, n].join(), make(impact(sr, SPEEDS[s], k))); } }
+  async prepare() { const sr = 48000, make = (d: Float32Array) => { const b = new AudioBuffer({ length: d.length, sampleRate: sr }); b.getChannelData(0).set(d); return b; }; this.bank.set('scrape', make(scrape(sr))); this.bank.set('door', make(doorShut(sr))); this.bank.set('rattle', make(rattle(sr))); this.bank.set('click', make(click(sr))); await breathe(); this.bank.set('siren', make(wail(sr))); this.bank.set('beep', make(beep(sr))); await this.pour(sr); await breathe(); for (const k of [0, 1, 2, 3]) for (const g of [0, 1]) this.bank.set(`step${g}${k}`, make(footstep(sr, !!g))); for (const k of Object.keys(RAIN) as RainLayer[]) { await breathe(); const l = RAIN[k](sr); await breathe(); const r = RAIN[k](sr), b = new AudioBuffer({ length: l.length, numberOfChannels: 2, sampleRate: sr }); b.getChannelData(0).set(l); b.getChannelData(1).set(r); this.bank.set(k, b); } for (const k of [0, 1, 2, 3, 4]) for (const s of [0, 1, 2]) for (const n of [0, 1]) { await breathe(); this.bank.set([k, s, n].join(), make(impact(sr, SPEEDS[s], k))); } }
   /** Call on every key press and touch: a touch screen allows sound only once the finger lifts, and a tablet may stop it again later (a call, the lock screen). */
   start() {
     if (this.quiet) return; if (this.c) { if (this.c.state !== 'running') this.wake(); return; }
@@ -45,6 +46,44 @@ export class Sound {
   hush(on: boolean) { this.quiet = on; if (on) this.c?.suspend().catch(() => {}); else this.wake(); }
   private wake() { this.c?.resume().catch(() => {}); } // refused outside a touch or key press; the next one tries again
   toggle() { this.muted = !this.muted; if (this.c) this.out.gain.setTargetAtTime(this.muted ? 0 : .75, this.c.currentTime, .05); }
+  /** the fountain in front of the Congress Centre, while it is near enough to be heard */
+  private jets?: { play: AudioBufferSourceNode; cut: BiquadFilterNode; gain: GainNode; pan: StereoPannerNode };
+  private async pour(sr: number) {
+    const b = new AudioBuffer({ length: Math.round(sr * LONG), numberOfChannels: 2, sampleRate: sr });
+    for (const side of [0, 1]) {
+      await breathe();
+      b.getChannelData(side).set(falling(sr));
+    }
+    this.bank.set('fountain', b);
+  }
+  /** Falling water, as heard at the camera. */
+  fountain(v: View | null, inside: boolean) {
+    const c = this.c,
+      b = this.bank.get('fountain');
+    if (!c || !b || c.state !== 'running') return;
+    const q = v && fountainHeard(v.eye, v.at, inside),
+      t = c.currentTime;
+    if (!q) {
+      const j = this.jets;
+      if (!j) return;
+      this.jets = undefined;
+      j.gain.gain.setTargetAtTime(0, t, 0.08);
+      j.play.stop(t + 0.6);
+      j.play.onended = () => j.pan.disconnect();
+      return;
+    }
+    if (!this.jets) {
+      const j = (this.jets = { play: c.createBufferSource(), cut: c.createBiquadFilter(), gain: c.createGain(), pan: c.createStereoPanner() });
+      j.play.buffer = b;
+      j.play.loop = true;
+      j.gain.gain.value = 0;
+      j.play.connect(j.cut).connect(j.gain).connect(j.pan).connect(this.out);
+      j.play.start();
+    }
+    this.jets.gain.gain.setTargetAtTime(q.gain, t, 0.1);
+    this.jets.pan.pan.setTargetAtTime(q.pan, t, 0.1);
+    this.jets.cut.frequency.setTargetAtTime(q.cut, t, 0.1);
+  }
   /** the sounds that go on until they are switched off */
   private going = new Map<string, { play: AudioBufferSourceNode; cut: BiquadFilterNode; gain: GainNode }>();
   /** The siren of the police car the player drives. */

@@ -295,6 +295,7 @@ async function start() {
     played.step(raw, player.driving && !car.cycle ? pace * dt : 0, player.mode === 'foot' ? pace * dt : 0, pace > 0.3);
     draw(dt);
     snd.update(car, i.throttle, i.hand, dt, player.driving && camera.kind === 2, sky.light.rain, player.driving);
+    snd.fountain(camera.now, player.driving && !car.cycle && camera.kind === 2);
     snd.siren(traffic.siren, camera.kind === 2);
     snd.beep(horn.beeps, camera.kind === 2);
     atlas.update(dt);
