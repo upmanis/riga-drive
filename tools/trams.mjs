@@ -27,5 +27,7 @@ function lightsOf(P, lights) {
   found.sort((a, b) => a.s - b.s); const mine = found.filter(f => f.with).filter((f, i, l) => !i || f.s - l[i - 1].s > 12), rest = found.filter(f => !f.with && !mine.some(m => (m.phase >> 1) === (f.phase >> 1) && f.s - m.s > -14 && f.s - m.s < 45)), more = [];
   for (const f of rest) { const g = more.at(-1); if (g && f.s - g.s < 40) { if (f.c < g.c) g.phase = f.phase, g.c = f.c; } else more.push({ ...f }); }
   // of two lights at one junction only the first counts: at the second a tram would stand across the junction while the others have green
-  return [...mine, ...more].sort((a, b) => a.s - b.s).filter((f, i, l) => !l.slice(0, i).some(e => e.phase === f.phase && f.s - e.s < 45)).map(f => [f.s, f.phase]);
+  return [...mine, ...more].sort((a, b) => a.s - b.s).reduce(firstOfJunction, []).map(f => [f.s, f.phase]);
 }
+/** Compared only with the lights that count: one that was left out must not take the light of the next junction with it. */
+export const firstOfJunction = (kept, f) => (kept.some(e => e.phase === f.phase && f.s - e.s < 45) ? kept : [...kept, f]);
