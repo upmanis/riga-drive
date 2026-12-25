@@ -531,6 +531,18 @@ Production is https://rigadrive.com, on Cloudflare. To update it after "Releasin
 
     npm run release live
 
+### Versions
+
+Every release to production has a version, with one sentence in English and Latvian that says what is new. Players read the list in the account menu, "What is new". `changelog.json` holds it, the newest first, and the version in `package.json` is always that of its first entry. Before a release, in the branch that is merged last:
+
+    npm run version:new -- minor "Trams run on the real lines of Riga." "Pa īstajām Rīgas līnijām kursē tramvaji."
+
+`minor` is for something new, `patch` for a release that only repairs, `major` for a new chapter. If the newest version has not been released yet, write one sentence for both and add `--replace`. Write for players: what they see or can do, not how it is made. Commit the three files that it changes.
+
+`npm run release live` stops at the start if the newest version was released already, so no release goes out without its sentence. When the site serves the new version, it makes the release on GitHub with the same number (such as the tag `v1.6.0`) and sentence. If only that last step fails, the site is already right: run `npm run version:publish` from the same checkout. It makes every release that GitHub does not have, old ones too.
+
+The versions up to 1.5.1 were written down afterwards, from the lists of releases at Netlify and Cloudflare; `commit` says what each was built from. Newer ones need no `commit`: their tag says it. `tools/changelog.mjs` does all this, `src/changelog.ts` shows the list, and `npm run check` tests it.
+
 ### Netlify, the old address
 
 https://riga-drive.netlify.app (site id `c3028076-82a2-4072-889e-dbbf9b3d845a`) sends its start page to https://rigadrive.com, for now with a temporary redirect (302). **Do not deploy `dist/` there: that removes the redirect.** The other files stay, for games that were open before. The redirect is a file `_redirects` that exists only in that deploy, because Cloudflare would read it as well and send players round in circles:
