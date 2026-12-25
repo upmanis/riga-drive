@@ -24,6 +24,22 @@ export function lookOf(S, rec, id) {
     shop: () => { const v = NEW.test(q) ? pick(R, [4, 0, 6, 4]) : pick(R, [0, 1, 2, 3, 5, 5, 6]), cloth = R() < (NEW.test(q) ? .12 : .34) ? { kind: pick(R, [0, 0, 1, 2]), col: tint(pick(R, CLOTH)) } : null; return { v: v === 4 ? 0 : v, col: tint(v === 4 ? pick(R, [...METALS, ...C('9a978f b5b1a6')]) : pick(R, SHOPS)), cloth, run: 2 + ((R() * 3) | 0), other: v === 4 ? 4 : v === 5 ? 8 : 7 }; } // v: the first bay, always with a door (4 has none, 0 is the same metal front with one); other: the bays of the same shop that have no door
   };
 }
+const SIDES = C('9d8264 907557 876e54 8a5a44 97785a 7d4c3b'), CLINKER = C('a38966 987c5a ab9272 8c5440 965e48 80493c'), PAINTED = C('c2a077 a89a84 9a8d78 b08d6a b7ab95 8f8a7c'), DUST = hex('#8a806e'), OLDFRAMES = C('5a4030 e4dfd3 3f5a46 7a4f33 cfc7b6');
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const D0 = q => /soviet|eclectic|jugend|classicism|national|interwar/.test(q); // styles whose guessed colours are toned down a little
+/** What makes a guessed front look like one in Riga: brick side walls, mouldings on every floor, grooved lower floors, bare brick fronts, worn paint. Changes colours and material in S, returns the rest; null for houses somebody has described. */
+export function dress(S, rec, id) {
+  if (rec.source !== undefined && rec.source !== 'typical') return null; const R = rng(1 + (id * 13 + 29) % 2147483629), r = Array.from({ length: 16 }, () => R()), q = S.style, old = /eclectic|jugend|classicism|gothic|national/.test(q), town = old || q === 'interwar', wood = q === 'wooden' && S.material === 'wood', free = !rec.wall && !rec.base, at = (l, v) => l[(v * l.length) | 0];
+  const calm = !D0(q) || !free ? null : v => mul(mix(v, DUST, .14), .86);
+  if (!town && !wood) { if (calm) { S.cWall = calm(S.cWall); S.cBase = calm(S.cBase); } return null; } const sideCol = at(SIDES, r[0]), D = { sideCol, side: town && r[1] < .78, yard: old && r[2] < .4, blind: town && r[3] < .75, wood };
+  if (q === 'eclectic' && free && !rec.material && S.material === 'plaster' && r[4] < .24) { D.brick = 1; S.material = 'brick'; S.cWall = mul(at(CLINKER, r[5]), .9 + r[6] * .2); S.cTrim = rec.trim ? S.cTrim : r[7] < .3 ? mul(S.cWall, 1.12) : hex('#b5a88f'); if (S.base_material !== 'granite') S.cBase = at(PAINTED, r[8]); }
+  if (calm && !D.brick) { S.cWall = calm(S.cWall); if (!rec.trim) S.cTrim = calm(S.cTrim); if (S.base_material !== 'granite') S.cBase = calm(S.cBase); }
+  D.worn = (town || wood) && free && r[9] < (D.brick ? .5 : .4);
+  if (D.worn) { const k = D.brick ? .25 : wood ? .35 : .5; S.cWall = mul(mix(S.cWall, DUST, k), .74); S.cTrim = wood ? mul(S.cTrim, .72) : mix(mul(S.cWall, 1.2), DUST, .15); if (!wood && S.base_material !== 'granite') S.cBase = r[10] < .45 ? mul(at(PAINTED, r[8]), .8) : mul(S.cWall, .88); }
+  if (old) { D.courses = q !== 'national-romantic' && r[11] < .8; D.sills = /eclectic|classicism/.test(q) && r[12] < .6; D.grooved = S.material === 'plaster' && /eclectic|classicism/.test(q) && r[13] < .42; D.lesenes = q === 'eclectic' && !S.quoins && !S.pilasters && r[14] < .45; D.crown = /eclectic|classicism/.test(q) && r[15] < .5 ? 1 + (r[15] < .22) : 0; }
+  if (q === 'interwar') { D.ribbon = r[11] < .5; D.sills = !D.ribbon && r[12] < .5; }
+  if (D.worn || r[6] < .3) D.frame2 = at(OLDFRAMES, r[7]); return D;
+}
 // ---------- models ----------
 /** Leaves of a door of 1.5 x 3.1, .27 behind the wall, with the window above them. */
 function leaf(f, l, v) {
