@@ -10,6 +10,7 @@
 import earcut from 'earcut';
 import { M, Mesh, Soup, MAT, add, box, cr, cross, curve, hex, mir, mix, mul, norm, plate, sat, smooth, sub, tube, wheelFrom } from './kit.mjs';
 import { cutFace, openDoors } from './doors.mjs';
+import { clearCabin } from './clear.mjs';
 import { SHOWN, flat, letters } from './badges.mjs';
 export const SPEC = {
   id: 'porsche911', name: '911 Turbo S', length: 4.551, width: 1.9, height: 1.305, front: 2.258, rear: 2.293, axle: 1.225, track: 1.5855, wheelR: .3535,
@@ -654,4 +655,4 @@ export const DOORS = {
   cabin: { floor: FLOOR, roof: 1.25, dash: .42, back: -.72, half: .7, top: .5, belt: .88, front: .9, seat: [.36, .42, -.14], wheel: [.36, .8, .24], wide: .8,
     line: f => f.every(v => v[1] > .8 && v[2] < .95) && f[0][11] !== M.TLAMP && f[0][8] !== ARM[1][0] },
 };
-export const doors = () => openDoors(body(), DOORS);
+export const doors = () => clearCabin(openDoors(body(), DOORS), DOORS.cabin, { seat: [.46, -.62], shelf: .84, end: -1.5 });

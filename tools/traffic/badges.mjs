@@ -15,8 +15,12 @@ export const flat = (c, out, up = [0, 1, 0]) => {
   return (u, v, h = 0) => add(c, add(mul(r, u), add(mul(t, v), mul(n, h))));
 };
 
+/** for names on white paint, where chrome looks darker than the car */
+export const DARK_CHROME = [M.METAL, [.2, .205, .215], [0, 0]];
 const face = (m, at, h, p, [mat, col, e]) => {
-  const q = p.map(([u, v]) => at(u, v, h)), n = norm(cross(sub(q[1], q[0]), sub(q[2], q[0])));
+  const q = p.map(([u, v]) => at(u, v, h)), flat = norm(cross(sub(q[1], q[0]), sub(q[2], q[0])));
+  // real chrome letters are rounded and catch the sky: flat ones would only mirror the dark street
+  const n = mat === M.CHROME ? norm(add(flat, [0, .75, 0])) : flat;
   const i = q.map(v => m.vert(v, n, [v[2], v[1]], col, mat, e));
   for (let k = 1; k + 1 < i.length; k++) m.tri(i[0], i[k], i[k + 1]);
 };
@@ -89,7 +93,7 @@ FONT.Š = [FONT.S[0], [...FONT.S[1], [[.13, 1.36], [.31, 1.17], [.49, 1.36]]]];
 /** Lettering. tall: height of the capitals; bold: width of the strokes; gap: between letters (both as a part of the height); slant: how far the tops lean.
  *  side: 0 puts its middle at the place, 1 starts there, -1 ends there. wide: total width instead of `gap`, for names spread over a tailgate.
  *  Returns its width. The foot of the letters is at v = 0. */
-export function letters(m, at, text, tall, { bold = .16, gap = .24, slant = 0, side = 0, wide = 0, mat = CHROME, h = .003 } = {}) {
+export function letters(m, at, text, tall, { bold = .19, gap = .22, slant = 0, side = 0, wide = 0, mat = CHROME, h = .003 } = {}) {
   for (const c of text) if (!FONT[c]) throw new Error('no letter ' + c + ' in badges.mjs');
   const g = [...text].map(c => FONT[c]), sum = g.reduce((s, [w]) => s + w, 0);
   const space = wide ? (wide / tall - bold - sum) / (g.length - 1) : gap + bold, W = (sum + space * (g.length - 1)) * tall;

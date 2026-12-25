@@ -11,6 +11,7 @@ import { Loose } from './loose';
 import { Sound } from './audio';
 import { Traffic } from './traffic';
 import { Trams } from './trams';
+import { NearCars } from './game/nearcars';
 import { Player } from './player';
 import { Bikes } from './cycle/bikes';
 import { Knocked } from './cycle/knocked';
@@ -92,6 +93,7 @@ async function start() {
     crowd = new Crowd(world, car, ask !== '0', (x, z, r) => stream.ready(x, z, r));
   if (traffic.cars.length && world.head.trams && world.head.traffic?.tram) traffic.trams = new Trams(world, traffic, world.head.trams, world.head.traffic.tram);
   traffic.folk = crowd.folk;
+  const nearCars = new NearCars(world, traffic, R);
   crowd.others = () => [...traffic.solids(), ...bikes.boxes()];
   crowd.tram = (x, y, z) => traffic.trams?.wants(x, y, z) ?? null;
   const birds = new Birds(world, car, crowd, asks.get('birds') !== '0', (x, z, r) => stream.ready(x, z, r)); /* ?birds=0: none */
@@ -258,6 +260,7 @@ async function start() {
     birds.frame(dt);
     R.birds.update(birds.view);
     loose.show(R);
+    nearCars.show(v.eye[0], v.eye[2]);
     const others = traffic.view(),
       left = others.e36;
     if (e36 || !own)

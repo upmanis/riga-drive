@@ -321,7 +321,7 @@ The plates follow the drawings of [Riga council regulation RD-24-289-sn](https:/
 
 ## Car
 
-A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), without badges. The shape is in `tools/car.mjs` (then `npm run city`), lamps, panel gaps and paint in `src/scene/car.wgsl` (material 13), size and handling in `src/vehicles.ts` (the row `E36`). The number plate's text is the entry `plate` in `src/signs.json`. How to change it: [Car models](#car-models).
+A black BMW E36 saloon at real size (4.43 x 1.70 m, wheelbase 2.70 m), with the bumpers of 1990 to 1996 and BMW roundels (`BRANDS=0` leaves them off). The shape is in `tools/car.mjs` (then `npm run city`), lamps, panel gaps and paint in `src/scene/car.wgsl` (material 13), size and handling in `src/vehicles.ts` (the row `E36`). The number plate's text is the entry `plate` in `src/signs.json`. How to change it: [Car models](#car-models).
 
 ## On foot and driving other cars
 
@@ -356,6 +356,8 @@ Key `E` (`Y` on a gamepad) gets you out of a car, by a jump if it moves, and int
 Twenty cars of today drive around, nine models in different colours: a police car (Škoda Superb), a green Bolt taxi (Toyota Corolla Touring Sports), Škoda Octavia taxi, Toyota Corolla, Volvo XC60, Tesla Model 3, Mercedes Sprinter, one old VAZ-2106 and one Porsche 911 Turbo S, at real size. The name Bolt and the makers' emblems and names on the VAZ and the Porsche are trademarks of their owners, shown only because real cars carry them; `BRANDS=0 npm run cities` leaves them off. They follow the real streets and one-way rules, keep right, slow down for bends, give way, brake for you, go around you when there is room, and can be crashed into. They stay near you however fast you drive: a car left behind is moved to a street around you, mostly up ahead, where you cannot see it appear. `?traffic=0` empties the streets. They stop at red lights and for people on the road, and make no engine sound.
 
 - `tools/traffic/<car>.mjs`: one file per car, in the format of `docs/traffic-car-format.md`. `node tools/traffic/preview.mjs octavia out.png` draws a car without the game; `npm run cars` puts changed cars into the finished city in seconds, parked ones too. How they are built: [Car models](#car-models)
+- `tools/traffic/badges.mjs`: emblems and lettering of the makers, laid on the finished body
+- `tools/traffic/overlay.mjs`: draws a car over a photograph or a drawing of the real one, to measure where the model is off. How to use it is at the top of the file
 - `tools/traffic/bolt.mjs`: the Bolt taxi's colour, lettering and roof sign; the estate body comes from `build({ estate: true })` in `corolla.mjs`
 - `tools/traffic/superb.mjs`: the police car in the livery of the State Police, without dark gaps between its panels, on purpose. The stripes are cut into the paint and throw headlights back; the lettering is a film from the atlas of signs, drawn in `src/police-film.ts`. It is in traffic only, never parked, so it is in `MOVING` but not in `CARS` of `tools/traffic/index.mjs`. Its lamps have the kinds .9 (blue) and 1 (red), see `case 35u` in `src/scene.wgsl`; their light on the street is in `src/scene/light.wgsl`. Its front windows are clear, so that the officers are seen: `fsMask` in `src/scene/model.wgsl` leaves out most of their points, and the car is always drawn with its cabin and doors (`crewed` in `src/traffic.ts`). Its lamps and siren are off, in traffic too, until the player drives it and presses H, which switches both on and off (`alarm` in `src/traffic.ts`); they go off when the player leaves. The siren is calculated in `src/siren.ts`
 - `tools/traffic/vaz2106.mjs`: the VAZ-2106, after photographs of real ones. In traffic its windows are clear too, with seats and a driver behind them (`crewed` and `seats` in `src/traffic.ts`); parked ones keep dark glass
@@ -430,7 +432,7 @@ Each file starts with a comment on its method, and comments such as `// headlamp
 
 Things that go wrong:
 
-- The limit of 30,000 triangles is near: the Porsche has 29,826, the Bolt taxi 28,978, the Sprinter 28,875 and the Octavia 28,865. Take some away before adding detail, and check `bolt` after changing `corolla`.
+- The limit of 30,000 triangles is near: the Octavia has 29,922, the police Superb 29,890, the Sprinter 29,884, the Porsche 29,826 and the Bolt taxi 28,524. Take some away before adding detail, and check `bolt` after changing `corolla`.
 - A colour in `FLEET` replaces **all** `MAT.paint` surfaces, white lettering too. That is why the two taxis have no colour there.
 - Paint looks darker in the preview than in the game: `MAT.paint` stores 0.45 of the colour. The same factor is in the vertex shader in `src/scene/model.wgsl`; change both or neither.
 - The kind of a lamp is the second number of its `extra`, 0.1 to 0.7. `case 35u` in `src/scene.wgsl` reads it. A new kind needs both.
