@@ -5,7 +5,7 @@ import { Mesh, M, norm, cross, sub } from '../geom.mjs';
 const lerp = (a, b, t) => a.map((v, i) => i === 11 ? v : v + (b[i] - v) * t), zy = v => [v[2], v[1]], side = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
 const area = l => l.reduce((s, p, i) => { const q = l[(i + 1) % l.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 /** an outline as triangles that all turn the same way */
-const parts = l => { const t = earcut(l.flat()), o = []; for (let i = 0; i < t.length; i += 3) { const q = [l[t[i]], l[t[i + 1]], l[t[i + 2]]]; if (Math.abs(area(q)) > 1e-9) o.push(area(q) > 0 ? q : q.reverse()); } return o; };
+export const parts = l => { const t = earcut(l.flat()), o = []; for (let i = 0; i < t.length; i += 3) { const q = [l[t[i]], l[t[i + 1]], l[t[i + 2]]]; if (Math.abs(area(q)) > 1e-9) o.push(area(q) > 0 ? q : q.reverse()); } return o; };
 /** cuts a flat face with corners of any kind along a line: [left of it, right of it] */
 const split = (f, a, b, at) => { const L = [], R = []; f.forEach((p, i) => { const q = f[(i + 1) % f.length], d = side(a, b, at(p)), e = side(a, b, at(q)); if (d >= 0) L.push(p); if (d <= 0) R.push(p); if (d * e < 0) { const c = lerp(p, q, d / (d - e)); L.push(c); R.push(c); } }); return [L.length > 2 ? L : null, R.length > 2 ? R : null]; };
 /** [the pieces of a face inside an outline, those outside] */
@@ -19,6 +19,7 @@ const TRIM = [M.RUBBER, [.03, .031, .034], [0, 0]], CLOTH = [M.RUBBER, [.05, .05
  * mirror: { z: [from, to], y: [from, to], x } — everything further out than x in this box goes with the door; also(p): any other parts that do;
  * min: the skin of the door lies further out than this, a number or a function of (y, z); thick: of the door; paint: [material, colour, extra] of the edges and door frame;
  * cabin: { floor, roof, dash, back: heights and places in z; half, top: half width below and at the roof; front: how far forward the shell is lined; belt: height where the lighter lining begins; gap: thickness of the shell; line(face): what is to be lined, a face being three corners of 14 numbers; everything but dark trim if not given; seat: [x, y, z]; wheel: [x, y, z]; cloth, trim: materials }
+ * furnish(mesh, cabin): draws seats, dashboard and floor of its own in place of the plain ones.
  * Returns { open, left, right }: meshes in the car's own coordinates, doors as if shut. The right side is the mirror image of the left.
  */
 export function openDoors(mesh, D) {
@@ -38,7 +39,7 @@ export function openDoors(mesh, D) {
   for (let z = z0; z < z1; z += S) for (let y = y0; y < y1; y += S) { const cell = [[z, y], [z + S, y], [z + S, y + S], [z, y + S]], [a] = cutFace(cell, tris, p => p); for (const g of a) { const [w, r] = win.length ? cutFace(g, win, p => p) : [[], [g]]; const put = (h, d, mat) => { if (Math.abs(area(h)) > 1e-7) quad(left, right, (area(h) > 0 ? h : [...h].reverse()).map(([z, y]) => [skinX(z, y) - d, y, z]), mat); }; for (const h of w) put(h, .03, GLASS); for (const h of r) put(h, thick, cloth); } }
   if (D.window) { const W = dense(area(D.window) > 0 ? D.window : [...D.window].reverse(), .1), x = W.map(([z, y]) => skinX(z, y)); W.forEach(([z, y], i) => { const j = (i + 1) % W.length, [Z, Y] = W[j]; quad(left, right, [[x[i] - .03, y, z], [x[i] - thick, y, z], [x[j] - thick, Y, Z], [x[j] - .03, Y, Z]], cloth); }); }
   { const zm = mid[0], w = z1 - z0, y = (D.window ? Math.min(...D.window.map(p => p[1])) : mid[1]) - .2, x = skinX(zm, y) - thick; for (const [m, s] of [[left, 1], [right, -1]]) { const o = s > 0 ? x - .055 : -x; m.box([o, y - .03, zm - w * .24], [.055, .05, w * .42], cloth[1], cloth[0], cloth[2]); m.box([s > 0 ? x - .012 : -x, y + .07, zm + w * .1], [.012, .02, .1], [.4, .41, .43], M.CHROME, [0, 0]); } } // arm rest and handle
-  const C = D.cabin; if (C) { lining(open, C); cabin(open, C); }
+  const C = D.cabin; if (C) { lining(open, C); (C.furnish ?? cabin)(open, C); }
   D.more?.({ open, left, right, skinX, quad }); return { open, left, right };
 }
 /** The inside of the shell: the car's own surface from behind, a little further in, so that it fits every shape of roof and pillar. */

@@ -1,4 +1,5 @@
 import { World } from './world';
+import { calliper } from './axles';
 import type { Hit } from './impact';
 import { clamp, cross, norm, type M4, type V3 } from './math';
 export interface Input { throttle: number; brake: number; steer: number; hand: boolean }
@@ -79,12 +80,13 @@ export class Car {
       this.x += nx * best; this.z += nz * best; const along = Math.abs(cvz * nx - cvx * nz); if (along > this.scrape) { this.scrape = along; this.scrapeKind = kind; } if (vn < -.45 && this.hits.length < 8) this.hits.push({ v: -vn, kind, side }); if (vn >= 0) continue;
       const j = -vn * 1.22 / (1 / MASS + rn * rn / IZ), tx = -nz, tz = nx, vt = cvx * tx + cvz * tz, rt = pz * tx - px * tz, jt = clamp(-vt / (1 / MASS + rt * rt / IZ), -j * .35, j * .35); this.vx += (nx * j + tx * jt) / MASS; this.vz += (nz * j + tz * jt) / MASS; this.w += (rn * j + rt * jt) / IZ; this.w = clamp(this.w, -3.5, 3.5); this.hit = Math.max(this.hit, -vn); }
   }
-  /** Body and wheel transforms as column-major matrices. */
+  /** Body and wheel transforms as column-major matrices, then the front callipers if one can see them. */
   matrices(): M4[] {
-    const { a: A, b: B, tr: TR, wr: WR } = this.profile;
+    const { a: A, b: B, tr: TR, wr: WR, back } = this.profile, RT = back ? back.track / 2 : TR, RR = back?.wheelR ?? WR, brakes: M4[] = [];
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), f: V3 = [s * cp, -sp, c * cp], r0: V3 = [c, Math.sin(this.roll), -s], up = norm(cross(f, r0)), r = cross(up, f);
     const body = new Float32Array([...r, 0, ...up, 0, ...f, 0, this.x, this.y, this.z, 1]), out = [body];
-    for (const [lx, lz, st] of [[TR, A, 1], [-TR, A, 1], [TR, -B, 0], [-TR, -B, 0]]) { const wx = this.x + lx * c + lz * s, wz = this.z - lx * s + lz * c, wy = this.wld.groundH(wx, wz, this.y) + WR, y = this.yaw + (st ? this.steer : 0) + (lx < 0 ? Math.PI : 0), a = (st ? this.spin : this.spinR) * (lx < 0 ? -1 : 1), S = Math.sin(y), C = Math.cos(y), ca = Math.cos(a), sa = Math.sin(a), X: V3 = [C, 0, -S], F: V3 = [S, 0, C]; out.push(new Float32Array([...X, 0, F[0] * sa, ca, F[2] * sa, 0, F[0] * ca, -sa, F[2] * ca, 0, wx, wy, wz, 1])); }
-    return out;
+    for (const [lx, lz, st] of [[TR, A, 1], [-TR, A, 1], [RT, -B, 0], [-RT, -B, 0]]) { const wx = this.x + lx * c + lz * s, wz = this.z - lx * s + lz * c, wy = this.wld.groundH(wx, wz, this.y) + (st ? WR : RR), y = this.yaw + (st ? this.steer : 0) + (lx < 0 ? Math.PI : 0), a = (st ? this.spin : this.spinR * WR / RR) * (lx < 0 ? -1 : 1), S = Math.sin(y), C = Math.cos(y), ca = Math.cos(a), sa = Math.sin(a), X: V3 = [C, 0, -S], F: V3 = [S, 0, C]; out.push(new Float32Array([...X, 0, F[0] * sa, ca, F[2] * sa, 0, F[0] * ca, -sa, F[2] * ca, 0, wx, wy, wz, 1]));
+      if (back && st) brakes.push(calliper([wx, wy, wz], this.yaw + this.steer, Math.sign(lx))); }
+    return [...out, ...brakes];
   }
 }
