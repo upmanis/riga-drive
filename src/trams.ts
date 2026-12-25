@@ -14,8 +14,8 @@ class Tram {
 }
 /** The trams: one for each advertisement. They run on the tracks of the map along the real lines, stop at their stops, and wait at the same traffic lights as the cars, on the same clock. Drivers give way to them; they brake for whoever is on the track. */
 export class Trams {
-  all: Tram[]; private tracks: Track[]; /** the bodies of those on the streets */ bodies: Vehicle[] = []; /** paint is stored at .45 of its colour and signs at .85, see scene.wgsl: like this the film matches the picture on it */ private films: number[][]; private think = 0; private lastX = NaN; private lastZ = NaN; private fresh = true;
-  constructor(private W: World, private T: Traffic, lines: Line[], private info: TramInfo, private rnd: () => number = Math.random) { this.tracks = lines.map(unfold); this.all = info.films.map((_, n) => new Tram(n, info.spec)); this.films = info.films.map(c => c.map(v => Math.min(255, v * 1.335))); }
+  all: Tram[]; private tracks: Track[]; /** the bodies of those on the streets */ bodies: Vehicle[] = []; private think = 0; private lastX = NaN; private lastZ = NaN; private fresh = true;
+  constructor(private W: World, private T: Traffic, lines: Line[], private info: TramInfo, private rnd: () => number = Math.random) { this.tracks = lines.map(unfold); this.all = info.films.map((_, n) => new Tram(n, info.spec)); }
   /** a place s metres along what the tram has ahead, and behind the end of the track straight on */
   private at(t: Tram, s: number): [number, number, boolean] { let k = 0; while (k + 1 < t.way.length && s > t.way[k].n * STEP) s -= t.way[k++].n * STEP; const w = t.way[k], i = clamp(Math.floor(s / STEP), 0, w.n - 1), f = s / STEP - i; return [w.x[i] + (w.x[i + 1] - w.x[i]) * f, w.z[i] + (w.z[i + 1] - w.z[i]) * f, !!w.low[i]]; }
   private limit(t: Tram, s: number) { let k = 0; while (k + 1 < t.way.length && s > t.way[k].n * STEP) s -= t.way[k++].n * STEP; const w = t.way[k]; return w.v[clamp(Math.round(s / STEP), 0, w.n)]; }
@@ -74,7 +74,7 @@ export class Trams {
   show(out: TrafficView) {
     const f = this.T.focus, put = (id: string, part: string, mats: M4[], lamps: number, paint: number[] | null, at: number[], lit = false) => { const j = out.ids.length; out.ids.push(id); out.first.push(out.mats.length); out.parts.push([[part, mats.length]]); if (lit) out.lit.push(j); out.lamps.push(lamps); out.at.push(...at); for (const m of mats) { out.mats.push(m); out.paint.push(paint); out.owner.push(j); } };
     for (const t of this.all) { if (t.off || t.bodies.every(b => Math.hypot(b.x - f.x, b.z - f.z) > SEEN + 20)) continue; const line = (t.way[1] && t.s > t.way[0].n * STEP - 1 ? t.way[1] : t.way[0]).line;
-      t.bodies.forEach((b, k) => { const S = b.spec, M = frame(b.x, b.y, b.z, b.yaw, b.pitch), at = [b.x, b.y, b.z, b.yaw, S.width / 2, S.front, S.rear, k === 1 ? 2 : +t.brake + (k ? 2 : 0)]; put(S.id, 'tr_', [M], +t.brake, this.films[t.n], at, true); put(`ad${t.n}${KINDS[k]}`, 'trx_', [M], 0, null, at); if (!k) { const r = this.info.routes[line.ref + ' ' + line.to]; if (r !== undefined) put('rt' + r, 'trx_', [M], 0, null, at); } });
+      t.bodies.forEach((b, k) => { const S = b.spec, M = frame(b.x, b.y, b.z, b.yaw, b.pitch), at = [b.x, b.y, b.z, b.yaw, S.width / 2, S.front, S.rear, k === 1 ? 2 : +t.brake + (k ? 2 : 0)]; put(S.id, 'tr_', [M], +t.brake, this.info.films[t.n], at, true); put(`ad${t.n}${KINDS[k]}`, 'trx_', [M], 0, null, at); if (!k) { const r = this.info.routes[line.ref + ' ' + line.to]; if (r !== undefined) put('rt' + r, 'trx_', [M], 0, null, at); } });
       const m = t.bodies[1]; put('tram', 'trw_', [0, 1, 2, 3].map(k => { const s = this.pivot(t, k), [x, z] = this.at(t, s), [ax, az] = this.at(t, s + 1), [bx, bz] = this.at(t, s - 1); return frame(x, t.y[k], z, Math.atan2(ax - bx, az - bz), t.bodies[Math.min(k, 2)].pitch); }), 0, null, [m.x, m.y, m.z, m.yaw, 1.2, LONG / 2, LONG / 2, 2]); }
   }
 }
