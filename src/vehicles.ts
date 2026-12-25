@@ -47,10 +47,10 @@ const pull = (T: number, kW: number, full: number, top: number) => (rpm: number)
 /** Body below the windows and cabin above, each a point [height, z] on the face and how steeply it falls: bonnet, top of the body, windscreen, roof, rear window. */
 const hull = (b: Shape, bonnet: number[], top: number, cabin: number, screen: number[], roof: number, back: number[]): Hull[] => { const ends = [face(0, 1, 0, b.hl + b.zc), face(0, -1, 0, b.zc - b.hl)], slope = ([y, z, k]: number[], e: number) => face(1, k * e, y, z);
   return [{ hw: b.hw, faces: [...ends, slope(bonnet, 1), face(1, 0, top, 0), face(-1, 0, .2, 0)] }, { hw: cabin, faces: [...ends, slope(screen, 1), face(1, 0, roof, 0), slope(back, -1), face(-1, 0, .6, 0)] }]; };
-const O = shape(2.263, 2.426, 1.829, 1400), C = shape(2.25, 2.12, 1.79, 1350), T = shape(2.28, 2.37, 1.79, 1430), X = shape(2.3025, 2.3855, 1.902, 1900), M = shape(2.2785, 2.4155, 1.849, 1750), S = shape(2.8325, 3.0995, 2.02, 2300), P = shape(2.35, 2.519, 1.864, 1640);
+const O = shape(2.253, 2.436, 1.829, 1400), C = shape(2.25, 2.12, 1.79, 1350), T = shape(2.28, 2.37, 1.79, 1430), X = shape(2.3025, 2.3855, 1.902, 1900), M = shape(2.2785, 2.4155, 1.849, 1750), S = shape(2.8325, 3.0995, 2.02, 2300), P = shape(2.35, 2.519, 1.864, 1640);
 /** 2.0 diesel, 150 hp, front drive: calm, runs wide at the limit */
 const OCTAVIA: Profile = {
-  id: 'octavia', body: O, ...on(1.343, 1.548), wr: .327, cg: .54, torque: pull(340, 110, 1700, 4600), idle: 820, limit: 4600, up: 3900, down: 1350, shiftUp: .2, shiftDown: .15, launch: 900,
+  id: 'octavia', body: O, ...on(1.343, 1.539), wr: .327, cg: .54, torque: pull(340, 110, 1700, 4600), idle: 820, limit: 4600, up: 3900, down: 1350, shiftUp: .2, shiftDown: .15, launch: 900,
   gears: [3.6, 2.08, 1.36, .97, .76, .62], final: 3.4, efficiency: .9, front: 1, reverse: [4800, 9], brake: 14200, brakeFront: .71,
   grip: [.92, .81, .53], rear: 1.13, stiff: [9.2, 12.5], hand: .62, calm: 7, traction: .8, lock: .6, lockAt: 11, lockLeast: .034, lockRate: 2.6, drag: .37, roll: 175, rollGrass: 500,
   heave: [230, 22], pitching: [150, 16], rolling: [130, 14], dive: .0062, lean: .0088,
