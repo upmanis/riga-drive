@@ -9,6 +9,7 @@
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs';
+import { tryStarts } from './check-starts.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
 const place = has('--place') ? args[args.indexOf('--place') + 1] : undefined;
@@ -53,12 +54,13 @@ async function drive(vite) {
   steadyRandom();
   const world = await World.load('world/base.pack', () => {}), H = world.head, T = world.T; if (place) { need(H.spawns?.[place], `No start called ${place}: ${Object.keys(H.spawns ?? {}).join(', ')}`); H.spawn = H.spawns[place]; }
   const loose = world.loose = new Loose(world); self.onmessage({ data: { reach: H.names.map(() => [1, 0, 1, 1, false]) } }); // sizes matter only for drawing
-  const [X, Z] = H.origin, { x, z } = H.spawn, tiles = [];
+  const [X, Z] = H.origin, { x, z } = H.spawn, tiles = [], all = [];
   for (const b of Object.keys(H.blocks)) for (const src of Object.keys(JSON.parse(await readFile(join(city, `l_${b.replace(',', '_')}.json`), 'utf8')).tiles)) {
-    const [i, j] = src.split(',').map(Number), ox = X + i * T, oz = Z + j * T; if (Math.hypot(Math.max(ox - x, 0, x - ox - T), Math.max(oz - z, 0, z - oz - T)) <= NEAR) tiles.push({ key: src, i, j, slot: j % 6 * 6 + i % 6, ox, oz, src });
+    const [i, j] = src.split(',').map(Number), ox = X + i * T, oz = Z + j * T, t = { key: src, i, j, slot: j % 6 * 6 + i % 6, ox, oz, src }; all.push(t); if (Math.hypot(Math.max(ox - x, 0, x - ox - T), Math.max(oz - z, 0, z - oz - T)) <= NEAR) tiles.push(t);
   }
   need(tiles.length, 'No tiles around the start');
-  for (const t of tiles) world.addTile(t, await new Promise((ok, no) => { answers.set(++n, [ok, no]); self.onmessage({ data: { id: n, url: `world/t_${t.src.replace(',', '_')}.pack`, ox: t.ox, oz: t.oz } }); }));
+  const fetchTile = t => new Promise((ok, no) => { answers.set(++n, [ok, no]); self.onmessage({ data: { id: n, url: `world/t_${t.src.replace(',', '_')}.pack`, ox: t.ox, oz: t.oz } }); });
+  for (const t of tiles) world.addTile(t, await fetchTile(t));
   const ready = (x, z, r = 9) => [-r, r].every(a => [-r, r].every(b => world.here(x + a, z + b)));
   const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; crowd.others = () => traffic.solids(); traffic.ready = ready; if (H.trams && H.traffic?.tram) traffic.trams = new Trams(world, traffic, H.trams, H.traffic.tram); const player = new Player(world, car, traffic, crowd); const birds = new Birds(world, car, crowd, true, ready);
   let n120 = 0; const step = (i = {}) => { if (!(n120++ % 4)) crowd.frame(1 / 30, [car.x, car.y + 2, car.z], [car.x + Math.sin(car.yaw), car.y + 2, car.z + Math.cos(car.yaw)], 14, 0), birds.frame(1 / 30); /* thirty pictures a second: people walk once in each */ car.step(1 / 120, { throttle: 0, brake: 0, steer: 0, hand: false, ...i }); traffic.step(1 / 120); crowd.step(); birds.step(); loose.step([{ ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }, ...traffic.solids()], true); };
@@ -69,16 +71,6 @@ async function drive(vite) {
   need(world.field(0, car.x, car.z) > 0, 'The car does not start on a road'); run(1); need(Math.abs(car.y - world.groundH(car.x, car.z, car.y)) < .25, 'The car does not rest on the ground');
   let top = 0; const from = [car.x, car.z]; run(4, { throttle: 1 }, () => { top = Math.max(top, car.speed); }); need(top > 5 && Math.hypot(car.x - from[0], car.z - from[1]) > 5, `The car hardly moves: ${(top * 3.6).toFixed(0)} km/h after 4 s at full throttle`);
   let still = false; for (let k = 0; k < 6 * 120 && !still; k++) { step({ brake: 1 }); still = car.speed < .5; } sound(); need(still, `The car does not stop: ${(car.speed * 3.6).toFixed(0)} km/h after 6 s of braking`);
-  // the start of the game, on the square before the monument
-  if (!place) {
-    const { MONUMENT: at } = await load('game/start');
-    car.teleport(at.x, at.z, at.yaw);
-    run(1);
-    need(Math.hypot(car.x - at.x, car.z - at.z) < .1, 'Something pushes the car away from where the game starts');
-    need(Math.abs(car.y - world.groundH(car.x, car.z, car.y)) < .25, 'The car does not rest on the ground where the game starts');
-    run(3, { throttle: 1 });
-    need(Math.hypot(car.x - at.x, car.z - at.z) > 5, 'The car cannot drive away from where the game starts');
-  }
   // everybody else
   car.reset(true); const cars = new Map(traffic.out.map(c => [c, [c.x, c.z]])), folk = crowd.folk.filter(p => p.here && !p.mine).map(p => [p, p.x, p.z]); need(cars.size, 'There are no other cars'); need(folk.length, 'There are no people');
   for (let k = 0; k < 6 && traffic.trams && !traffic.trams.bodies.length; k++) run(5); /* where no track is near they come after some seconds */ const trams = (traffic.trams?.bodies ?? []).map(b => [b, b.x, b.z]); if (H.trams && !place) need(trams.length, 'There are no trams'); /* elsewhere none may come near in this time */ run(10); const rode = trams.filter(([b, x, z]) => Math.hypot(b.x - x, b.z - z) > 3).length;
@@ -118,7 +110,10 @@ async function drive(vite) {
   need(circling.length, 'No gulls circle in the air');
   run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
   need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
-  return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds; ${walk}`;
+  const { STARTS } = await load('game/start'), empty = await World.load('world/base.pack', () => {});
+  empty.loose = new Loose(empty);
+  const starts = await tryStarts({ STARTS, world: empty, Car, all, fetchTile, need });
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds; ${walk}`;
 }
 
 // ---------- shaders ----------
