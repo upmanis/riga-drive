@@ -3,7 +3,7 @@ import { photos } from './materials';
 import type { World } from './world';
 import { SignStore } from './signstore';
 import { invert, lookAt, mul, norm, ortho, persp, type M4, type V3 } from './math';
-import { type Mood, type View, type CarState, HDR, type Kind, D, SH, NEAR, DYN, OWN, INST, DROPS, SPLASHES, STREAK, LENS, MODELS } from './render/types';
+import { BEACONS, type Mood, type View, type CarState, HDR, type Kind, D, SH, NEAR, DYN, OWN, INST, DROPS, SPLASHES, STREAK, LENS, MODELS } from './render/types';
 import { RenderPasses } from './render/passes';
 export type { CarState, Geometry, Mood, View } from './render/types';
 
@@ -273,6 +273,7 @@ export class Renderer extends RenderPasses {
       const q = this.prevDyn[k];
       f.set(q && Math.hypot(q[12] - m[12], q[14] - m[14]) < 5 ? q : m, 112 + k * 16);
     });
+    const beacons = Math.min(BEACONS, others.beacons.length / 4);
     f.fill(0, O.traffic, O.traffic + NEAR * 8);
     others.lit
       .map(j => ({ o: j * 8, d: Math.hypot(others.at[j * 8] - v.eye[0], others.at[j * 8 + 2] - v.eye[2]) }))
@@ -282,9 +283,10 @@ export class Renderer extends RenderPasses {
     f.set(others.lights, O.traffic + NEAR * 8);
     f.set(this.plane, O.traffic + NEAR * 8 + 8);
     f.set(
-      [M.rain, 1.1, -0.6, STREAK, ...this.drift, 0, ...car.focus, +others.at.some((s, k) => k % 8 === 7 && s >= 4), +car.own, M.sunI > 0 ? 0 : M.dome, v.lens ?? LENS, 0],
+      [M.rain, 1.1, -0.6, STREAK, ...this.drift, 0, ...car.focus, +others.at.some((s, k) => k % 8 === 7 && s >= 4), +car.own, M.sunI > 0 ? 0 : M.dome, v.lens ?? LENS, beacons],
       O.traffic + NEAR * 8 + 12,
     );
+    f.set(others.beacons.slice(0, beacons * 4), O.traffic + NEAR * 8 + 28);
     f.set([...v.eye, car.time], O.cam);
     f.set([...sd, M.sunI], O.sun);
     f.set([...M.sunCol, M.shadow], O.sunCol);
@@ -428,6 +430,11 @@ export class Renderer extends RenderPasses {
           r.setBindGroup(0, this.G.rain);
           r.setPipeline(this.P.flare);
           r.draw(3);
+        }
+        if (beacons && !this.skip.has('beacon')) {
+          r.setBindGroup(0, this.G.rain);
+          r.setPipeline(this.P.beacon);
+          r.draw(4, beacons * 4);
         }
       },
     );
