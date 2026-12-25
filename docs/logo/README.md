@@ -12,4 +12,4 @@ Each is an SVG (scales) and a PNG with a transparent background. The letters are
 - Lettering: Yellowtail by Astigmatic, Apache License 2.0.
 - Colours: cream `#fffaf0` to `#ffdf9e`, red `#b3202f`, dark `#2b0a12`.
 
-The web page uses smaller copies: `src/logo.webp` on the loading screen, `src/icon.png` in the browser tab and `src/icon-large.png` on a phone's home screen. Make them again if the logo changes.
+The web page uses smaller copies: `src/logo.webp` on the loading screen, `src/icon.png` in the browser tab and `src/icon-large.png` on a phone's home screen, and `public/share.jpg` (1200 × 630) in the preview of a shared link. There the logo is at most 630 wide, so that a square crop still shows all of it. Make them again if the logo changes.
