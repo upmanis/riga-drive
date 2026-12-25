@@ -1,12 +1,15 @@
 import { BONES, LODS, ME, VARIANTS } from './body'; import { skins } from './human/skins'; import type { BloodMap } from './blood'; import { FACE as PHOTOS } from './human/cast'; import type { V3 } from './math';
-export const FOLK = 256 /* people at most */, DROPS = 900, /** marks on the car, 16 x 4, then the pieces of a courier at rest, 17 matrices, then four wounds for each of twenty couriers; see stains in scene.wgsl */ RESTS = 64, CUTS = RESTS + 17 * 16, STAINS = CUTS + 20 * 16, /** numbers per person: nine colours, then from WOUNDS on four wounds */ LOOK = 52, WOUNDS = 36;
+export const FOLK = 256 /* people at most */, DROPS = 900, /** marks on the car, 16 x 4, see stains in scene.wgsl */ STAINS = 64, /** numbers per person: nine colours, then from WOUNDS on four wounds */ LOOK = 52, WOUNDS = 36;
 /** place 0 is the player on foot, the next ones are drivers who were pulled out of their cars */ export const PULLED = 7;
 /** then police officers, in their cars and out of them, see crew.ts; everybody after them walks the streets */
-export const OFFICERS = 8, /** and the last places before OWN: the honour guard, see guards.ts */ GUARDS = 2, OWN = 1 + PULLED + OFFICERS + GUARDS;
+export const OFFICERS = 8, /** and the last places before OWN: the honour guard, see guards.ts */ GUARDS = 2;
+/** between them the bicycle couriers, on their bicycles or without: how many at most, and the first of them; see cycle/couriers.ts */ export const RIDERS = 20;
+export const RIDER = 1 + PULLED + OFFICERS;
+export const OWN = RIDER + RIDERS + GUARDS;
 /** What the simulation hands over for each frame. */
 export interface PeopleView { /** the player looks through their own eyes: their body only casts a shadow */ eyes?: boolean; /** places in use */ n: number; /** middle of each person, x y z, and 1 if there */ at: Float32Array; variant: Uint8Array; bones: Float32Array; prev: Float32Array; /** colours and wounds, LOOK numbers each */ looks: Float32Array; drops: Float32Array; dropN: number; stains: Float32Array; blood: BloodMap }
 interface Run { variant: number; lod: number; at: number; n: number }
-const FAR = [11, 34, 150] /* metres to which each level of detail is drawn */;
+const FAR = [11, 34, 150] /* metres to which each level of detail is drawn */, /** as far as bicycles are drawn, which must not ride by themselves */ ROAD = 400;
 /** a build: where its corners begin, and for each level of detail its triangles: solid ones, then those with holes (hair) */
 interface Build { v0: number; lods: { i0: number; n: number; holes: number }[] }
 /** corners in people.bin, 32 bytes each, as tools/people/avatars.mjs writes them: place, and what it is made of (slot * 256 + picture);
@@ -188,7 +191,7 @@ export class PeopleDraw {
       const [x, y, z, here] = v.at.subarray(k * 4, k * 4 + 4);
       if (!here || (k === 0 && v.eyes && mode === 'pre') /* 'main' draws what 'pre' found */ || this.missing[v.variant[k]]?.size !== 0) continue;
       const d = Math.hypot(x - eye[0], z - eye[2]);
-      if (d > Math.min(reach, mode === 'refl' ? 60 : FAR[2]) || planes.some(q => q[0] * x + q[1] * y + q[2] * z + q[3] < -1.5)) continue;
+      if (d > Math.min(reach, mode === 'refl' ? 60 : k >= RIDER && k < RIDER + RIDERS ? ROAD : FAR[2]) || planes.some(q => q[0] * x + q[1] * y + q[2] * z + q[3] < -1.5)) continue;
       const l = mode === 'shadow' ? (slot === 2 && d < 14 ? 1 : 2) : mode === 'refl' ? (d < 14 ? 1 : 2) : d < FAR[0] ? 0 : d < FAR[1] ? 1 : 2;
       by[v.variant[k] * LODS + l].push(k);
     }

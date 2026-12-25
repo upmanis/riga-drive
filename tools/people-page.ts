@@ -5,10 +5,15 @@ import people from '../src/people.wgsl?raw';
 import surface from '../src/scene/surface.wgsl?raw';
 import { BONES, LOOKS, ME, act, bones, figure, pose, type Act } from '../src/body';
 import { Crowd, Person } from '../src/crowd';
+import { riderOf, sit } from '../src/cycle/couriers';
+import { Cycle } from '../src/cycle/cycle';
 import { POST } from '../src/guards';
 import { EYES, gaze } from '../src/human/gaze';
 import { lookAt, mul, ortho, persp, type V3 } from '../src/math';
 import { FOLK, LOOK, PeopleDraw, type PeopleView } from '../src/people';
+import { Vehicle, type Spec } from '../src/traffic';
+// @ts-expect-error: plain JavaScript without types
+import { BICYCLES } from './traffic/bicycles.mjs';
 
 interface Shot {
   who: number;
@@ -23,7 +28,7 @@ interface Shot {
   h: number;
   lod: number;
   has: '' | 'phone' | 'umbrella';
-  act: '' | Act | 'post';
+  /** ride: a courier without his bicycle; phase is the turn of the cranks, t how far a foot is on the road */ act: '' | Act | 'post' | 'ride';
   t: number;
   seed: number;
   time: number;
@@ -132,8 +137,8 @@ export async function draw(shots: Shot[]) {
   const D = new PeopleDraw(d, module, scene, deep, views);
   await D.init([...new Set(shots.map(s => s.who))]);
   await D.loaded;
-  // offsets in Frame, in numbers: four matrices, three of the shadow, 641 of moving parts, then rows of four
-  const REST = 16 * (4 + 3 + 641),
+  // offsets in Frame, in numbers: four matrices, three of the shadow, 441 of moving parts, then rows of four
+  const REST = 16 * (4 + 3 + 441),
     cols = Math.min(shots.length, Math.max(1, Math.floor(1990 / shots[0].w))),
     W = shots[0].w,
     H = shots[0].h;
@@ -174,6 +179,11 @@ export async function draw(shots: Shot[]) {
     if (s.act === 'post') {
       p.umbrella = true;
       figure(p, POST, p.J, p.foot);
+    } else if (s.act === 'ride') {
+      const { SPEC } = BICYCLES.find((b: { SPEC: Spec }) => b.SPEC.id === 'bikeCourier')!;
+      const c = Object.assign(new Vehicle(SPEC, 0), { crank: s.phase * 2 * Math.PI, stand: s.t, cadence: s.v, rest: s.t ? 0 : -1 });
+      sit(p, c, riderOf(new Cycle(c.spec, null)), world);
+      figure(p, p.act!.row!, p.J, p.foot);
     } else if (s.act) act(p, s.act, s.t, p.J, p.foot);
     else pose(p, p.J, p.foot);
     if (s.act) p.fists = 0.9;

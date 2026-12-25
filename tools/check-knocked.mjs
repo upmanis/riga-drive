@@ -59,7 +59,7 @@ export function knockOff({ need, car, crowd, traffic, bikes, world, box: { CORNE
     let p;
     for (let k = 0; k < 120 && !p; k++) {
       step();
-      p = crowd.folk.find(o => o.here && o.guise === c);
+      p = crowd.folk.find(o => o.here && o.guise === c && !o.aboard);
     }
     need(p, `A courier stays on his bicycle when he is struck ${what}`);
     need(!traffic.out.includes(c), `A courier is there twice after a blow ${what}`);
@@ -129,7 +129,7 @@ export function knockOff({ need, car, crowd, traffic, bikes, world, box: { CORNE
     let p;
     for (let q = 0; q < 60 && !p; q++) {
       step({ brake: 1 });
-      p = crowd.folk.find(f => f.here && f.guise === c);
+      p = crowd.folk.find(f => f.here && f.guise === c && !f.aboard);
     }
     need(p, `A courier stays on his bicycle when another car strikes him, the ${n + 1}. time`);
     for (let q = 0; q < 240; q++) step({ brake: 1 });

@@ -1,7 +1,7 @@
 // The bicycles that can be ridden: the two that stand in the streets (bikeMesh, also used in one piece by tools/street-models.mjs) and that of the couriers, each in parts that move.
 // Same axes as the cars: metres, +z forwards, +x its left, the origin on the road midway between the axles. The game places the parts in src/cycle.ts.
 import { Mesh, M, add } from '../geom.mjs';
-import { bare, hand, head, pack, wheel as spokes, crank as arms } from './courier.mjs';
+import { bare, pack, wheel as spokes, crank as arms } from './courier.mjs';
 const STEEL = [.33, .34, .35];
 const DARK = [.03, .032, .034];
 const RUBBER = [.02, .02, .021];
@@ -111,6 +111,6 @@ export const BICYCLES = [
   street(true, [.28, 1.09, .135], [1.05, -.36]),
   street(false, [.212, .965, .36], [1.05, -.36]),
   { SPEC: COURIER, body: bare.frame, PARTS: [['trh_', bare.bars], ['trw_', spokes], ['trb_', spokes], ['trc_', arms], ['tri_', () => leg(COURIER.bike.leg)]] },
-  // a courier without his bicycle: the box on his back, and what he has under it that his riding self has in one piece with the frame. The rest of him is in courier.mjs
-  { SPEC: { id: 'man', name: 'Courier on foot', front: .5, rear: .5, axle: .1, track: 0, width: .6, height: 1.86, wheelR: .35, mass: 80, length: 1, parts: [['trk_', 1], ['trg_', 2]] }, body: pack, PARTS: [['trk_', head], ['trg_', hand]] },
+  // the box on the back of a courier, on his bicycle or without it
+  { SPEC: { id: 'man', name: 'Courier on foot', front: .5, rear: .5, axle: .1, track: 0, width: .6, height: 1.86, wheelR: .35, mass: 80, length: 1, parts: [] }, body: pack, PARTS: [] },
 ];

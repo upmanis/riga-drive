@@ -4,7 +4,7 @@ import { curve, ease } from './human/curve';
 import { LOOSE, move, strideOf } from './human/motion';
 import { AXES, HAND, PHONE, PLACE, RIG, UMBRELLA, draw, type Rig } from './human/rig';
 import rigs from './human/rigs.json';
-export { CIVIL, GUARD, LOOKS, ME, POLICEMAN, POLICEWOMAN, VARIANTS, type Look } from './human/cast';
+export { CIVIL, COURIER, GUARD, LOOKS, ME, POLICEMAN, POLICEWOMAN, VARIANTS, type Look } from './human/cast';
 /** How the people of the city stand, walk, sit and fall: 15 joints for each, from which rig.ts works out the bones of their bodies. All are adults. Metres; a person looks towards +z, their left is +x. */
 export const HEAD = 0, SHL = 1, SHR = 2, ELL = 3, ELR = 4, HAL = 5, HAR = 6, HIL = 7, HIR = 8, KNL = 9, KNR = 10, ANL = 11, ANR = 12, UMB = 13, TOP = 14;
 export const JOINTS = 15, BONES = RIG, LODS = 3;

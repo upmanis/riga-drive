@@ -3,8 +3,10 @@ import common from '../../src/common.wgsl?raw';
 import floorSrc from './floor.wgsl?raw';
 import { NOBODY, PLACES, POSE } from '../../src/birds';
 import { BloodMap } from '../../src/blood';
-import { BONES, bones, figure, pose } from '../../src/body';
+import { BONES, bones } from '../../src/body';
 import { Person } from '../../src/crowd';
+import { axes } from '../../src/cycle/cycle';
+import { carry } from '../../src/cycle/rider';
 import { daylight } from '../../src/daytime';
 import { invert, lookAt, mul, norm, ortho, persp, planes, type M4, type V3 } from '../../src/math';
 import { FOLK, LOOK, STAINS, type PeopleView } from '../../src/people';
@@ -13,7 +15,7 @@ import { D, HDR, NEAR, OWN, SH, undo } from '../../src/render/types';
 import { inWeather } from '../../src/weather';
 import { FIELD, LAND } from '../../src/world';
 import type { Library } from './library';
-import type { Part, Scene } from './scene';
+import { stand, type Part, type Scene } from './scene';
 
 interface Model {
   v: GPUBuffer;
@@ -416,9 +418,12 @@ export class Studio extends RenderModels {
       B = this.flock;
     P.n = person ? 1 : 0;
     if (person) {
-      const p = Object.assign(new Person(), person.pose, { yaw });
-      if (p.act?.row) figure(p, p.act.row, p.J, p.foot);
-      else pose(p, p.J, p.foot);
+      const p = Object.assign(new Person(), person.pose);
+      stand(p);
+      // whatever is held or ridden turns with them, about the middle of the floor
+      const o = [0, 0, 0];
+      carry(p.J, p.foot, { from: { o, R: axes(0) }, to: { o, R: axes(yaw) } });
+      p.yaw = yaw;
       bones(p, p.J, P.bones, 0, p.foot);
       P.at.set([0, 0.9, 0, 1]);
       P.variant[0] = p.variant;

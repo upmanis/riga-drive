@@ -1,7 +1,15 @@
 // What a card shows: models of the city with their places, or a person, or a bird. The studio draws it, the catalogue makes it.
 import type { M4, V3 } from '../../src/math';
 import type { Person } from '../../src/crowd';
+import { figure, pose } from '../../src/body';
+import { carry } from '../../src/cycle/rider';
 
+/** Puts the joints of somebody where the pose says. */
+export function stand(p: Person) {
+  if (p.act?.row) figure(p, p.act.row, p.J, p.foot);
+  else pose(p, p.J, p.foot);
+  if (p.act?.tilt) carry(p.J, p.foot, p.act.tilt);
+}
 /** the same model once or several times */
 export interface Part {
   mesh: string;

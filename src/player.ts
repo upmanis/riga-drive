@@ -1,4 +1,5 @@
 import { Guards } from './guards';
+import { ride } from './cycle/couriers';
 import type { Outfit } from './outfit'; import type { Car } from './car'; import type { Crowd } from './crowd'; import type { Traffic, Vehicle } from './traffic'; import type { World } from './world'; import type { ParkedCar } from './parked'; import { Focus } from './focus'; import type { Input } from './car'; import type { Bikes, Free, Offer } from './cycle/bikes'; import { Riding } from './cycle/riding'; import type { Dismount, Mount, Tumble } from './cycle/mount'; import { Bailout, wayOut } from './bailout'; import { Takeover, room } from './takeover'; import { Crew, seatX } from './crew'; import { Walker, from, gap, seen, type Box } from './walker'; import { profile } from './vehicles';
 const NEAR = 1.3 /* metres from a car at which it can be taken */, SLOW = 1.5 /* a car in traffic must be no faster, m/s */, STOP = 1 /* and the player's own when getting out; faster, they jump */, HEALS = .015 /* of a limp, a second */;
 /** a car the player could get into now */
@@ -15,6 +16,7 @@ export class Player {
     crowd.before = () => {
       this.crew.sit();
       guards.stand();
+      ride({ crowd, traffic, bikes });
     };
   }
   get driving() { return this.mode === 'drive'; }

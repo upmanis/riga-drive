@@ -11,6 +11,7 @@
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { gaits } from './check-gait.mjs'; import { bodies } from './check-bodies.mjs'; import { bicycles } from './check-bicycles.mjs';
+import { couriers } from './check-couriers.mjs';
 import { knockOff } from './check-knocked.mjs';
 import { police } from './check-police.mjs';
 import { onPost } from './check-guards.mjs';
@@ -163,6 +164,7 @@ async function drive(vite) {
   run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
   need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
   const jumps = jumpOut({ need, player, car, crowd, step });
+  const seated = couriers({ need, crowd, traffic, bikes, world, cycles: await load('cycle/couriers'), step });
   const thrown = knockOff({ need, car, crowd, traffic, bikes, world, box: await load('cycle/box'), step }); // the player is at the wheel again
   car.reset(true);
   run(1);
@@ -180,7 +182,7 @@ async function drive(vite) {
   const { Guards } = await load('guards'),
     { GUARDS, OWN } = await load('people');
   const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN, GUARD });
-  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${jumps}; ${thrown}; ${cycled}`;
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${jumps}; ${seated}; ${thrown}; ${cycled}`;
 }
 
 // ---------- shaders ----------

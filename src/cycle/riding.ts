@@ -4,6 +4,7 @@ import { clamp } from '../math';
 import { profile } from '../vehicles';
 import { seen } from '../walker';
 import { show } from './afoot';
+import * as couriers from './couriers';
 import type { Free, Offer } from './bikes';
 import { Dismount, Mount, plan, slope, Tumble, whereabouts, type World3 } from './mount';
 import { Rider, sync } from './ride';
@@ -22,7 +23,11 @@ export class Riding {
     private car: Car,
     private sound: (what: 'grab' | 'lift') => void,
   ) {
-    X.traffic.also.push(out => X.bikes.show(out), out => show(X.crowd.folk, out));
+    X.traffic.also.push(
+      out => X.bikes.show(out),
+      out => couriers.show(X, out),
+      out => show(X.crowd.folk, out),
+    );
   }
   /** Bicycles within reach: those of the street, those the player has had, and couriers who are slow or down. */
   offers(near: number, slow: number): Offer[] {

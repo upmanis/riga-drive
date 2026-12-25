@@ -1,7 +1,7 @@
-import type { Car } from './car'; import type { Place3 } from './focus'; import type { Vehicle } from './traffic'; import type { Act } from './body'; import type { World } from './world'; import type { Corner, Stretch } from './streets'; import { BloodMap } from './blood'; import { CUTS, DROPS, FOLK, GUARDS, LOOK, OWN, PULLED, STAINS, WOUNDS, type PeopleView } from './people'; import { clamp, mix, type V3 } from './math'; import { FLESH } from './impact'; import { Steps } from './human/steps'; import { PLAYER, coloursOf, type Outfit } from './outfit'; import { dress } from './wardrobe'; import { LOOSE, MINE } from './human/motion';
+import type { Car } from './car'; import type { Place3 } from './focus'; import type { Vehicle } from './traffic'; import type { Act } from './body'; import type { World } from './world'; import type { Corner, Stretch } from './streets'; import { BloodMap } from './blood'; import { DROPS, FOLK, LOOK, OFFICERS, OWN, PULLED, STAINS, WOUNDS, type PeopleView } from './people'; import { clamp, mix, type V3 } from './math'; import { FLESH } from './impact'; import { Steps } from './human/steps'; import { PLAYER, coloursOf, type Outfit } from './outfit'; import { dress } from './wardrobe'; import { LOOSE, MINE } from './human/motion';
 import { ANL, ANR, BONES, CIVIL, GUARD, POLICEMAN, POLICEWOMAN, ELL, ELR, HAL, HAR, HEAD, HIL, HIR, JOINTS, KNL, KNR, LOOKS, ME, REST, SHL, SHR, TOP, UMB, act, bones, figure, loosen, mend, pose, raise, stride, type Gait } from './body';
 import type { Shed } from './cycle/box';
-import { COURIER } from './cycle/courier';
+import { carry, type Tilt } from './cycle/rider';
 import { EYES, gaze } from './human/gaze';
 const WALK = 0, WAIT = 1, FLEE = 2, DOWN = 3, RISE = 4, NOWHERE: Corner = { x: 0, z: 0, out: [] }, NONE: Stretch = { a: NOWHERE, b: NOWHERE, half: 0, cross: false, busy: 0 }, REACH = 115 /* metres around the player that are filled with people */, G = 9.81, STEP = 1 / 120, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t: number) => t * t * (3 - 2 * t);
 /** how well people dodge: seconds ahead at which they notice the car, and how fast they run (m/s, plus their pace). Lower = easier to run over */
@@ -19,16 +19,15 @@ const APART = [[HEAD, HIL, .86], [HEAD, HIR, .86], [HIL, ANL, .56], [HIR, ANR, .
 /** places on the body that can touch the car: joints, and points between them for thighs, shins and trunk */
 const TOUCH: [number[], number][] = [...Array.from({ length: 13 }, (_, k): [number[], number] => [[k], SIZE[k]]), [[HIL, KNL], .085], [[HIR, KNR], .085], [[KNL, ANL], .06], [[KNR, ANR], .06], [[SHL, SHR, HIL, HIR], .13]];
 const measure = (r: Float32Array) => { const d = (a: number, b: number) => Math.hypot(r[a * 3] - r[b * 3], r[a * 3 + 1] - r[b * 3 + 1], r[a * 3 + 2] - r[b * 3 + 2]); return { stick: STICKS.map(([a, b]) => d(a, b)), apart: APART.map(([a, b, k]) => d(a, b) * k) }; }, LENGTHS = REST.map(measure);
-/** a courier has bones of his own */ const RIDING = measure(COURIER);
 
 /** how far hands are closed while they do something, rad: round a wheel, a handle, a handlebar or a collar */
 const GRASP: Record<Act, number> = { sit: .9, open: .8, reach: .6, pull: 1, pulled: .2, in: .3, out: .3, free: .9 };
 /** how far the body reaches behind the middle of the axles */ const REAR_OF = (b: { hl: number; zc: number }) => b.hl - b.zc;
 
 export class Person implements Gait {
-  /** moved by the game itself (walker.ts, takeover.ts) and not by the crowd */ mine = false; /** what they are doing instead of walking; t runs from 0 to 1 */ act: { kind: Act; t: number; /** height of the hips on the seat */ seat?: number; /** the handle of the door they hold */ grab?: V3; /** the pose of 'free' */ row?: number[] } | null = null;
+  /** moved by the game itself (walker.ts, takeover.ts) and not by the crowd */ mine = false; /** what they are doing instead of walking; t runs from 0 to 1 */ act: { kind: Act; t: number; /** height of the hips on the seat */ seat?: number; /** the handle of the door they hold */ grab?: V3; /** the pose of 'free' */ row?: number[]; /** falling over with a bicycle */ tilt?: Tilt } | null = null;
   /** on a bicycle: not somebody on foot, whom drivers let across */ aboard = false;
-  /** a courier without his bicycle, drawn by cycle/afoot.ts */ guise: Vehicle | null = null;
+  /** a bicycle courier, on his bicycle or without it: see cycle/couriers.ts and cycle/afoot.ts */ guise: Vehicle | null = null;
   /** the box from his back, once it came off */ box: Shed | null = null;
   x = 0; y = 0; z = 0; yaw = 0; v = 0; phase = 0; scale = 1; variant = 0; time = 0; phone = false; umbrella = false; crouch = 0; limp = 0; girth = 1; turn = 0; surge = 0; bank = 0; rain = false; way = 0; fists = 0; raised: [number, number] = [NaN, NaN]; detail = LOOSE[0].slice(); wish = LOOSE[0].slice();
   here = false; state = WALK; /** seconds in this state */ since = 0; /** the state ends after */ until = 0; edge = NONE; from = NOWHERE; to = NOWHERE; side = 0; pace = 1.3; nerve = .4; seen = 0; stuck = 0; fx = 0; fz = 0;
@@ -39,7 +38,7 @@ export class Person implements Gait {
 }
 
 /** how much of a blow by a bicycle hurts, compared with a car */ export const LIGHT = 0.45;
-/** a bicycle courier, see traffic.ts */ interface Rider { x: number; z: number; yaw: number; vx: number; vz: number; tip: number; fell: number; hurt: number; pool: number; smear: number; slot: number; wounds: Float32Array }
+/** a bicycle courier, see traffic.ts */ interface Rider { x: number; z: number; yaw: number; vx: number; vz: number; tip: number; fell: number; hurt: number; pool: number; smear: number }
 export class Crowd {
   folk: Person[] = Array.from({ length: FOLK }, () => new Person()); view: PeopleView; hits = 0; /** people wanted around the player */ want = 150;
   /** the city around the player was still loading after a jump: everybody appears at once when it is there */ private empty = true; private set = new Set<number>(); private blood = new BloodMap(); private speed = new Float32Array(DROPS * 3); private drop = 0; private stainAt = 0; private tyres = [0, 0, 0, 0]; private lastX = NaN; private lastZ = NaN; private spare = new Float32Array(JOINTS * 3); private life = new Float32Array(DROPS); private flying = new Float32Array(DROPS * 8); private tick = 0; private scare: [number, number, number] | null = null;
@@ -67,7 +66,7 @@ export class Crowd {
   driver(): Person { const l = this.folk.slice(1, 1 + PULLED), far = (p: Person) => p.mine ? -1 : Math.hypot(p.x - this.focus.x, p.z - this.focus.z); return l.find(p => !p.here) ?? l.reduce((a, b) => far(b) > far(a) ? b : a); }
   /** A free place for a police officer: that of one who ran off if all are taken; none if all of them sit in cars. */
   officer(): Person | undefined {
-    const l = this.folk.slice(1 + PULLED, OWN - GUARDS),
+    const l = this.folk.slice(1 + PULLED, 1 + PULLED + OFFICERS),
       far = (p: Person) => Math.hypot(p.x - this.focus.x, p.z - this.focus.z);
     return l.find(p => !p.here) ?? l.filter(p => !p.mine).sort((a, b) => far(b) - far(a))[0];
   }
@@ -122,7 +121,7 @@ export class Crowd {
     raise(p, dt);
     p.fists += ((p.act ? GRASP[p.act.kind] : p.v > 2.2 ? .7 : 0) - p.fists) * Math.min(1, dt * 9);
     const J = p.J, F = p.foot, A = p.act, kind = A?.kind ?? 'walk', B = p.was, n = JOINTS * 3; if (kind !== p.doing) { if (p.doing && !p.fresh) { const [x, y, z, yaw] = p.spot, C = Math.cos(yaw), S = Math.sin(yaw); for (let o = 0; o < n + 6; o += 3) { const foot = o >= n, a = foot ? F[o - n] : J[o] - x, b = foot ? F[o - n + 2] : J[o + 2] - z; B[o] = a * C - b * S; B[o + 1] = foot ? F[o - n + 1] : J[o + 1] - y; B[o + 2] = a * S + b * C; } p.mixing = 0; } p.doing = kind; }
-    if (A) { let grab = A.grab; if (kind === 'pull' || kind === 'reach') { const far = (o: Person) => Math.hypot(o.x - p.x, o.z - p.z), held = this.folk.slice(1, OWN).filter(o => o.here && o.mine && o.act && !o.fresh && far(o) < 1.6), d = held.sort((a, b) => far(a) - far(b))[0]?.J; if (d) grab = [0, 1, 2].map(j => (d[SHL * 3 + j] + d[SHR * 3 + j]) / 2) as V3; /* the hands hold on to the driver */ } if (A.row) figure(p, A.row, J, F); else act(p, A.kind, A.t, J, F, A.seat, grab); } else pose(p, J, F);
+    if (A) { let grab = A.grab; if (kind === 'pull' || kind === 'reach') { const far = (o: Person) => Math.hypot(o.x - p.x, o.z - p.z), held = this.folk.slice(1, OWN).filter(o => o.here && o.mine && !o.guise && o.act && !o.fresh && far(o) < 1.6), d = held.sort((a, b) => far(a) - far(b))[0]?.J; if (d) grab = [0, 1, 2].map(j => (d[SHL * 3 + j] + d[SHR * 3 + j]) / 2) as V3; /* the hands hold on to the driver */ } if (A.row) { figure(p, A.row, J, F); if (A.tilt) carry(J, F, A.tilt); } else act(p, A.kind, A.t, J, F, A.seat, grab); } else pose(p, J, F);
     if (p === this.me) { if (A || p.fresh) this.steps.reset(); if (!A) this.steps.hold(p, J, F, dt, (x, z) => this.wld.groundH(x, z, p.y)); }
     p.mixing += dt; const t = p.mixing / .12; if (t < 1) { const e = ease(t), C = Math.cos(p.yaw), S = Math.sin(p.yaw); for (let o = 0; o < n + 6; o += 3) { const a = B[o] * C + B[o + 2] * S, b = B[o + 2] * C - B[o] * S; if (o >= n) { const q = o - n; F[q] = mix(a, F[q], e); F[q + 1] = mix(B[o + 1], F[q + 1], e); F[q + 2] = mix(b, F[q + 2], e); } else { J[o] = mix(p.x + a, J[o], e); J[o + 1] = mix(p.y + B[o + 1], J[o + 1], e); J[o + 2] = mix(p.z + b, J[o + 2], e); } } mend(J, p.variant, p.scale); }
     p.spot[0] = p.x; p.spot[1] = p.y; p.spot[2] = p.z; p.spot[3] = p.yaw;
@@ -152,7 +151,7 @@ export class Crowd {
     const me = this.focus, V = this.view, l = Math.hypot(at[0] - eye[0], at[2] - eye[2]) || 1, look: V3 = [(at[0] - eye[0]) / l, 0, (at[2] - eye[2]) / l], moved = !(Math.hypot(me.x - this.lastX, me.z - this.lastZ) < 25), whole = (this.empty ||= moved) && this.ready(me.x, me.z, REACH), jump = this.empty; if (whole) this.empty = false; this.lastX = me.x; this.lastZ = me.z; this.blood.follow(me.x, me.z); this.tick++;
     const day = hour >= 9 && hour < 20 ? 1 : hour >= 20 ? mix(1, .3, (hour - 20) / 4) : hour < 5 ? .15 : mix(.15, 1, (hour - 5) / 4), want = this.on ? Math.round(this.want * day * mix(1, .7, rain)) : 0; let n = 0; V.prev.set(V.bones); let quota = !jump ? 3 : whole ? FOLK : 0;
     if (!this.car.on) this.tyres.fill(0);
-    this.folk.forEach((p, k) => { const o = k * 4, i = k - OWN, wanted = i >= 0 && i < want; if (p.here && !p.mine) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (jump ? d > REACH : d > REACH + 14 || !wanted && d > 60 && !this.sees(p, eye, look)) p.here = false; } if (!p.here && wanted && quota > 0) { quota--; this.place(p, k, jump, eye, look); } V.at[o + 3] = +(p.here && !p.guise); if (!p.here) return; n = k + 1;
+    this.folk.forEach((p, k) => { const o = k * 4, i = k - OWN, wanted = i >= 0 && i < want; if (p.here && !p.mine) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (jump ? d > REACH : d > REACH + 14 || !wanted && d > 60 && !this.sees(p, eye, look)) p.here = false; } if (!p.here && wanted && quota > 0) { quota--; this.place(p, k, jump, eye, look); } V.at[o + 3] = +p.here; if (!p.here) return; n = k + 1;
       p.time += dt; p.since += dt; if (p.mine) this.own(p, dt); else if (p.state <= FLEE) this.walk(p, dt, rain); else if (p.state === RISE) this.rise(p); else { loosen(p); this.lie(p, i < 0 ? k + FOLK : i, dt); }
       if (p.state !== DOWN) { V.at[o] = p.x; V.at[o + 1] = p.y + .9; V.at[o + 2] = p.z; } else { V.at[o] = p.x; V.at[o + 1] = (p.J[HIL * 3 + 1] + p.J[SHL * 3 + 1]) / 2; V.at[o + 2] = p.z; }
       gaze(p.scale * 90 + k * .37, p.time, p.dead || p.asleep, V.looks, k * LOOK + EYES);
@@ -208,7 +207,7 @@ export class Crowd {
   private knock(p: Person) { if (p.state === DOWN) return; p.phone = false; const vx = Math.sin(p.yaw) * p.v * STEP, vz = Math.cos(p.yaw) * p.v * STEP; if (p.state === RISE) p.limp = 1; p.soft = false; p.state = DOWN; p.since = 0; p.asleep = false; p.calm = 0; for (let j = 0; j < JOINTS; j++) { const o = j * 3; p.O[o] = p.J[o] - vx; p.O[o + 1] = p.J[o + 1]; p.O[o + 2] = p.J[o + 2] - vz; } this.hits++; const f = Math.hypot(this.car.vx, this.car.vz); this.scare = [p.x, p.z, f > 5 ? 12 : 6]; }
   private fall(p: Person) {
     const { body: BODY, profile: { hull: HULL, tops: { roof: ROOF } } } = this.car, FRONT = BODY.hl + BODY.zc, REAR = BODY.hl - BODY.zc, TALL = Math.max(1.36, ROOF - .02);
-    const J = p.J, O = p.O, W = this.wld, c = this.car, sc = p.scale, LN = p.guise ? RIDING : LENGTHS[p.variant], hx = (J[HIL * 3] + J[SHR * 3]) / 2, hz = (J[HIL * 3 + 2] + J[SHR * 3 + 2]) / 2, last = this.spare; last.set(J);
+    const J = p.J, O = p.O, W = this.wld, c = this.car, sc = p.scale, LN = LENGTHS[p.variant], hx = (J[HIL * 3] + J[SHR * 3]) / 2, hz = (J[HIL * 3 + 2] + J[SHR * 3 + 2]) / 2, last = this.spare; last.set(J);
     // move on by the speed from the last step; the joints rub, so that nobody flails like a rope
     for (const [a, b] of STICKS) { const i = a * 3, j = b * 3; for (let q = 0; q < 3; q++) { const r = (J[i + q] - O[i + q]) - (J[j + q] - O[j + q]), w = r * .012 / (INV[a] + INV[b]); O[i + q] += w * INV[a]; O[j + q] -= w * INV[b]; } }
     const weak = p.soft && p.since < .5 ? mix(.3, 1, p.since / .5) : 0; /* thrown out, they try to stay on their feet at first */
@@ -262,10 +261,26 @@ export class Crowd {
   private bruise(p: Person, v: number) { if (v > 6.2) p.dead = true; p.hurt = Math.max(p.hurt, v); }
   private wound(p: Person, who: number[], v: number, x: number, y: number, z: number, on: number[], nx: number, ny: number, nz: number) { p.soft = false; this.bruise(p, v * (who.includes(HEAD) ? 1.5 : 1)); if (v < 4.2) return; const n = Math.min(70, (v - 3) * (who.includes(HEAD) ? 6 : 3.2)), c = this.car; this.splash(x, y, z, nx + c.vx * .05, ny + .35, nz + c.vz * .05, n, 1.2 + v * .22); this.mark(p, who); if (v > 5 && c.profile.id === 'e36' /* only its paint shows them */) { const S = this.view.stains, o = this.stainAt++ % 16 * 4; S.set([on[0], on[1], on[2], Math.min(.34, .07 + v * .014)], o); } }
   private mark(p: Person, who: number[]) { if (p.time - p.markAt < .09) return; p.markAt = p.time; const k = this.folk.indexOf(p), n = p.wounds++, R = REST[p.variant], o = k * LOOK + WOUNDS + n % 4 * 4; let x = 0, y = 0, z = 0; for (const j of who) { x += R[j * 3] / who.length; y += R[j * 3 + 1] / who.length; z += R[j * 3 + 2] / who.length; } this.view.looks.set([x + (this.rnd() - .5) * .06, y + (this.rnd() - .5) * .1, z + (this.rnd() - .3) * .1, (who.includes(HEAD) ? .075 : .085) + Math.min(.07, p.hurt * .004) + this.rnd() * .03], o); }
+  /** Somebody was struck as hard as this before they were on foot. Wounds on the side that was struck, and where they fall on the road: side 1, the left one, is down. */
+  injure(p: Person, v: number, down: number) {
+    p.hurt = v;
+    if (v < 4.2) return;
+    const on = (left: number[], right: number[], side: number) => {
+      p.markAt = -9;
+      this.mark(p, side > 0 ? left : right);
+    };
+    const low = this.rnd() < .5;
+    on(low ? [HIL, KNL] : [HIL], low ? [HIR, KNR] : [HIR], -down);
+    if (v > 5) on([SHL], [SHR], down);
+    if (v < 6.2) return;
+    p.markAt = -9;
+    this.mark(p, [HEAD]);
+    on([ELL], [ELR], -down);
+  }
   /** The player's car struck a courier: drops, a stain on the car, and people run from it, as when somebody on foot is hit. */
   struck(p: Rider, v: number, x: number, z: number, nx: number, nz: number) { this.hits++; this.scare = [p.x, p.z, v > 5 ? 12 : 6]; if (v < 4.2) return; const c = this.car, y = this.wld.groundH(x, z, c.y) + .85, s = Math.sin(c.yaw), k = Math.cos(c.yaw), dx = x - c.x, dz = z - c.z; this.splash(x, y, z, nx + c.vx * .05, .35, nz + c.vz * .05, Math.min(70, (v - 3) * 4), 1.2 + v * .22); if (v > 5 && c.profile.id === 'e36') this.view.stains.set([dx * k - dz * s, y - c.y, dx * s + dz * k, Math.min(.34, .07 + v * .014)], this.stainAt++ % 16 * 4); }
   /** He smears the road while he slides, and bleeds where he comes to lie. */
-  private bleed(p: Rider, k: number, dt: number) { this.view.stains.set(p.wounds, CUTS + p.slot * 16); if (p.hurt < 4.2 || p.tip < .8) return; const s = Math.sin(p.yaw), q = Math.cos(p.yaw), side = Math.sign(p.fell) || 1, V = Math.hypot(p.vx, p.vz), at = (up: number): [number, number] => [p.x + q * side * up + s * .06, p.z - s * side * up + q * .06];
+  private bleed(p: Rider, k: number, dt: number) { if (p.hurt < 4.2 || p.tip < .8) return; const s = Math.sin(p.yaw), q = Math.cos(p.yaw), side = Math.sign(p.fell) || 1, V = Math.hypot(p.vx, p.vz), at = (up: number): [number, number] => [p.x + q * side * up + s * .06, p.z - s * side * up + q * .06];
     if (V > .5) { if (p.smear > .32) { for (const up of [1.05, 1.6]) { const [x, z] = at(up); this.blood.streak(x, z, x - p.vx * dt, z - p.vz * dt, .085 * (.6 + .5 * p.smear), p.smear * .8); } p.smear *= Math.exp(-V * dt * .11); } return; }
     if (V > .3 || p.hurt <= 5 || p.pool >= 14) return; p.pool += dt; if (this.tick % 6 !== k % 6) return; const [x, z] = at(p.hurt > 9 ? 1.6 : 1.25), R = (.1 + .42 * (1 - Math.exp(-p.pool / 5))) * Math.min(1, .5 + p.hurt * .05); for (let n = 0; n < 5; n++) { const a = n * 1.257 + k * 1.7, l = R * (.3 + .35 * Math.abs(Math.sin(k * 3.1 + n * 2.3))); this.blood.spot(x + Math.cos(a) * l, z + Math.sin(a) * l, R * .72, 1); } }
   /** Blood of a bird: n drops along a direction with speed v, and a spot of r metres on the ground. */
