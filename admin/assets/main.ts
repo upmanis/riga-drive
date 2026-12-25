@@ -135,7 +135,10 @@ class Shown {
     this.touched = performance.now();
     this.wake();
   }
-  tell(text: string) {
+  tell(text: string, failed = false) {
+    // read out by screen readers, unlike the passing "Loading…"
+    if (failed) this.note.setAttribute('role', 'alert');
+    else this.note.removeAttribute('role');
     this.note.textContent = text;
     this.note.hidden = !text;
   }
@@ -165,7 +168,7 @@ class Shown {
       if (turn === this.turn) this.stale = quick ? 1 : 0;
     } catch (e) {
       console.error(e);
-      this.tell((e as Error).message);
+      this.tell(`${this.card.name}: ${(e as Error).message}`, true);
       if (turn === this.turn) this.stale = 0; // the next change tries again
     }
   }
@@ -184,7 +187,8 @@ export async function open(root: HTMLElement) {
     throw e;
   }
   let running = false,
-    studio: Studio | null = null;
+    studio: Studio | null = null,
+    /** kept here too, because it can be chosen before the studio is ready */ lit: Light = 'day';
   const later = () => {
     if (!running && studio) {
       running = true;
@@ -230,6 +234,7 @@ export async function open(root: HTMLElement) {
     ...GROUPS.map(g => [`${g} ${cards.filter(c => c.card.group === g).length}`, only(g)] as [string, () => void]),
   ]);
   const light = (l: Light) => () => {
+    lit = l;
     studio?.setLight(l);
     for (const c of cards) c.change();
   };
@@ -257,6 +262,7 @@ export async function open(root: HTMLElement) {
     state.textContent = `${(e as Error).message}. The lists below are complete without it.`;
     return;
   }
+  studio.setLight(lit);
   state.textContent = 'Drag a model to turn it, or use the arrow keys. A double click turns it back.';
   void studio.gone.then(() => {
     studio = null;
