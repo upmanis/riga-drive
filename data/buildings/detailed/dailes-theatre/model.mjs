@@ -3,7 +3,7 @@
 //   The front (columns, panes, slab joints, letters, the folded relief in relief.mjs, the glass strip under it), the south-western end and the stair beside it by eye from published photographs of the square rebuilt in 2023:
 //   https://www.fold.lv/en/dailes-theatre-square-by-made-arhitekti/ (Ansis Starks, Evelīna Ozola); the north-eastern end from https://neighborhood.lv/en/real-estate/dailes-theatre-an-architectural-gem-of-modernism/. Looked at only, nothing of them is in the game.
 // Guessed: which panes have closed curtains beyond the 14th, the ground floor behind the chamber hall, and the rear. The posters are invented.
-// The names on the front are drawn unless BRANDS=0. M.PAINT is for cars: on a building the game draws it black.
+// The names on the front are drawn unless BRANDS=0.
 // Plan: u = out towards Brīvības iela (south-east), w = along it to the south-west.
 import { M, hex, mul } from '../../../../tools/geom.mjs';
 import { Plan, bar, hole, loft, pane, panel, path, raise } from '../old-gertrude/kit.mjs';
