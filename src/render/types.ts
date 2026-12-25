@@ -48,11 +48,11 @@ export const HDR: GPUTextureFormat = 'rgba16float',
   CARS =
     27 * 5 +
     27 * 2 +
-    8 * 7 +
+    16 * 7 +
     20 * 17 +
     8 * 11 +
     8 *
-      6 /* moving parts of other cars (5 each: twenty in traffic, six left behind, one driven, and two doors on each, because their windows are clear) the nearest parked cars (7 each: eight, see parked.ts) couriers (17 each) trams (11 each, see trams.ts) and bicycles (6 each, see cycle/bikes.ts) at most; dynPrev in common.wgsl has 6 more */,
+      6 /* moving parts of other cars (5 each: twenty in traffic, six left behind, one driven, and two doors on each, because their windows are clear) the nearest parked cars (7 each: sixteen, see game/nearcars.ts) couriers (17 each) trams (11 each, see trams.ts) and bicycles (6 each, see cycle/bikes.ts) at most; dynPrev in common.wgsl has 6 more */,
   NEAR = 8 /* of them, those that darken and light the road */,
   DYN =
     7 +

@@ -118,6 +118,7 @@ function openBehind(m, ok) {
 /**
  * d: what openDoors() returned; C: its cabin; R: { seat: [height, z] of the middle of the back seat, shelf: its height, end: z where the shelf meets
  * the back window, low: glass below this is no window, tight: how far the shelf stays inside the cabin's half width,
+ * roof: [height, z, z] above and between which the glass is a dark roof,
  * cut: the panes lie on closed skin }; no seat: it has one, and the shelf begins behind it at z = from
  */
 export function clearCabin(d, C, R) {
@@ -135,7 +136,8 @@ export function clearCabin(d, C, R) {
     const f = open.i.slice(k, k + 3);
     if (wall(f)) continue;
     keep.push(...f);
-    if (f.some(i => at(i, 2) < B + 0.02) && f.every(i => at(i, 2) > R.end - 0.25) && f.some(i => at(i, 1) > R.shelf + 0.03)) skin.push(f);
+    const lamp = at(f[0], 11) === M.TLAMP && f.every(i => at(i, 2) < B); // it would shine into the car
+    if (lamp || (f.some(i => at(i, 2) < B + 0.02) && f.every(i => at(i, 2) > R.end - 0.25) && f.some(i => at(i, 1) > R.shelf + 0.03))) skin.push(f);
   }
   open.i = keep;
   // the shell from behind, a little further in
@@ -179,5 +181,10 @@ export function clearCabin(d, C, R) {
   }
   quad([-H, C.floor, B + 0.01], [H, C.floor, B + 0.01], [H, C.floor, z - 0.25], [-H, C.floor, z - 0.25], T);
   clearPanes([d.open, d.left, d.right], ok);
+  if (R.roof)
+    for (let k = 0; k < open.v.length; k += 14) {
+      const [, h, zz] = open.v.slice(k, k + 3);
+      if (open.v[k + 12] === TINT && open.v[k + 11] === M.TGLASS && h > R.roof[0] && zz < R.roof[1] && zz > R.roof[2]) open.v[k + 12] = 0.9;
+    }
   return d;
 }

@@ -294,4 +294,4 @@ export const DOORS = {
     box(open, [-.68, .27, -1.05], [1.36, .2, .5], [M.RUBBER, [.05, .05, .054], [0, 0]]);
   },
 };
-export const doors = () => clearCabin(openDoors(body(), DOORS), DOORS.cabin, { seat: [.5, -.86], shelf: .88, end: -1.7 });
+export const doors = () => clearCabin(openDoors(body(), DOORS), DOORS.cabin, { seat: [.5, -.86], shelf: .88, end: -1.7, roof: [1.27, .35, -.95] });
