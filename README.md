@@ -1,6 +1,6 @@
 # Riga Drive
 
-A drivable piece of Riga (2,560 × 3,328 m: the Old Town and the centre, the station and the Central Market, Ķīpsala, Zaķusala and Pārdaugava, with every bridge between them) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library, and no downloaded art. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
+A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the station and the Central Market, Ķīpsala, Zaķusala and Pārdaugava, with every bridge between them, and in the east Avoti, Grīziņkalns and the Latgale suburb) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library, and no downloaded art. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
 
     npm install
     npm run cities     # first time: build the city and the small map from the map data (about two minutes)
@@ -171,7 +171,17 @@ Rules for a step:
 - Read large results one after another where you can (`get` inside the loop). Six threads run at once, so whatever one job holds counts six times. Each step gets new threads, because old ones never give memory back.
 - Raise `FORMAT` in `tools/store.mjs` when results are stored in another way.
 
-Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are measured for many buildings (see [Roofs](#roofs)), and otherwise come from the map or are estimated; every building has a record in `data/buildings/` that says where its look comes from: 834 of 3,488 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
+Map data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). Keep the on-screen credit when publishing. Building heights are measured for many buildings (see [Roofs](#roofs)), and otherwise come from the map or are estimated; every building has a record in `data/buildings/` that says where its look comes from: 834 of 5,492 from open photographs (credits in `data/buildings-credits/`), the rest from map data or a typical design for the street, marked as such; shop names come from the map. On those five, heights and proportions were measured by eye from photographs, so expect small errors. Shop names on 30, 32 and Raiņa 11 follow the photographs, in our own lettering; names on 19 and 21 are invented. The photographs were only looked at, never copied into the game; they are credited in `data/photo-credits.json`.
+
+## The eastern districts
+
+The 768 m east of x = 1064 (`avoti` north of the railway, `latgale` south of it) were added as a test of how to extend the map without a photograph of every house. Measured: streets and outlines (map), ground and bridges (laser scan of 2016), and the edge, height and type of 1,913 of 2,004 roofs. The look of the walls is a guess that suits the height, the date on the map and the street; the records say `typical`. There are no hand-made landmarks here yet, so the churches are plain.
+
+- Roofs come from the city's [LOD2 building models](https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli) where they cover at least 85 % of an outline, otherwise from the laser scan of 2016; `notes` in the record says which. Only numbers were taken, no shapes. On 1,677 buildings measured in both, the two are typically 0.16 m apart at the roof edge, and within 1.5 m on 99 of 100.
+- One height per building: parts of different height are shown as one, and the record says so.
+- Buildings newer than both sources have a guessed height.
+
+Credit for the roof heights: see [Roofs](#roofs).
 
 ## Building models
 
@@ -181,7 +191,7 @@ Read this before adding or changing a building. Models are made in code from des
 
 | Level | Use it for | Where | Examples |
 |---|---|---|---|
-| 1. Record | Every building. Style, floors, colours, windows, roof; the building kit (`tools/detail.mjs`) does the rest | `data/buildings/<district>.json`, format: `docs/building-format.md` | all 3,488 |
+| 1. Record | Every building. Style, floors, colours, windows, roof; the building kit (`tools/detail.mjs`) does the rest | `data/buildings/<district>.json`, format: `docs/building-format.md` | every one, about 5,500 |
 | 2. Described front | A street front that must look like the real one | `data/buildings/detailed/<name>/front.json`, format: `docs/facade-format.md` | Alberta iela |
 | 3. Hand-coded fronts | Fronts the format cannot describe. The kit still makes the other walls and the roof | `data/buildings/detailed/<name>/model.mjs` with `replaces: 'fronts'` | Brīvības bulvāris 19 to 32 |
 | 4. Whole model | A landmark whose shape is not an outline with walls and a roof | the same, with `replaces: 'building'` | Opera, Radisson, Apsara, Cat House |

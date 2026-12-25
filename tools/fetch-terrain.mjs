@@ -15,11 +15,11 @@ function lks(x, z) { // transverse Mercator, GRS80, centre 24° E
   return [500000 + k * N * (A + (1 - T + C) * A ** 3 / 6), -6000000 + k * (m + N * Math.tan(p) * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24))];
 }
 const O = lks(0, 0), back = (() => { // the way back as a polynomial of second order, good to a millimetre here
-  const T = (e, n) => [1, e, n, e * e, e * n, n * n], A = Array.from({ length: 6 }, () => new Array(8).fill(0)); for (let x = -2000; x <= 1600; x += 200) for (let z = -1600; z <= 2800; z += 200) { const p = lks(x, z), t = T((p[0] - O[0]) / 1000, (p[1] - O[1]) / 1000), r = [...t, x, z]; for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) A[i][j] += t[i] * r[j]; }
+  const T = (e, n) => [1, e, n, e * e, e * n, n * n], A = Array.from({ length: 6 }, () => new Array(8).fill(0)); for (let x = -2000; x <= 2400; x += 200) for (let z = -1600; z <= 2800; z += 200) { const p = lks(x, z), t = T((p[0] - O[0]) / 1000, (p[1] - O[1]) / 1000), r = [...t, x, z]; for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) A[i][j] += t[i] * r[j]; }
   for (let c = 0; c < 6; c++) { const d = A[c][c]; for (let j = 0; j < 8; j++) A[c][j] /= d; for (let r = 0; r < 6; r++) if (r !== c) { const f = A[r][c]; for (let j = 0; j < 8; j++) A[r][j] -= f * A[c][j]; } }
   return (E, N) => { const t = T((E - O[0]) / 1000, (N - O[1]) / 1000); let x = 0, z = 0; for (let i = 0; i < 6; i++) { x += A[i][6] * t[i]; z += A[i][7] * t[i]; } return [x, z]; };
 })();
-{ let e = 0; for (const p of [[-1496, -1084], [1064, 2244], [-1800, 300], [1400, -1400], [-1800, 2500]]) { const q = back(...lks(...p)); e = Math.max(e, Math.hypot(q[0] - p[0], q[1] - p[1])); } if (e > .005) throw new Error('projection is off by ' + e); }
+{ let e = 0; for (const p of [[-1496, -1084], [1832, 2244], [-1800, 300], [2170, -1400], [2170, 2580], [-1800, 2500]]) { const q = back(...lks(...p)); e = Math.max(e, Math.hypot(q[0] - p[0], q[1] - p[1])); } if (e > .005) throw new Error('projection is off by ' + e); }
 
 // ---------- what the map says: roads, bridges, water, at half a metre ----------
 const PAD = 32, X = PL.x0 - PAD, Z = PL.z0 - PAD, W = PL.w + 2 * PAD + 1, D = PL.h + 2 * PAD + 1, MW = W * 2, MH = D * 2;
