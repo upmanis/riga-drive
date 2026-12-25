@@ -81,7 +81,7 @@ One session does this for five to ten finished pull requests, when the user asks
 1. A new worktree with a branch `batch-DATE` from `origin/main`. Merge the branches of the pull requests one by one, the smallest first, and run `npm run check` after each; before step 2 its drive has no city for changed map data and says so, the types and shaders count. One that fails or has a conflict that is not plain stays out; say so in its pull request.
 2. Once for all: `npm run cities`, then `npm run build` and `npm run check`.
 3. One visit with the browser to `riga-release`: the game starts without console errors, and everything the pull requests ask to look at is right. If something is wrong, fix it in the batch, or take that feature out.
-4. If it goes online: `npm run version:new` with one sentence for players in English and Latvian, see "Versions" in `README.md`. The release refuses to run without it. Feature branches leave `changelog.json` alone.
+4. Leave `changelog.json` and the version alone, in features and in the batch: `npm run release live` writes them from the commit messages, see "Versions" in `README.md`. If it stops because Claude Code is not signed in, write the sentence yourself from the commits it shows and give it along; do not ask the user. So say in the commit message of a feature what changes for players.
 5. One pull request for the batch, merged with a merge commit, so that GitHub marks the pull requests in it as merged too.
 6. In the main checkout `git pull --ff-only && npm run city`, so that `npm run check` in other worktrees drives through the present city.
 7. Put it online only if the user asked for that: `README.md`, "Public site".

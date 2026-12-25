@@ -551,13 +551,21 @@ Production is https://rigadrive.com, on Cloudflare. To update it after "Releasin
 
 ### Versions
 
-Every release to production has a version, with one sentence in English and Latvian that says what is new. Players read the list in the account menu, "What is new". `changelog.json` holds it, the newest first, and the version in `package.json` is always that of its first entry. Before a release, in the branch that is merged last:
+Every release to production has a version, with one sentence in English and Latvian that says what is new. Players read the list in the account menu, "What is new". `changelog.json` holds it, the newest first, and the version in `package.json` is always that of its first entry.
+
+`npm run release live` makes the version by itself. Claude Code on this computer reads the commits since the last release, chooses the number (`minor` for something new, `patch` for a release that only repairs) and writes the sentence. It goes to `main` through its own pull request, which the command merges, and then the release goes on. So write in commit messages what changes for players. `npm run version:auto` shows what it would write and changes nothing; it uses your Claude account, and the commits are all it sees.
+
+This needs Claude Code signed in on the command line, once: `claude auth login`. Without that, the command stops at the start and shows the commits. Whoever releases then gives the version along, and the rest goes on by itself:
+
+    npm run release live -- minor "Trams run on the real lines of Riga." "Pa īstajām Rīgas līnijām kursē tramvaji."
+
+To write it yourself, for example for a new chapter (`major`), do so in the branch that is merged last; the release then takes yours:
 
     npm run version:new -- minor "Trams run on the real lines of Riga." "Pa īstajām Rīgas līnijām kursē tramvaji."
 
-`minor` is for something new, `patch` for a release that only repairs, `major` for a new chapter. If the newest version has not been released yet, write one sentence for both and add `--replace`. Write for players: what they see or can do, not how it is made. Commit the three files that it changes.
+If the newest version has not been released yet, write one sentence for both and add `--replace`. Write for players: what they see or can do, not how it is made. Commit the three files that it changes.
 
-`npm run release live` stops at the start if the newest version was released already, so no release goes out without its sentence. When the site serves the new version, it makes the release on GitHub with the same number (such as the tag `v1.6.0`) and sentence. If only that last step fails, the site is already right: run `npm run version:publish` from the same checkout. It makes every release that GitHub does not have, old ones too.
+No release goes out without its sentence: if Claude cannot write it, the command stops before anything is built. When the site serves the new version, it makes the release on GitHub with the same number (such as the tag `v1.6.0`) and sentence. If only that last step fails, the site is already right: run `npm run version:publish` from the same checkout. It makes every release that GitHub does not have, old ones too.
 
 The versions up to 1.7.0 were written down afterwards, from the lists of releases at Netlify and Cloudflare; `commit` says what each was built from. Newer ones need no `commit`: their tag says it. `tools/changelog.mjs` does all this, `src/changelog.ts` shows the list, and `npm run check` tests it.
 
