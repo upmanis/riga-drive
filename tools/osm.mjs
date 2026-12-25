@@ -1,7 +1,7 @@
 // Reads OpenStreetMap elements into lookup tables in metres of the map. Used for the whole map (city.mjs) and for the part one tile needs (build-city.mjs).
 import { readFileSync } from 'node:fs'; import { inPoly } from './geom.mjs'; import { PLACE as PL } from './places.mjs';
 const KX = 111320 * Math.cos(PL.lat * Math.PI / 180), KZ = 111132;
-export const CAR = new Set(['trunk', 'trunk_link', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'unclassified', 'living_street', 'busway']);
+export const CAR = new Set(['trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'residential', 'service', 'unclassified', 'living_street', 'busway']);
 export const cen = r => { let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); return [x / r.length, z / r.length]; };
 export const isBuilding = a => a.tags.building && a.tags.building !== 'no' && a.tags.historic !== 'monument', isBarrier = w => ['hedge', 'fence', 'wall', 'city_wall'].includes(w.tags.barrier);
 /** Streets that run through a railway embankment (`under` in data/bridges.json). The map calls them tunnels, but here they are streets under a bridge like any other. */
