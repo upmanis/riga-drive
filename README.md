@@ -57,6 +57,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/renderer.ts`, `src/render/`, `src/*.wgsl`, `src/scene/` | Renderer: shadows, one bounce of sunlight, or the shade under a covered sky (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure, temporal anti-aliasing |
 | `src/road.wgsl` | Wear on the streets, drawn by the ground shader without any geometry: cracks, tar seams, repaired patches, manhole covers, drains along the kerb. Places are chosen by chance from the position on the map, not from real data. The crack pattern itself is drawn once at the start (`crackMap` in `src/texgen.wgsl`) |
 | `src/wall.wgsl` | Walls seen from less than 24 m: the grain of plaster, brick and stone, small chips (most near the ground) and hairline cracks. The grain is one extra picture made at the start (`wallMap` in `src/texgen.wgsl`) |
+| `src/flare.wgsl` | The flare of the lens when the sun is in the picture and not behind a house: a faint star and three reflections. Strongest from the bonnet, none through the eyes of the player. After the LensFlare of [Shaders](https://github.com/shader-effects-inc/shaders) (MIT, the licence is in the file) |
 | `src/grass.ts`, `src/grass.wgsl` | Grass blades (to 26 m) and fallen leaves (to 30 m) around the camera. The graphics card makes up each one from its number and the ground map, so nothing is stored or loaded; the TypeScript half picks the square metres in view. Leaves lie under trees and along kerbs. They cast no shadow and are left out of the road mirror |
 | `src/streets.ts`, `tools/streets.mjs` | Lanes and footpaths, cut by tile and joined again in the game |
 | `src/stream.ts`, `src/tile-worker.ts` | Loads and drops tiles around the car; fetching and unpacking happen in two background workers |
@@ -515,7 +516,7 @@ In the browser console:
 
 - `game.R.prof` gives milliseconds per drawing step. Steps overlap on Apple chips, so do not add them up.
 - `game.R.count` gives triangles per step.
-- `game.R.skip = new Set(['refl'])` leaves a step or a model out. The time saved is its real cost. Steps: `pre` (needs `main` off too), `main`, `refl`, `shadow`, `ao`, `aoBlur`, `bounce`, `bounceSoft`, `bloom`, `final`, `hidden` (then everything behind buildings is drawn too).
+- `game.R.skip = new Set(['refl'])` leaves a step or a model out. The time saved is its real cost. Steps: `pre` (needs `main` off too), `main`, `refl`, `shadow`, `ao`, `aoBlur`, `bounce`, `bounceSoft`, `bloom`, `final`, `rain`, `flare`, `hidden` (then everything behind buildings is drawn too).
 - Models are picked one by one each frame (`choose` in `src/render/passes.ts`), one draw call per model and detail level. Squares of 44 m that stand fully behind buildings are left out; the answer comes a few frames late, so they have a margin of 5 m.
 
 A Mac in Low Power Mode draws several times slower. Compare old and new versions back to back.
