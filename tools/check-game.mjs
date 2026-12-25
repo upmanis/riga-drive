@@ -117,6 +117,54 @@ async function drive(vite) {
     if (!wet) dry[p.id] = c.z;
     else need(c.z > dry[p.id] * 1.2 && c.z < dry[p.id] * 1.45, `${p.id} stops from ${kmh} km/h in ${dry[p.id].toFixed(1)} m when dry and ${c.z.toFixed(1)} m when wet`);
   }
+  // the Porsche 911 is the best car: first at 100 km/h, highest top speed, shortest way to stop, and it goes round a bend fastest
+  {
+    const best = 'porsche911',
+      wide = { ...flat, head: { ...map, origin: [-50000, -50000], size: [100000, 100000] } },
+      idle = { throttle: 0, brake: 0, steer: 0, hand: false };
+    const all = Object.values(PROFILES).filter(p => !p.cycle).map(p => {
+      const c = new Car(wide);
+      c.take(p, null, 0, 0, 0);
+      let sprint = Infinity;
+      for (let k = 1; k <= 120 * 120; k++) {
+        c.step(1 / 120, { ...idle, throttle: 1 });
+        if (c.speed >= 100 / 3.6) sprint = Math.min(sprint, k / 120);
+      }
+      const fast = c.speed * 3.6;
+      let bend = 0; // the most of g that it holds on a circle at 60 km/h
+      for (let steer = 0.1; steer <= 1; steer += 0.1) {
+        c.take(p, null, 0, 0, 0);
+        c.vz = 60 / 3.6;
+        let turned = 0;
+        for (let k = 0; k < 4 * 120; k++) {
+          const f = 60 / 3.6 / Math.hypot(c.vx, c.vz);
+          c.vx *= f;
+          c.vz *= f;
+          c.step(1 / 120, { ...idle, steer });
+          if (k >= 240) turned += Math.abs(c.w) / 240;
+        }
+        bend = Math.max(bend, (turned * 60) / 3.6 / 9.81);
+      }
+      return { id: p.id, sprint, fast, stop: dry[p.id], bend };
+    });
+    const top = all.find(p => p.id === best);
+    for (const p of all) {
+      if (p === top) continue;
+      need(top.sprint < p.sprint, `${p.id} is at 100 km/h after ${p.sprint.toFixed(2)} s, ${best} after ${top.sprint.toFixed(2)} s`);
+      need(top.fast > p.fast, `${p.id} reaches ${p.fast.toFixed(0)} km/h, ${best} only ${top.fast.toFixed(0)}`);
+      need(top.stop < p.stop, `${p.id} stops from 100 km/h in ${p.stop.toFixed(1)} m, ${best} in ${top.stop.toFixed(1)} m`);
+      need(top.bend > p.bend, `${p.id} holds ${p.bend.toFixed(2)} g in a bend, ${best} only ${top.bend.toFixed(2)} g`);
+    }
+  }
+  // flat out through the streets in it: traffic, people and trams must take the speed (`run` looks for numbers that are none)
+  {
+    const { x, z, yaw } = H.spawn;
+    car.take(PROFILES.porsche911, null, x, z, yaw);
+    let fast = 0;
+    run(8, { throttle: 1 }, () => { fast = Math.max(fast, car.speed); });
+    need(fast > 30, `The Porsche 911 only reaches ${(fast * 3.6).toFixed(0)} km/h in the streets`);
+    car.take(PROFILES.e36, null, x, z, yaw);
+  }
   bikes.list = [];
   // everybody else
   car.reset(true); const cars = new Map(traffic.out.map(c => [c, [c.x, c.z]])), folk = crowd.folk.filter(p => p.here && !p.mine).map(p => [p, p.x, p.z]); need(cars.size, 'There are no other cars'); need(folk.length, 'There are no people');

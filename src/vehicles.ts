@@ -8,7 +8,7 @@ import { CYCLES, type Pace } from './cycle/profiles';
 export interface Shape { /** half width, half length, and how far the middle of the body lies in front of the middle of the axles */ hw: number; hl: number; zc: number; mass: number; /** resistance to turning */ iz: number }
 /** a part of the body as flat faces: outward direction (up, forwards) and distance */
 export interface Hull { hw: number; faces: number[][] }
-export type EngineKind = 'six' | 'four' | 'diesel' | 'electric';
+export type EngineKind = 'six' | 'four' | 'flat' | 'diesel' | 'electric';
 export interface Profile {
   /** as in SPEC of tools/traffic; 'e36' has a model of its own */ id: string; body: Shape;
   /** from the origin to the front and rear axle, half the track, wheel radius, height of the centre of mass */ a: number; b: number; tr: number; wr: number; cg: number;
@@ -115,6 +115,23 @@ const VAZ2106: Profile = {
   tops: { bonnet: [.8, .93], roof: 1.44, boot: [-1.5, .95] }, door: [V.hw, .02, .5],
   cam: { near: [6, 1.95], far: [9.4, 3.1], bonnet: [.95, 1.2] }, engine: 'four',
 };
+const N = shape(2.258, 2.293, 1.9, 1725);
+/**
+ * Porsche 911 Turbo S: flat six behind the rear axle, 711 hp, eight gears, all wheels. The best of all to drive: quickest, fastest, stops shortest, holds on longest.
+ * Factory: 0 to 100 km/h in 2.5 s, 0 to 200 in 8.4 s, 322 km/h. Torque, power and gears are the real ones. `drag` is more than the body alone (0.39) would have:
+ * it also stands for the wing and the wheels, so that the car ends at its real top speed. The tyres of the format are the same size on both axles.
+ */
+const PORSCHE911: Profile = {
+  id: 'porsche911', seatX: .36, body: N, ...on(1.225, 1.5855), wr: .3535, cg: .46,
+  torque: pull(800, 523, 1900, 7600), idle: 800, limit: 7500, up: 6900, down: 3300, shiftUp: .04, shiftDown: .04, launch: 3400,
+  gears: [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], final: 2.79, efficiency: .85, front: .3, reverse: [8000, 10], brake: 27000, brakeFront: .7,
+  grip: [1.32, 1.1, .62], rear: 1.16, stiff: [13.2, 17], hand: .66, calm: 11, traction: .97, lock: .6, lockAt: 11.5, lockLeast: .036, lockRate: 3.6,
+  drag: .6, roll: 200, rollGrass: 640,
+  heave: [350, 31], pitching: [250, 24], rolling: [240, 23], dive: .0032, lean: .0036,
+  hull: hull(N, [.62, 2.15, .28], .9, .66, [1.05, .55, .45], 1.29, [1.15, -1.13, .4]),
+  tops: { bonnet: [1, .86], roof: 1.3, boot: [-1.6, .98] }, door: [N.hw, -.02, .42],
+  cam: { near: [6.1, 1.85], far: [9.6, 3], bonnet: [1.1, 1.08] }, engine: 'flat',
+};
 /** every vehicle that can be driven, by id */
-export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, VAZ2106, ...CYCLES].map(p => [p.id, p]));
+export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, VAZ2106, PORSCHE911, ...CYCLES].map(p => [p.id, p]));
 export const profile = (id: string): Profile => PROFILES[id] ?? E36;
