@@ -74,6 +74,11 @@ try {
   need(S.setting('light') === '1110,75,100' && S.unsaved().includes('light'), `Saves ${S.setting('light')}`);
   let sky = start();
   is(sky, false, 18.5, 0.75, 'The next start after custom');
+  for (let i = 0; i < 400; i++) sky.step(1);
+  element('time').use('input', '1200');
+  need(S.setting('light') === '1200,75,100', `A new time saves where the weather has wandered to: ${S.setting('light')}`);
+  element('time').use('input', '1110');
+  sky = start();
   live.use('change');
   sky = start();
   is(sky, true, 0, 0, 'The next start after real time');
