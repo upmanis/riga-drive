@@ -35,6 +35,7 @@ export class Sky {
   private mood: number;
   private stale = 0;
   /** what the player had set before the switch went to live */ private mine: Light = [0, 0, 0];
+  /** what the player set last, without where the weather has wandered since; this is what is saved */ private own: Light;
   private arrived = false;
   private dial = $<HTMLInputElement>('time');
   private vane = $<HTMLInputElement>('weather');
@@ -59,6 +60,7 @@ export class Sky {
     if (w !== null && isFinite(+w)) this.setWeather(+w / 100);
     // ?live=1, or as it was left last time
     const asked = ['mood', 'time', 'weather', 'live'].some(k => asks.has(k));
+    this.own = this.now();
     if (!asked) this.bringBack(setting('light'));
     if (asks.get('live') === '1' || (setting('sky') === 'live' && !asked)) this.setLive(true);
     onSetting('sky', v => {
@@ -68,7 +70,7 @@ export class Sky {
       if (!asked) this.bringBack(v);
     });
     this.dial.addEventListener('input', () => {
-      this.byHand(() => this.setTime(+this.dial.value / 60, true));
+      this.byHand(() => this.setTime(+this.dial.value / 60, true), true);
     });
     this.vane.addEventListener('input', () => {
       this.byHand(() => this.setWeather(+this.vane.value / 100, true));
@@ -134,24 +136,32 @@ export class Sky {
   private bringBack(saved: string | null) {
     const light = read(saved);
     if (!light) return;
-    this.mine = light;
+    this.mine = this.own = light;
     if (this.live.on) return;
     this.hour = light[0];
     this.weather.set(light[1], light[2]);
     this.relight();
   }
-  /** The player changes the light, which also chooses custom over live. What they set is there again at the next visit. */
-  private byHand(change: () => void) {
+  private now(): Light {
+    return [this.hour, this.weather.at, this.weather.wet];
+  }
+  /**
+   * The player changes the light, which also chooses custom over live. What they set is there again at the next visit. timeOnly: the weather
+   * they had set stays saved, unless they come from live and go on with the weather from there.
+   */
+  private byHand(change: () => void, timeOnly = false) {
+    const { on } = this.live;
     choose('sky', 'custom', true);
     change();
-    choose('light', write([this.hour, this.weather.at, this.weather.wet]), true);
+    this.own = timeOnly && !on ? [this.hour, this.own[1], this.own[2]] : this.now();
+    choose('light', write(this.own), true);
   }
   nextMood() {
     this.byHand(() => this.setMood((this.mood + 1) % 6));
   }
   /** the keys [ and ] */
   turnTime(by: number) {
-    this.byHand(() => this.setTime(this.hour + by, true));
+    this.byHand(() => this.setTime(this.hour + by, true), true);
   }
   setTime(h: number, smooth = false) {
     this.setLive(false, true);
