@@ -1,4 +1,5 @@
 // Draws a picture: the light and size of it, and all steps in their order. The rest of the renderer is in render/, see render/base.ts.
+import { WATER_DROPS, fountainSeen } from './fountain';
 import { photos } from './materials';
 import type { World } from './world';
 import { SignStore } from './signstore';
@@ -419,6 +420,11 @@ export class Renderer extends RenderPasses {
       [this.ctx.getCurrentTexture().createView()],
       'final',
       r => {
+        if (fountainSeen(v.eye) && !this.skip.has('fountain')) {
+          r.setBindGroup(0, this.G.rain);
+          r.setPipeline(this.P.jet);
+          r.draw(4, WATER_DROPS);
+        }
         if (M.rain > 0 && !this.skip.has('rain')) {
           r.setBindGroup(0, this.G.rain);
           r.setPipeline(this.P.rainDrop);

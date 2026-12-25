@@ -13,6 +13,8 @@ import texSrc from '../texgen.wgsl?raw';
 import postSrc from '../post.wgsl?raw';
 import bounceSrc from '../bounce.wgsl?raw';
 import rainSrc from '../rain.wgsl?raw';
+import fountainSrc from '../fountain.wgsl?raw';
+import { fountainPlan } from '../fountain';
 import beaconSrc from '../beacon.wgsl?raw';
 import flareSrc from '../flare.wgsl?raw';
 import peopleSrc from '../people.wgsl?raw';
@@ -35,7 +37,7 @@ export class RenderPrograms extends RenderBase {
   /** Everything that does not depend on the city, so that it can go on while the city is still on its way: textures, and above all the programs of the graphics card, which take seconds on a first visit. Call before init(). */
   async prepare(progress: (f: number) => void) {
     let done = 0;
-    /** counts the slow steps: 7 shader modules, 29 pipelines, people, grass and birds */ const step = <T>(p: Promise<T>) =>
+    /** counts the slow steps: 9 shader modules, 30 pipelines, people, grass and birds */ const step = <T>(p: Promise<T>) =>
       p.then(v => {
         progress(++done / 39);
         return v;
@@ -119,7 +121,8 @@ export class RenderPrograms extends RenderBase {
       bounceM = d.createShaderModule({ code: common + bounceSrc }),
       flareM = d.createShaderModule({ code: common + postSrc + flareSrc }),
       beaconM = d.createShaderModule({ code: common + postSrc + beaconSrc }),
-      rainM = d.createShaderModule({ code: common + postSrc + rainSrc });
+      rainM = d.createShaderModule({ code: common + postSrc + rainSrc }),
+      jetM = d.createShaderModule({ code: common + postSrc + rainSrc + fountainPlan() + '\n' + fountainSrc });
     const attr = (shaderLocation: number, offset: number, format: GPUVertexFormat): GPUVertexAttribute => ({ shaderLocation, offset, format });
     const buffers: GPUVertexBufferLayout[] = [
       {
@@ -256,6 +259,18 @@ export class RenderPrograms extends RenderBase {
         },
         primitive: { topology: 'triangle-strip' },
       }),
+      later('jet', {
+        layout: d.createPipelineLayout({ bindGroupLayouts: [this.L.rain] }),
+        vertex: { module: jetM, entryPoint: 'vsJet' },
+        fragment: {
+          module: jetM,
+          entryPoint: 'fsJet',
+          targets: [
+            { format: this.fmt, blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } },
+          ],
+        },
+        primitive: { topology: 'triangle-strip' },
+      }),
       ...['Drop', 'Splash'].map(k =>
         later('rain' + k, {
           layout: d.createPipelineLayout({ bindGroupLayouts: [this.L.rain] }),
@@ -297,7 +312,7 @@ export class RenderPrograms extends RenderBase {
       Object.assign(this.P, { refl, reflM, reflCar, reflMCar, reflCarved });
       this.mirrorOld = true;
     };
-    for (const m of [this.postMod, scene, skyM, texM, bounceM, flareM, beaconM, rainM])
+    for (const m of [this.postMod, scene, skyM, texM, bounceM, flareM, beaconM, rainM, jetM])
       for (const g of (await step(m.getCompilationInfo())).messages)
         if (g.type === 'error') throw new Error(`Shader line ${g.lineNum}:${g.linePos} ${g.message}`);
     this.T.dummyD = this.tex(1, 1, D);

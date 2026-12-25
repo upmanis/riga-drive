@@ -1,0 +1,17 @@
+{
+  "about": "The fountain in front of the Riga Congress Centre, in metres; heights are above sea level. Used by tools/streets/fountain.mjs and src/fountain.ts",
+  "way": 183393558,
+  "middle": [-309.35, -415.61],
+  "corner": -17.65,
+  "rim": { "inner": 9.24, "outer": 9.89, "top": 5.88 },
+  "tiers": [
+    { "r": 7.15, "top": 6.35, "jets": 5, "high": 1.0 },
+    { "r": 5.95, "top": 6.515, "jets": 4, "high": 1.65 },
+    { "r": 4.75, "top": 6.68, "jets": 3, "high": 2.15 },
+    { "r": 3.5, "top": 6.845, "jets": 2, "high": 2.6 },
+    { "r": 2.3, "top": 7.01, "jets": 0, "high": 0 },
+    { "r": 1.05, "top": 7.19, "jets": 0, "high": 0 }
+  ],
+  "inset": 0.6,
+  "tall": 4.9
+}
