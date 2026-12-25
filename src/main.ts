@@ -1,6 +1,7 @@
 // Starts the game and keeps it going: loads the city, puts car, traffic, people and trams into it, and moves and draws everything.
 // The parts with a life of their own are in game/: page, sky, settings, controls, camera, atlas, hud.
 import { entry, played } from './account';
+import './changelog';
 import { noPinch } from './touch';
 import { Car, type Input } from './car';
 import { Renderer, type CarState, type View } from './renderer';

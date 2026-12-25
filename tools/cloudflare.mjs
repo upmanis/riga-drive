@@ -3,11 +3,17 @@
 //   node tools/cloudflare.mjs test    builds everything, uploads it to the test copy and checks what arrived
 //   node tools/cloudflare.mjs live    the same for production, https://rigadrive.com: only from a clean checkout of the newest main
 import { execFileSync } from 'node:child_process'; import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { checkRelease, publish } from './changelog.mjs';
 const WORKERS = { test: 'riga-drive-test', live: 'riga-drive' }, HOST = 'riga-block.workers.dev', DOMAIN = 'rigadrive.com' /* of the live copy */, WRANGLER = '4.177.0', to = process.argv[2], root = new URL('../', import.meta.url);
 const FROM = new URL('dist/', root), OUT = new URL('dist-cloudflare/', root), LIMIT = 25 * 1024 * 1024 /* the largest file Cloudflare takes */;
 if (to && !WORKERS[to]) throw new Error(`Release to what? test or live, not ${to}`);
 const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit' }), git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim(), commit = git('rev-parse', '--short', 'HEAD'), changed = git('status', '--porcelain');
 if (to === 'live') { git('fetch', 'origin', 'main'); if (changed) throw new Error('There are changes that are not committed: the live copy is made from main only'); if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/main')) throw new Error('This is not the newest main: the live copy is made from that only'); }
+// every release has its own version, and GitHub must be ready to take it: better to stop here than after the upload
+if (to === 'live') {
+  console.log(`Version ${checkRelease(git('rev-parse', 'HEAD'))}`);
+  run('gh', 'auth', 'status');
+}
 if (to) { run('npm', 'run', 'cities'); run('npm', 'run', 'build'); }
 
 if (!existsSync(new URL('world/base.pack', FROM))) throw new Error('No city in dist/: run `npm run cities` and `npm run build` first');
@@ -27,4 +33,5 @@ if (to) {
   let left = look; for (;;) { const ok = await Promise.all(left.map(same)); left = left.filter((_, i) => !ok[i]); if (!left.length) break; if (Date.now() > end) throw new Error(`${site} does not serve what was built: ${left.join(', ')}`); await new Promise(f => setTimeout(f, 5000)); }
   const api = await fetch(site + 'api/me', { cache: 'no-store' }).then(r => r.json()).catch(() => null); if (typeof api?.signIn !== 'boolean') throw new Error(`${site}api/me does not answer`);
   console.log(`${site} serves ${commit}: ${look.length} files checked, ${api.signIn ? 'players can sign in' : 'EVERYBODY CAN PLAY WITHOUT SIGNING IN, because its secrets are missing ("Accounts" in README.md)'}`);
+  if (to === 'live') publish(git('rev-parse', 'HEAD'));
 }
