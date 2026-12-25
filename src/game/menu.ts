@@ -14,7 +14,12 @@ const NAMES: Record<string, [name: string, role?: Text]> = {
   xc60: ['Volvo XC60'],
   model3: ['Tesla Model 3'],
   sprinter: ['Mercedes Sprinter'],
+  vaz2106: ['VAZ-2106'],
+  porsche911: ['Porsche 911 Turbo S'],
 };
+
+/** taken by npm run car-pictures; a car without one is listed without a picture */
+const PICTURES = import.meta.glob<string>('../cars/*.webp', { eager: true, query: '?url', import: 'default' });
 
 /** the most power its engine gives in the game */
 function horsepower(p: Profile) {
@@ -27,7 +32,7 @@ function horsepower(p: Profile) {
 const models = (specs: Spec[]) =>
   [...new Set(['e36', ...FLEET.map(([id]) => id)])].map(id => {
     const [name, role] = NAMES[id] ?? [specs.find(s => s.id === id)?.name ?? id];
-    return { name, role, power: PROFILES[id] ? horsepower(PROFILES[id]) : null };
+    return { name, role, picture: PICTURES[`../cars/${id}.webp`], power: PROFILES[id] ? horsepower(PROFILES[id]) : null };
   });
 
 export class Menu {
@@ -43,15 +48,22 @@ export class Menu {
     onLanguage(() => {
       $('carcount').textContent = String(cars.length);
       $('cars').replaceChildren(
-        ...cars.map(({ name, role, power }) => {
+        ...cars.map(({ name, role, picture, power }) => {
           const item = document.createElement('li'),
+            image = document.createElement('img'),
             title = document.createElement('b'),
             about = document.createElement('span'),
             strength = document.createElement('span');
+          image.alt = ''; // the name stands beside it
+          image.width = 960;
+          image.height = 540;
+          image.loading = 'lazy'; // not before the menu is opened
+          if (picture) image.src = picture;
+          else image.hidden = true;
           title.textContent = name;
           about.textContent = role ? t(role) : '';
           strength.textContent = power === null ? '' : `${power.toLocaleString(language())} ${t('hp')}`;
-          item.append(title, about, strength);
+          item.append(image, title, about, strength);
           return item;
         }),
       );

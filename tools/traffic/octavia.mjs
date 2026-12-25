@@ -1,5 +1,5 @@
 // Skoda Octavia Mk4 liftback (2020 on) as a Riga taxi, without badges. 4.689 x 1.829 x 1.470 m, wheelbase 2.686 m.
-// The skin is lofted from feature lines (sill, bumper, shoulder crease, belt); lamps, grille, windows, panel gaps and wheel arches are then cut into it.
+// The skin is lofted from feature lines (sill, bumper, shoulder crease, belt); lamps, grille, windows and wheel arches are then cut into it.
 import { Mesh, M, MAT, add, cross, mul, norm, sub, hex, sat, smooth, mix, mixv, mir, cr, curve, Soup, box, tube, plate, wheelFrom } from './kit.mjs';
 import { openDoors } from './doors.mjs';
 export const SPEC = { id: 'octavia', name: 'Octavia taxi', length: 4.689, width: 1.829, height: 1.470, front: 2.263, rear: 2.426, axle: 1.343, track: 1.548, wheelR: .327, mass: 1400 };
@@ -110,11 +110,6 @@ export function body() {
   const onNose = (d, y, o = 0) => { const a = atArc(LEN - d), p = skin(a, y), n = planN(a); return [p[0] + n[0] * o, y, p[2] + n[1] * o]; }, onTail = (d, y, o = 0) => { const a = atArc(d), p = skin(a, y), n = planN(a); return [p[0] + n[0] * o, y, p[2] + n[1] * o]; };
   const onSide = (z, y, o = 0) => { let lo = 3.5, hi = 13.5; for (let i = 0; i < 24; i++) { const c = (lo + hi) / 2; skin(c, y)[2] < z ? lo = c : hi = c; } const p = skin(lo, y); return [p[0] + o, y, z]; };
 
-  // panel gap: a dark strip of width w just above the skin; f turns the two coordinates and a lift into a point
-  const gaps = new Soup(), line = (f, pts, w = .006, mat = MAT.dark, step = .035) => { const P = []; pts.forEach((b, i) => { if (!i) return P.push(b); const a = pts[i - 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 1; k <= n; k++) P.push(mixv(a, b, k / n)); }); { const e = P.length - 1; P.splice(e, 0, mixv(P[e], P[e - 1], .1)); P.splice(1, 0, mixv(P[0], P[1], .1)); } // both ends dip into the skin
-    const S = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [-(b[1] - a[1]) / l * w / 2, (b[0] - a[0]) / l * w / 2], h = i === 0 || i === P.length - 1 ? -.003 : .0055; return [f(p[0] + d[0], p[1] + d[1], -.004), f(p[0] + d[0], p[1] + d[1], h), f(p[0] - d[0], p[1] - d[1], h), f(p[0] - d[0], p[1] - d[1], -.004)]; });
-    for (let i = 0; i + 1 < S.length; i++) { const A = S[i], B = S[i + 1], q = [A[1], A[2], B[2], B[1]], o = sub(f(...P[i], .1), f(...P[i], 0)), n = cross(sub(q[1], q[0]), sub(q[2], q[0])), flip = n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0; for (let k = 0; k < 3; k++) { const e = [A[k], A[k + 1], B[k + 1], B[k]]; gaps.both(...(flip ? e.reverse() : e), mat); } } };
-  const onDeck = (x, z, o) => [x, deck(x, z) + o * .6, z];
 
   // wheel arches
   for (const w of [AX, -AX]) { const r = .374, P = Array.from({ length: 25 }, (_, k) => { const a = k / 24 * Math.PI; return [w + Math.cos(a) * r, R + Math.sin(a) * r]; }); P.push([w - r, .1], [w + r, .1]); s.sink(zy, P, flank, [-.05, 0, 0], null, MAT.black); }
@@ -139,20 +134,13 @@ export function body() {
   s.paint(tail, [[.45, .888], [.5, .872], [.6, .86], [.8, .856], [.815, .906], [.45, .908]], isTail, GLOSS);
   s.paint(tail, [[.38, .93], [.85, .934], [.98, .797], [.875, .799], [.82, .91], [.41, .912]], isTail, MAT.tail);
   s.paint(tail, [[.62, .942], [.87, .944], [.99, .82], [1.07, .92], [1.05, .95], [.9, .962], [.62, .96]], isTail, MAT.brake); s.paint(tail, [[.61, .884], [.72, .883], [.73, .896], [.61, .897]], isTail, MAT.amber); s.paint(tail, [[.48, .884], [.565, .879], [.565, .899], [.47, .9]], isTail, MAT.reverse);
-  line(onTail, [[.585, 1.04], [.585, .85], [.545, .72], [.515, .672], [.48, .652], [0, .648]]); line(onDeck, [[.592, -2.33], [.615, -2.06]]); line(onSide, [[-2.12, .782], [-1.9, .752], [-1.7, .708], [-1.45, .66]], .007); // tailgate; joint of the bumper
   s.sink(tail, round([[-.1, .73], [.33, .73], [.355, .75], [.31, .893], [-.1, .893]], [0, .01, .015, .02, 0]), isTail, [0, 0, .012], PAINT, PAINT);
   s.sink(tail, round([[-.1, .2], [.8, .2], [.76, .29], [.66, .372], [-.1, .372]], [0, 0, .02, .05, 0]), isTail, [0, 0, .012], MAT.black, MAT.black);
-  s.paint(tail, [[.545, .443], [.75, .45], [.765, .484], [.545, .477]], isTail, REDLENS); line(onTail, [[.545, .475], [0, .473]], .006);
+  s.paint(tail, [[.545, .443], [.75, .45], [.765, .484], [.545, .477]], isTail, REDLENS);
 
-  // flanks: doors, bumper joint, handles
+  // flanks: sill and handles
   const yc = z => { let lo = 3.5, hi = 13.5; for (let i = 0; i < 20; i++) { const c = (lo + hi) / 2; plan(c)[1] < z ? lo = c : hi = c; } return LINES[4].y(lo); };
-  line(onSide, [[.85, .895], [.885, .8], [.905, .68], [.9, .5], [.875, .36], [.83, .31], [-.16, .31]], .006, MAT.dark, .02); line(onSide, [[-.225, .968], [-.215, .7], [-.165, .5], [-.16, .31]], .006, MAT.dark, .02);
-  line(onSide, [[-.16, .31], [-.76, .31], [-.85, .35], [-.92, .5], [-1.03, .7], [-1.17, .85], [-1.27, .99]], .006, MAT.dark, .02);
-  line(onSide, [[1.87, .674], [1.49, .668]], .007);
   s.paint(zy, [[-1.0, .1], [1.0, .1], [1.0, .212], [-1.0, .212]], flank, MAT.black);
-  // bonnet joint
-  line(onSide, [[1.77, .795], [1.6, .824], [1.343, .85], [1.1, .874], [.85, .895], [.72, .905]], .008);
-  gaps.into(m);
   s.into(m);
 
   // greenhouse and roof
