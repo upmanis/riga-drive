@@ -13,7 +13,7 @@ Several sessions work on this repository at once.
       git worktree add --no-track -b my-feature .claude/worktrees/my-feature origin/main
 
 - Commit and push the feature branch often, so no work exists only on one computer.
-- `main` changes only through pull requests, merged one at a time. After another one merges, run `git fetch origin && git merge origin/main` in your branch, then check again before merging.
+- `main` changes only through pull requests. A feature session opens its pull request and stops there: it does not merge it, and it does not merge `origin/main` into its branch each time something else lands. Features are merged together, see "Releasing a batch". Merge `origin/main` only if you need something from it, or if GitHub reports a conflict.
 - Before starting, look at `gh pr list` for work on the same files. `src/renderer.ts`, `src/scene.wgsl`, `tools/build-city.mjs` and the two `tools/tile-*.mjs` next to it are touched by most features: keep changes there small, or wait for the other branch.
 - Do not touch another session's worktree, branch, stash or dev server.
 - The repository is public: no secrets or personal data in commits.
@@ -23,15 +23,26 @@ Several sessions work on this repository at once.
 `node_modules` and `public/world` are not in git, so each worktree needs its own:
 
     npm ci
-    npm run cities
+    npm run city
 
-Rebuild with `npm run cities` after merging `main` if `tools/`, `data/` or the pack format changed. Do not copy or link `public/world` from another worktree: it must match the code.
+Leave out `npm run city` if you only change code in `src/`: `npm run check` then drives through the city of the main checkout. Build again after merging `main` only if you go on to look at the city or change it. Do not copy or link `public/world` from another worktree: it must match the code.
 
 Preview with the `riga` entry in `.claude/launch.json`; it takes a free port when 5210 is busy.
 
 ## Testing quickly
 
-Run the smallest thing that shows the change:
+**`npm run check` is the test of a feature.** It takes about 10 s, opens no window and needs no city build. It checks the types, drives a car through the real city with traffic and people, and, if code for the graphics card changed, prepares all its programs in a hidden Chrome. `--place alberta` drives elsewhere.
+
+**Do not open the game in a browser as a routine.** Do it only if the change can be judged by eye alone (a model, a colour, light, the page around the game), or if the user asks. Then:
+
+- one visit at the end, one place, one or two screenshots; not one after every edit
+- `game.pause(true)` in the page while you do not look at it, and stop the server and close the tab at once afterwards. Every open game takes graphics power and memory from all other sessions
+
+Otherwise say in the pull request what somebody should look at. The batch check does it.
+
+If the rules of the game change (driving, traffic, people), add a line to `tools/check-game.mjs` that would have failed before.
+
+If you do need to see the change, run the smallest thing that shows it:
 
 | Changed | Do this |
 |---|---|
@@ -41,7 +52,7 @@ Run the smallest thing that shows the change:
 | A file that everything uses (`tools/geom.mjs`, `tools/shared.mjs`, the building kit) | `npm run city -- --near alberta`, reload, look there; repeat until it is right, then `npm run city` once |
 | Anything else in `tools/`, `data/`, `src/signs.json`, `src/schemes.json` | `npm run city`, reload |
 | `data/osm.json`, `tools/places.mjs` | `npm run cities`, which also makes the small map |
-| New worktree, merged `main`, before a pull request | `npm run cities` |
+| Release of a batch | `npm run cities`. Never for a single feature |
 
 `--near` takes `monument`, an area of `tools/places.mjs`, a folder in `data/buildings/detailed/` or `x,z` in metres, and builds the tile there and those around it, up to nine: about 12 s for a change to the houses, 45 s for a file that everything uses. The rest of the city stays as it was, so check only that place, and never judge or release the whole city from it: `npm run build` refuses until `npm run cities` has run.
 
@@ -60,4 +71,17 @@ How it works: "Tiles" in `README.md`.
 
 ## Before a pull request
 
-`npm run build` must pass (it includes the type check), and the game must start without console errors.
+`npm run check` must pass. Nothing else is needed: no `npm run cities`, no `npm run build`, no browser. In the text, list what to look at and where, as addresses: `?place=alberta&time=18:30`.
+
+## Releasing a batch
+
+One session does this for five to ten finished pull requests, when the user asks for it. No other session merges to `main` meanwhile.
+
+1. A new worktree with a branch `batch-DATE` from `origin/main`. Merge the branches of the pull requests one by one, the smallest first, and run `npm run check` after each. One that fails or has a conflict that is not plain stays out; say so in its pull request.
+2. Once for all: `npm run cities`, then `npm run build`.
+3. One visit with the browser to `riga-release`: the game starts without console errors, and everything the pull requests ask to look at is right. If something is wrong, fix it in the batch, or take that feature out.
+4. One pull request for the batch, merged with a merge commit, so that GitHub marks the pull requests in it as merged too.
+5. In the main checkout `git pull --ff-only && npm run city`, so that `npm run check` in other worktrees drives through the present city.
+6. Put it online only if the user asked for that: `README.md`, "Public site".
+
+An urgent fix can be a batch of one.
