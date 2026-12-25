@@ -37,7 +37,7 @@ MCP is the door for AI agents, not the storage or the format. Tiles are plain fi
 
 - Our code: Apache-2.0. Map-derived data: ODbL (required). New photos and models: CC BY 4.0 plus explicit permission to derive map data.
 - CC BY-SA photos stay in their own layer. Reject "non-commercial", "no derivatives" and unknown licences.
-- Google Street View and Google 3D Tiles cannot be used as a source.
+- Google Street View may be looked at for shapes, sizes and colours (owner's decision, 25 December 2026); its pictures are never copied, stored or used as textures. Google's terms limit such use, so have it checked before launch. Google 3D Tiles cannot be used as a source.
 - Latvian copyright law, section 25, allows images of public works of architecture and art only for personal, news and non-commercial use. Modern buildings need permission or a neutral stand-in in a paid game. Similar limits exist elsewhere, so this must be a per-country switch.
 
 ## Rough cost

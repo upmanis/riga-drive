@@ -1,5 +1,5 @@
 // Panel van in traffic: third generation Sprinter, standard length, high roof (5.93 x 2.02 x 2.62 m, wheelbase 3.665 m), without badges.
-// The skin is one half shell of loops around the van (rear centre -> side -> nose or windscreen centre). Windows, lamps, seams and wheel openings
+// The skin is one half shell of loops around the van (rear centre -> side -> nose or windscreen centre). Windows, lamps and wheel openings
 // are then cut into its triangles as flat outlines, so that their edges are exact and nothing lies on top of anything else.
 import { Mesh, Soup, MAT, box, tube, plate, wheelFrom, cr, curve, mir, mix, mixv, sat, smooth, norm, cross, sub, add, mul, hex } from './kit.mjs';
 import { openDoors } from './doors.mjs';
@@ -88,8 +88,8 @@ const rect = (x0, x1, y0, y1, r = 0, n = 3) => round([[x0, y0], [x1, y0], [x1, y
 const disc = (x, y, r, n = 20, ry = r) => Array.from({ length: n }, (_, k) => [x + Math.cos(k / n * 2 * Math.PI) * r, y + Math.sin(k / n * 2 * Math.PI) * ry]);
 /** outline moved outwards by d (inwards when negative) */
 const grow = (p, d) => { let a = 0; p.forEach((q, i) => { const s = p[(i + 1) % p.length]; a += q[0] * s[1] - s[0] * q[1]; }); const g = Math.sign(a) * d; return p.map((q, i) => { const o = p[(i + p.length - 1) % p.length], s = p[(i + 1) % p.length], u = [q[0] - o[0], q[1] - o[1]], w = [s[0] - q[0], s[1] - q[1]], lu = Math.hypot(...u) || 1, lw = Math.hypot(...w) || 1, n = [u[1] / lu + w[1] / lw, -u[0] / lu - w[0] / lw], c = 1 + (u[0] * w[0] + u[1] * w[1]) / lu / lw; return [q[0] + n[0] * g / Math.max(c, .5), q[1] + n[1] * g / Math.max(c, .5)]; }); };
-/** seam along a line */
-const seam = (T, g, p, w = .007, mat = SEAM) => { for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l * w / 2, (b[1] - a[1]) / l * w / 2]; cut(T, g, [[a[0] - d[0] - d[1], a[1] - d[1] + d[0]], [a[0] - d[0] + d[1], a[1] - d[1] - d[0]], [b[0] + d[0] + d[1], b[1] + d[1] - d[0]], [b[0] + d[0] - d[1], b[1] + d[1] + d[0]]], mat); } };
+/** stripe along a line */
+const seam = (T, g, p, w, mat) => { for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l * w / 2, (b[1] - a[1]) / l * w / 2]; cut(T, g, [[a[0] - d[0] - d[1], a[1] - d[1] + d[0]], [a[0] - d[0] + d[1], a[1] - d[1] - d[0]], [b[0] + d[0] + d[1], b[1] + d[1] - d[0]], [b[0] + d[0] - d[1], b[1] + d[1] + d[0]]], mat); } };
 /** stamped panel: the field inside the outline lies `deep` lower, with a sloping edge of width w */
 const stamp = (T, g, o, w, deep, axis) => { const q = grow(o, -w); cut(T, g, o, undefined, 'edge'); cut(T, g, q, undefined, 'field'); 
   const near = c => { let d2 = 1e9, nn = [0, 0]; o.forEach((p, i) => { const r = o[(i + 1) % o.length], l = Math.hypot(r[0] - p[0], r[1] - p[1]); if (l < 1e-6) return; const k = sat(((c[0] - p[0]) * (r[0] - p[0]) + (c[1] - p[1]) * (r[1] - p[1])) / l / l), dx = c[0] - p[0] - k * (r[0] - p[0]), dy = c[1] - p[1] - k * (r[1] - p[1]), d = Math.hypot(dx, dy); if (d < d2) { d2 = d; nn = [dx / (d || 1), dy / (d || 1)]; } }); return [d2, nn]; };
@@ -123,19 +123,15 @@ export function body() {
   for (let i = 0; i < grille.length; i++) { const a = grille[i], b = grille[(i + 1) % grille.length]; if (Math.max(a[0], b[0]) <= 0) continue; const A1 = a[0] < 0 ? mixv(a, b, a[0] / (a[0] - b[0])) : a, B1 = b[0] < 0 ? mixv(a, b, a[0] / (a[0] - b[0])) : b, n = Math.max(1, Math.ceil(Math.hypot(B1[0] - A1[0], B1[1] - A1[1]) / .025)), f = (t, o) => { const p = on('nose', ...mixv(A1, B1, t)).p; return [p[0], p[1], p[2] + o]; }; for (let k = 0; k < n; k++) s.both(f(k / n, 0), f((k + 1) / n, 0), f((k + 1) / n, -.031), f(k / n, -.031), BLACK); }
   // openings in the bumper: lower intake, fog lamps, edge of the lip
   cut(T, 'nose', rect(-.1, .37, .478, .588, .02), DARK); cut(T, 'nose', disc(.87, .54, .05, 16, .04), DARK); cut(T, 'nose', disc(.87, .54, .036, 16, .028), [MAT.lens[0], [.1, .105, .115], [0, 0]]);
-  seam(T, 'nose', [[-.1, .437], [.9, .437], [1.1, .47], [1.4, .50]], .007);
-  seam(T, 'nose', cr([[.42, .612], [.75, .625], [.98, .605], [1.03, .55], [.99, .49], [.90, .455]], 3), .007);
-  // bonnet: seam to the wings, and the dark tray in front of the windscreen
-  seam(T, 'bonnet', cr([[.89, 2.43], [.905, 2.25], [.885, 2.03], [.83, 1.885]], 4), .008);
+  // bonnet: the dark tray in front of the windscreen
   { const v = round([[.30, 2.075], [.70, 1.985], [.74, 2.05], [.33, 2.15]], .015); cut(T, 'bonnet', v, BLACK); for (const t of [.25, .5, .75]) seam(T, 'bonnet', [[.33, mix(2.075, 2.14, t)], [.705, mix(1.99, 2.05, t)]], .006, DARK); } // air vents in front of the windscreen
   cut(T, 'screen', rect(.055, .95, -.05, .97, .05), BLACK); cut(T, 'screen', rect(.075, .95, .035, .925, .05), MAT.glass);
 
   /* rear: doors, lamps, seams */
   const lampR = [[.862, .80], [1.2, .80], [1.2, 1.42], [.875, 1.42]], doorPanel = round([[-.05, 1.37], [.52, 1.37], [.735, 1.55], [.715, 2.14], [-.05, 2.14]], [0, .12, .1, .06, 0]);
   cut(T, 'rear', [[-.1, .1], [1.3, .1], [1.3, .47], [-.1, .47]], PLASTIC);
-  seam(T, 'rear', [[0, .475], [0, 2.55]], .014); seam(T, 'rear', round([[-.05, .475], [.845, .475], [.845, 1.42], [.80, 2.05], [.735, 2.42], [.655, 2.53], [-.05, 2.55]], [0, .05, 0, .2, .1, .06, 0]), .010);
   cut(T, 'rear', grow(lampR, .006), SEAM); cut(T, 'rear', lampR, MAT.tail); cut(T, 'rear', rect(.955, 1.2, 1.12, 1.40, .01), MAT.brake); cut(T, 'rear', rect(.876, .94, 1.20, 1.395, .015), MAT.amber); cut(T, 'rear', rect(.872, .94, .98, 1.185, .015), MAT.reverse);
-  stamp(T, 'rear', doorPanel, .026, .014, 2); seam(T, 'rear', [[.04, 2.33], [.70, 2.33]], .004); seam(T, 'rear', [[.04, .855], [.80, .855]], .004);
+  stamp(T, 'rear', doorPanel, .026, .014, 2);
 
   /* wheel openings */
   const AR = .432, AY = .372, arch = z => [[z + AR, .1], [z + AR, .27], [z + AR, .30], [z + AR, .34], ...Array.from({ length: 25 }, (_, k) => [z + Math.cos(k / 24 * Math.PI) * AR, AY + Math.sin(k / 24 * Math.PI) * AR]), [z - AR, .1]];
@@ -143,12 +139,9 @@ export function body() {
   for (const g of [1, -1]) {
     const S = T.map(t => ({ ...t })), W = round([[1.60, 1.29], [1.42, 1.262], [.66, 1.345], [.41, 1.475], [.40, 2.045], [.95, 2.045]].reverse(), [.02, .02, .14, .10, .07, .05].reverse());
     cut(S, 'side', grow(W, .018), BLACK); cut(S, 'side', W, MAT.glass); seam(S, 'side', [[1.09, 1.31], [1.09, 1.91]], .035, BLACK); cut(S, 'side', [[1.30, 1.275], [1.42, 1.262], [1.60, 1.29], [1.30, 1.70]], BLACK); // foot of the mirror
-    const door = DOOR; seam(S, 'side', [...door, door[0]], .007);
-    const zd = -.985; if (g < 0) seam(S, 'side', [...round([[.285, .34], [.285, 2.20], [zd, 2.20], [zd, .34]], [0, .05, .05, 0]), [.285, .34]], .007); else for (const z of [.285, zd]) seam(S, 'side', [[z, .34], [z, 2.2]], .005);
     stamp(S, 'side', rect(-.93, .215, 1.31, 2.13, .09), .026, .015, 0);
     stamp(S, 'side', rect(-2.80, -1.05, 1.43, 2.13, .09), .026, .015, 0);
-    if (g < 0) cut(S, 'side', rect(-2.68, zd - .004, 1.345, 1.385, .008), DARK); 
-    seam(S, 'side', [[-2.93, 2.235], [.9, 2.235]], .008); // roof joint
+    if (g < 0) cut(S, 'side', rect(-2.68, -.989, 1.345, 1.385, .008), DARK); 
     cut(S, 'side', [[-3, .57], [ZA + .1, .57], [ZA + .1, .79], [-3, .79]], PLASTIC); cut(S, 'side', [[-3, .1], [ZA + .1, .1], [ZA + .1, .30], [-3, .30]], BLACK); // broad unpainted band, and the edge of the sill
     cut(S, 'side', [[-3.1, .79], [-2.87, .79], [-2.87, 1.427], [-3.1, 1.427]], SEAM); cut(S, 'side', [[-3.1, .80], [-2.877, .80], [-2.877, 1.42], [-3.1, 1.42]], MAT.tail); cut(S, 'side', [[-3.1, 1.12], [-2.895, 1.12], [-2.895, 1.40], [-3.1, 1.40]], MAT.brake);
     for (const z of [AX, -AX]) cut(S, 'side', arch(z), null);

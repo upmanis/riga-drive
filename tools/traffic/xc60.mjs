@@ -1,5 +1,5 @@
 // XC60, second generation (2017 on). The skin is one half of the car, lofted from a plan outline (sill to shoulder) and a second loop (shoulder to roof),
-// then cut and coloured by outlines drawn on it: windows, lamps, gaps and arches are parts of the same surface, so nothing can flicker or float.
+// then cut and coloured by outlines drawn on it: windows, lamps and arches are parts of the same surface, so nothing can flicker or float.
 import { Mesh, Soup, MAT, box, cr, cross, curve, hex, mir, mix, mixv, norm, plate, sat, smooth, sub, wheelFrom } from './kit.mjs';
 import { openDoors } from './doors.mjs';
 export const SPEC = { id: 'xc60', name: 'XC60', length: 4.688, width: 1.902, height: 1.658, front: 2.3025, rear: 2.3855, axle: 1.4325, track: 1.63, wheelR: .37, mass: 1900 };
@@ -103,7 +103,6 @@ export function body() {
   k.fill('back', [[.71, .91], [.92, .91], [.90, .965], [.71, .965]], MAT.brake, rear); k.fill('back', [[.78, 1.09], [.87, 1.09], [.835, 1.22], [.822, 1.42], [.798, 1.42], [.79, 1.22]], MAT.brake, rear);
   k.fill('back', [[.77, .984], [.955, .984], [.94, 1.004], [.77, 1.004]], MAT.amber, rear); k.fill('back', [[.70, .984], [.762, .984], [.762, 1.004], [.70, 1.004]], MAT.reverse, rear);
   // tailgate, bumper
-  k.line('back', [[0, .652], [.60, .652], [.665, .68], [.688, .74], [.688, .885]], .008, GAP, low);
   k.fill('back', round([[0, .76], [.28, .76], [.30, .905], [0, .905]], .015), GAP, low);
   k.fill('back', [[.60, .545], [.98, .553], [.98, .575], [.64, .575]], MAT.tail, low);
   for (const g of [-1, 1]) { const c = [g * .60, .315, -2.315], q = (a, r, z) => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, c[2] + z]; for (let i = 0; i < 14; i++) { const a = -i / 7 * Math.PI, b = -(i + 1) / 7 * Math.PI; s.quad(q(b, .046, 0), q(a, .046, 0), q(a, .046, .2), q(b, .046, .2), MAT.chrome); s.quad(q(b, .037, 0), q(a, .037, 0), q(a, .046, 0), q(b, .046, 0), MAT.chrome); s.tri(q(0, 0, .012), q(a, .038, .001), q(b, .038, .001), GAP); } }
@@ -117,12 +116,7 @@ export function body() {
   // front bumper: wide low intake behind the plate, corner pockets, painted lip with slim fog lamps
   k.fill('nose', [[0, .355], [.60, .355], [.47, .515], [0, .515]], GAP, nose); for (const y of [.40, .455]) k.line('nose', [[0, y], [.60 - (y - .355) * .81, y]], .014, CLAD, nose);
   k.fill('nose', round([[.67, .42], [.98, .405], [.955, .555], [.86, .55], [.61, .495]], .012), GAP, nose); k.fill('nose', round([[.69, .428], [.94, .418], [.93, .475], [.65, .475]], .01), CLAD, nose);
-  k.line('nose', [[.60, .352], [1.12, .362]], .007, GAP, nose);
   k.fill('nose', [[.74, .285], [.98, .295], [.96, .33], [.78, .325]], GAP, nose); k.fill('nose', [[.80, .292], [.955, .299], [.943, .323], [.81, .319]], MAT.head, nose);
-  // gaps of doors, bonnet and wings
-  const gap = (v, p, w) => k.line(v, p, .0065, GAP, w);
-  gap('side', Z(cr([[.80, .272], [.845, .55], [.845, .9], [.775, 1.06]], 3)), side); gap('side', Z([[-.28, .272], [-.285, .8], [-.29, 1.13]]), t => side(t) || cab(t)); gap('side', Z(cr([[-1.33, .82], [-1.325, .98], [-1.29, 1.1], [-1.235, 1.20]], 3)), t => side(t) || cabSide(t));
-  gap('top', [[.79, .74], [.785, 1.3], [.765, 1.75], [.735, 1.93], [.70, 2.2]], deckT); gap('nose', [[0, .951], [.56, .941], [.70, .934], [.765, .95], [.785, .975], [.79, 1.03]], nose);
 
   // wheel arches
   for (const z of [AX, -AX]) k.fill('side', Z([...Array.from({ length: 17 }, (_, i) => [z + Math.cos(i / 16 * Math.PI) * (ARCH + .02), WR + Math.sin(i / 16 * Math.PI) * (ARCH + .02)]), [z - ARCH - .02, .1], [z + ARCH + .02, .1]]), null, side);

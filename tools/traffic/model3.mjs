@@ -1,5 +1,5 @@
 // Model 3 in traffic (2017 to 2023 shape), without badges.
-// The body is a net of feature lines running from the middle of the tail to the middle of the nose. Everything drawn on it (arches, lamps, windows, gaps)
+// The body is a net of feature lines running from the middle of the tail to the middle of the nose. Everything drawn on it (arches, lamps, windows)
 // is cut out of that one surface with exact edges, so nothing lies on top of anything else and nothing can flicker.
 import { M, MAT, Mesh, add, box, cr, cross, curve, hex, mir, mix, mixv, norm, plate, sat, smooth, sub, wheelFrom } from './kit.mjs';
 import { openDoors } from './doors.mjs';
@@ -62,7 +62,6 @@ export function body() {
   // lamps: w runs round the corner, from the inner end
   const hw = c => X(c) - .48 + 2.175 - Z(c), hTop = curve([[.17, .628], [.27, .68], [.4, .737], [.55, .784], [.72, .822], [.86, .846]]), hBot = curve([[.17, .622], [.24, .606], [.36, .603], [.5, .618], [.62, .662], [.75, .748], [.86, .842]]);
   const tw = c => X(c) - .37 + Z(c) + 2.345, tTop = curve([[0, .848], [.05, .89], [.12, .927], [.22, .954], [.4, .968], [.9, .97]]), tBot = curve([[0, .838], [.1, .832], [.22, .82], [.5, .815], [.62, .824], [.76, .89], [.9, .966]]);
-  const doorBack = curve([[.29, -.78], [.32, -.81], [.384, -.908], [.585, -1.098], [.845, -1.287], [.97, -1.35], [1.03, -1.32]]);
   const slot = (g, h) => [c => g(c) - h, c => -h - g(c)], handle = (z, y) => ({ f: [...slot(c => Z(c) - z, .108), ...slot(c => Y(c) - y, .0115), c => .7 - X(c)], m: MAT.black, in: [{ f: [...slot(c => Z(c) - z, .104), ...slot(c => Y(c) - y, .0082)], m: MAT.alloy }] });
   const flank = [
     { f: [arch, c => .6 - X(c)], m: null },
@@ -88,22 +87,13 @@ export function body() {
     { f: [rear, c => .45 - X(c), c => X(c) - .7, c => Y(c) - .422 , c => .422 - .026 * sat((X(c) - .45) / .1) - Y(c), c => Z(c) + 2], m: MAT.dark, in: [{ f: [c => Y(c) - .419, c => .456 - X(c), c => X(c) - .694], m: [MAT.tail[0], [.25, .012, .01], [0, 0]] }] },
     handle(-.085, .85), handle(-1.094, .89),
     { f: [front, c => Z(c) - 1.11, c => .95 - Z(c), c => Y(c) - .748, c => .69 + Math.max(0, (Z(c) - 1.0) * .45) + Math.max(0, (1.0 - Z(c)) * .95) - Y(c)], m: MAT.dark, in: [{ f: [c => .736 - Y(c)], m: MAT.alloy }] }, // side camera
-    { f: [...line(c => Z(c) - doorFront(Y(c))), c => .265 - Y(c), c => .5 - X(c)], m: MAT.dark },
-    { f: [...line(c => Z(c) + .257 + (Y(c) - .288) * .047), c => .28 - Y(c), c => .5 - X(c)], m: MAT.dark },
-    { f: [...line(c => (Z(c) - doorBack(Y(c))) * .8), c => .29 - Y(c), c => .5 - X(c)], m: MAT.dark },
-    { f: [...line(c => Y(c) - .28 + .012 * smooth(-.2, .8, Z(c))), c => Z(c) - .877, c => -.79 - Z(c)], m: MAT.dark },
-    { f: [...line(c => Y(c) - .6 + (Z(c) + 1.78) * .15), rear, c => Z(c) + 1.75, c => -2.075 - Z(c), c => .574 - X(c)], m: MAT.dark }, // rear bumper to wing
-    { f: [...line(c => Z(c) + 2.075), c => .644 - Y(c), c => Y(c) - .85], m: MAT.dark },
-    { f: [...line(c => ((X(c) / .585) ** 5 + (Math.max(0, .9 - Y(c)) / .28) ** 5) ** .2 * .4 - .4), rear, c => Z(c) + 2.1, c => Y(c) - .85], m: MAT.dark }, // boot lid
-    { f: [...line(c => Y(c) - .665), front, c => 1.68 - Z(c), c => .7 - X(c), c => Z(c) - 1.9], m: MAT.dark },
   ];
   const J = C[0].length;
   for (let i = 0; i + 1 < C.length; i++) for (let j = 0; j + 1 < J; j++) s.quad(v(C[i][j]), v(C[i][j + 1]), v(C[i + 1][j + 1]), v(C[i + 1][j]), flank, PAINT);
   // bonnet and boot; left out below the cabin
   const T = 8, top = (i, k) => { const e = C[i].at(-1), x = e[0] * (1 - (k / T) ** 1.3); return v([x, deck(x, e[2], e[0] || 1) + e[1] - BELT(e[2]), e[2]]); };
   const back = new Skin(); for (let i = 0; i + 1 < C.length; i++) { const e = i => C[i].at(-1), q = i => { const p = e(i); return v([Math.max(0, p[0] - .04), p[1] - mix(.006, .036, smooth(-1.6, -2.0, p[2])), p[2] - .03 * Math.sign(p[2]) * smooth(1.8, 2.1, Math.abs(p[2]))]); }, o = i => { const p = e(i); return v([p[0], p[1] - .004, p[2]]); }; back.quad(o(i), q(i), q(i + 1), o(i + 1), [], PAINT); } back.into(m, 50); // backs up the seam between flank and top
-  const bonnet = c => (((X(c) + 1e-4) / .66) ** 4 + (Math.max(0, Z(c) - 1) / 1.13) ** 4) ** .25 * .9 - .9;
-  const lid = [{ f: [c => X(c) - footX(Z(c)) + .07], m: null }, flank[1], { f: [...line(bonnet), c => .9 - Z(c)], m: MAT.dark }, { f: [...line(c => X(c) - .575 - .14 * (Z(c) + 2.36)), c => Z(c) + 1.9], m: MAT.dark }];
+  const lid = [{ f: [c => X(c) - footX(Z(c)) + .07], m: null }, flank[1]];
   for (let i = 0; i + 1 < C.length; i++) for (let k = 0; k < T; k++) s.quad(top(i, k), top(i, k + 1), top(i + 1, k + 1), top(i + 1, k), lid, PAINT);
   s.into(m, 50);
 

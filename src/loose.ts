@@ -13,7 +13,7 @@ export interface Found { i: number; body: Body | null; kind: string; paint: numb
 export interface Body { t: Thing; held: boolean; im: number; I: V3; c: V3; com: V3; pts: V3[]; p: V3; v: V3; w: V3; R: number[]; still: number; age: number; asleep: boolean; fresh: boolean; reach: number; /** a bicycle the player had: it belongs to no tile, and cycle/bikes.ts draws it */ own?: boolean }
 const DT = 1 / 120, G = 9.81, GRIP = .7;
 /** things that stand free: centre of mass, size, how far they reach, and the points that touch the ground, walls and cars */
-interface Shape { com: V3; size: V3; reach: number; pts: V3[] }
+export interface Shape { com: V3; size: V3; reach: number; pts: V3[] }
 const bench: V3[] = [], bin: V3[] = [], BIKE: Shape = { com: [0, .5, 0], size: [.45, 1, 1.7], reach: 1.1, pts: [[0, 0, .54], [0, 0, -.54], [0, .34, .87], [0, .34, -.87], [0, .66, .54], [0, .66, -.54], [.28, 1.05, .2], [-.28, 1.05, .2], [.06, .97, -.38], [-.06, .97, -.38], [.16, .12, -.05], [-.16, .44, -.05]] };
 for (const x of [-.9, 0, .9]) bench.push([x, 0, -.22], [x, 0, .24], [x, .46, .24], [x, .46, -.2], [x, .9, -.32]); for (let k = 0; k < 6; k++) { const x = Math.cos(k * 1.0472), z = Math.sin(k * 1.0472); bin.push([x * .13, 0, z * .13], [x * .23, .5, z * .23], [x * .24, 1.05, z * .24]); }
 const SHAPES: Partial<Record<Knockable, Shape>> = { bench: { com: [0, .42, -.05], size: [1.8, .9, .55], reach: 1.1, pts: bench }, bin: { com: [0, .5, 0], size: [.48, 1.1, .48], reach: .9, pts: bin }, bicycle: BIKE };
@@ -75,11 +75,10 @@ export class Loose {
   has(f: Found) {
     return f.body ? this.bodies.includes(f.body) : this.things.has(f.i);
   }
-  /** A bicycle falls from here: its place, axes, speed and spin. */
-  toss(o: V3, R: number[], v: V3, w: V3): Body {
+  /** A bicycle, or something else of this shape and weight, falls from here: its place, axes, speed and spin. Whoever tosses it draws it. */
+  toss(o: V3, R: number[], v: V3, w: V3, shape = BIKE, M: number = KNOCKABLE.bicycle.mass): Body {
     const k = KNOCKABLE.bicycle;
-    const M = k.mass;
-    const { size: [a, h, d], com, pts, reach } = BIKE;
+    const { size: [a, h, d], com, pts, reach } = shape;
     const t: Thing = { kind: '', is: 'bicycle', k, tile: '', n: -1, x: o[0], y: o[1], z: o[2], yaw: 0, strain: 0, paint: [] };
     const I: V3 = [M * (h * h + d * d) / 12, M * (a * a + d * d) / 12, M * (a * a + h * h) / 12];
     const p = sum(o, out(R, com));

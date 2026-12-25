@@ -26,7 +26,7 @@ const PAGE = '/check-shaders.html', ANSWER = '/check-shaders-result';
 
 /** Files that differ from origin/main, saved or committed. */
 function changed() { const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), base = git('merge-base', 'HEAD', 'origin/main').trim(); return (git('diff', '--name-only', base) + git('ls-files', '--others', '--exclude-standard')).split('\n').filter(Boolean); }
-/** what the city is built from */ const CITY = /^(data\/|src\/.*\.json$|tools\/(?!check-|cloudflare|changelog))/;
+/** what the city is built from */ const CITY = /^(data\/|src\/.*\.json$|tools\/(?!check-|cloudflare|changelog|car-pictures))/;
 
 // ---------- types ----------
 const types = () => new Promise((ok, no) => execFile(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--noEmit'], { cwd: root }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok('no errors')));
@@ -163,7 +163,7 @@ async function drive(vite) {
   run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
   need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
   const jumps = jumpOut({ need, player, car, crowd, step });
-  const thrown = knockOff({ need, car, crowd, traffic, bikes, step }); // the player is at the wheel again
+  const thrown = knockOff({ need, car, crowd, traffic, bikes, world, box: await load('cycle/box'), step }); // the player is at the wheel again
   car.reset(true);
   run(1);
   const officers = police({ need, player, car, crowd, traffic, step, Horn: (await load('game/horn')).Horn });
