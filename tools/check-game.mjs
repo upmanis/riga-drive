@@ -7,7 +7,7 @@
 // Options: --place alberta (a start of the city, see tools/places.mjs), --all, --no-shaders. CHROME=path names another browser.
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs';
+import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
 const place = has('--place') ? args[args.indexOf('--place') + 1] : undefined;
@@ -59,7 +59,7 @@ async function drive(vite) {
   need(tiles.length, 'No tiles around the start');
   for (const t of tiles) world.addTile(t, await new Promise((ok, no) => { answers.set(++n, [ok, no]); self.onmessage({ data: { id: n, url: `world/t_${t.src.replace(',', '_')}.pack`, ox: t.ox, oz: t.oz } }); }));
   const ready = (x, z, r = 9) => [-r, r].every(a => [-r, r].every(b => world.here(x + a, z + b)));
-  const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; crowd.others = () => traffic.solids(); traffic.ready = ready; if (H.trams && H.traffic?.tram) traffic.trams = new Trams(world, traffic, H.trams, H.traffic.tram); new Player(world, car, traffic, crowd); const birds = new Birds(world, car, crowd, true, ready);
+  const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; crowd.others = () => traffic.solids(); traffic.ready = ready; if (H.trams && H.traffic?.tram) traffic.trams = new Trams(world, traffic, H.trams, H.traffic.tram); const player = new Player(world, car, traffic, crowd); const birds = new Birds(world, car, crowd, true, ready);
   let n120 = 0; const step = (i = {}) => { if (!(n120++ % 4)) crowd.frame(1 / 30, [car.x, car.y + 2, car.z], [car.x + Math.sin(car.yaw), car.y + 2, car.z + Math.cos(car.yaw)], 14, 0), birds.frame(1 / 30); /* thirty pictures a second: people walk once in each */ car.step(1 / 120, { throttle: 0, brake: 0, steer: 0, hand: false, ...i }); traffic.step(1 / 120); crowd.step(); birds.step(); loose.step([{ ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }, ...traffic.solids()], true); };
   const sound = () => { for (const [what, o] of [['the car', car], ...traffic.out.map(c => [c.spec.id, c]), ...(traffic.trams?.bodies ?? []).map((b, k) => ['tram body ' + k, b]), ...crowd.folk.map((p, k) => ['person ' + k, p]), ...birds.list.filter(b => b.here).map((b, k) => ['bird ' + k, b])]) need([o.x, o.y, o.z].every(Number.isFinite), `${what} is nowhere: ${o.x}, ${o.y}, ${o.z}`); };
   const run = (sec, i, each) => { for (let k = 0; k < sec * 120; k++) { step(i); each?.(); } sound(); };
@@ -74,6 +74,7 @@ async function drive(vite) {
   if (trams.length) need(rode, `Trams stand still: none of ${trams.length} bodies moved in 10 s`);
   const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
   need(drove >= cars.size * .3, `Traffic stands still: only ${drove} of ${cars.size} cars moved in 10 s`); need(walked >= folk.length * .3, `People stand still: only ${walked} of ${folk.length} moved in 10 s`);
+  const walk = walkAbout({ player, crowd, car, step, need });
   // birds: they get out of the way of a slow car, and a fast one kills them
   car.reset(true);
   run(1);
@@ -106,7 +107,7 @@ async function drive(vite) {
   need(circling.length, 'No gulls circle in the air');
   run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
   need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
-  return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds`;
+  return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds; ${walk}`;
 }
 
 // ---------- shaders ----------
