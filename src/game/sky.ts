@@ -18,6 +18,15 @@ const MOODS: [hour: number, weather: number, wet?: number][] = [
   [14, 0.25],
 ];
 
+type Light = [hour: number, weather: number, wet: number];
+/** As the setting `light` has it: the minute of the day, then the weather and how wet the streets are, both in hundredths; worker/settings.ts checks it. */
+const write = ([hour, weather, wet]: Light) => [Math.round(hour * 60) % 1440, Math.round(weather * 100), Math.round(wet * 100)].join();
+const read = (s: string | null): Light | null => {
+  const [minute, weather, wet] = (s ?? '').split(',').map(Number);
+  if (![minute, weather, wet].every(Number.isFinite)) return null;
+  return [clamp(minute, 0, 1439) / 60, clamp(weather / 100, 0, 1), clamp(wet / 100, 0, 1)];
+};
+
 export class Sky {
   hour = 0;
   light!: Mood;
@@ -25,7 +34,7 @@ export class Sky {
   readonly live: Live;
   private mood: number;
   private stale = 0;
-  /** what the player had set before the switch went to live */ private mine: [hour: number, weather: number, wet: number] = [0, 0, 0];
+  /** what the player had set before the switch went to live */ private mine: Light = [0, 0, 0];
   private arrived = false;
   private dial = $<HTMLInputElement>('time');
   private vane = $<HTMLInputElement>('weather');
@@ -50,17 +59,19 @@ export class Sky {
     if (w !== null && isFinite(+w)) this.setWeather(+w / 100);
     // ?live=1, or as it was left last time
     const asked = ['mood', 'time', 'weather', 'live'].some(k => asks.has(k));
+    if (!asked) this.bringBack(setting('light'));
     if (asks.get('live') === '1' || (setting('sky') === 'live' && !asked)) this.setLive(true);
     onSetting('sky', v => {
       if (!asked) this.setLive(v === 'live');
     });
+    onSetting('light', v => {
+      if (!asked) this.bringBack(v);
+    });
     this.dial.addEventListener('input', () => {
-      this.byHand();
-      this.setTime(+this.dial.value / 60, true);
+      this.byHand(() => this.setTime(+this.dial.value / 60, true));
     });
     this.vane.addEventListener('input', () => {
-      this.byHand();
-      this.setWeather(+this.vane.value / 100, true);
+      this.byHand(() => this.setWeather(+this.vane.value / 100, true));
     });
     for (const s of document.querySelectorAll<HTMLInputElement>('#source input'))
       s.addEventListener('change', () => {
@@ -119,18 +130,28 @@ export class Sky {
     this.weather.set(w, wet);
     this.relight();
   }
-  /** The player changes the light, which also chooses custom over live. */
-  private byHand() {
+  /** The time and weather the player had set, now or for when they switch from live to custom. */
+  private bringBack(saved: string | null) {
+    const light = read(saved);
+    if (!light) return;
+    this.mine = light;
+    if (this.live.on) return;
+    this.hour = light[0];
+    this.weather.set(light[1], light[2]);
+    this.relight();
+  }
+  /** The player changes the light, which also chooses custom over live. What they set is there again at the next visit. */
+  private byHand(change: () => void) {
     choose('sky', 'custom', true);
+    change();
+    choose('light', write([this.hour, this.weather.at, this.weather.wet]), true);
   }
   nextMood() {
-    this.byHand();
-    this.setMood((this.mood + 1) % 6);
+    this.byHand(() => this.setMood((this.mood + 1) % 6));
   }
   /** the keys [ and ] */
   turnTime(by: number) {
-    this.byHand();
-    this.setTime(this.hour + by, true);
+    this.byHand(() => this.setTime(this.hour + by, true));
   }
   setTime(h: number, smooth = false) {
     this.setLive(false, true);

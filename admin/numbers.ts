@@ -35,7 +35,10 @@ export async function overview(db: Database, range: number, now = Date.now()) {
       'select substr("createdAt", 1, 13) "hour", count(*) n from "user" where "createdAt" >= ? group by 1',
       new Date(Date.parse(from) - DAY).toISOString(),
     ),
-    all<{ key: string; value: string; n: number }>('select "key", "value", count(*) n from "settings" group by 1, 2 order by 1, 2'),
+    // not the time and weather a player has set: that is another one for almost everybody
+    all<{ key: string; value: string; n: number }>(
+      `select "key", "value", count(*) n from "settings" where "key" in ('language', 'sky') group by 1, 2 order by 1, 2`,
+    ),
   ]);
   const days = new Map<string, Day>(list.map(day => [day, { day, joined: 0, players: 0, visits: 0, seconds: 0, metres: 0 }]));
   for (const p of played) if (days.has(p.day)) Object.assign(days.get(p.day)!, p);
