@@ -208,6 +208,7 @@ async function start() {
   document.body.dataset.mode = 'drive';
   /** one step of everything that moves */
   const move = (i: Input) => {
+    car.wet = sky.weather.wet;
     if (player.driving) {
       car.step(1 / 120, player.steer(i));
       player.carried();
@@ -294,7 +295,6 @@ async function start() {
       sweep = +controls.keys.has('BracketRight') - +controls.keys.has('BracketLeft');
     if (sweep) sky.turnTime(sweep * dt * 2);
     sky.step(dt);
-    car.wet = sky.weather.wet;
     const pace = tick(dt, i) ? Math.abs(player.driving ? car.speed : player.walker.v) : 0;
     // a bicycle is driven like a car, but its kilometres are neither by car nor on foot
     played.step(raw, player.driving && !car.cycle ? pace * dt : 0, player.mode === 'foot' ? pace * dt : 0, pace > 0.3);
