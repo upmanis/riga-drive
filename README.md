@@ -526,7 +526,7 @@ A Mac in Low Power Mode draws several times slower. Compare old and new versions
 
 ## Public site
 
-https://rigadrive.com, on Cloudflare. To update it after "Releasing a batch" in `CLAUDE.md`, from a clean checkout of the newest `main`:
+Production is https://rigadrive.com, on Cloudflare. To update it after "Releasing a batch" in `CLAUDE.md`, from a clean checkout of the newest `main`:
 
     npm run release live
 
@@ -543,31 +543,31 @@ The speedometer sits above the corner because Netlify's free plan showed a badge
 
 ### Cloudflare
 
-Cloudflare does not charge for downloads. There are two copies:
+Cloudflare does not charge for downloads. There are two environments:
 
 | Address | What it is for |
 |---|---|
-| https://rigadrive.com | Production, for players. From the newest `main` only |
-| https://riga-drive-test.riga-block.workers.dev | For trying things out, from any branch. Hidden from search engines |
+| Production: https://rigadrive.com | For players. From the newest `main` only |
+| Staging: https://riga-drive-test.riga-block.workers.dev | For trying things out, from any branch. Hidden from search engines |
 
-    npm run release test
-    npm run release live
+    npm run release test    staging
+    npm run release live    production
 
 Each builds the city and the site, brings the database up to date, uploads everything and checks that the address serves what was built. `live` refuses to run with changes that are not committed, or if the checkout is not the newest `main`. A file over Cloudflare's limit of 25 MiB stops the release. Sign in once before the first release: `npx -y -p node@22 -p wrangler@4.177.0 wrangler login`.
 
-To go back to the release before, city included (use the name `riga-drive-test` for the test copy):
+To go back to the release before, city included (use the name `riga-drive-test` for staging):
 
     npx -y -p node@22 -p wrangler@4.177.0 wrangler rollback --name riga-drive --message "why"
 
 The database stays as it is then, so every migration has to leave the release before working.
 
-The domain is registered at Namecheap, and its nameservers are Cloudflare's. `wrangler.jsonc` attaches it to the live copy. Two settings are only in the Cloudflare dashboard, under `rigadrive.com`: "Always Use HTTPS" (browsers offer WebGPU on https only) and a redirect rule from `www` to `rigadrive.com`.
+The domain is registered at Namecheap, and its nameservers are Cloudflare's. `wrangler.jsonc` attaches it to production. Two settings are only in the Cloudflare dashboard, under `rigadrive.com`: "Always Use HTTPS" (browsers offer WebGPU on https only) and a redirect rule from `www` to `rigadrive.com`.
 
-To look at the copy locally, run `npm run cloudflare` and start `riga-cloudflare` from `.claude/launch.json`. The settings are in `wrangler.jsonc`.
+To look at the site as Cloudflare serves it, locally, run `npm run cloudflare` and start `riga-cloudflare` from `.claude/launch.json`. The settings are in `wrangler.jsonc`.
 
 ## Accounts
 
-Players sign in with Google before the game starts, and have their settings on every computer. `src/main.ts` waits for `entry` in `src/account.ts`, which shows the way in on the loading page. The game starts without it only where signing in is not possible at all: with `npm run dev` and `npm run preview`, and on a copy that does not have its secrets yet. The files of the game and the city are still public, so this keeps out visitors, not somebody who takes the code apart. `worker/` runs on Cloudflare and answers `/api/`; everything else is still files, which cost nothing.
+Players sign in with Google before the game starts, and have their settings on every computer. `src/main.ts` waits for `entry` in `src/account.ts`, which shows the way in on the loading page. The game starts without it only where signing in is not possible at all: with `npm run dev` and `npm run preview`, and in an environment that does not have its secrets yet. The files of the game and the city are still public, so this keeps out visitors, not somebody who takes the code apart. `worker/` runs on Cloudflare and answers `/api/`; everything else is still files, which cost nothing.
 
 | Address | What it does |
 |---|---|
@@ -579,23 +579,23 @@ Players sign in with Google before the game starts, and have their settings on e
 
 - Whoever saves or deletes says for which player, in the header `X-Player`. A tab that was open before somebody else signed in is refused, and then shows who is playing.
 - Of what Better Auth offers, `worker/index.ts` lets through only what the game uses.
-- The test copy and production have a database each (Cloudflare D1, kept in the EU): `riga-drive-test` and `riga-drive`. The tables are in `migrations/`.
+- Staging and production have a database each (Cloudflare D1, kept in the EU): `riga-drive-test` and `riga-drive`. The tables are in `migrations/`.
 - `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The picture quality stays with the computer.
 - From Google only the address and the account number are kept. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a name, picture or key from Google is kept.
 
 ### Switching it on
 
-Without its three secrets a copy lets everybody play and shows no account button. **So production needs them before the release that should ask for a sign-in.** For each copy once:
+Without its three secrets an environment lets everybody play and shows no account button. **So production needs them before the release that should ask for a sign-in.** For each environment once:
 
-1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients) make a client of the type "Web application". Use one for the test copy and another for production. Redirect address: `https://rigadrive.com/api/auth/callback/google`, for the test copy `https://riga-drive-test.riga-block.workers.dev/api/auth/callback/google`. On the consent screen, name `https://rigadrive.com/privacy` as the privacy page and publish the app; until then only test users can sign in.
-2. Release the copy once, so that it exists with its database.
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients) make a client of the type "Web application". Use one for staging and another for production. Redirect address: for production `https://rigadrive.com/api/auth/callback/google`, for staging `https://riga-drive-test.riga-block.workers.dev/api/auth/callback/google`. On the consent screen, name `https://rigadrive.com/privacy` as the privacy page and publish the app; until then only test users can sign in.
+2. Release to it once, so that it exists with its database.
 3. Give it the secrets. Each command asks for the value; for production write `--env live`:
 
        npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put GOOGLE_CLIENT_ID --env ""
        npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put GOOGLE_CLIENT_SECRET --env ""
        openssl rand -base64 32 | npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put BETTER_AUTH_SECRET --env ""
 
-A new `BETTER_AUTH_SECRET` signs everybody out. To try it locally, put the three in `.dev.vars`, which is not in git, and add `http://localhost:5250/api/auth/callback/google` to the test client.
+A new `BETTER_AUTH_SECRET` signs everybody out. To try it locally, put the three in `.dev.vars`, which is not in git, and add `http://localhost:5250/api/auth/callback/google` to the client for staging.
 
 ## Player stats
 
@@ -611,16 +611,16 @@ For signed-in players the database keeps one row for each day (of Riga): visits,
 
 | Address | Database |
 |---|---|
-| https://admin.rigadrive.com | `riga-drive` |
-| https://riga-drive-admin-test.riga-block.workers.dev | `riga-drive-test` |
+| Production: https://admin.rigadrive.com | `riga-drive` |
+| Staging: https://riga-drive-admin-test.riga-block.workers.dev | `riga-drive-test` |
 
 Cloudflare Access asks for a login before anything reaches it, and `admin/access.ts` checks the signed pass of Access once more, so without the setup below nobody gets in. Email addresses are not in the list; each is shown on a click.
 
     npm run admin                 the pages with made-up players, at http://localhost:5670
-    npm run release:admin test    after `npm run release test`, which makes the table
-    npm run release:admin live
+    npm run release:admin test    staging, after `npm run release test`, which makes the table
+    npm run release:admin live    production, after `npm run release live`
 
-Setting it up, for each copy once:
+Setting it up, for each environment once:
 
 1. Release it. It answers "No entry" to everybody.
 2. In the Cloudflare dashboard, under Zero Trust > Access > Applications, add a self-hosted application for the whole address, without a path. Its policy: Allow, with the email addresses of those who may see it. Never "Everyone".
