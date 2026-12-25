@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.14.0",
+    "date": "2026-12-25",
+    "en": "Drive a Porsche 911, the fastest car in the city, or an old VAZ-2106; all cars now look like the real ones and have clear windows, and Escape shows a list with a picture of each.",
+    "lv": "Brauciet ar Porsche 911, ātrāko auto pilsētā, vai veco VAZ-2106; visi auto tagad izskatās kā īstie un tiem ir caurredzami logi, bet taustiņš Escape atver sarakstu ar visu auto attēliem."
+  },
+  {
     "version": "1.13.1",
     "date": "2026-12-25",
     "en": "The city takes about a third less to download, and the box of a courier who falls no longer sinks into the road.",
