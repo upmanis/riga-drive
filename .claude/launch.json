@@ -19,7 +19,7 @@
     {
       "name": "riga-cloudflare",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "exec npx -y -p node@22 -p wrangler@4 wrangler dev --port ${PORT:-5250}"],
+      "runtimeArgs": ["-c", "npx -y -p node@22 -p wrangler@4.177.0 wrangler d1 migrations apply DB --local --env '' && exec npx -y -p node@22 -p wrangler@4.177.0 wrangler dev --env '' --port ${PORT:-5250} --var SITE:http://localhost:${PORT:-5250}"],
       "port": 5250,
       "autoPort": true
     }
