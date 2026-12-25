@@ -482,15 +482,24 @@ A Mac in Low Power Mode draws several times slower. Compare old and new versions
 
 ## Public site
 
-https://riga-drive.netlify.app (Netlify site `riga-drive`). To update it after "Releasing a batch" in `CLAUDE.md`:
+https://rigadrive.com, on Cloudflare. To update it after "Releasing a batch" in `CLAUDE.md`, from a clean checkout of the newest `main`:
 
-    npx netlify-cli deploy --prod --no-build --dir dist --site c3028076-82a2-4072-889e-dbbf9b3d845a
+    npm run release live
 
-The speedometer sits above the corner because Netlify's free plan shows a badge there.
+### Netlify, the old address
+
+https://riga-drive.netlify.app (site id `c3028076-82a2-4072-889e-dbbf9b3d845a`) sends its start page to https://rigadrive.com, for now with a temporary redirect (302). **Do not deploy `dist/` there: that removes the redirect.** The other files stay, for games that were open before. The redirect is a file `_redirects` that exists only in that deploy, because Cloudflare would read it as well and send players round in circles:
+
+    /            https://rigadrive.com/  302!
+    /index.html  https://rigadrive.com/  302!
+
+To send players back to Netlify, publish the deploy before it again, on the "Deploys" page of the site.
+
+The speedometer sits above the corner because Netlify's free plan showed a badge there.
 
 ### Cloudflare
 
-Production is https://rigadrive.com on Cloudflare, which does not charge for downloads. The old Netlify address still works and does not send players there yet. There are two copies:
+Cloudflare does not charge for downloads. There are two copies:
 
 | Address | What it is for |
 |---|---|
