@@ -211,7 +211,7 @@ try {
   const S = await vite.ssrLoadModule('/src/settings.ts'),
     heard = [];
   S.onSetting('sky', v => heard.push(v));
-  S.onSetting('cars', v => heard.push(v));
+  S.onSetting('language', v => heard.push(v));
   S.choose('sky', 'custom');
   S.forget();
   S.choose('sky', 'custom', true);
@@ -219,10 +219,12 @@ try {
   S.forget();
   S.choose('sky', 'custom', true);
   S.receive({ sky: 'live', cars: '0' });
-  need(S.setting('sky') === 'custom' && heard.join() === '0', 'The account overrules what the player has just chosen');
+  need(S.setting('sky') === 'custom' && !heard.length && S.setting('cars') === null, 'The account overrules what the player has just chosen');
   need(S.unsaved().sort().join() === 'language,sky', 'What the account does not know is not sent to it');
   S.saved({ language: 'lv', sky: 'live' });
   need(S.unsaved().join() === 'sky', 'A choice made while saving is forgotten');
+  S.receive({ language: 'en' });
+  need(S.setting('language') === 'en' && heard.join() === 'en', 'What the account brings does not reach the game');
   // the counting in the browser, src/played.ts
   const { Played } = await vite.ssrLoadModule('/src/played.ts'),
     P = new Played(),

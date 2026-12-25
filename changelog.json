@@ -1,0 +1,485 @@
+[
+  {
+    "version": "1.7.0",
+    "date": "2026-12-25",
+    "commit": "cea1b0ab1b66878ef550174330e6e65dadd73d37",
+    "en": "A police car with flashing lights and a siren drives in the city, and the game starts at the Freedom Monument or the Laima clock.",
+    "lv": "Pilsētā brauc policijas auto ar bākugunīm un sirēnu, un spēle sākas pie Brīvības pieminekļa vai Laimas pulksteņa."
+  },
+  {
+    "version": "1.6.0",
+    "date": "2026-12-25",
+    "commit": "e84a6a71e246e88395d2113284a3efcfc9bc4a61",
+    "en": "Take and ride bicycles, count your kilometres by car and on foot, and mind the wet streets, which are slippery now.",
+    "lv": "Paņemiet velosipēdu un brauciet, skaitiet kilometrus ar auto un kājām, un uzmanieties uz slapjām ielām, kas tagad ir slidenas."
+  },
+  {
+    "version": "1.5.1",
+    "date": "2026-12-25",
+    "commit": "6ef22f5b3c1a1bc0d6773148b62ffe1b56147dfe",
+    "en": "A shared link to the game shows the full logo.",
+    "lv": "Kopīgota spēles saite rāda pilnu logotipu."
+  },
+  {
+    "version": "1.5.0",
+    "date": "2026-12-25",
+    "commit": "d3b7b34012ce53bbf915efb9bff224f6592e4273",
+    "en": "The game starts in front of the Freedom Monument, on a clear morning at 08:00.",
+    "lv": "Spēle sākas pie Brīvības pieminekļa skaidrā rītā plkst. 8.00."
+  },
+  {
+    "version": "1.4.0",
+    "date": "2026-12-25",
+    "commit": "cac1ddb8f54605842782947146c98427abf24491",
+    "en": "People look and walk more like real ones, and 429 more roofs are checked and corrected.",
+    "lv": "Cilvēki izskatās un staigā dabiskāk, un pārbaudīti un izlaboti vēl 429 jumti."
+  },
+  {
+    "version": "1.3.0",
+    "date": "2026-12-25",
+    "commit": "fb20cf7f39b9c430089527036f143295ce00d303",
+    "en": "You sign in with Google to play, and your playing time and distance are counted.",
+    "lv": "Lai spēlētu, jāpierakstās ar Google, un tiek skaitīts spēlēšanas laiks un nobrauktais attālums."
+  },
+  {
+    "version": "1.2.0",
+    "date": "2026-12-25",
+    "commit": "7efa69f542c7d70ad3c04ae5bd764c4a6f3d8491",
+    "en": "Pigeons and gulls, lens flare, reflected sunlight, richer house fronts, the churches of Avotu iela, and accounts that keep your settings.",
+    "lv": "Baloži un kaijas, saules atspīdumi objektīvā, atstarota saules gaisma, bagātīgākas namu fasādes, Avotu ielas baznīcas un konti, kas saglabā iestatījumus."
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-12-25",
+    "commit": "8d3aa9bf217483720879208c065c912fdf7ef012",
+    "en": "Trams run on the real lines of Riga, streets and walls have surfaces from photographs, and the game has a logo.",
+    "lv": "Pa īstajām Rīgas līnijām kursē tramvaji, ielām un sienām ir virsmas no fotogrāfijām, un spēlei ir logotips."
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-12-25",
+    "commit": "0b9893023bc39ed83fb41f8f9ac4968d24892238",
+    "en": "Riga Drive moves to rigadrive.com.",
+    "lv": "Riga Drive pārceļas uz rigadrive.com."
+  },
+  {
+    "version": "0.40.0",
+    "date": "2026-12-25",
+    "commit": "a3dfb64d096f986888a5f029e4ed09d8b43d6742",
+    "en": "The map reaches further east, to Avoti, Grīziņkalns and the Latgale suburb.",
+    "lv": "Karte sniedzas tālāk uz austrumiem līdz Avotiem, Grīziņkalnam un Latgales priekšpilsētai."
+  },
+  {
+    "version": "0.39.2",
+    "date": "2026-12-25",
+    "commit": "51bcd3dd755ea996afe65d82eaba36b9dba121b2",
+    "en": "Two tall shafts no longer look like sheds.",
+    "lv": "Divas augstas šahtas vairs neizskatās pēc šķūņiem."
+  },
+  {
+    "version": "0.39.1",
+    "date": "2026-12-25",
+    "commit": "8a26e4e74c762991e611d96bd5694b85e73960fd",
+    "en": "Cracks across the ramps of Salu tilts are closed.",
+    "lv": "Plaisas uz Salu tilta rampām ir aizvērtas."
+  },
+  {
+    "version": "0.39.0",
+    "date": "2026-12-25",
+    "commit": "6f827cbeb211ea017305acb94a21c283db7f153d",
+    "en": "The game can follow the real time and weather of Riga.",
+    "lv": "Spēle var sekot īstajam laikam un laikapstākļiem Rīgā."
+  },
+  {
+    "version": "0.38.0",
+    "date": "2026-12-25",
+    "commit": "00527ad251393f4e1c39cb67e0a1d4958b02a223",
+    "en": "631 buildings have their real heights and roofs, and every district has traffic.",
+    "lv": "631 ēkai ir īstais augstums un jumts, un satiksme ir katrā apkaimē."
+  },
+  {
+    "version": "0.37.0",
+    "date": "2026-12-25",
+    "commit": "63b65336685b8785ef3acd60a5ba3deb20f84fef",
+    "en": "The Dailes Theatre has its folded concrete front, and gaps at bridges and ramps are closed.",
+    "lv": "Dailes teātrim ir tā locītā betona fasāde, un spraugas pie tiltiem un rampām ir aizvērtas."
+  },
+  {
+    "version": "0.36.3",
+    "date": "2026-12-25",
+    "commit": "6e058720cf9fff140777e22314be9f67e27bfd2d",
+    "en": "Twigs keep their shape while you drive.",
+    "lv": "Zari braukšanas laikā saglabā formu."
+  },
+  {
+    "version": "0.36.2",
+    "date": "2026-12-25",
+    "commit": "244943c9a5fa21a50e8d18a2963fbe17bab6932a",
+    "en": "The loading percentage counts the download of the city too.",
+    "lv": "Ielādes procentos tiek skaitīta arī pilsētas lejupielāde."
+  },
+  {
+    "version": "0.36.1",
+    "date": "2026-12-25",
+    "commit": "c6a707ab0fd97377e525014ea50c670b684289d0",
+    "en": "The first visit starts faster.",
+    "lv": "Pirmajā apmeklējumā spēle sākas ātrāk."
+  },
+  {
+    "version": "0.36.0",
+    "date": "2026-12-25",
+    "commit": "d39ec6e4ecf9b66c575ed62bf3b1ece7e17acd40",
+    "en": "Overcast days have softer light and structured clouds, and streets fill with cars at once after a teleport.",
+    "lv": "Apmākušās dienās ir maigāka gaisma un izteiktāki mākoņi, un pēc teleportēšanās ielas uzreiz piepildās ar automašīnām."
+  },
+  {
+    "version": "0.35.3",
+    "date": "2026-12-25",
+    "commit": "1a67af96ad4e2ed4e0d4631cc4113ec8fef1945a",
+    "en": "The game starts sooner, because the finest version of the monument loads afterwards.",
+    "lv": "Spēle sākas ātrāk, jo pieminekļa smalkākā versija ielādējas vēlāk."
+  },
+  {
+    "version": "0.35.2",
+    "date": "2026-12-25",
+    "commit": "89092488d7f4d7da7b4347800fd47507dda55e87",
+    "en": "Two fingers no longer zoom the page on touch screens.",
+    "lv": "Skārienekrānos divi pirksti vairs netuvina lapu."
+  },
+  {
+    "version": "0.35.1",
+    "date": "2026-12-25",
+    "commit": "bf207b77e2d418e5354dda69f630f377098e41fa",
+    "en": "The loading page shows one percentage for the whole start.",
+    "lv": "Ielādes lapa rāda vienu procentu skaitli visai palaišanai."
+  },
+  {
+    "version": "0.35.0",
+    "date": "2026-12-25",
+    "commit": "7c4044e84639a2f4b263f7161c2a1d0b2ffef6ff",
+    "en": "The map is five times larger, with every bridge and 54 new landmarks.",
+    "lv": "Karte ir piecas reizes lielāka, ar visiem tiltiem un 54 jauniem orientieriem."
+  },
+  {
+    "version": "0.34.0",
+    "date": "2026-12-24",
+    "commit": "a42efda518bba0495d2bfc6b04db3591627a0431",
+    "en": "Get out, walk around the city and take any car.",
+    "lv": "Izkāpiet, staigājiet pa pilsētu un paņemiet jebkuru auto."
+  },
+  {
+    "version": "0.33.2",
+    "date": "2026-12-24",
+    "commit": "8fa01a390df3e2d0e4324659d8b1155681ba1e90",
+    "en": "Number plates of cars are sharp at any distance.",
+    "lv": "Automašīnu numura zīmes ir asas jebkurā attālumā."
+  },
+  {
+    "version": "0.33.1",
+    "date": "2026-12-24",
+    "commit": "12e0fc8c8c9f8b03aa300526a188f25f26a7ee02",
+    "en": "Nothing covers the speedometer any more.",
+    "lv": "Spidometru vairs nekas neaizsedz."
+  },
+  {
+    "version": "0.33.0",
+    "date": "2026-12-24",
+    "commit": "974a5920a2a0f5ebaebdd732bc1cf516871624c5",
+    "en": "Wounds show on the clothes of couriers.",
+    "lv": "Uz kurjeru drēbēm ir redzami ievainojumi."
+  },
+  {
+    "version": "0.32.2",
+    "date": "2026-12-24",
+    "commit": "f9efa7426c8169bf136b54074927c1915648207d",
+    "en": "Couriers turn the handlebar and front wheel in bends.",
+    "lv": "Kurjeri līkumos pagriež stūri un priekšējo riteni."
+  },
+  {
+    "version": "0.32.1",
+    "date": "2026-12-24",
+    "commit": "136c6d2f5f17338c9ba9e6ae60d6d295084a9425",
+    "en": "Couriers pedal smoothly and stay upright.",
+    "lv": "Kurjeri min pedāļus vienmērīgi un nesasveras."
+  },
+  {
+    "version": "0.32.0",
+    "date": "2026-12-24",
+    "commit": "7087e05705c8f7dcd0484523246a6ec7d8337627",
+    "en": "The National Theatre is modelled in detail.",
+    "lv": "Detalizēts Nacionālais teātris."
+  },
+  {
+    "version": "0.31.1",
+    "date": "2026-12-24",
+    "commit": "b3aa1f127775c5832b64fe0df8a6ed0f1184fef3",
+    "en": "Shop signs and posters stay sharp up close.",
+    "lv": "Veikalu izkārtnes un plakāti tuvumā ir asi."
+  },
+  {
+    "version": "0.31.0",
+    "date": "2026-12-24",
+    "commit": "6b7fe8d9f4ae6c55367b8c2d0cbf10a3c2204aff",
+    "en": "Bicycle couriers in different colours ride in the traffic.",
+    "lv": "Satiksmē brauc velokurjeri dažādās krāsās."
+  },
+  {
+    "version": "0.30.2",
+    "date": "2026-12-24",
+    "commit": "25b5d2ead5ff59fe4cc0082075b9cbdcc32341e1",
+    "en": "Bus stop and road signs stay sharp up close.",
+    "lv": "Pieturu un ceļa zīmes tuvumā ir asas."
+  },
+  {
+    "version": "0.30.1",
+    "date": "2026-12-24",
+    "commit": "085505aa1cfed0d1844ea7657bb4819609c592ce",
+    "en": "Every shop has a door.",
+    "lv": "Katram veikalam ir durvis."
+  },
+  {
+    "version": "0.30.0",
+    "date": "2026-12-24",
+    "commit": "f2827fae0281c8cb2fe363524de3b2c9f5807639",
+    "en": "Houses differ more in doors, shops, awnings, railings and dormers.",
+    "lv": "Mājas vairāk atšķiras ar durvīm, veikaliem, markīzēm, margām un jumta logiem."
+  },
+  {
+    "version": "0.29.1",
+    "date": "2026-12-24",
+    "commit": "621dc065b28f9f905fd09e5dd82e40aecd94f362",
+    "en": "Sleeves no longer show a seam at the shoulder.",
+    "lv": "Piedurknēm pie pleca vairs nav redzama šuve."
+  },
+  {
+    "version": "0.29.0",
+    "date": "2026-12-24",
+    "commit": "d8e84af014fc9efafcdccc9fcbba5486a9ec4705",
+    "en": "Old-style lantern posts can be knocked down too.",
+    "lv": "Arī vecā stila laternas var nogāzt."
+  },
+  {
+    "version": "0.28.1",
+    "date": "2026-12-24",
+    "commit": "8cb9a481e5c5ca18bd038f1c53b056bf54af7c0a",
+    "en": "Street plates and house numbers stay sharp at any distance.",
+    "lv": "Ielu plāksnes un māju numuri ir asi jebkurā attālumā."
+  },
+  {
+    "version": "0.28.0",
+    "date": "2026-12-24",
+    "commit": "5c4f3b715ab58bdad8bcd427672f9e0575acc324",
+    "en": "The E36 has a more realistic back and a RIGADRIVE number plate.",
+    "lv": "E36 ir reālistiskāka aizmugure un numura zīme RIGADRIVE."
+  },
+  {
+    "version": "0.27.0",
+    "date": "2026-12-24",
+    "commit": "7393f53e3f5f481ec2aaebcf0f2cf50a70f2ae35",
+    "en": "People have modelled faces, hair, hands and layered clothes.",
+    "lv": "Cilvēkiem ir veidotas sejas, mati, rokas un apģērbs vairākās kārtās."
+  },
+  {
+    "version": "0.26.0",
+    "date": "2026-12-24",
+    "commit": "6a2341171174ddc2a69dce503507b7bf9d7b5eb6",
+    "en": "Five landmarks are new: the Nativity Cathedral, the Museum of Art, the Art Academy, the Powder Tower and the Cat House.",
+    "lv": "Pieci jauni orientieri: Kristus Piedzimšanas katedrāle, Mākslas muzejs, Mākslas akadēmija, Pulvertornis un Kaķu nams."
+  },
+  {
+    "version": "0.25.1",
+    "date": "2026-12-24",
+    "commit": "a82b055637d8da9ed18bd3fcc062156049ed18a8",
+    "en": "The car handles more tightly, and the handbrake no longer spins it round.",
+    "lv": "Auto ir vieglāk vadāms, un rokas bremze to vairs neapgriež riņķī."
+  },
+  {
+    "version": "0.25.0",
+    "date": "2026-12-24",
+    "commit": "782ddea1d6a1541617fed0d8cb80a1e85689f406",
+    "en": "Traffic lights and tall lamp posts can be knocked down, and walls look finer up close.",
+    "lv": "Luksoforus un augstos laternu stabus var nogāzt, un sienas tuvumā izskatās smalkākas."
+  },
+  {
+    "version": "0.24.0",
+    "date": "2026-12-24",
+    "commit": "a4ab1ef953f6b05c320a4c51472ccc80fb94aec7",
+    "en": "Grass has blades, and fallen leaves lie around.",
+    "lv": "Zālei ir stiebri, un apkārt guļ nobirušas lapas."
+  },
+  {
+    "version": "0.23.1",
+    "date": "2026-12-24",
+    "commit": "7360232fcacc9228cc975adb74adbeb6109e2d5f",
+    "en": "Sound now works on tablets.",
+    "lv": "Skaņa tagad darbojas arī planšetēs."
+  },
+  {
+    "version": "0.23.0",
+    "date": "2026-12-24",
+    "commit": "c31fda88327c9adb3c1fcebb641d8e41a344a486",
+    "en": "Parked cars, bins, bollards and bicycles stand along the streets.",
+    "lv": "Gar ielām ir stāvošas automašīnas, atkritumu urnas, stabiņi un velosipēdi."
+  },
+  {
+    "version": "0.22.0",
+    "date": "2026-12-24",
+    "commit": "e0e1f59b8b7ba14f6774a44ae81c6ffa00a4f1bb",
+    "en": "Streets look worn, with cracks, patches, manholes and faded paint.",
+    "lv": "Ielas izskatās nolietotas, ar plaisām, ielāpiem, lūkām un izbalējušu krāsojumu."
+  },
+  {
+    "version": "0.21.0",
+    "date": "2026-12-24",
+    "commit": "b3e3d84d8f649919f9da0e0f290136e3026dd1f3",
+    "en": "A slider sets the weather, with falling rain that you can see and hear.",
+    "lv": "Laikapstākļus maina ar slīdni, un lietu var redzēt un dzirdēt."
+  },
+  {
+    "version": "0.20.0",
+    "date": "2026-12-24",
+    "commit": "0afa42de58d890a6d4f097d371d5f6d33706f1e5",
+    "en": "The ground has its real heights from a laser scan.",
+    "lv": "Zemei ir īstais augstums no lāzerskenēšanas datiem."
+  },
+  {
+    "version": "0.19.0",
+    "date": "2026-12-24",
+    "commit": "ad10fcb8ab376be11d3e0606428927c926a77ac2",
+    "en": "The Freedom Monument has new sculptures, reliefs, letters and stone.",
+    "lv": "Brīvības piemineklim ir jaunas skulptūras, ciļņi, burti un akmens."
+  },
+  {
+    "version": "0.18.0",
+    "date": "2026-12-24",
+    "commit": "0998aa9d2168b04ef71e4226b5600764ad40178f",
+    "en": "The city loads piece by piece around the car.",
+    "lv": "Pilsēta ielādējas pa daļām ap automašīnu."
+  },
+  {
+    "version": "0.17.0",
+    "date": "2026-12-24",
+    "commit": "ae1824b4928ab6b4164d2f805320cfc5e18826e1",
+    "en": "Street furniture can be knocked over, and the traffic drives more steadily.",
+    "lv": "Ielu aprīkojumu var apgāzt, un satiksme brauc vienmērīgāk."
+  },
+  {
+    "version": "0.16.1",
+    "date": "2026-12-24",
+    "commit": "a7b73f0e55278fb99720ee6e6fe12f66ab4a48e8",
+    "en": "People are easier to hit.",
+    "lv": "Cilvēkiem ir vieglāk uzbraukt."
+  },
+  {
+    "version": "0.16.0",
+    "date": "2026-12-24",
+    "commit": "db58801c7aa9decfdab54caeb86b15e1a1396444",
+    "en": "A green Bolt taxi joins the traffic.",
+    "lv": "Satiksmei pievienojas zaļš Bolt taksometrs."
+  },
+  {
+    "version": "0.15.0",
+    "date": "2026-12-24",
+    "commit": "aa0a95295084c379a17b55b84500b742f21efb48",
+    "en": "Fifteen other cars in different colours are on the road.",
+    "lv": "Uz ielām ir piecpadsmit citas automašīnas dažādās krāsās."
+  },
+  {
+    "version": "0.14.0",
+    "date": "2026-12-24",
+    "commit": "1c00ffe249024e57f2781f450e4334a2f4cd183c",
+    "en": "The Radisson Blu Latvija hotel is modelled after photographs.",
+    "lv": "Viesnīca Radisson Blu Latvija veidota pēc fotogrāfijām."
+  },
+  {
+    "version": "0.13.0",
+    "date": "2026-12-24",
+    "commit": "1c235bc8a183207b435c2c25efc15b639c687e3b",
+    "en": "Other cars drive in the city and obey the traffic lights.",
+    "lv": "Pilsētā brauc citas automašīnas un ievēro luksoforus."
+  },
+  {
+    "version": "0.12.0",
+    "date": "2026-12-24",
+    "commit": "34e4ab25386496f38e1f210219d4339ef74a13bf",
+    "en": "People walk the streets, and the car has new wheels.",
+    "lv": "Pa ielām staigā cilvēki, un auto ir jauni riteņi."
+  },
+  {
+    "version": "0.11.0",
+    "date": "2026-12-23",
+    "commit": "4b36084f077dec57a1557e3b6ec73a44313fb686",
+    "en": "Click on the big map to teleport.",
+    "lv": "Noklikšķiniet lielajā kartē, lai teleportētos."
+  },
+  {
+    "version": "0.10.0",
+    "date": "2026-12-23",
+    "commit": "82a2c4f1765b8a5b9e36d6f3b0ffb9151dba3612",
+    "en": "Detailed house fronts, street signs and posters cover the whole map, and the back of the car looks like the real E36.",
+    "lv": "Visā kartē ir detalizētas fasādes, ielu zīmes un plakāti, un auto aizmugure izskatās kā īstam E36."
+  },
+  {
+    "version": "0.9.0",
+    "date": "2026-12-23",
+    "commit": "460eeb2b632c306cdb76bd3093fdf401d32dc343",
+    "en": "The National Opera is modelled in detail, and touch screens get handbrake and camera buttons.",
+    "lv": "Detalizēta Nacionālā opera, un skārienekrānos ir rokas bremzes un kameras pogas."
+  },
+  {
+    "version": "0.8.0",
+    "date": "2026-12-23",
+    "commit": "38f6ab8852a97ec0d21fee65e546e8cc33e3265d",
+    "en": "The Apsara tea house is modelled from photographs.",
+    "lv": "Apsaras tējas namiņš veidots pēc fotogrāfijām."
+  },
+  {
+    "version": "0.7.0",
+    "date": "2026-12-23",
+    "commit": "01faae415317eb96a99a107ac1e890c4d5e70adb",
+    "en": "Tablets get keys on the screen, and the game runs faster in dry weather.",
+    "lv": "Planšetēs ir taustiņi uz ekrāna, un sausā laikā spēle darbojas ātrāk."
+  },
+  {
+    "version": "0.6.0",
+    "date": "2026-12-23",
+    "commit": "2f8d6efa8b762017e002f1c9f08cd96b5b9aff65",
+    "en": "The game speaks English and Latvian, and bus stops carry their names.",
+    "lv": "Spēle ir pieejama angļu un latviešu valodā, un pieturām ir nosaukumi."
+  },
+  {
+    "version": "0.5.0",
+    "date": "2026-12-23",
+    "commit": "aa9576b3b45f3b33a3510e75ae99556df219ac62",
+    "en": "The Freedom Monument is modelled from photographs, and a slider sets the time of day.",
+    "lv": "Brīvības piemineklis veidots pēc fotogrāfijām, un diennakts laiku var mainīt ar slīdni."
+  },
+  {
+    "version": "0.4.0",
+    "date": "2026-12-23",
+    "commit": "73a7479d7530704e751abe21f7c675584b123fa1",
+    "en": "Alberta iela and the city centre are now one map.",
+    "lv": "Alberta iela un pilsētas centrs tagad ir vienā kartē."
+  },
+  {
+    "version": "0.3.0",
+    "date": "2026-12-23",
+    "commit": "ff77355135fd87ea661273996f90f3a3eab2e766",
+    "en": "The Laima clock stands in detail, and the list of keys stays on the screen.",
+    "lv": "Detalizēts Laimas pulkstenis, un taustiņu saraksts vienmēr ir redzams."
+  },
+  {
+    "version": "0.2.0",
+    "date": "2026-12-23",
+    "commit": "6edc71ae7f85b1af8e85040c61b7bc948356ee79",
+    "en": "The car sounds like a straight-six, crashes sound different on each material, and key M opens a big map.",
+    "lv": "Auto skan kā rindas sešcilindru dzinējs, sadursmes skan atkarībā no materiāla, un taustiņš M atver lielo karti."
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-12-23",
+    "commit": "da31e394e8a6eb6090d9c8a2496e33beee6a8070",
+    "en": "Drive through central Riga in the browser.",
+    "lv": "Brauciens pa Rīgas centru pārlūkprogrammā."
+  }
+]

@@ -1,6 +1,7 @@
 // Starts the game and keeps it going: loads the city, puts car, traffic, people and trams into it, and moves and draws everything.
 // The parts with a life of their own are in game/: page, sky, settings, controls, camera, atlas, hud.
 import { entry, played } from './account';
+import './changelog';
 import { noPinch } from './touch';
 import { Car, type Input } from './car';
 import { Renderer, type CarState, type View } from './renderer';
@@ -23,7 +24,7 @@ import { Camera } from './game/camera';
 import { Controls } from './game/controls';
 import { Hud } from './game/hud';
 import { $, msg, progress } from './game/page';
-import { Quality, carSwitch } from './game/settings';
+import { Quality } from './game/settings';
 import { Sky } from './game/sky';
 import { startAt } from './game/start';
 
@@ -112,7 +113,7 @@ async function start() {
   later('monument');
   traffic.ready = (x, z, r) => stream.ready(x, z, r);
   const player = new Player(world, car, traffic, crowd, bikes);
-  crowd.riders = () => (traffic.hidden ? [] : traffic.out.filter(c => c.spec.cycle));
+  crowd.riders = () => traffic.out.filter(c => c.spec.cycle);
   traffic.struck = (...hit) => crowd.struck(...hit);
   traffic.rest.forEach((m, k) => crowd.view.stains.set(m, RESTS + k * 16));
   if (+(ask ?? 0) > 0) crowd.want = Math.min(256, +ask!);
@@ -129,7 +130,6 @@ async function start() {
   };
   const sky = new Sky(R, asks),
     quality = new Quality(R),
-    turnCars = carSwitch(traffic),
     camera = new Camera(car, player, world, cv),
     hud = new Hud(car, player, R);
   let lights = -1 /* key L: -1 as the light asks for, else off or on */,
@@ -188,7 +188,6 @@ async function start() {
     KeyM: () => atlas.open($('atlas').hidden === true),
     Escape: () => atlas.back(),
     KeyQ: () => quality.turn(),
-    KeyV: turnCars,
     KeyF: () => hud.turnStats(),
   });
   document.addEventListener('visibilitychange', () => {
@@ -209,6 +208,7 @@ async function start() {
   document.body.dataset.mode = 'drive';
   /** one step of everything that moves */
   const move = (i: Input) => {
+    car.wet = sky.weather.wet;
     if (player.driving) {
       car.step(1 / 120, player.steer(i));
       player.carried();
@@ -295,7 +295,6 @@ async function start() {
       sweep = +controls.keys.has('BracketRight') - +controls.keys.has('BracketLeft');
     if (sweep) sky.turnTime(sweep * dt * 2);
     sky.step(dt);
-    car.wet = sky.weather.wet;
     const pace = tick(dt, i) ? Math.abs(player.driving ? car.speed : player.walker.v) : 0;
     // a bicycle is driven like a car, but its kilometres are neither by car nor on foot
     played.step(raw, player.driving && !car.cycle ? pace * dt : 0, player.mode === 'foot' ? pace * dt : 0, pace > 0.3);
