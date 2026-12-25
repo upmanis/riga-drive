@@ -91,7 +91,7 @@ async function report(leaving = false) {
     void begin();
   }
 }
-setInterval(report, 180e3);
+setInterval(report, 60e3);
 /** metres as kilometres, the finer the shorter */
 const km = (m: number) => {
   const digits = m < 1e4 ? 2 : m < 1e5 ? 1 : 0;
