@@ -1,6 +1,6 @@
 import { mix } from '../../../src/math';
 import { LOWER, SHOE, SOLE } from '../../../src/human/cast';
-import { sst, type How, type Ring, type Shape } from './shape';
+import { bell, sst, type How, type Ring, type Shape } from './shape';
 
 /** One leg in its trousers: a full thigh that meets the other at the top, the knee, the calf set back from the shin, and cloth that gathers on the shoe. */
 export function leg(m: Shape, lod: number, s: number, hi: number[], kn: number[], an: number[]) {
