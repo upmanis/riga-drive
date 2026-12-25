@@ -4915,10 +4915,598 @@
 ]
 },
 {
+"id": "l43_iznemot",
+"rect": [
+1568,
+838,
+222,
+120
+],
+"bg": "#f1f1ee",
+"inks": [
+"#1b3f94"
+],
+"items": [
+{
+"t": "Izņemot ar Biedrības",
+"s": 24,
+"c": "#1b3f94",
+"x": 0.5,
+"y": 0.22,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "Lāčplēša nams 43",
+"s": 24,
+"c": "#1b3f94",
+"x": 0.5,
+"y": 0.52,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "atļaujām",
+"s": 24,
+"c": "#1b3f94",
+"x": 0.5,
+"y": 0.8,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "l43_plate",
+"rect": [
+1804,
+838,
+102,
+130
+],
+"bg": "#1d2a55",
+"inks": [
+"#ffffff"
+],
+"items": [
+{
+"t": "Lāčplēša iela",
+"s": 13,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.09,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "43",
+"s": 40,
+"c": "#ffffff",
+"x": 0.26,
+"y": 0.36,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.4
+},
+{
+"t": "/",
+"s": 66,
+"c": "#ffffff",
+"x": 0.51,
+"y": 0.56,
+"f": "400 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "45",
+"s": 40,
+"c": "#ffffff",
+"x": 0.74,
+"y": 0.76,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.4
+}
+]
+},
+{
+"id": "l43_centrs",
+"rect": [
+1326,
+3926,
+236,
+164
+],
+"bg": "#dcdcd6",
+"inks": [
+"#2c3f7d"
+],
+"items": [
+{
+"t": "Zvērinātu advokātu birojs",
+"s": 24,
+"c": "#2c3f7d",
+"x": 0.5,
+"y": 0.3,
+"f": "400 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "\"CENTRS\"",
+"s": 36,
+"c": "#2c3f7d",
+"x": 0.5,
+"y": 0.54,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "l43_uris",
+"rect": [
+1572,
+3926,
+186,
+62
+],
+"bg": "#e6e9ec",
+"inks": [
+"#d8402a",
+"#2a2a2e"
+],
+"items": [
+{
+"t": "U",
+"s": 56,
+"c": "#d8402a",
+"x": 0.17,
+"y": 0.52,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "RiS",
+"s": 56,
+"c": "#2a2a2e",
+"x": 0.62,
+"y": 0.52,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "l47_bar",
+"rect": [
+1207,
+507,
+504,
+36
+],
+"bg": "#b3141f",
+"inks": [
+"#ffffff"
+],
+"items": [
+{
+"t": "I N T Ī M P R E C E S",
+"s": 25,
+"c": "#ffffff",
+"x": 0.52,
+"y": 0.53,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.54
+}
+]
+},
+{
+"id": "l47_labi",
+"rect": [
+1207,
+549,
+284,
+76
+],
+"bg": "#17181c",
+"inks": [
+"#c3202a"
+],
+"items": [
+{
+"t": "L A B I",
+"s": 74,
+"c": "#c3202a",
+"x": 0.5,
+"y": 0.54,
+"f": "700 {}px Rockwell, Georgia, 'Times New Roman', serif",
+"a": "center",
+"fit": 0.94
+}
+]
+},
+{
+"id": "l47_ienac",
+"rect": [
+1500,
+549,
+164,
+76
+],
+"bg": "#ecebe9",
+"inks": [
+"#17181c",
+"#a02430"
+],
+"items": [
+{
+"t": "Ienāc,",
+"s": 30,
+"c": "#17181c",
+"x": 0.5,
+"y": 0.3,
+"f": "400 {}px 'Times New Roman', Times, serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "būs",
+"s": 30,
+"c": "#17181c",
+"x": 0.25,
+"y": 0.7,
+"f": "400 {}px 'Times New Roman', Times, serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "labi",
+"s": 30,
+"c": "#a02430",
+"x": 0.62,
+"y": 0.7,
+"f": "400 {}px 'Times New Roman', Times, serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "!",
+"s": 30,
+"c": "#17181c",
+"x": 0.86,
+"y": 0.7,
+"f": "400 {}px 'Times New Roman', Times, serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "l47_tev",
+"rect": [
+1767,
+3926,
+224,
+158
+],
+"bg": "#ecebe9",
+"inks": [
+"#a02430"
+],
+"items": [
+{
+"t": "tev.lv",
+"s": 70,
+"c": "#a02430",
+"x": 0.5,
+"y": 0.5,
+"f": "400 {}px 'Times New Roman', Times, serif",
+"a": "center",
+"fit": 0.7
+}
+]
+},
+{
+"id": "l47_blade",
+"rect": [
+1737,
+1827,
+158,
+220
+],
+"bg": "#c8242c",
+"inks": [
+"#ffffff"
+],
+"items": [
+{
+"t": "LABI",
+"s": 62,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.45,
+"f": "700 {}px Rockwell, Georgia, 'Times New Roman', serif",
+"a": "center",
+"fit": 0.8
+},
+{
+"t": "INTĪMPRECES",
+"s": 20,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.67,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.8
+}
+]
+},
+{
+"id": "l47_plate",
+"rect": [
+1961,
+1827,
+82,
+108
+],
+"bg": "#16224f",
+"inks": [
+"#ffffff"
+],
+"items": [
+{
+"t": "Lāčplēša iela",
+"s": 14,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.11,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.86
+},
+{
+"t": "47",
+"s": 58,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.47,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "DzĪB \"Lāčplēša 47\"",
+"s": 12,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.82,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.86
+}
+]
+},
+{
+"id": "l47_flats",
+"rect": [
+1961,
+1941,
+82,
+27
+],
+"bg": "#2a2224",
+"inks": [
+"#d8d8d4"
+],
+"items": [
+{
+"t": "1 - 10",
+"s": 21,
+"c": "#d8d8d4",
+"x": 0.5,
+"y": 0.54,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "l47_hydrant",
+"rect": [
+1961,
+1974,
+82,
+82
+],
+"bg": "#b3202a",
+"inks": [
+"#ffffff"
+],
+"items": [
+{
+"t": "ŪH 100",
+"s": 22,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.27,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "1,5",
+"s": 18,
+"c": "#ffffff",
+"x": 0.72,
+"y": 0.55,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "5,5",
+"s": 18,
+"c": "#ffffff",
+"x": 0.45,
+"y": 0.82,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "l47_www",
+"rect": [
+1961,
+2062,
+82,
+22
+],
+"bg": "#14151a",
+"inks": [
+"#e2542a"
+],
+"items": [
+{
+"t": "www.tev.lv",
+"s": 18,
+"c": "#e2542a",
+"x": 0.5,
+"y": 0.5,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.92
+}
+]
+},
+{
+"id": "l47_iznemot",
+"rect": [
+1471,
+3673,
+194,
+96
+],
+"bg": "#dcdcd8",
+"inks": [
+"#3a3f45"
+],
+"items": [
+{
+"t": "Izņemot ar DzĪB",
+"s": 22,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.2,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "\"Lāčplēša 47\"",
+"s": 22,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.51,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"t": "atļaujām",
+"s": 22,
+"c": "#3a3f45",
+"x": 0.5,
+"y": 0.81,
+"f": "700 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "l48_kebab",
+"rect": [
+1671,
+3673,
+254,
+96
+],
+"bg": "#e9e9eb",
+"inks": [
+"#1f1f23",
+"#b5312a"
+],
+"items": [
+{
+"t": "KEBAB",
+"s": 62,
+"c": "#1f1f23",
+"x": 0.32,
+"y": 0.4,
+"f": "400 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.44
+},
+{
+"t": "H",
+"s": 62,
+"c": "#1f1f23",
+"x": 0.63,
+"y": 0.4,
+"f": "400 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.095
+},
+{
+"t": "U",
+"s": 62,
+"c": "#b5312a",
+"x": 0.745,
+"y": 0.4,
+"f": "400 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.095
+},
+{
+"t": "T",
+"s": 62,
+"c": "#1f1f23",
+"x": 0.855,
+"y": 0.4,
+"f": "400 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.085
+},
+{
+"t": "grill and thrill",
+"s": 18,
+"c": "#1f1f23",
+"x": 0.5,
+"y": 0.84,
+"f": "400 {}px 'DIN Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.42
+}
+]
+},
+{
 "id": "plate_vaz2106",
 "rect": [
-1204,
-504,
+4,
+1948,
 400,
 86
 ],
@@ -4947,8 +5535,8 @@
 {
 "id": "plate_porsche911",
 "rect": [
-1608,
-504,
+408,
+1948,
 400,
 86
 ],

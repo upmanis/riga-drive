@@ -1,6 +1,6 @@
 // Model 3 in traffic (2017 to 2023 shape).
 // Names and emblems are trademarks of their owners; BRANDS=0 leaves them off.
-// The body is a net of feature lines running from the middle of the tail to the middle of the nose. Everything drawn on it (arches, lamps, windows, gaps)
+// The body is a net of feature lines running from the middle of the tail to the middle of the nose. Everything drawn on it (arches, lamps, windows)
 // is cut out of that one surface with exact edges, so nothing lies on top of anything else and nothing can flicker.
 import { M, MAT, Mesh, add, box, cr, cross, curve, hex, mir, mix, mixv, norm, plate, sat, smooth, sub, wheelFrom } from './kit.mjs';
 import { openDoors } from './doors.mjs'; import { clearCabin } from './clear.mjs';
@@ -30,7 +30,6 @@ class Skin {
     for (const [q, mat] of this.out) for (let k = 1; k + 1 < q.length; k++) { const t = [q[0], q[k], q[k + 1]]; if (area(...t) < 2e-8) continue; m.tri(...t.map(c => vert(c, 0, mat))); if (both) m.tri(...[t[0], t[2], t[1]].map(c => vert(c, 1, mat))); } }
 }
 const X = c => c.p[0], Y = c => c.p[1], Z = c => c.p[2];
-const line = (g, w = .003) => [c => g(c) - w, c => -w - g(c)]; // a gap of width 2w along g = 0
 
 // ---- lower body ----
 const ZS = [-1.82, -1.4375, -.95, -.3, .4, .95, 1.4375, 1.72];
@@ -119,6 +118,7 @@ const TOP = curve([[-2.05, 1.121], [-1.9, 1.184], [-1.71, 1.246], [-1.43, 1.332]
   [-.05, 1.413], [.18, 1.366], [.43, 1.283], [.68, 1.186], [.936, 1.061], [1.125, .929]]);
 // lower and upper edge of the side windows, front edge of the front door
 const wLow = curve([[-1.64, 1.2], [-1.585, 1.169], [-1.48, 1.118], [-1.38, 1.075], [-1.3, 1.052], [-1.15, 1.034], [-.875, 1.012], [-.395, .98], [-.066, .96], [.41, .932], [.82, .915]]), wTop = curve([[-1.64, 1.143], [-1.585, 1.171], [-1.49, 1.212], [-1.32, 1.268], [-1.125, 1.31], [-.88, 1.339], [-.64, 1.352], [-.4, 1.35], [-.2, 1.339], [0, 1.312], [.176, 1.25], [.42, 1.148], [.66, 1.026], [.82, .922]]);
+const line = (g, w = .003) => [c => g(c) - w, c => -w - g(c)]; // a stripe of width 2w along g = 0
 const doorFront = curve([[.2, .875], [.5, .89], [.78, .897], [.95, .84]]);
 
 export function body() {
@@ -131,7 +131,6 @@ export function body() {
     [.82, .835]]);
   const tw = c => X(c) - .37 + Z(c) + 2.345, tTop = curve([[.03, .858], [.06, .888], [.09, .913], [.13, .934], [.2, .952], [.3, .962],
     [.9, .967]]), tBot = curve([[.03, .846], [.1, .836], [.22, .82], [.5, .815], [.62, .824], [.76, .89], [.9, .966]]);
-  const doorBack = curve([[.29, -.78], [.32, -.81], [.384, -.908], [.585, -1.098], [.845, -1.287], [.97, -1.35], [1.03, -1.32]]);
   const fogIn = .56, fogTop = x => .43 + (x - fogIn) * .09, fogBot = x => .427 - .013 * smooth(0, .08, x - fogIn);
   const slot = (g, h) => [c => g(c) - h, c => -h - g(c)], handle = (z, y) => ({ f: [...slot(c => Z(c) - z, .108), ...slot(c => Y(c) - y, .0115), c => .7 - X(c)], m: MAT.black, in: [{ f: [...slot(c => Z(c) - z, .104), ...slot(c => Y(c) - y, .0082)], m: MAT.alloy }] });
   const flank = [
@@ -165,27 +164,13 @@ export function body() {
       [.25, .012, .01], [0, 0]] }] },
     handle(-.085, .85), handle(-1.094, .89),
     { f: [front, c => Z(c) - 1.11, c => .95 - Z(c), c => Y(c) - .748, c => .69 + Math.max(0, (Z(c) - 1.0) * .45) + Math.max(0, (1.0 - Z(c)) * .95) - Y(c)], m: MAT.dark, in: [{ f: [c => .736 - Y(c)], m: MAT.alloy }] }, // side camera
-    { f: [...line(c => Z(c) - doorFront(Y(c))), c => .265 - Y(c), c => .5 - X(c)], m: MAT.dark },
-    { f: [...line(c => Z(c) + .257 + (Y(c) - .288) * .047), c => .28 - Y(c), c => .5 - X(c)], m: MAT.dark },
-    { f: [...line(c => (Z(c) - doorBack(Y(c))) * .8), c => .29 - Y(c), c => .5 - X(c)], m: MAT.dark },
-    { f: [...line(c => Y(c) - .28 + .012 * smooth(-.2, .8, Z(c))), c => Z(c) - .877, c => -.79 - Z(c)], m: MAT.dark },
-    { f: [...line(c => Y(c) - .6 + (Z(c) + 1.78) * .15), rear, c => Z(c) + 1.75, c => -2.075 - Z(c), c => .574 - X(c)], m: MAT.dark }, // rear bumper to wing
-    { f: [...line(c => Z(c) + 2.075), c => .644 - Y(c), c => Y(c) - .85], m: MAT.dark },
-    // boot lid
-    { f: [...line(c => ((X(c) / .585) ** 5 + (Math.max(0, .9 - Y(c)) / .262) ** 5) ** .2 * .4 - .4), rear, c => Z(c) + 2.1, c => Y(c) - .85], m: MAT.dark },
-    { f: [...line(c => Y(c) - .69), front, c => 1.68 - Z(c), c => .7 - X(c), c => Z(c) - 1.9], m: MAT.dark },
   ];
-  flank.push({ f: [...line(c => Y(c) - .661 - .01 * (X(c) / .39) ** 4), front, c => X(c) - .39, c => 2 - Z(c)], m: MAT.dark }); // front edge of the bonnet
   const J = C[0].length;
   for (let i = 0; i + 1 < C.length; i++) for (let j = 0; j + 1 < J; j++) s.quad(v(C[i][j]), v(C[i][j + 1]), v(C[i + 1][j + 1]), v(C[i + 1][j]), flank, PAINT);
   // bonnet and boot; left out below the cabin
   const T = 8, top = (i, k) => { const e = C[i].at(-1), x = e[0] * (1 - (k / T) ** 1.3); return v([x, deck(x, e[2], e[0] || 1) + e[1] - BELT(e[2]), e[2]]); };
   const back = new Skin(); for (let i = 0; i + 1 < C.length; i++) { const e = i => C[i].at(-1), q = i => { const p = e(i); return v([Math.max(0, p[0] - .04), p[1] - mix(.006, .036, smooth(-1.6, -2.0, p[2])), p[2] - .03 * Math.sign(p[2]) * smooth(1.8, 2.1, Math.abs(p[2]))]); }, o = i => { const p = e(i); return v([p[0], p[1] - .004, p[2]]); }; back.quad(o(i), q(i), q(i + 1), o(i + 1), [], PAINT); } back.into(m, 50); // backs up the seam between flank and top
-  const lidEdge = curve([[.9, .715], [1.2, .71], [1.39, .675], [1.5, .652], [1.6, .618], [1.7, .58], [1.8, .54], [1.9, .497], [2, .447], [2.06, .417],
-    [2.11, .39]]);
-  const bonnet = c => (X(c) - lidEdge(Z(c))) / Math.hypot(1, (lidEdge(Z(c) + .005) - lidEdge(Z(c) - .005)) / .01);
-  const lid = [{ f: [c => X(c) - footX(Z(c)) + .07], m: null }, flank[1], { f: [...line(bonnet), c => .9 - Z(c), c => Z(c) - 2.112], m: MAT.dark },
-    { f: [...line(c => X(c) - .575 - .14 * (Z(c) + 2.36)), c => Z(c) + 1.9], m: MAT.dark }];
+  const lid = [{ f: [c => X(c) - footX(Z(c)) + .07], m: null }, flank[1]];
   for (let i = 0; i + 1 < C.length; i++) for (let k = 0; k < T; k++) s.quad(top(i, k), top(i, k + 1), top(i + 1, k + 1), top(i + 1, k), lid, PAINT);
   s.into(m, 50);
 

@@ -1,6 +1,6 @@
 // XC60, second generation (2017 to 2021), Momentum trim, measured on photographs of its front and rear. Names and emblems are trademarks of Volvo;
 // `BRANDS=0` leaves them off. The skin is one half of the car, lofted from a plan outline (sill to shoulder) and a second loop (shoulder to roof),
-// then cut and coloured by outlines drawn on it: windows, lamps, gaps and arches are parts of the same surface, so nothing can flicker or float.
+// then cut and coloured by outlines drawn on it: windows, lamps and arches are parts of the same surface, so nothing can flicker or float.
 import { Mesh, Soup, MAT, box, cr, cross, curve, hex, mir, mix, mixv, norm, plate, sat, smooth, sub, wheelFrom } from './kit.mjs';
 import { openDoors } from './doors.mjs'; import { clearCabin } from './clear.mjs';
 import { SHOWN, emblem, flat, letters } from './badges.mjs';
@@ -148,8 +148,7 @@ export function body() {
     [.630, 1.35], [.652, 1.265], [.675, 1.16]), MAT.brake, rear);
   k.fill('back', at([.742, 1.060], [.815, 1.060], [.81, 1.078], [.742, 1.078]), MAT.amber, rear);
   k.fill('back', at([.702, 1.060], [.738, 1.060], [.738, 1.078], [.702, 1.078]), MAT.reverse, rear);
-  // tailgate, the hollow its plate stands in, reflectors
-  k.line('back', [[0, .701], ...at([.572, .703], [.622, .735], [.646, .785], [.654, .85], [.657, .934])], .007, GAP, low);
+  // the hollow the plate stands in, reflectors
   {
     const outer = [[0, 1.01], [.27, 1.008], [.33, .988], [.436, .932], [.405, .865], [.365, .83], [0, .825]];
     const inner = [[0, .992], [.262, .99], [.305, .972], [.352, .93], [.34, .905], [.32, .885], [0, .88]];
@@ -186,13 +185,6 @@ export function body() {
   k.line('nose', F([[.48, .390], [.60, .394], [.84, .411]]), .012, GAP, nose);
   k.fill('nose', F([[.632, .354], [.670, .322], [.762, .327], [.806, .366]]), GAP, nose);
   k.fill('nose', F([[.653, .349], [.676, .328], [.756, .332], [.788, .359]]), MAT.head, nose);
-  // gaps of doors, bonnet and wings
-  const gap = (v, p, w) => k.line(v, p, .0065, GAP, w);
-  gap('side', Z(cr([[.80, .272], [.845, .55], [.845, .9], [.775, 1.06]], 3)), side);
-    gap('side', Z([[-.28, .272], [-.285, .8], [-.29, 1.13]]), t => side(t) || cab(t));
-    gap('side', Z(cr([[-1.265, .82], [-1.265, 1.0], [-1.25, 1.1], [-1.215, 1.20]], 3)), t => side(t) || cabSide(t));
-  gap('top', [[.80, .74], [.822, 1.1], [.822, 1.4], [.80, 1.68], [.78, 1.87]], deckT);
-
   // wheel arches
   for (const z of [AX, -AX]) k.fill('side', Z([...Array.from({ length: 17 }, (_, i) => [z + Math.cos(i / 16 * Math.PI) * (ARCH + .02), WR + Math.sin(i / 16 * Math.PI) * (ARCH + .02)]), [z - ARCH - .02, .1], [z + ARCH + .02, .1]]), null, side);
   const cos = a => Math.sin(a) < 0 ? Math.sign(Math.cos(a)) : Math.cos(a); // the edges of an arch run straight down below the axle

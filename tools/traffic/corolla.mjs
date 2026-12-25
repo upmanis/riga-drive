@@ -1,6 +1,6 @@
 // Compact red hatchback, 2019 on (4.37 x 1.79 x 1.435 m). The skin is a net of control points: levels from sill to shoulder,
 // each running from the middle of the tail round to the middle of the nose.
-// Lamps, windows, grille and panel gaps are thin patches laid over the skin.
+// Lamps, windows and grille are thin patches laid over the skin.
 import { Mesh, MAT, Soup, add, box, cr, cross, curve, hex, mir, mix, mixv, mul, norm, plate, sat, smooth, sub, tube, wheelFrom } from './kit.mjs';
 import { openDoors } from './doors.mjs'; import { clearCabin } from './clear.mjs';
 import { emblem, letters } from './badges.mjs';
@@ -264,7 +264,6 @@ function body() {
       }
     }
     sheet([[.728, -2.04, .4], [.75, -2.02, .4]], [[.728, -2.04, .275], [.75, -2.02, .275]], 1, 4, N4, tail, .008);
-    line(round([[0, .557], [.48, .558], [.57, .58], [.603, .65], [.609, .766]]), .008, R, 18);
   } else { // black panel round the plate, painted strip below it between two flat tailpipe trims
     sheet(round([[0, .556], [.42, .556], [.51, .54], [.565, .47], [.67, .275]]), round([[0, .355], [.36, .355], [.5, .345], [.6, .262]]), 20, 5, R, black,
       .006);
@@ -272,23 +271,6 @@ function body() {
     sheet([[.365, .32], [.555, .32]], [[.383, .299], [.575, .299]], 4, 1, R, dark, .011);
     sheet([[0, .285], [.3, .285], [.6, .275]], [[0, .205], [.3, .205], [.6, .222]], 12, 4, R, black, .007);
     sheet([[.735, -1.94, .525], [.75, -1.925, .525]], [[.772, -1.9, .305], [.788, -1.885, .305]], 1, 4, N4, tail, .008);
-    line(round([[0, .64], [.25, .643], [.42, .66], [.53, .71], [.59, .785]]), .008, R, 18);
-  }
-  // doors, bonnet edge, filler flap
-  line([[.742, .878], [.785, .72], [.785, .42], [.74, .285]], .005, S, 12);
-  line([[-.27, .94], [-.285, .7], [-.285, .285]], .005, S, 12);
-  line(round([[-1.2, 1.05], [-1.19, .92], [-1.1, .72], [-.95, .49], [-.8, .285]]), .005, S, 16);
-  line([[-.8, .285], [.74, .285]], .005, S, 18);
-  line(round([[.71, 1.1], [.735, 1.3], [.735, 1.6], [.66, 1.81], [.54, 1.94], [.3, 2.03], [0, 2.06]]), .006, T, 24, dark, .0045);
-  // bumper joints
-  line([[1.56, .76], [1.44, .664]], .004, S, 4);
-  line(round(estate ? [[-1.86, .85], [-1.78, .7], [-1.64, .53]] : [[-1.66, .84], [-1.6, .72], [-1.55, .61]]), .004, S, 6);
-  {
-    const c = estate ? [-1.405, .87] : [-1.4, .87], r = .072;
-    line(Array.from({ length: 25 }, (_, k) => {
-      const a = k / 24 * 6.2832, e = v => Math.sign(v) * Math.abs(v) ** (estate ? .5 : 1);
-      return [c[0] + e(Math.cos(a)) * r, c[1] + e(Math.sin(a)) * r];
-    }), .004, S, 24);
   }
   // handles
   for (const z of [-.1, -.95]) {

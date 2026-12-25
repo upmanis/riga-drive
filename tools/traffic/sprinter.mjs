@@ -1,6 +1,6 @@
 // Panel van in traffic: Mercedes-Benz Sprinter of the third generation (907, from 2018), L2H2, rear-wheel drive (5.93 x 2.02 x 2.62 m, wheelbase 3.665 m).
 // Shape after the maker's dimensioned drawings. Names and emblems are trademarks of their owners; BRANDS=0 leaves them off.
-// The skin is one half shell of loops around the van (rear centre -> side -> nose or windscreen centre). Windows, lamps, seams and wheel openings
+// The skin is one half shell of loops around the van (rear centre -> side -> nose or windscreen centre). Windows, lamps and wheel openings
 // are then cut into its triangles as flat outlines, so that their edges are exact and nothing lies on top of anything else.
 import { Mesh, Soup, MAT, box, tube, plate, wheelFrom, cr, curve, mir, mix, mixv, sat, smooth, norm, cross, sub, add, mul, hex } from './kit.mjs';
 import { openDoors } from './doors.mjs';
@@ -11,7 +11,7 @@ const AX = 1.8325, R = .356;
 export const SPEC = { id: 'sprinter', name: 'Sprinter', length: 5.932, width: 2.02, height: 2.62, front: 2.8535, rear: 3.0785, axle: AX, track: 1.73,
     wheelR: R, mass: 2300 };
 const PAINT = MAT.paint(hex('#b4b8bc')), PLASTIC = [MAT.black[0], [.03, .031, .033], [0, 0]], BLACK = MAT.black, DARK = MAT.dark,
-    SEAM = [MAT.dark[0], [.012, .012, .013], [0, 0]], FOLD = [PAINT[0], PAINT[1].map(v => v * .5), [0, 0]];
+    SEAM = [MAT.dark[0], [.012, .012, .013], [0, 0]];
 
 /** An empty van stands higher at the back. All tables here are for a level body; `stand` leans the finished one: metres down per metre forwards */
 const RAKE = .0175;
@@ -146,8 +146,8 @@ const rect = (x0, x1, y0, y1, r = 0, n = 3) => round([[x0, y0], [x1, y0], [x1, y
 const disc = (x, y, r, n = 20, ry = r) => Array.from({ length: n }, (_, k) => [x + Math.cos(k / n * 2 * Math.PI) * r, y + Math.sin(k / n * 2 * Math.PI) * ry]);
 /** outline moved outwards by d (inwards when negative) */
 const grow = (p, d) => { let a = 0; p.forEach((q, i) => { const s = p[(i + 1) % p.length]; a += q[0] * s[1] - s[0] * q[1]; }); const g = Math.sign(a) * d; return p.map((q, i) => { const o = p[(i + p.length - 1) % p.length], s = p[(i + 1) % p.length], u = [q[0] - o[0], q[1] - o[1]], w = [s[0] - q[0], s[1] - q[1]], lu = Math.hypot(...u) || 1, lw = Math.hypot(...w) || 1, n = [u[1] / lu + w[1] / lw, -u[0] / lu - w[0] / lw], c = 1 + (u[0] * w[0] + u[1] * w[1]) / lu / lw; return [q[0] + n[0] * g / Math.max(c, .5), q[1] + n[1] * g / Math.max(c, .5)]; }); };
-/** seam along a line */
-const seam = (T, g, p, w = .007, mat = SEAM) => { for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l * w / 2, (b[1] - a[1]) / l * w / 2]; cut(T, g, [[a[0] - d[0] - d[1], a[1] - d[1] + d[0]], [a[0] - d[0] + d[1], a[1] - d[1] - d[0]], [b[0] + d[0] + d[1], b[1] + d[1] - d[0]], [b[0] + d[0] - d[1], b[1] + d[1] + d[0]]], mat); } };
+/** stripe along a line */
+const seam = (T, g, p, w, mat) => { for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l * w / 2, (b[1] - a[1]) / l * w / 2]; cut(T, g, [[a[0] - d[0] - d[1], a[1] - d[1] + d[0]], [a[0] - d[0] + d[1], a[1] - d[1] - d[0]], [b[0] + d[0] + d[1], b[1] + d[1] - d[0]], [b[0] + d[0] - d[1], b[1] + d[1] + d[0]]], mat); } };
 /** stamped panel: the field inside the outline lies `deep` lower, with a sloping edge of width w */
 const stamp = (T, g, o, w, deep, axis) => { const q = grow(o, -w); cut(T, g, o, undefined, 'edge'); cut(T, g, q, undefined, 'field'); 
   const near = c => { let d2 = 1e9, nn = [0, 0]; o.forEach((p, i) => { const r = o[(i + 1) % o.length], l = Math.hypot(r[0] - p[0], r[1] - p[1]); if (l < 1e-6) return; const k = sat(((c[0] - p[0]) * (r[0] - p[0]) + (c[1] - p[1]) * (r[1] - p[1])) / l / l), dx = c[0] - p[0] - k * (r[0] - p[0]), dy = c[1] - p[1] - k * (r[1] - p[1]), d = Math.hypot(dx, dy); if (d < d2) { d2 = d; nn = [dx / (d || 1), dy / (d || 1)]; } }); return [d2, nn]; };
@@ -211,37 +211,26 @@ function level() {
   for (let i = 0; i < grille.length; i++) { const a = grille[i], b = grille[(i + 1) % grille.length]; if (Math.max(a[0], b[0]) <= 0) continue; const A1 = a[0] < 0 ? mixv(a, b, a[0] / (a[0] - b[0])) : a, B1 = b[0] < 0 ? mixv(a, b, a[0] / (a[0] - b[0])) : b, n = Math.max(1, Math.ceil(Math.hypot(B1[0] - A1[0], B1[1] - A1[1]) / .025)), f = (t, o) => { const p = on('nose', ...mixv(A1, B1, t)).p; return [p[0], p[1], p[2] + o]; }; for (let k = 0; k < n; k++) s.both(f(k / n, 0), f((k + 1) / n, 0), f((k + 1) / n, -.031), f(k / n, -.031), BLACK); }
   // openings in the bumper: lower intake, edge of the lip, hollows for fog lamps
   cut(T, 'nose', round([[-.1, .557], fx(.345, .557), fx(.41, .672), [-.1, .672]], [0, .03, .03, 0]), DARK);
-  seam(T, 'nose', [[-.1, .53], [.95, .53], [1.1, .545]], .007);
-  seam(T, 'nose', cr([fx(.62, .712), fx(.78, .712), fx(.88, .69), fx(.915, .62), fx(.905, .56), fx(.82, .54)], 3), .007);
-  // bonnet: seam to the wings, and the dark tray in front of the windscreen
-  seam(T, 'bonnet', cr([[.54, 2.76], [.555, 2.67], [.722, 2.47], [.83, 2.2], [.86, 2.02], [.866, 1.9]], 4), .007);
   // tray under the wipers
   cut(T, 'bonnet', [[-.1, 1.7], [.95, 1.7], [.9, 1.862], [.7, 1.945], [.4, 2.0], [-.1, 2.02]], BLACK);
   // air vents in front of the windscreen
   cut(T, 'bonnet', round([[.392, 2.069], [.831, 1.958], [.8, 2.104], [.413, 2.254]], .025), BLACK);
-  // end of the gap beside the bonnet
-  seam(T, 'nose', [fx(.545, 1.17), fx(.535, 1.108)], .007);
   for (const t of [.33, .67]) seam(T, 'bonnet', [[.415, mix(2.075, 2.24, t)], [.8, mix(1.975, 2.095, t)]], .008, DARK);
   cut(T, 'screen', rect(.055, .95, -.05, .97, .05), BLACK); cut(T, 'screen', rect(.075, .95, .035, .925, .05), MAT.glass);
 
-  /* rear: doors, lamps, seams */
+  /* rear: doors, lamps */
   const lampR = [[.845, .775], [1.2, .775], [1.2, 1.35], [.93, 1.345], [.85, 1.318]], bottom = .523;
   const doorPanel = round([[-.05, 1.346], [.47, 1.346], [.775, 1.46], [.77, 1.6], [.725, 2.11], [-.05, 2.123]], [0, .2, .1, .1, .07, 0], 2);
   // corners
   cut(T, 'rear', [[.8, .1], [1.3, .1], [1.3, .775], [.8, .775]], PLASTIC);
   cut(T, 'rear', round([[-.05, bottom], [.77, bottom], [.832, .8], [.8, .85], [-.05, .85]], [0, .16, .02, 0, 0]), PAINT);
   cut(T, 'rear', [[-.1, .1], [1.3, .1], [1.3, .523], [-.1, .523]], PLASTIC);
-  seam(T, 'rear', [[0, bottom], [0, 2.495]], .012);
-  seam(T, 'rear', round([[-.05, bottom], [.785, bottom], [.836, .85], [.834, 1.0], [.775, 1.768], [.665, 2.42], [.63, 2.495], [-.05, 2.503]],
-      [0, .17, .1, .1, .1, .08, .06, 0]), .009);
   cut(T, 'rear', grow(lampR, .006), SEAM);
   cut(T, 'rear', lampR, MAT.tail);
   cut(T, 'rear', rect(.94, 1.2, 1.09, 1.33, .01), MAT.brake);
   cut(T, 'rear', rect(.858, .925, 1.075, 1.2, .012), MAT.amber);
   cut(T, 'rear', rect(.858, .925, .93, 1.06, .012), MAT.reverse);
   stamp(T, 'rear', doorPanel, .026, .014, 2);
-  seam(T, 'rear', [[.04, 2.335], [.66, 2.335]], .006, FOLD);
-  seam(T, 'rear', [[.09, .775], [.82, .775]], .005, FOLD);
 
   /* wheel openings */
   const AR = z => z > 0 ? .43 : .415, AY = z => z > 0 ? .41 : .395;
@@ -255,14 +244,9 @@ function level() {
     cut(S, 'side', W, MAT.glass);
     seam(S, 'side', [[1.172, 1.395], [1.122, 1.98]], .032, BLACK);
     cut(S, 'side', [[1.755, 1.297], [1.67, 1.418], [1.56, 1.545], [1.39, 1.735], [1.385, 1.345], [1.59, 1.312]].reverse(), BLACK);
-    const door = DOOR; seam(S, 'side', [...door, door[0]], .007);
-    const zd = -1.103, zs0 = .4225;
-    if (g < 0) seam(S, 'side', [...round([[zs0, .335], [zs0, 2.165], [zd, 2.165], [zd, .335]], [0, .05, .05, 0]), [zs0, .335]], .007);
-    else for (const z of [zs0, zd]) seam(S, 'side', [[z, .335], [z, 2.165]], .005);
+    const zd = -1.103;
     stamp(S, 'side', SIDE_PANEL, .026, .015, 0);
     if (g < 0) cut(S, 'side', rect(-2.7, zd - .004, 1.387, 1.427, .008), DARK);
-    // roof joint
-    seam(S, 'side', [[-2.88, 2.165], [.48, 2.165]], .008);
     // broad unpainted band, and the edge of the sill
     cut(S, 'side', [[-3, .566], [ZA + .1, .566], [ZA + .1, .77], [-3, .77]], PLASTIC);
     cut(S, 'side', [[-3, .1], [ZA + .1, .1], [ZA + .1, .315], [-3, .315]], BLACK);
