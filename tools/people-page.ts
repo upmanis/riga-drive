@@ -12,8 +12,6 @@ import { EYES, gaze } from '../src/human/gaze';
 import { lookAt, mul, ortho, persp, type V3 } from '../src/math';
 import { FOLK, LOOK, PeopleDraw, type PeopleView } from '../src/people';
 import { Vehicle, type Spec } from '../src/traffic';
-// @ts-expect-error: plain JavaScript without types
-import { BICYCLES } from './traffic/bicycles.mjs';
 
 interface Shot {
   who: number;
@@ -75,7 +73,7 @@ const SMALL = `
   return vec4f(s.rgb / f32(ZOOMu * ZOOMu), 1.);
 }`;
 
-export async function draw(shots: Shot[]) {
+export async function draw(shots: Shot[], /** of a courier */ bicycle: Spec) {
   const ad = await navigator.gpu?.requestAdapter();
   if (!ad) throw new Error('This browser has no WebGPU here');
   const packed = 'texture-compression-bc',
@@ -180,8 +178,7 @@ export async function draw(shots: Shot[]) {
       p.umbrella = true;
       figure(p, POST, p.J, p.foot);
     } else if (s.act === 'ride') {
-      const { SPEC } = BICYCLES.find((b: { SPEC: Spec }) => b.SPEC.id === 'bikeCourier')!;
-      const c = Object.assign(new Vehicle(SPEC, 0), { crank: s.phase * 2 * Math.PI, stand: s.t, cadence: s.v, rest: s.t ? 0 : -1 });
+      const c = Object.assign(new Vehicle(bicycle, 0), { crank: s.phase * 2 * Math.PI, stand: s.t, cadence: s.v, rest: s.t ? 0 : -1 });
       sit(p, c, riderOf(new Cycle(c.spec, null)), world);
       figure(p, p.act!.row!, p.J, p.foot);
     } else if (s.act) act(p, s.act, s.t, p.J, p.foot);

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { BICYCLES } from './traffic/bicycles.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)),
   [out = join(tmpdir(), 'people.png'), set = 'all'] = process.argv.slice(2);
@@ -41,13 +42,14 @@ const SETS = {
 };
 const shots = (SETS[set] ?? JSON.parse(set)).map(s => ({ ...SHOT, ...s }));
 
+const bicycle = BICYCLES.map(b => b.SPEC).find(s => s.id === 'bikeCourier');
 const PAGE = '/draw-people.html',
   ANSWER = '/draw-people-result';
 const page = `<!doctype html><script type="module">
 const say = r => fetch('${ANSWER}', { method: 'POST', body: JSON.stringify(r) });
 try {
   const { draw } = await import('/tools/people-page.ts');
-  await say({ png: await draw(${JSON.stringify(shots)}) });
+  await say({ png: await draw(${JSON.stringify(shots)}, ${JSON.stringify(bicycle)}) });
 } catch (e) { await say({ error: e.stack ?? String(e) }); }
 </script>`;
 let answered;
