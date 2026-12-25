@@ -5,14 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Riga Drive admin</title>
 <link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/assets.css">
 <script type="module" src="/admin.js"></script>
 </head>
 <body>
 <header>
-  <h1>Riga Drive <span>Players</span></h1>
+  <h1>Riga Drive <span>Admin</span></h1>
+  <nav aria-label="Pages">
+    <a href="#players">Players</a>
+    <a href="#assets">Assets</a>
+  </nav>
   <p id="who"></p>
 </header>
-<main>
+<main id="stats">
   <div id="range" role="group" aria-label="Period">
     <button type="button" data-days="7">7 days</button>
     <button type="button" data-days="30">30 days</button>
@@ -47,6 +52,7 @@
   </section>
   <p class="note">Days are days in Riga. The numbers come from the players' browsers.</p>
 </main>
+<main id="assets" hidden></main>
 <div id="tip" hidden></div>
 </body>
 </html>

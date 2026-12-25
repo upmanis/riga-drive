@@ -5,6 +5,8 @@ dist-cloudflare
 # built by `npm run cities`
 public/*.pack
 public/world/
+# built by `npm run admin` and `npm run release:admin`
+admin/page/assets/
 # build results and the build queue, shared by all worktrees
 .cache/
 .DS_Store

@@ -1,5 +1,5 @@
-import type { Car } from './car'; import type { Place3 } from './focus'; import type { Vehicle } from './traffic'; import type { Act } from './body'; import type { World } from './world'; import type { Corner, Stretch } from './streets'; import { BloodMap } from './blood'; import { CUTS, DROPS, FOLK, LOOK, OWN, STAINS, WOUNDS, type PeopleView } from './people'; import { clamp, mix, type V3 } from './math'; import { FLESH } from './impact'; import { Steps } from './human/steps'; import { CLOTH, PLAYER, coloursOf, lookOf, type Outfit } from './outfit';
-import { ANL, ANR, BONES, ELL, ELR, EXTRA, HAIR, HAL, HAR, HEAD, HIL, HIR, INNER, JOINTS, KNL, KNR, LOOKS, LOWER, ME, REST, SHOE, SKIN, SOLE, UPPER, SHL, SHR, TOP, UMB, act, bones, figure, fit, mend, pose, stride, type Gait } from './body';
+import type { Car } from './car'; import type { Place3 } from './focus'; import type { Vehicle } from './traffic'; import type { Act } from './body'; import type { World } from './world'; import type { Corner, Stretch } from './streets'; import { BloodMap } from './blood'; import { CUTS, DROPS, FOLK, LOOK, OWN, STAINS, WOUNDS, type PeopleView } from './people'; import { clamp, mix, type V3 } from './math'; import { FLESH } from './impact'; import { Steps } from './human/steps'; import { PLAYER, coloursOf, lookOf, type Outfit } from './outfit'; import { dress, hex } from './wardrobe';
+import { ANL, ANR, BONES, ELL, ELR, HAL, HAR, HEAD, HIL, HIR, JOINTS, KNL, KNR, LOOKS, ME, REST, SHL, SHR, TOP, UMB, act, bones, figure, fit, mend, pose, stride, type Gait } from './body';
 const WALK = 0, WAIT = 1, FLEE = 2, DOWN = 3, RISE = 4, NOWHERE: Corner = { x: 0, z: 0, out: [] }, NONE: Stretch = { a: NOWHERE, b: NOWHERE, half: 0, cross: false, busy: 0 }, REACH = 115 /* metres around the player that are filled with people */, G = 9.81, STEP = 1 / 120, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t: number) => t * t * (3 - 2 * t);
 /** how well people dodge: seconds ahead at which they notice the car, and how fast they run (m/s, plus their pace). Lower = easier to run over */
 const NOTICE = 1.1, DASH = 2.9;
@@ -28,9 +28,6 @@ export class Person implements Gait {
   /** thrown out of a car: this fall does not injure */ soft = false; /** still touching the car they came from, which lets them through until they are clear of it */ leaving = false; /** seconds on the ground */ rest = 0; /** which way they are swung round while falling, rad/s² */ swing = 0;
   /** the last pose, to change smoothly into the next one: which, when it began, the joints and feet as seen from the person, and where that was */ doing = ''; mixing = 9; was = new Float32Array(JOINTS * 3 + 6); spot: [number, number, number, number] = [0, 0, 0, 0];
 }
-const hex = (s: string) => [1, 3, 5].map(i => (parseInt(s.slice(i, i + 2), 16) / 255) ** 2.2);
-const SKINS = ['#e8bfa2', '#dcae90', '#eccbb2', '#d6a583', '#b98361', '#7d5138'], HAIRS = ['#2a1f18', '#4a3524', '#6e5236', '#a3835a', '#c9ab78', '#8e8a85', '#18130f', '#5a3826'], COATS = ['#22262d', '#39424e', '#1d2b44', '#5b4a3a', '#6a3331', '#3d4f3c', '#8a7c66', '#b9a98d', '#46546b', '#2f2f31', '#6f4a37', '#6d6f73', '#c4bfb4', '#365a63'], TROUSERS = ['#23262c', '#2c3a52', '#3d4f6b', '#1c1c1e', '#57503f', '#4b4b4e', '#6a5b47'], SHOES = ['#17150f', '#2f2219', '#4a3322', '#d8d4cc', '#26262a', '#5d6470', '#a9a59c'], EXTRAS = ['#7a2230', '#20303f', '#c39a35', '#2f5140', '#1d1d20', '#8b3f2c', '#3c5f86'], JEANS = ['#2c3a52', '#3d4f6b', '#566b8a', '#22293a', '#30343c'], SUITS = ['#1f2530', '#2b2d33', '#3a3f4a', '#4a3d33', '#26304a', '#5c5a55'], DRESSES = ['#6a3331', '#1d2b44', '#2f5140', '#22262d', '#8a6a4a', '#7d3a52', '#46546b'], SHIRTS = ['#dedcd6', '#1f2126', '#8f9499', '#c9bda6', '#3c4b63', '#6c2f33', '#4d5a48'];
-const { plain: PLAIN, denim: DENIM, knit: KNIT, wool: WOOL, check: CHECK } = CLOTH;
 
 /** how much of a blow by a bicycle hurts, compared with a car */ export const LIGHT = 0.45;
 /** a bicycle courier, see traffic.ts */ interface Rider { x: number; z: number; yaw: number; vx: number; vz: number; tip: number; fell: number; hurt: number; pool: number; smear: number; slot: number; wounds: Float32Array }
@@ -86,13 +83,12 @@ export class Crowd {
       Object.assign(p, { here: true, guise: null, state: WALK, since: 0, until: 8 + this.rnd() * 60, edge: E, v: 0, crouch: 0, limp: 0, dead: false, hurt: 0, bleeding: 0, asleep: false, calm: 0, pool: 0, wounds: 0, bump: 0, hitAt: -9, markAt: -9, smear: 1, seen: 0, stuck: 0, fresh: true, time: this.rnd() * 99, phase: this.rnd() }); [p.from, p.to] = this.rnd() < .5 ? [E.a, E.b] : [E.b, E.a]; p.side = this.rnd() ** 1.3 * 1.7 + .1; p.pace = 1.05 + this.rnd() * .6; p.nerve = .3 + this.rnd() * .7; p.variant = Math.floor(this.rnd() * ME); p.scale = LOOKS[p.variant].woman ? .91 + this.rnd() * .08 : .97 + this.rnd() * .1; p.girth = .94 + this.rnd() ** 2 * .24; p.turn = 0; p.phone = this.rnd() < .16; p.pockets = !LOOKS[p.variant].bag && this.rnd() < .4; p.rain = this.rnd() < .65; p.umbrella = false;
       const T = this.pt(p.to), F = this.pt(p.from), L = Math.hypot(T[0] - F[0], T[1] - F[1]) || 1, ux = (T[0] - F[0]) / L, uz = (T[1] - F[1]) / L, off = Math.min(E.half, p.side); p.x = x - uz * off; p.z = z + ux * off; p.yaw = Math.atan2(ux, uz); p.y = this.wld.groundH(p.x, p.z); this.dress(p, k); return; } p.here = false;
   }
-  /** Colours of one person; the fourth number of each is the kind of cloth (people.wgsl), or how much beard shows on the skin. */
+  /** Colours of one person, see wardrobe.ts. */
   private dress(p: Person, k: number) {
-    const o = k * LOOK, L = this.view.looks, K = LOOKS[p.variant], old = this.rnd() < .2, set = (s: number, c: number[], kind = 0, m = 1) => { for (let j = 0; j < 3; j++) L[o + s * 4 + j] = c[j] * m; L[o + s * 4 + 3] = kind; }, some = () => .85 + this.rnd() * .4, jeans = !K.woman ? this.rnd() < .5 : K.top !== 'dress' && this.rnd() < .5;
-    const tone = Math.floor(this.rnd() ** 1.7 * SKINS.length); set(SKIN, hex(SKINS[tone]), K.woman ? 0 : K.beard ? 1 : this.rnd() ** 2 * .4); set(HAIR, hex(old ? '#a8a5a0' : tone > 3 ? this.pick(['#18130f', '#2a1f18']) : this.pick(HAIRS)));
-    set(UPPER, hex(this.pick(K.top === 'blazer' ? SUITS : K.top === 'dress' ? DRESSES : COATS)), K.top === 'jumper' ? KNIT : K.top === 'coat' ? WOOL : PLAIN, some()); set(LOWER, hex(K.top === 'dress' ? this.pick(['#1b1a1c', '#8d6a55', '#2b2b30']) : this.pick(jeans ? JEANS : TROUSERS)), jeans ? DENIM : PLAIN, some());
-    if (K.top === 'blazer' && this.rnd() < .6) L.copyWithin(o + LOWER * 4, o + UPPER * 4, o + UPPER * 4 + 4); // a suit
-    const shoe = this.pick(K.boots || K.top === 'blazer' || K.top === 'coat' ? SHOES.slice(0, 3) : SHOES); set(SHOE, hex(shoe)); set(EXTRA, hex(this.pick(EXTRAS)), K.hat || K.scarf ? KNIT : PLAIN); set(INNER, hex(K.top === 'blazer' ? this.pick(['#e6e6e4', '#c3d2e4', '#e6e6e4', '#d9c9cf']) : this.pick(SHIRTS)), K.top === 'jacket' && !K.woman && this.rnd() < .35 ? CHECK : PLAIN); set(SOLE, hex(SHOES.indexOf(shoe) > 2 ? '#d5d2ca' : '#141312')); L.fill(0, o + WOUNDS, o + LOOK); this.view.variant[k] = p.variant;
+    const o = k * LOOK;
+    dress(LOOKS[p.variant], this.rnd, this.view.looks, o);
+    this.view.looks.fill(0, o + WOUNDS, o + LOOK);
+    this.view.variant[k] = p.variant;
   }
 
   // ---------- once per picture ----------
