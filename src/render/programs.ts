@@ -307,7 +307,7 @@ export class RenderPrograms extends RenderBase {
     this.T.sign = this.tex(2048, TALL, 'rgba8unorm', 9, 1, 0x16);
     d.queue.copyExternalImageToTexture({ source: paintSigns() }, { texture: this.T.sign }, [2048, TALL]);
     this.mips(this.T.sign);
-    const ads = new Worker(new URL('./sign-worker.ts', import.meta.url), { type: 'module' });
+    const ads = new Worker(new URL('../sign-worker.ts', import.meta.url), { type: 'module' });
     ads.onmessage = e => {
       if (!e.data) {
         this.mips(this.T.sign);
