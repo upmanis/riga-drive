@@ -1,6 +1,6 @@
 import { BONES, LODS, LOOKS, ME, VARIANTS, bodyMesh, type Look } from './body'; import type { BloodMap } from './blood'; import type { V3 } from './math';
 export const FOLK = 256 /* people at most */, DROPS = 900, /** marks on the car, 16 x 4, then the pieces of a courier at rest, 17 matrices, then four wounds for each of twenty couriers; see stains in scene.wgsl */ RESTS = 64, CUTS = RESTS + 17 * 16, STAINS = CUTS + 20 * 16, /** numbers per person: nine colours, then from WOUNDS on four wounds */ LOOK = 52, WOUNDS = 36;
-/** place 0 is the player on foot, the next ones are drivers who were pulled out of their cars */ export const PULLED = 7;
+/** place 0 is the player on foot, the next ones are the drivers: twenty at the wheel, and those who were pulled out */ export const PULLED = 27;
 /** then police officers, in their cars and out of them, see crew.ts; everybody after them walks the streets */
 export const OFFICERS = 8, /** and the last places before OWN: the honour guard, see guards.ts */ GUARDS = 2, OWN = 1 + PULLED + OFFICERS + GUARDS;
 /** What the simulation hands over for each frame. */

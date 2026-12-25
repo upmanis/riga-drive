@@ -173,14 +173,13 @@ function vehicle(list: Listed, spec: Spec): Card {
         lod = lods ? of<number>('model') : -1;
       if (lod >= 0) return { parts: [{ mesh: parked, lod, mats: [IDENTITY], paint }] };
       const [left, right] = hinge ? of<number[]>('doors') : [0, 0],
-        ajar = left + right > 0,
         more = { paint, lamps: mine ? 0 : of<number>('lamps'), moves: true },
-        body = ajar ? `tro_${id}` : mine ? 'carBody' : `tr_${id}`,
+        body = hinge ? /* as in the game: with a cabin behind clear windows */ `tro_${id}` : mine ? 'carBody' : `tr_${id}`,
         parts: Part[] = [
           { mesh: body, mats: [IDENTITY], ...more },
           { mesh: mine ? 'wheel' : `trw_${id}`, mats: wheels(spec.axle, spec.track, spec.wheelR, of<number>('steer')), ...more },
         ];
-      if (ajar) parts.push({ mesh: `trl_${id}`, mats: [door(hinge, 1, left)], ...more }, { mesh: `trr_${id}`, mats: [door(hinge, -1, right)], ...more });
+      if (hinge) parts.push({ mesh: `trl_${id}`, mats: [door(hinge, 1, left)], ...more }, { mesh: `trr_${id}`, mats: [door(hinge, -1, right)], ...more });
       const [lights, brake, reverse] = mine ? of<number[]>('lamps') : [];
       return { parts, e36: mine ? { lights, brake, reverse } : undefined };
     },

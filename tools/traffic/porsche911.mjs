@@ -10,6 +10,7 @@
 import earcut from 'earcut';
 import { M, Mesh, Soup, MAT, add, box, cr, cross, curve, hex, mir, mix, mul, norm, plate, sat, smooth, sub, tube, wheelFrom } from './kit.mjs';
 import { cutFace, openDoors } from './doors.mjs';
+import { clearCabin } from './clear.mjs';
 import { SHOWN, flat, letters } from './badges.mjs';
 export const SPEC = {
   id: 'porsche911', name: '911 Turbo S', length: 4.551, width: 1.9, height: 1.305, front: 2.258, rear: 2.293, axle: 1.225, track: 1.5855, wheelR: .3535,
@@ -617,7 +618,8 @@ export function body() {
   return m;
 }
 
-export function wheel() { // 21 inch centre-lock wheel, dark, five pairs of forked spokes; the tyre is as wide as the mean of front and rear
+export function wheel() { // 21 inch centre-lock wheel, dark, five pairs of forked spokes
+  const NARROW = 0.88; // of the mean of the front and rear tyre: wider ones would stick out of the front wings
   const t = new Mesh(), L = (p, n, [mat, col, e]) => t.lathe([0, 0, 0], p, n, col, mat, e), RIM = [M.CHROME, [.13, .135, .145], [0, 0]],
     CAP = [M.CHROME, [.3, .3, .31], [0, 0]];
   L([
@@ -645,6 +647,7 @@ export function wheel() { // 21 inch centre-lock wheel, dark, five pairs of fork
     const a = n / 6 * Math.PI * 2, P = (r, o, y) => [Math.cos(a) * r - Math.sin(a) * o, y, Math.sin(a) * r + Math.cos(a) * o];
     t.quad(P(.033, -.006, .1085), P(.033, .006, .1085), P(.043, .006, .1045), P(.043, -.006, .1045), null, MAT.dark[1], MAT.dark[0], MAT.dark[2]);
   }
+  for (let k = 1; k < t.v.length; k += 14) t.v[k] *= NARROW;
   return wheelFrom(t);
 }
 
@@ -654,4 +657,4 @@ export const DOORS = {
   cabin: { floor: FLOOR, roof: 1.25, dash: .42, back: -.72, half: .7, top: .5, belt: .88, front: .9, seat: [.36, .42, -.14], wheel: [.36, .8, .24], wide: .8,
     line: f => f.every(v => v[1] > .8 && v[2] < .95) && f[0][11] !== M.TLAMP && f[0][8] !== ARM[1][0] },
 };
-export const doors = () => openDoors(body(), DOORS);
+export const doors = () => clearCabin(openDoors(body(), DOORS), DOORS.cabin, { seat: [.46, -.62], shelf: .84, end: -1.5 });
