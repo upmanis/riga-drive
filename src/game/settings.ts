@@ -2,8 +2,9 @@
 import { onLanguage, t as tr, type Text } from '../language';
 import { clamp } from '../math';
 import type { Renderer } from '../renderer';
+import { choose, onSetting, setting } from '../settings';
 import type { Traffic } from '../traffic';
-import { $, recall, remember } from './page';
+import { $ } from './page';
 
 const QUALITY: Text[] = ['Automatic', 'Sharp', 'Fast'];
 
@@ -15,7 +16,7 @@ export class Quality {
   private next = performance.now() + 3000;
 
   constructor(private R: Renderer) {
-    this.set(clamp(+(recall('quality') ?? 0) | 0, 0, 2));
+    this.set(clamp(+(setting('quality') ?? 0) | 0, 0, 2));
     onLanguage(() => {
       $('quality').textContent = tr(QUALITY[this.level]);
     });
@@ -29,7 +30,7 @@ export class Quality {
     R.out = q === 1 ? d : q === 0 ? Math.min(1.5, d) : 1;
     R.scale = q === 2 ? 0.8 : 1;
     $('quality').textContent = tr(QUALITY[q]);
-    remember('quality', String(q));
+    choose('quality', String(q));
   }
   turn() {
     this.set((this.level + 1) % 3);
@@ -56,9 +57,10 @@ export function carSwitch(traffic: Traffic) {
   const set = (on: boolean) => {
     traffic.hide(!on);
     $('cars').textContent = tr(on ? 'On' : 'Off');
-    remember('cars', on ? '1' : '0');
+    choose('cars', on ? '1' : '0');
   };
-  if (recall('cars') === '0') set(false);
+  if (setting('cars') === '0') set(false);
+  onSetting('cars', v => set(v !== '0'));
   onLanguage(() => {
     $('cars').textContent = tr(traffic.hidden ? 'Off' : 'On');
   });

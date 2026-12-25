@@ -18,11 +18,13 @@ const files = readdirSync(OUT, { recursive: true }).map(n => [n, statSync(new UR
 console.log(`dist-cloudflare/: ${files.length} files, ${(files.reduce((n, [, s]) => n + s.size, 0) / 1e6).toFixed(1)} MB, the largest ${files[0][0]} with ${(files[0][1].size / 1e6).toFixed(1)} MB`);
 
 if (to) {
-  // Wrangler needs a newer Node than some have, so it brings its own
-  run('npx', '-y', '-p', 'node@22', '-p', `wrangler@${WRANGLER}`, 'wrangler', 'deploy', '--name', WORKERS[to], ...(to === 'live' ? ['--domain', DOMAIN] : []), '--message', commit + (changed ? ' with changes' : ''));
+  // Wrangler needs a newer Node than some have, so it brings its own. Name, address and database of each copy are in wrangler.jsonc. The database first: the new code may need what the migrations add
+  const wrangler = (...args) => run('npx', '-y', '-p', 'node@22', '-p', `wrangler@${WRANGLER}`, 'wrangler', ...args, '--env', to === 'live' ? 'live' : '');
+  wrangler('d1', 'migrations', 'apply', 'DB', '--remote'); wrangler('deploy', '--message', commit + (changed ? ' with changes' : ''));
   // what players get must be what was built: the page, its scripts, the lists and the first city files
   const site = `https://${to === 'live' ? DOMAIN : `${WORKERS[to]}.${HOST}`}/`, look = files.map(([n]) => n).filter(n => /^(index\.html|assets\/.*|world\/(base|rim|doors|monument)\.pack|world\/l_.*\.json)$/.test(n)), end = Date.now() + 180000 /* a new address needs a minute for its certificate, and a release some seconds to be everywhere */;
   const same = async n => { try { const r = await fetch(site + (n === 'index.html' ? '' : n), { cache: 'no-store' }); return r.ok && (r.headers.get('x-robots-tag') === 'noindex') === (to === 'test') && Buffer.from(await r.arrayBuffer()).equals(readFileSync(new URL(n, OUT))); } catch { return false; } };
   let left = look; for (;;) { const ok = await Promise.all(left.map(same)); left = left.filter((_, i) => !ok[i]); if (!left.length) break; if (Date.now() > end) throw new Error(`${site} does not serve what was built: ${left.join(', ')}`); await new Promise(f => setTimeout(f, 5000)); }
-  console.log(`${site} serves ${commit}: ${look.length} files checked`);
+  const api = await fetch(site + 'api/me', { cache: 'no-store' }).then(r => r.json()).catch(() => null); if (typeof api?.signIn !== 'boolean') throw new Error(`${site}api/me does not answer`);
+  console.log(`${site} serves ${commit}: ${look.length} files checked, ${api.signIn ? 'players can sign in' : 'nobody can sign in, because its secrets are missing ("Accounts" in README.md)'}`);
 }

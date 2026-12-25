@@ -1,5 +1,6 @@
 // Starts the game and keeps it going: loads the city, puts car, traffic, people and trams into it, and moves and draws everything.
 // The parts with a life of their own are in game/: page, sky, settings, controls, camera, atlas, hud.
+import './account';
 import { noPinch } from './touch';
 import { Car, type Input } from './car';
 import { Renderer, type CarState, type View } from './renderer';
@@ -267,7 +268,7 @@ async function start() {
     controls.poll();
     const i = controls.drive(),
       sweep = +controls.keys.has('BracketRight') - +controls.keys.has('BracketLeft');
-    if (sweep) sky.setTime(sky.hour + sweep * dt * 2, true);
+    if (sweep) sky.turnTime(sweep * dt * 2);
     sky.step(dt);
     tick(dt, i);
     draw(dt);

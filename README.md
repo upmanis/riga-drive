@@ -41,6 +41,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `…/detailed/` old town | `st-peters`, `riga-cathedral`, `st-james`, `st-john`, `our-lady-of-sorrows`, `st-saviours`, `st-mary-magdalene`, `reformed-church`, `riga-castle`, `blackheads`, `town-hall`, `occupation-museum`, `three-brothers`, `great-guild`, `small-guild`, `saeima`, `riga-bourse`, `dannenstern-house`, `mencendorff-house`. The extension of the Occupation Museum is newer than the scan, so it comes from photographs only |
 | `…/detailed/` station and market | `central-station`, `origo`, `origo-one`, `bus-station`, `forum-stockmann` and the five halls `market-*`. The names Origo, Forum Cinemas, Stockmann and Latvijas Dzelzceļš are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without. The heights of `origo-one`, newer than the scan, are a guess |
 | `…/detailed/` centre and suburb | `old-gertrude`, `alexander-nevsky`, `university`, `corner-house`, `world-trade-centre` (heights measured, façades a guess), `peter-paul-church`, `bank-of-latvia`, `latvian-society`, `riga-circus`, `academy-of-sciences`, `jesus-church`, `annunciation-church`, `ghetto-museum-house` and three warehouses `spikeri-*` |
+| `…/detailed/` Avoti and Latgale suburb | `st-francis`, `all-saints`, `grebenshchikov-church`, `matthew-church`, `salvation-temple`: heights measured, street sides from photographs, hidden sides a guess. `st-francis/kit.mjs` holds their shared parts. Old houses of Avotu iela: `stabu-87`, `avotu-41b`, `avotu-32`, `avotu-27a`, `avotu-27`, `matisa-85a`; `stabu-87/kit.mjs` builds low town houses over any outline |
 | `…/detailed/dailes-theatre` | The Dailes Theatre: glass foyer on columns, the hall with its folded concrete relief (`relief.mjs`, a sheet of flat facets that checks itself for gaps), chamber hall, stage tower. The rear is a guess and the posters are invented; `BRANDS=0 npm run cities` builds it without the names |
 | `…/detailed/` left bank | `national-library`, `saules-akmens` (Swedbank), `radisson-daugava`, `lu-nature-house`, `lu-science-house`, `lu-letters-house` (almost all a guess: no open photograph), `tv-centre`, `railway-museum`. The names Swedbank and Radisson Blu are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without |
 | `data/bridges.json`, `data/bridges/`, `tools/bridges.mjs` | The bridges, see [Bridges](#bridges) |
@@ -532,18 +533,51 @@ Cloudflare does not charge for downloads. There are two copies:
 
 | Address | What it is for |
 |---|---|
-| https://rigadrive.com | Production, for players. From the newest `main` only. Also at https://riga-drive.riga-block.workers.dev |
+| https://rigadrive.com | Production, for players. From the newest `main` only |
 | https://riga-drive-test.riga-block.workers.dev | For trying things out, from any branch. Hidden from search engines |
 
     npm run release test
     npm run release live
 
-Each builds the city and the site, uploads them and checks that the address serves what was built. `live` refuses to run with changes that are not committed, or if the checkout is not the newest `main`. A file over Cloudflare's limit of 25 MiB stops the release. Sign in once before the first release: `npx -y -p node@22 -p wrangler@4.177.0 wrangler login`.
+Each builds the city and the site, brings the database up to date, uploads everything and checks that the address serves what was built. `live` refuses to run with changes that are not committed, or if the checkout is not the newest `main`. A file over Cloudflare's limit of 25 MiB stops the release. Sign in once before the first release: `npx -y -p node@22 -p wrangler@4.177.0 wrangler login`.
 
 To go back to the release before, city included (use the name `riga-drive-test` for the test copy):
 
     npx -y -p node@22 -p wrangler@4.177.0 wrangler rollback --name riga-drive --message "why"
 
-The domain is registered at Namecheap, and its nameservers are Cloudflare's. `npm run release live` attaches it to the live copy. Two settings are only in the Cloudflare dashboard, under `rigadrive.com`: "Always Use HTTPS" (browsers offer WebGPU on https only) and a redirect rule from `www` to `rigadrive.com`.
+The database stays as it is then, so every migration has to leave the release before working.
+
+The domain is registered at Namecheap, and its nameservers are Cloudflare's. `wrangler.jsonc` attaches it to the live copy. Two settings are only in the Cloudflare dashboard, under `rigadrive.com`: "Always Use HTTPS" (browsers offer WebGPU on https only) and a redirect rule from `www` to `rigadrive.com`.
 
 To look at the copy locally, run `npm run cloudflare` and start `riga-cloudflare` from `.claude/launch.json`. The settings are in `wrangler.jsonc`.
+
+## Accounts
+
+Players can sign in with Google, and then have their settings on every computer. Nobody has to. `worker/` runs on Cloudflare and answers `/api/`; everything else is still files, which cost nothing.
+
+| Address | What it does |
+|---|---|
+| `GET /api/me` | Whether one can sign in here, who is signed in, and their settings. Asked once per visit |
+| `PUT /api/settings` | Saves the settings that are named |
+| `DELETE /api/me` | Deletes the player and everything known about them |
+| `/api/auth/…` | Signing in and out, by [Better Auth](https://better-auth.com) |
+
+- Whoever saves or deletes says for which player, in the header `X-Player`. A tab that was open before somebody else signed in is refused, and then shows who is playing.
+- Of what Better Auth offers, `worker/index.ts` lets through only what the game uses.
+- The test copy and production have a database each (Cloudflare D1, kept in the EU): `riga-drive-test` and `riga-drive`. The tables are in `migrations/`.
+- `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The picture quality stays with the computer.
+- From Google only the address and the account number are kept. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a name, picture or key from Google is kept.
+
+### Switching it on
+
+Without its three secrets a copy works as before and shows no account button. For each copy once:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients) make a client of the type "Web application". Use one for the test copy and another for production. Redirect address: `https://rigadrive.com/api/auth/callback/google`, for the test copy `https://riga-drive-test.riga-block.workers.dev/api/auth/callback/google`. On the consent screen, name `https://rigadrive.com/privacy` as the privacy page and publish the app; until then only test users can sign in.
+2. Release the copy once, so that it exists with its database.
+3. Give it the secrets. Each command asks for the value; for production write `--env live`:
+
+       npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put GOOGLE_CLIENT_ID --env ""
+       npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put GOOGLE_CLIENT_SECRET --env ""
+       openssl rand -base64 32 | npx -y -p node@22 -p wrangler@4.177.0 wrangler secret put BETTER_AUTH_SECRET --env ""
+
+A new `BETTER_AUTH_SECRET` signs everybody out. To try it locally, put the three in `.dev.vars`, which is not in git, and add `http://localhost:5250/api/auth/callback/google` to the test client.
