@@ -1,19 +1,14 @@
 # Roofs to review
 
-409 buildings whose height was not measured before and whose match with the city's 3D model was not clear enough to correct them automatically. Their records are unchanged. How the others were measured: "Roofs" in the README.
+387 buildings whose height was not measured before and whose match with the city's 3D model was not clear enough to correct them automatically. Their records are unchanged. How the others were measured: "Roofs" in the README.
 
 `ours` and `city` are the height of the roof edge above the pavement in metres, `rise` is how far the city's roof goes up from there. The largest differences come first. The city's number is only a hint here: the last column says why it may be wrong.
 
 
-## centre (93)
+## centre (87)
 
 | Map ID | Building | Record from | m² | ours | city | rise | Why it needs a look |
 |---|---|---|---|---|---|---|---|
-| 160968533 | Elizabetes iela 61 (ground floor) | photo | 220 | 5 | 14.6 | 0.6 | 1 floors in the photograph, but 14.6 m high |
-| 161228608 | Raiņa bulvāris 3A | typical | 230 | 12.5 | 21.2 | 1.6 | roof edge at different heights (middle half spans 4.5 m) |
-| 162715958 | Dzirnavu iela 57A (tower) | photo | 137 | 30.2 | 38.7 | 12.6 | roof rises 12.6 m: tower or taller part |
-| 162715944 | Baznīcas iela 10/12 | typical | 403 | 17.4 | 9 | 9.3 | 2 buildings of the city model on one outline; roof edge at different heights (middle half spans 10.7 m); roof rises 9.3 m: tower or taller part |
-| 162715960 | Baznīcas iela 12A (annex) | typical | 74 | 5.1 | 13.4 | 9.3 | roof rises 9.3 m: tower or taller part |
 | 632311284 | Jēkaba iela 24 (rear block) | photo | 1079 | 11.7 | 19.5 | 3.4 | roof edge at different heights (middle half spans 4.8 m); 3 floors in the photograph, but 19.5 m high |
 | 161050093 | Kr. Barona iela 7 | photo | 622 | 19.9 | 12.2 | 12.3 | 2 buildings of the city model on one outline; roof edge at different heights (middle half spans 12.3 m); roof rises 12.3 m: tower or taller part; 5 floors in the photograph, but 12.2 m high |
 | 161050103 | Tērbatas iela 8B | typical | 560 | 16.2 | 23.5 | 1.2 | only 80 % covered by the city model |
@@ -23,7 +18,6 @@
 | 159302977 | Jura Alunāna iela 2 (courtyard wing) | typical | 379 | 16.2 | 22.5 | 2.6 | roof edge at different heights (middle half spans 18.1 m) |
 | 159302967 | Courtyard building near Skolas iela | typical | 524 | 16.2 | 10 | 3.8 | 2 buildings of the city model on one outline; roof edge at different heights (middle half spans 4 m) |
 | 159291045 | Kr. Valdemāra iela 19 | photo | 534 | 12.5 | 18.6 | 2.3 | roof edge at different heights (middle half spans 12.4 m); 3 floors in the photograph, but 18.6 m high |
-| 162715942 | Baznīcas iela 12A (Seventh-day Adventist church) | photo | 498 | 18.8 | 12.7 | 3.5 | church: tower or dome; 2 floors in the photograph, but 12.7 m high |
 | 88020075 | Raiņa bulvāris 9 (French embassy) | photo | 1121 | 8.8 | 14.7 | 2.6 | 2 floors in the photograph, but 14.7 m high; mansard in the photograph, but no steep part in the city model: its edge may be the top of the mansard |
 | 88171317 | Skolas iela 1 | photo | 917 | 8.8 | 14.6 | 0 | 2 floors in the photograph, but 14.6 m high |
 | 87914879 | Ukrainas neatkarības iela 2 (Russian embassy) | photo | 714 | 12.5 | 18.2 | 4.6 | 3 floors in the photograph, but 18.2 m high |
@@ -103,15 +97,10 @@
 | 1050719759 | Gatehouse on Vingrotāju iela | typical | 51 | 3.5 | 3.4 | 0.5 | only 75 % covered by the city model |
 | 129820718 | Tērbatas iela 13 | photo | 455 | 19.8 | 19.8 | 4.7 | roof edge at different heights (middle half spans 3.2 m) |
 
-## north (110)
+## north (105)
 
 | Map ID | Building | Record from | m² | ours | city | rise | Why it needs a look |
 |---|---|---|---|---|---|---|---|
-| 100409358 | Dzirnavu iela 31 | typical | 436 | 7.1 | 17.5 | 7.5 | roof edge at different heights (middle half spans 4 m); 2 floors on the map, but 17.5 m high |
-| 99886710 | M4a, Mednieku iela 4A | photo | 747 | 25.4 | 15.6 | 7 | roof edge at different heights (middle half spans 3.8 m); 7 floors in the photograph, but 15.6 m high |
-| 1377801510 | Courtyard building at 212, -865 | typical | 137 | 12.5 | 3 | 0.1 | only 67 % covered by the city model; 2 buildings of the city model on one outline |
-| 159279382 | Krišjāņa Valdemāra iela 16 | typical | 294 | 16.2 | 7.8 | 3.3 | 2 buildings of the city model on one outline |
-| 614858559 | Dzirnavu iela 36A | typical | 247 | 16.2 | 24.3 | 3.3 | roof edge at different heights (middle half spans 3.5 m) |
 | 1324231058 | Krišjāņa Valdemāra iela 31A | map | 45 | 3.8 | 11.8 | 14 | roof rises 14 m: tower or taller part |
 | 435823564 | Mednieku iela 5 | typical | 272 | 12.5 | 20.4 | 3.5 | roof edge at different heights (middle half spans 9.6 m); 3 floors on the map, but 20.4 m high |
 | 183393521 | Dzirnavu iela 41A | typical | 134 | 12.5 | 20 | 2.2 | 2 buildings of the city model on one outline |
@@ -218,20 +207,10 @@
 | 158064981 | Skolas iela 24 | typical | 257 | 23.6 | 23.6 | 1.1 | roof edge at different heights (middle half spans 15.2 m) |
 | 515861260 | Courtyard building at -382, -938 | typical | 127 | 8.8 | 8.8 | 0.8 | only 75 % covered by the city model |
 
-## old-town (206)
+## old-town (195)
 
 | Map ID | Building | Record from | m² | ours | city | rise | Why it needs a look |
 |---|---|---|---|---|---|---|---|
-| 87493930 | near Pils iela 22 | typical | 201 | 19.8 | 9.1 | 4.9 | 5 floors on the map, but 9.1 m high |
-| 87191523 | Pils iela 23 | photo | 1229 | 11.9 | 22.3 | 1.9 | 3 floors on the map, but 22.3 m high |
-| 157394371 | near Krišjāņa Barona iela 20 | typical | 90 | 19.9 | 9.6 | 10.8 | roof rises 10.8 m: tower or taller part |
-| 157394401 | near Krišjāņa Barona iela 18 | typical | 111 | 16.2 | 6 | 2.7 | 2 buildings of the city model on one outline |
-| 161847508 | Teātra iela 10 | typical | 519 | 23.5 | 13.3 | 10.4 | roof edge at different heights (middle half spans 7.2 m); roof rises 10.4 m: tower or taller part; 6 floors on the map, but 13.3 m high |
-| 2269137 | Vaļņu iela 5 | typical | 470 | 10.3 | 20 | 2.7 | 2 buildings of the city model on one outline; roof edge at different heights (middle half spans 5.9 m) |
-| 45855517 | Jāņa iela 18 | photo | 102 | 4.8 | 14.3 | 4.6 | roof edge at different heights (middle half spans 13.3 m); 1 floors on the map, but 14.3 m high |
-| 45107386 | Tirgoņu iela 10 | photo | 269 | 18.7 | 9.4 | 10.1 | roof rises 10.1 m: tower or taller part; 5 floors in the photograph, but 9.4 m high |
-| 157821129 | Tirgoņu iela 3 | photo | 139 | 12.5 | 3.6 | 0.3 | 3 floors in the photograph, but 3.6 m high |
-| 168955855 | BluOr Banka | typical | 972 | 12.4 | 20.7 | 6.7 | roof edge at different heights (middle half spans 3.9 m) |
 | 168955837 | Rāmera tower | photo | 31 | 10.3 | 18.1 | 3.1 | roof edge at different heights (middle half spans 3.1 m); 3 floors in the photograph, but 18.1 m high |
 | 130003537 | Laipu iela 1 | typical | 72 | 11.9 | 19.6 | 3.9 | roof edge at different heights (middle half spans 3.9 m) |
 | 102682886 | Benjamiņu nams | photo | 861 | 12.5 | 20.2 | 3.4 | drawn from several parts on the map; 3 floors on the map, but 20.2 m high |
@@ -339,8 +318,7 @@
 | 45855516 | Jāņa iela 16 | photo | 141 | 10.3 | 12.1 | 5.2 | roof edge at different heights (middle half spans 4.3 m) |
 | 356743204 | Kalēju iela 7 | typical | 117 | 10.3 | 12.1 | 5.3 | roof edge at different heights (middle half spans 3.2 m) |
 | 93867586 | Zigfrīda Annas Meierovica bulvāris 16 | typical | 542 | 19.9 | 21.6 | 2.3 | roof edge at different heights (middle half spans 4.2 m) |
-| 45107403 | near Tirgoņu iela 3 | typical | 262 | 11.9 | 13.6 | 5.6 | 2 buildings of the city model on one outline; roof edge at different heights (middle half spans 5.2 m) |
-| 130003536 | near Kaļķu iela 11B | typical | 1202 | 15.5 | 13.8 | 4.6 | 3 buildings of the city model on one outline; roof edge at different heights (middle half spans 3.1 m) |
+| 45107403 | Grey house beside Tirgoņu iela 3 | photo | 262 | 11.9 | 13.6 | 5.6 | 2 buildings of the city model on one outline; roof edge at different heights (middle half spans 5.2 m) |
 | 39459313 | Kaļķu iela 1, old Riga Technical University | photo | 3020 | 16.4 | 18 | 10.4 | drawn from several parts on the map; 2 buildings of the city model on one outline; roof edge at different heights (middle half spans 5.6 m); roof rises 10.4 m: tower or taller part |
 | 45548922 | Italian embassy | photo | 390 | 19.9 | 21.5 | 4.2 | roof edge at different heights (middle half spans 3.1 m) |
 | 162177616 | Meistaru iela 6 | typical | 199 | 15.5 | 17.1 | 1.4 | 2 buildings of the city model on one outline; roof edge at different heights (middle half spans 3.6 m) |
