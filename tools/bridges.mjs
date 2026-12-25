@@ -14,12 +14,13 @@ const loaded = new Map();
 export async function bridgesFor(osm) { const names = new Set(osm.filter(e => e.type !== 'node').map(e => bridgeOf((e.type === 'way' ? 'w' : 'r') + e.id)).filter(Boolean)), out = {}; for (const n of [...names].sort()) { const f = new URL(n + '/model.mjs', BRIDGE_FOLDERS); if (!loaded.has(n)) loaded.set(n, existsSync(f) ? (await import(f)).default : {}); out[n] = loaded.get(n); } return out; }
 /** metres inside an outline, negative outside */
 export function inRing(r, x, z) { let d = 1e9; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const p = r[j], q = r[i], dx = q[0] - p[0], dz = q[1] - p[1], t = Math.min(1, Math.max(0, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(p[0] + dx * t - x, p[1] + dz * t - z)); } return inPoly(r, x, z) ? d : -d; }
-/** Where a road for cars on a bridge runs on past the outline of its deck: middles of circles [x, z, r] that belong to the deck as well. Without them the road has a crack there, down to the level below. */
+/** Where a road for cars on a bridge runs on past the outline of its deck. discs: middles of circles [x, z, r] that belong to the deck as well, pavements included; without them the road has a crack there, down to the level below. onward: [from, to, width], the first metres of the road that goes on from the end of such a way. */
 export function deckTails(ways, pts, rings) {
-  const out = []; if (!rings.length) return out; const inside = (x, z) => { let d = -1e9; for (const r of rings) d = Math.max(d, inRing(r, x, z)); return d; };
-  for (const w of ways) { if (!CAR.has(w.tags.highway) || !w.tags.bridge || w.tags.bridge === 'no') continue; const l = pts(w), r = roadW(w.tags) / 2 + 1;
-    for (let i = 0; i + 1 < l.length; i++) { const [a, b] = [l[i], l[i + 1]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .5)); for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, d = inside(x, z); if (d < 1 && d > -8) out.push([x, z, r]); } } }
-  return out;
+  const discs = [], onward = []; if (!rings.length) return { discs, onward }; const inside = (x, z) => { let d = -1e9; for (const r of rings) d = Math.max(d, inRing(r, x, z)); return d; };
+  for (const w of ways) { if (!CAR.has(w.tags.highway) || !w.tags.bridge || w.tags.bridge === 'no') continue; const l = pts(w), r = roadW(w.tags) / 2 + 3; if (l.length < 2) continue;
+    for (let i = 0; i + 1 < l.length; i++) { const [a, b] = [l[i], l[i + 1]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .5)); for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, d = inside(x, z); if (d < 1 && d > -8) discs.push([x, z, r]); } }
+    for (const [a, b] of [[l[1], l[0]], [l.at(-2), l.at(-1)]]) { const d = inside(...b), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; if (d < 1 && d > -8) onward.push([b, [b[0] + (b[0] - a[0]) / L * 4, b[1] + (b[1] - a[1]) / L * 4], roadW(w.tags)]); } }
+  return { discs, onward };
 }
 /** A line across the map to measure along: s metres from its start, d metres to the right of it (seen towards its end). at(s, d, y) is a point, dir(s) the unit vector along, side(s) the one to the right; near(p) gives [s, d] of a point. */
 export function axis(pts) {

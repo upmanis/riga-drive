@@ -1,7 +1,6 @@
 // Brīvības bulvāris 32, modelled from photographs (see data/photo-credits.json).
-import { readFileSync } from 'node:fs';
+import { S } from '../../../../tools/drawn.mjs'; 
 import { Face } from '../../../../tools/face.mjs'; import { M, hex, mul } from '../../../../tools/geom.mjs'; import { shopfront, spread } from '../../../../tools/fronts.mjs';
-const S = Object.fromEntries(JSON.parse(readFileSync(new URL('../../../../src/signs.json', import.meta.url))).map(s => [s.id, s.rect]));
 const DARK = [.03, .032, .035], OCHRE = hex('#a8813f');
 
 function nr32(f, pattern, o = {}) { // near-black stucco, ochre joinery, modern glazed ground floor under a studded steel canopy
