@@ -1,6 +1,6 @@
 # Riga Drive
 
-A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the station and the Central Market, Ķīpsala, Zaķusala and Pārdaugava, with every bridge between them, and in the east Avoti, Grīziņkalns and the Latgale suburb) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library. The surfaces (plaster, brick, asphalt and so on) are [photo scans](#surfaces); all shapes are made in code. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
+A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the station and the Central Market, Ķīpsala, Zaķusala and Pārdaugava, with every bridge between them, and in the east Avoti, Grīziņkalns and the Latgale suburb) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library. The surfaces (plaster, brick, asphalt and so on) are [photo scans](#surfaces); all shapes are made in code. The logo also uses a photo, see `docs/logo/`. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
 
     npm install
     npm run cities     # first time: build the city and the small map from the map data (about two minutes)
@@ -562,7 +562,7 @@ Players can sign in with Google, and then have their settings on every computer.
 
 - The test copy and production have a database each (Cloudflare D1, kept in the EU): `riga-drive-test` and `riga-drive`. The tables are in `migrations/`.
 - `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The picture quality stays with the computer.
-- From Google only the address and the account number are kept. `public/privacy.html` says so to players: change it when anything more is stored. `npm run check` fails if a name, picture or key from Google is kept.
+- From Google only the address and the account number are kept. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a name, picture or key from Google is kept.
 
 ### Switching it on
 
