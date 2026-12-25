@@ -319,9 +319,20 @@ Key `E` (`Y` on a gamepad) gets you out of a car that stands still, and into the
 - Drivers watch the player closely: whoever is on their lane, or will be within `WATCH` seconds (`src/traffic.ts`) if they walk on like this, is let across.
 - `src/takeover.ts`: the sequence of getting in and out, with the time each part takes. The poses are in `act()` in `src/body.ts`.
 - `src/vehicles.ts`: one row per model with weight, engine, gears, brakes, grip, steering, suspension and cameras. A new model needs a row here.
-- Wet streets take grip away from every model, for braking, bends and pulling away: `WET` in `src/car.ts`. It follows how wet the streets look, so it lasts until they have dried.
+- Wet streets take grip away from every model, for braking, bends and pulling away: `WET` in `src/vehicles.ts`; bicycles too, in `src/cycle/ride.ts`. It follows how wet the streets look, so it lasts until they have dried.
 - `src/traffic.ts`: cars without a driver (`left`), six at most besides the E36, and how far their doors are open (`open`).
 - Front doors: `tools/traffic/doors.mjs` cuts them out of the finished body of each car when the city is built. The models with open doorways are drawn only while a door moves. See `docs/traffic-car-format.md`.
+
+### Bicycles
+
+`E` also takes a bicycle: one in a rack, one that lies on the ground, one you left, or one with a courier on it, who is pushed off, gets up and runs. W pedals, S brakes, A and D steer and lean, `E` gets off and leaves it on its stand. Hit something hard, or get hit, and you fall off; the bicycle stays where it falls, and you can pick it up again.
+
+- `src/cycle/bikes.ts`: the bicycles somebody has touched. The others stay part of their tile (`src/loose.ts`) until then.
+- `src/cycle/mount.ts`: getting on and off as rows of poses. Beside it, or a fallen one is picked up first: bend, grip, lift, leg over. In a tight rack it is drawn out by the saddle or the handlebar.
+- `src/cycle/riding.ts`: which bicycle can be reached, whether there is room, getting on, getting off, falling off.
+- `src/cycle/ride.ts`: pedalling, balance, lean, a foot on the ground when standing. `src/cycle/rider.ts`: the body on it; `hold` puts a palm on a grip.
+- `src/cycle/profiles.ts`: weight, speed, grip and cameras of each kind. `src/cycle/afoot.ts`: a courier without a bicycle.
+- `tools/check-bicycles.mjs`, part of `npm run check`: takes, rides, crashes, picks up and leaves bicycles, and fails if a joint jumps.
 
 ## Other cars
 
@@ -572,9 +583,9 @@ Players sign in with Google before the game starts, and have their settings on e
 
 | Address | What it does |
 |---|---|
-| `GET /api/me` | Whether one can sign in here, who is signed in, and their settings. Asked once per visit |
+| `GET /api/me` | Whether one can sign in here, who is signed in, their settings and how far they have come. Asked once per visit |
 | `PUT /api/settings` | Saves the settings that are named |
-| `POST /api/stats` | Adds seconds and metres to today, see "Player stats" |
+| `POST /api/stats` | Adds seconds, metres by car (`metres`) and on foot (`walked`) to today and to the session, and answers with the distances, see "Player stats" |
 | `DELETE /api/me` | Deletes the player and everything known about them |
 | `/api/auth/…` | Signing in and out, by [Better Auth](https://better-auth.com) |
 
@@ -602,8 +613,13 @@ A new `BETTER_AUTH_SECRET` signs everybody out. To try it locally, put the three
 
 For signed-in players the database keeps one row for each day (of Riga): visits, seconds played and metres driven, in the table `stats`. Not where somebody drives.
 
+The table `plays` has one row for each session: `started` and `seen` (its last report) in seconds since 1970, `seconds` played, and the metres `driven` and `walked`. A session ends after half an hour without a report, so loading the page again goes on with it. The totals of a player are the sums of their rows; nothing else keeps them. Riding a bicycle counts as time played, but not as kilometres. The game shows this session over the speed, and the totals in the account menu. The admin pages show driving only, from `stats`. All sessions of a player:
+
+    select datetime("started", 'unixepoch') "began", "seconds" / 60 "minutes", "driven" / 1000.0 "km by car", "walked" / 1000.0 "km on foot"
+    from "plays" where "userId" = '…' order by "started" desc
+
 - `src/played.ts` counts while something moves and for a minute after, and `src/account.ts` sends it every three minutes and when the page is left.
-- `worker/stats.ts` cuts down what cannot be true: more time than has passed, or speeds no car reaches. The numbers still come from the browser, so do not give prizes for them. After half an hour without a report it is a new visit.
+- `worker/stats.ts` cuts down what cannot be true: more time than has passed, or speeds no car reaches. The numbers still come from the browser, so do not give prizes for them. After half an hour without a report it is a new visit and a new session.
 - Deleting an account deletes them. `public/privacy.html` says what is kept: change it when that changes.
 
 ### Admin pages

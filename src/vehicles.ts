@@ -1,4 +1,6 @@
 import type { V3 } from './math';
+import { CYCLES, type Pace } from './cycle/profiles';
+/** How much of its grip a soaked surface takes away: asphalt, setts, grass. */ export const WET = [.25, .3, .2];
 /**
  * How each vehicle drives: one row per model. Change a number here and only that model changes.
  * Metres, kilograms, seconds, newtons, radians. +x is the vehicle's left, +z forwards; the origin is on the road midway between the axles.
@@ -22,6 +24,7 @@ export interface Profile {
   /** where the driver's seat is, on the left side: x of the outside of the door, z of the seat, height of the seat */ door: V3;
   /** camera: distance and height near and far, then forwards and up on the bonnet */ cam: { near: [number, number]; far: [number, number]; bonnet: [number, number] };
   engine: EngineKind;
+  /** a bicycle: it moves by src/cycle/ride.ts, and most of the numbers above mean nothing */ cycle?: Pace;
 }
 export const face = (ny: number, nz: number, y: number, z: number) => { const l = Math.hypot(ny, nz); return [ny / l, nz / l, (ny * y + nz * z) / l]; };
 const B: Shape = { hw: .85, hl: 2.217, zc: -.127 /* the body reaches further behind the axles than in front */, mass: 1450, iz: 2300 };
@@ -90,5 +93,5 @@ const SPRINTER: Profile = {
   hull: hull(S, [1.17, 2.7, .35], 1.34, .97, [1.92, 1.6, 1.04], 2.6, [2.6, -3, .5]), tops: { bonnet: [2.05, 1.28], roof: 2.61, boot: [-3.2, 2.61] }, door: [1, .75, .98], cam: { near: [8.8, 3.5], far: [12.8, 4.9], bonnet: [2.25, 1.68] }, engine: 'diesel',
 };
 /** every vehicle that can be driven, by id */
-export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER].map(p => [p.id, p]));
+export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, ...CYCLES].map(p => [p.id, p]));
 export const profile = (id: string): Profile => PROFILES[id] ?? E36;

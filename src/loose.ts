@@ -6,9 +6,11 @@ import { clamp, cross, dot, type V3 } from './math'; import { KNOCKABLE, knockab
 export interface Pusher { x: number; y: number; z: number; yaw: number; vx: number; vz: number; w: number; hw: number; hl: number; zc: number; /** heights of its bonnet, roof and boot, as in vehicles.ts; if not given, they follow from its length */ tops?: Tops; /** nobody drives it */ driverless?: boolean }
 type Tops = Profile['tops']; const CAR: Tops = { bonnet: [.9, .85], roof: 1.38, boot: [-1.5, .95] }, VAN: Tops = { bonnet: [2.05, 1.28], roof: 2.61, boot: [-3.2, 2.61] }, topsOf = (c: Pusher) => c.tops ?? (c.hl > 2.6 ? VAN : CAR);
 /** n: its number among the models of its tile */
-interface Thing { kind: string; is: Knockable; k: Physics; tile: string; n: number; x: number; y: number; z: number; yaw: number; strain: number }
+interface Thing { kind: string; is: Knockable; k: Physics; tile: string; n: number; x: number; y: number; z: number; yaw: number; strain: number; /** its colour, 0 to 255 each */ paint: number[] }
+/** a bicycle that stands or lies in the street; only one that stands has a number `i`, that of its collider */
+export interface Found { i: number; body: Body | null; kind: string; paint: number[]; x: number; y: number; z: number; yaw: number }
 /** `p` is the point it turns about, `c` the same point in the model: the foot while a post still holds in the ground, the centre of mass afterwards. `R` holds the model's axes in the world, one after another. */
-interface Body { t: Thing; held: boolean; im: number; I: V3; c: V3; com: V3; pts: V3[]; p: V3; v: V3; w: V3; R: number[]; still: number; age: number; asleep: boolean; fresh: boolean; reach: number }
+export interface Body { t: Thing; held: boolean; im: number; I: V3; c: V3; com: V3; pts: V3[]; p: V3; v: V3; w: V3; R: number[]; still: number; age: number; asleep: boolean; fresh: boolean; reach: number; /** a bicycle the player had: it belongs to no tile, and cycle/bikes.ts draws it */ own?: boolean }
 const DT = 1 / 120, G = 9.81, GRIP = .7;
 /** things that stand free: centre of mass, size, how far they reach, and the points that touch the ground, walls and cars */
 interface Shape { com: V3; size: V3; reach: number; pts: V3[] }
@@ -22,20 +24,75 @@ const LIGHT: Partial<Record<Knockable, number>> = { lampPost: 1.95, lanternPost:
 const out = (R: number[], a: V3): V3 => [R[0] * a[0] + R[3] * a[1] + R[6] * a[2], R[1] * a[0] + R[4] * a[1] + R[7] * a[2], R[2] * a[0] + R[5] * a[1] + R[8] * a[2]];
 const into = (R: number[], a: V3): V3 => [R[0] * a[0] + R[1] * a[1] + R[2] * a[2], R[3] * a[0] + R[4] * a[1] + R[5] * a[2], R[6] * a[0] + R[7] * a[1] + R[8] * a[2]];
 const sum = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+/** where a lying body's model has its origin: for a bicycle, the road between its wheels */
+export const foot = (b: Body): V3 => sum(b.p, out(b.R, b.c), -1);
 export class Loose {
   /** everything that was knocked over, also in tiles that are not loaded now */ bodies: Body[] = []; /** what still stands in the loaded tiles, by collider */ private things = new Map<number, Thing>(); /** lights of lamp posts that fell since the last picture */ private dark: number[][] = []; private tops: Record<string, number> = {}; private set = new Set<number>(); private loaded = new Set<string>();
+  /** taken away by the player, by tile and number, also in tiles that are not loaded now; and those of them still in the picture */ private gone = new Set<string>();
+  private hidden: Thing[] = [];
   constructor(private W: World) { const H = W.head; for (const kind of H.names) if (knockable(kind)) { const m = H.meshes[kind][0], q = new Float32Array(W.buf.slice(W.base + m.v, W.base + m.v + m.nv * 32)); let top = 0; for (let k = 1; k < q.length; k += 8) top = Math.max(top, q[k]); this.tops[kind] = top; } }
   /** The things of a tile that was just loaded. What was knocked over before stays down. */
   add(t: Tile, h: TileFile, buf: ArrayBuffer, base: number) {
-    this.loaded.add(t.key); if (!h.n) return; const f = new Float32Array(buf, base + h.f, h.n * 7), C = new Float32Array(buf, base + h.circles, h.nc * 3), c0 = t.slot * this.W.head.max.circles, down = new Map(this.bodies.filter(b => b.t.tile === t.key).map(b => [b.t.n, b]));
+    this.loaded.add(t.key); if (!h.n) return; const f = new Float32Array(buf, base + h.f, h.n * 7), U = new Uint8Array(buf, base + h.c, h.n * 4), C = new Float32Array(buf, base + h.circles, h.nc * 3), c0 = t.slot * this.W.head.max.circles, down = new Map(this.bodies.filter(b => !b.own && b.t.tile === t.key).map(b => [b.t.n, b]));
     for (const { r } of h.cells) for (let e = 0; e < r.length; e += 3) { const kind = this.W.head.names[r[e]], is = knockable(kind); if (!is) continue;
       for (let n = r[e + 1]; n < r[e + 1] + r[e + 2]; n++) { const o = n * 7; let i = 0; while (i < h.nc && Math.hypot(C[i * 3] - f[o], C[i * 3 + 1] - f[o + 2]) > .01) i++; if (i === h.nc) continue; // its post; the two are rounded a little differently
-        const b = down.get(n); if (b) { this.W.drop(c0 + i); b.fresh = true; } else this.things.set(c0 + i, { kind, is, k: KNOCKABLE[is], tile: t.key, n, x: f[o] + t.ox, y: f[o + 1], z: f[o + 2] + t.oz, yaw: f[o + 3], strain: 0 }); } }
+        const thing: Thing = { kind, is, k: KNOCKABLE[is], tile: t.key, n, x: f[o] + t.ox, y: f[o + 1], z: f[o + 2] + t.oz, yaw: f[o + 3], strain: 0, paint: [...U.subarray(n * 4, n * 4 + 3)] };
+        if (this.gone.has(t.key + ':' + n)) {
+          this.W.drop(c0 + i);
+          this.hidden.push(thing);
+          continue;
+        }
+        const b = down.get(n); if (b) { this.W.drop(c0 + i); b.fresh = true; } else this.things.set(c0 + i, thing); } }
   }
-  remove(tile: string) { this.loaded.delete(tile); for (const [i, t] of this.things) if (t.tile === tile) this.things.delete(i); }
+  remove(tile: string) { this.loaded.delete(tile); for (const [i, t] of this.things) if (t.tile === tile) this.things.delete(i); this.hidden = this.hidden.filter(t => t.tile !== tile); }
+  // ---------- bicycles that the player takes and leaves, see cycle/bikes.ts ----------
+  /** The bicycles within r metres that stand in the street or lie there and move no more. */
+  bicycles(x: number, z: number, r: number): Found[] {
+    const out: Found[] = [];
+    for (const [i, t] of this.things) {
+      if (t.is === 'bicycle' && Math.hypot(t.x - x, t.z - z) < r) out.push({ i, body: null, kind: t.kind, paint: t.paint, x: t.x, y: t.y, z: t.z, yaw: t.yaw });
+    }
+    for (const b of this.bodies) {
+      if (b.own || b.t.is !== 'bicycle' || !this.loaded.has(b.t.tile) || Math.hypot(b.p[0] - x, b.p[2] - z) >= r) continue;
+      const [a, c, d] = foot(b);
+      out.push({ i: -1, body: b, kind: b.t.kind, paint: b.t.paint, x: a, y: c, z: d, yaw: 0 });
+    }
+    return out;
+  }
+  /** Takes one of them out of the street for good: neither drawn nor solid there any more. */
+  lift(f: Found) {
+    const t = f.body ? f.body.t : this.things.get(f.i);
+    if (!t) return;
+    if (f.body) this.bodies = this.bodies.filter(b => b !== f.body);
+    else {
+      this.things.delete(f.i);
+      this.W.drop(f.i);
+    }
+    this.gone.add(t.tile + ':' + t.n);
+    this.hidden.push(t);
+  }
+  /** Whether it is still where it was found. */
+  has(f: Found) {
+    return f.body ? this.bodies.includes(f.body) : this.things.has(f.i);
+  }
+  /** A bicycle falls from here: its place, axes, speed and spin. */
+  toss(o: V3, R: number[], v: V3, w: V3): Body {
+    const k = KNOCKABLE.bicycle;
+    const M = k.mass;
+    const { size: [a, h, d], com, pts, reach } = BIKE;
+    const t: Thing = { kind: '', is: 'bicycle', k, tile: '', n: -1, x: o[0], y: o[1], z: o[2], yaw: 0, strain: 0, paint: [] };
+    const I: V3 = [M * (h * h + d * d) / 12, M * (a * a + d * d) / 12, M * (a * a + h * h) / 12];
+    const p = sum(o, out(R, com));
+    const b: Body = { t, held: false, im: 1 / M, I, c: com, com, pts, p, v, w, R: [...R], still: 0, age: 0, asleep: false, fresh: false, reach, own: true };
+    this.bodies.push(b);
+    return b;
+  }
+  drop(b: Body) {
+    this.bodies = this.bodies.filter(o => o !== b);
+  }
   /** Something moves into collider `i` at `v` m/s in the direction dx, dz. Returns the push (N s) it costs to bring the thing down, or 0 if it is solid or still holds. */
-  strike(i: number, v: number, dx: number, dz: number) {
-    const t = this.things.get(i); if (!t || v <= 0) return 0; const k = t.k, M = k.mass; t.strain = k.shove ? t.strain + v : v; if (t.strain < k.breaksAt) return 0; this.things.delete(i); this.W.drop(i); const arm = LIGHT[t.is]; if (arm !== undefined) this.dark.push([t.x + Math.sin(t.yaw) * arm, t.z + Math.cos(t.yaw) * arm]);
+  strike(i: number, v: number, dx: number, dz: number, /** by a bicycle: it brings down only what is light and stands free */ light = false) {
+    const t = this.things.get(i); if (!t || v <= 0 || light && (t.k.mass > 30 || 'fall' in t.k)) return 0; const k = t.k, M = k.mass; t.strain = k.shove ? t.strain + v : v; if (t.strain < k.breaksAt) return 0; this.things.delete(i); this.W.drop(i); const arm = LIGHT[t.is]; if (arm !== undefined) this.dark.push([t.x + Math.sin(t.yaw) * arm, t.z + Math.cos(t.yaw) * arm]);
     const side = Math.random() < .5 ? -1 : 1, C = Math.cos(t.yaw), S = Math.sin(t.yaw), R = [C, 0, -S, 0, 1, 0, S, 0, C], p: V3 = [t.x, t.y, t.z];
     const free = SHAPES[t.is]; if (!free) { const h = this.tops[t.kind], pts: V3[] = []; for (let y = 0; y < h - .6; y += .4) pts.push([0, y, 0]); pts.push(...(HEADS[t.is] ?? plate)(h)); const spin = clamp(v / .5, 1, Math.min(12, k.fall ?? 12)); this.bodies.push({ t, held: true, im: 0, I: [M * h * h / 3, M / 22, M * h * h / 3], c: [0, 0, 0], com: [0, h * .55, 0], pts, p, v: [0, 0, 0], w: [dz * spin, (Math.random() - .5) * 2, -dx * spin], R, still: 0, age: 0, asleep: false, fresh: true, reach: h }); }
     else { const { size: [a, b, d], com, pts, reach } = free; this.bodies.push({ t, held: false, im: 1 / M, I: [M * (b * b + d * d) / 12, M * (a * a + d * d) / 12, M * (a * a + b * b) / 12], c: com, com, pts, p: sum(p, out(R, com)), v: [(dx + dz * side * .45) * v * .6, Math.min(2.4, v * .2), (dz - dx * side * .45) * v * .6], w: [dz * Math.min(6, v * .4), side * Math.min(5, v * .25), -dx * Math.min(6, v * .4)], R, still: 0, age: 0, asleep: false, fresh: true, reach }); }
@@ -55,7 +112,8 @@ export class Loose {
   }
   /** One step of 1/120 s. Returns the push (N s) the first car gets back, if that is the player's. */
   step(cars: Pusher[], player = true) { let jx = 0, jz = 0;
-    for (const b of this.bodies) { if (!this.loaded.has(b.t.tile)) continue;
+    for (const b of this.bodies) { if (b.own ? !this.W.here(b.p[0], b.p[2]) : !this.loaded.has(b.t.tile)) continue;
+      if (b.own) b.t.y = b.p[1];
       const close = cars.filter(c => Math.hypot(c.x - b.p[0], c.z - b.p[2]) < b.reach + Math.max(3.2, c.hl + .4)); if (b.asleep) { if (!close.some(c => Math.hypot(c.vx, c.vz) > .1 && b.pts.some(q => this.inCar(c, sum(b.p, out(b.R, sum(q, b.c, -1))))))) continue; b.asleep = false; b.still = b.age = 0; }
       b.age += DT; b.fresh = true; if (b.held) { const r = out(b.R, b.com); b.w = sum(b.w, this.turn(b, cross(r, [0, -b.t.k.mass * G * DT, 0]))); this.calm(b); } else b.v[1] -= G * DT;
       const arms = b.pts.map(q => out(b.R, sum(q, b.c, -1))); let down = false;
@@ -78,5 +136,7 @@ export class Loose {
       for (const r of arms) { const far = -(r[0] * nx + r[2] * nz) - d; if (far <= 0) continue; const f = d / (d + far), u = ((r[0] * f - ax) * ex + (r[2] * f - az) * ez) / (L * L); if (u >= 0 && u <= 1) this.touch(b, r, [nx, 0, nz], far, [0, 0, 0], .3); } }
   }
   /** Hands everything that moved to the renderer. */
-  show(R: Renderer) { for (const [x, z] of this.dark.splice(0)) R.unlight(x, z); for (const b of this.bodies) { if (!b.fresh || !this.loaded.has(b.t.tile)) continue; b.fresh = false; const m = b.R, o = sum(b.p, out(m, b.c), -1), mid = sum(o, out(m, b.com)); R.move(b.t.tile, b.t.n, [m[0], m[3], m[6], o[0], m[1], m[4], m[7], o[1], m[2], m[5], m[8], o[2]], mid, b.reach); } }
+  show(R: Renderer) {
+    for (const t of this.hidden.splice(0)) R.move(t.tile, t.n, Array(12).fill(0), [t.x, t.y + .5, t.z], 0);
+    for (const [x, z] of this.dark.splice(0)) R.unlight(x, z); for (const b of this.bodies) { if (b.own || !b.fresh || !this.loaded.has(b.t.tile)) continue; b.fresh = false; const m = b.R, o = sum(b.p, out(m, b.c), -1), mid = sum(o, out(m, b.com)); R.move(b.t.tile, b.t.n, [m[0], m[3], m[6], o[0], m[1], m[4], m[7], o[1], m[2], m[5], m[8], o[2]], mid, b.reach); } }
 }

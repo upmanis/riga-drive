@@ -3,7 +3,7 @@ import { choose, onSetting, setting } from './settings';
 const LV = {
   'Space': 'Atstarpe', 'Drive': 'Braukt', 'Handbrake': 'Rokas bremze', 'Camera': 'Kamera', 'Time of day': 'Diennakts laiks', 'Weather': 'Laikapstākļi', 'Time of day (hold)': 'Mainīt diennakts laiku (turēt)', 'Next weather and light': 'Mainīt laikapstākļus', 'Headlights': 'Lukturi', 'Back to the road': 'Atpakaļ uz ceļa', 'Big map': 'Lielā karte', 'Sound': 'Skaņa', 'Language': 'Valoda', 'Picture quality:': 'Attēla kvalitāte:', 'Performance details': 'Veiktspējas dati',
   'Steer left': 'Pa kreisi', 'Steer right': 'Pa labi', 'Accelerate': 'Gāze', 'Brake and reverse': 'Bremze un atpakaļgaita',
-  'Get in': 'Iekāpt', 'Get out': 'Izkāpt', 'Take this car': 'Paņemt šo auto', 'Get in or take a car': 'Iekāpt vai paņemt auto', 'Get in or out': 'Iekāpt vai izkāpt', 'Back in the car': 'Atpakaļ automašīnā', 'Walk': 'Iet', 'Run': 'Skriet', 'Walk forwards': 'Iet uz priekšu', 'Walk backwards': 'Iet atpakaļ', 'Shift': 'Shift',
+  'Get in': 'Iekāpt', 'Get out': 'Izkāpt', 'Take this car': 'Paņemt šo auto', 'Take a car or bicycle': 'Paņemt auto vai velosipēdu', 'Take the bicycle': 'Paņemt velosipēdu', 'Pick up the bicycle': 'Pacelt velosipēdu', 'Take his bicycle': 'Atņemt velosipēdu', 'Get in or out': 'Iekāpt vai izkāpt', 'Back to the car or bicycle': 'Atpakaļ pie auto vai velosipēda', 'Walk': 'Iet', 'Run': 'Skriet', 'Walk forwards': 'Iet uz priekšu', 'Walk backwards': 'Iet atpakaļ', 'Shift': 'Shift',
   'Other cars:': 'Citas automašīnas:', 'On': 'Ieslēgtas', 'Off': 'Izslēgtas',
   'Automatic': 'Automātiska', 'Sharp': 'Asa', 'Fast': 'Ātra',
   'After the rain': 'Pēc lietus', 'Overcast': 'Apmācies', 'Rain': 'Lietus', 'Rain and fog': 'Lietus un migla', 'Bright cloud': 'Gaiši mākoņi', 'Clear': 'Skaidrs', 'Fog': 'Migla', 'Snow': 'Sniegs',
@@ -14,8 +14,9 @@ const LV = {
   'Starting…': 'Notiek palaišana…', 'Loading the city…': 'Ielādē pilsētu…', 'Preparing surfaces and light…': 'Sagatavo virsmas un gaismu…',
   'This browser does not support WebGPU. Try a current version of Chrome, Edge or Safari on a computer.': 'Šī pārlūkprogramma neatbalsta WebGPU. Izmēģiniet jaunāko Chrome, Edge vai Safari versiju datorā.',
   'No suitable graphics card was found for WebGPU.': 'Netika atrasta WebGPU piemērota grafikas karte.', 'The graphics device stopped. Reload the page to continue.': 'Grafikas karte pārstāja darboties. Lai turpinātu, pārlādējiet lapu.',
+  'By car': 'Ar auto', 'On foot': 'Kājām', 'This session': 'Šoreiz', 'In total': 'Kopā',
   'Account': 'Konts', 'Sign in with your Google account to play.': 'Lai spēlētu, pierakstieties ar savu Google kontu.', 'Try again': 'Mēģināt vēlreiz', 'Signing in is not possible right now. Check your connection and try again.': 'Pašlaik nevar pierakstīties. Pārbaudiet savienojumu un mēģiniet vēlreiz.', 'Sign in with Google': 'Pierakstīties ar Google', 'Sign out': 'Izrakstīties', 'Privacy': 'Privātums',
-  'Delete account': 'Dzēst kontu', 'Delete your account and the settings saved in it? This cannot be undone.': 'Dzēst kontu un tajā saglabātos iestatījumus? To nevar atsaukt.', 'Delete for good': 'Dzēst neatgriezeniski', 'Keep it': 'Paturēt',
+  'Delete account': 'Dzēst kontu', 'Delete your account with its settings and kilometres? This cannot be undone.': 'Dzēst kontu ar tā iestatījumiem un kilometriem? To nevar atsaukt.', 'Delete for good': 'Dzēst neatgriezeniski', 'Keep it': 'Paturēt',
   'Signing in did not work. Please try again.': 'Neizdevās pierakstīties. Lūdzu, mēģiniet vēlreiz.', 'That did not work. Please try again.': 'Neizdevās. Lūdzu, mēģiniet vēlreiz.',
   'Something went wrong while starting:': 'Palaišanas laikā radās kļūda:', 'Could not load the city': 'Neizdevās ielādēt pilsētu', 'City file is not valid': 'Pilsētas fails nav derīgs',
 };
