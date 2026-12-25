@@ -29,6 +29,29 @@ Rebuild with `npm run cities` after merging `main` if `tools/`, `data/` or the p
 
 Preview with the `riga` entry in `.claude/launch.json`; it takes a free port when 5210 is busy.
 
+## Testing quickly
+
+Run the smallest thing that shows the change:
+
+| Changed | Do this |
+|---|---|
+| `src/*.ts`, `src/*.wgsl` | Keep `npm run dev` open and reload. No build |
+| Shape or colour of a car in traffic | `npm run cars`, reload. If its length or width changed: `npm run cities` |
+| `tools/`, `data/`, `src/signs.json`, `src/schemes.json` | `npm run city`, reload |
+| `data/osm.json`, `tools/places.mjs` | `npm run cities`, which also makes the small map |
+| New worktree, merged `main`, before a pull request | `npm run cities` |
+
+Go straight to the place and mood: `?place=alberta&time=18:30&weather=75&traffic=0&people=0`.
+
+**Never run city builds in parallel.** One build already uses up to six threads, and several at once make all of them many times slower. The tools see to it:
+
+- Finished tiles are kept in `.cache/` of the main checkout and shared by all worktrees, so a build only works out what no worktree has built before.
+- `npm run city` and `npm run cities` wait until no other city build runs. `waiting for the city build in …` means it is in the queue, not stuck. Do not kill it, do not kill the other build, and do not get round the queue with `CACHE=`. Run builds in the background if your commands have a time limit.
+- Do not edit `tools/` or `data/` while your build runs: its results are then not kept, and it has to run again.
+- A worktree from before this change neither shares nor waits. Merge `origin/main` into it before its next city build.
+
+How it works: "Tiles" in `README.md`.
+
 ## Before a pull request
 
 `npm run build` must pass (it includes the type check), and the game must start without console errors.
