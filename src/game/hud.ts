@@ -43,12 +43,14 @@ export class Hud {
       h = $('hint');
     if (h.hidden !== !t) h.hidden = !t;
     if (t) {
-      const text = tr(t.driver ? 'Take this car' : 'Get in');
+      const what = t.bike ? (t.bike.lies ? 'Pick up the bicycle' : t.driver ? 'Take his bicycle' : 'Take the bicycle') : t.driver ? 'Take this car' : 'Get in';
+      const text = tr(what);
       if ($('hinttext').textContent !== text) $('hinttext').textContent = text;
     }
     $('speed').textContent = String(Math.round(Math.abs(car.speed) * 3.6));
-    $('gear').textContent =
-      car.reversing || car.speed < -0.5
+    $('gear').textContent = car.cycle
+      ? ''
+      : car.reversing || car.speed < -0.5
         ? 'R'
         : Math.abs(car.speed) < 0.3
           ? 'N'

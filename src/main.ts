@@ -11,6 +11,7 @@ import { Sound } from './audio';
 import { Traffic } from './traffic';
 import { Trams } from './trams';
 import { Player } from './player';
+import { Bikes } from './cycle/bikes';
 import { Crowd } from './crowd';
 import { Birds } from './birds';
 import { RESTS } from './people';
@@ -82,12 +83,13 @@ async function start() {
   await stream.start(world.head.spawn.x, world.head.spawn.z, progress('streets'));
   await sounds;
   const car = new Car(world),
+    bikes = new Bikes(world, world.head.traffic?.cars ?? []),
     traffic = new Traffic(world, car, world.head.traffic?.cars, undefined, asks.get('traffic') === '0') /* ?traffic=0: no other cars */,
     ask = asks.get('people') /* ?people=0: empty streets, or another number */,
     crowd = new Crowd(world, car, ask !== '0', (x, z, r) => stream.ready(x, z, r));
   if (traffic.cars.length && world.head.trams && world.head.traffic?.tram) traffic.trams = new Trams(world, traffic, world.head.trams, world.head.traffic.tram);
   traffic.folk = crowd.folk;
-  crowd.others = () => traffic.solids();
+  crowd.others = () => [...traffic.solids(), ...bikes.boxes()];
   const birds = new Birds(world, car, crowd, asks.get('birds') !== '0', (x, z, r) => stream.ready(x, z, r)); /* ?birds=0: none */
   const later = (what: 'doors' | 'monument', then = () => {}, wait = 3000) => {
     world
@@ -108,19 +110,18 @@ async function start() {
   });
   later('monument');
   traffic.ready = (x, z, r) => stream.ready(x, z, r);
-  const player = new Player(world, car, traffic, crowd);
+  const player = new Player(world, car, traffic, crowd, bikes);
   crowd.riders = () => (traffic.hidden ? [] : traffic.out.filter(c => c.spec.cycle));
   traffic.struck = (...hit) => crowd.struck(...hit);
   traffic.rest.forEach((m, k) => crowd.view.stains.set(m, RESTS + k * 16));
   if (+(ask ?? 0) > 0) crowd.want = Math.min(256, +ask!);
   const knock = () => {
-    const [jx, jz] = loose.step(
-      [
-        ...(car.on ? [{ ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }] : []),
-        ...traffic.solids(),
-      ],
-      car.on,
-    );
+    const cars = [
+      ...(car.on ? [{ ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }] : []),
+      ...traffic.solids(),
+    ];
+    const [jx, jz] = loose.step(cars, car.on);
+    bikes.step(cars);
     if (!car.on) return;
     car.vx += jx / car.body.mass;
     car.vz += jz / car.body.mass;
@@ -145,7 +146,7 @@ async function start() {
       player.driving
         ? { x: car.x, z: car.z, yaw: car.yaw, speed: car.speed }
         : { x: player.focus.x, z: player.focus.z, yaw: camera.yaw, speed: player.walker.v },
-    waiting: () => (player.driving ? null : player.vehicle),
+    waiting: () => (player.driving ? null : (player.riding.last?.cycle ?? player.vehicle)),
     ready: (x, z) => stream.ready(x, z),
     jump: to => {
       player.seat();
@@ -189,6 +190,7 @@ async function start() {
     if ($('atlas').hidden) snd.hush(document.hidden);
   });
   player.sound = what => {
+    if (what === 'grab' || what === 'lift') return snd.bike(what === 'grab' ? 0.5 : 1);
     if (what === 'door') snd.door();
     else snd.door(0.45);
   };
@@ -202,8 +204,10 @@ async function start() {
   document.body.dataset.mode = 'drive';
   /** one step of everything that moves */
   const move = (i: Input) => {
-    if (player.driving) car.step(1 / 120, i);
-    else {
+    if (player.driving) {
+      car.step(1 / 120, player.steer(i));
+      player.carried();
+    } else {
       const w = controls.walk();
       player.step(1 / 120, w.right, w.ahead, w.run, camera.yaw + camera.orbit);
     }
@@ -306,6 +310,7 @@ async function start() {
       crowd,
       birds,
       loose,
+      bikes,
       world,
       R,
       stream,

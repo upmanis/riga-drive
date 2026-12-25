@@ -1,4 +1,5 @@
 import type { V3 } from './math';
+import { CYCLES, type Pace } from './cycle/profiles';
 /**
  * How each vehicle drives: one row per model. Change a number here and only that model changes.
  * Metres, kilograms, seconds, newtons, radians. +x is the vehicle's left, +z forwards; the origin is on the road midway between the axles.
@@ -22,6 +23,7 @@ export interface Profile {
   /** where the driver's seat is, on the left side: x of the outside of the door, z of the seat, height of the seat */ door: V3;
   /** camera: distance and height near and far, then forwards and up on the bonnet */ cam: { near: [number, number]; far: [number, number]; bonnet: [number, number] };
   engine: EngineKind;
+  /** a bicycle: it moves by src/cycle/ride.ts, and most of the numbers above mean nothing */ cycle?: Pace;
 }
 export const face = (ny: number, nz: number, y: number, z: number) => { const l = Math.hypot(ny, nz); return [ny / l, nz / l, (ny * y + nz * z) / l]; };
 const B: Shape = { hw: .85, hl: 2.217, zc: -.127 /* the body reaches further behind the axles than in front */, mass: 1450, iz: 2300 };
@@ -99,5 +101,5 @@ const SUPERB: Profile = {
   cam: { near: [6.6, 2.1], far: [10.2, 3.3], bonnet: [1.25, 1.25] },
 };
 /** every vehicle that can be driven, by id */
-export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB].map(p => [p.id, p]));
+export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, ...CYCLES].map(p => [p.id, p]));
 export const profile = (id: string): Profile => PROFILES[id] ?? E36;

@@ -85,7 +85,7 @@ export const body = () => {
 const jacket = made(s => rider(none(), s, none(), none())), turban = made(s => rider(none(), none(), s, none())), /** fork, mudguard, lamp and handlebar with his hands on it */ bars = made(s => { bicycle(none(), s); rider(none(), none(), none(), s); });
 const { thigh, shin, crank: CRANK, foot: FOOT, hip: HIP, toe: TOE, arm: ARM, head: HEAD } = SPEC.cycle, down = (l, k) => [0, -l * k, 0];
 /** Around the middle of the cranks, the left one pointing up. */
-const crank = made(s => { limb(s, [[-.056, 0, 0], [-.05, 0, 0]], [.09], MAT.grey, 24, [0, 0, 1]); limb(s, [[-.09, 0, 0], [.09, 0, 0]], [.015], MAT.alloy, 8); for (const g of [1, -1]) { limb(s, [[g * .08, 0, 0], [g * .088, g * CRANK, 0]], [.011], MAT.alloy, 8); limb(s, [[g * .085, g * CRANK, 0], [g * .12, g * CRANK, 0]], [.007], MAT.alloy, 6); } });
+export const crank = made(s => { limb(s, [[-.056, 0, 0], [-.05, 0, 0]], [.09], MAT.grey, 24, [0, 0, 1]); limb(s, [[-.09, 0, 0], [.09, 0, 0]], [.015], MAT.alloy, 8); for (const g of [1, -1]) { limb(s, [[g * .08, 0, 0], [g * .088, g * CRANK, 0]], [.011], MAT.alloy, 8); limb(s, [[g * .085, g * CRANK, 0], [g * .12, g * CRANK, 0]], [.007], MAT.alloy, 6); } });
 /** From the hip down, from the knee down, and the shoe around the middle of its pedal. The same for both sides. */
 const upper = made(s => limb(s, [[0, .03, 0], down(thigh, .05), down(thigh, .15), down(thigh, .35), down(thigh, .6), down(thigh, .8), down(thigh, .93), down(thigh, 1), down(thigh, 1.05)], [.072, .092, .096, .09, .077, .068, .063, .06, .042], TROUSERS, 16)), lower = made(s => { limb(s, [[0, .035, 0], down(shin, .03), down(shin, .15), down(shin, .32), down(shin, .5), down(shin, .7), down(shin, .85), down(shin, .92)], [.042, .06, .0595, .0625, .057, .049, .046, .048], TROUSERS, 16); limb(s, [down(shin, .88), down(shin, 1.03)], [.036, .038], SOLE, 10); });
 /** sleeves, from the shoulder and from the elbow down */
@@ -107,3 +107,14 @@ export function wheel() {
   for (let k = 0; k < 24; k++) { const a = k / 24 * 2 * Math.PI, b = a + (k % 4 < 2 ? .9 : -.9), x = k % 2 ? .028 : -.028; limb(s, [[x, .019 * Math.cos(b), .019 * Math.sin(b)], [0, .31 * Math.cos(a), .31 * Math.sin(a)]], [.0014], MAT.alloy, 4); }
   s.into(m, 42); return m;
 }
+/** for tools/traffic/bicycles.mjs: his bicycle without him, */
+export const bare = { frame: made(s => bicycle(s, none())), bars: made(s => bicycle(none(), s)) };
+/** and what is left of him without it: the box, the head on its neck, both in the places they have when he rides, and a hand that hangs down from the wrist */
+export const pack = made(s => box(s));
+export const head = made(s => rider(s, none(), none(), none()));
+export const hand = made(s => {
+  limb(s, [[0, .03, 0], [0, -.02, 0], [0, -.05, .004]], [.026, .027, .03], SKIN, 10);
+  ball(s, [0, -.075, .006], [.02, 0, 0], [0, 0, .038], [0, .045, 0], SKIN, 12);
+  for (let k = 0; k < 4; k++) limb(s, [[0, -.1, .032 - k * .018], [0, -.135, .034 - k * .017], [0, -.16, .026 - k * .014]], [.0105, .0095, .008], SKIN, 7);
+  limb(s, [[0, -.05, .03], [0, -.085, .052], [0, -.112, .055]], [.012, .0105, .008], SKIN, 7);
+});

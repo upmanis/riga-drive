@@ -12,7 +12,7 @@ Branch `on-foot`. To be built by several agents, merged to `main` and released.
 - All seven models drive differently: E36, Octavia, Corolla, Bolt estate, XC60, Model 3, Sprinter.
 - The round map shows the car you left. Keyboard, touch and gamepad; English and Latvian.
 
-Limits: a car must be standing or nearly so (below 1.5 m/s). Step in front of one and it brakes for you. Bicycles cannot be taken. Only front doors open, and only for the player. People walking by do not walk round an open door. Nobody on foot can be run over as the player yet.
+Limits: a car must be standing or nearly so (below 1.5 m/s). Step in front of one and it brakes for you. Bicycles came later: `README.md`, "Bicycles". Only front doors open, and only for the player. People walking by do not walk round an open door. Nobody on foot can be run over as the player yet.
 
 ## Main idea
 
