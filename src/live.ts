@@ -1,6 +1,6 @@
 import { clamp } from './math'; import type { Text } from './language';
 // Riga as it is at this moment: its clock from the computer's own, its weather from Open-Meteo (open-meteo.com, no key needed, CC BY 4.0). Nothing is asked of that server until real time is switched on.
-const URL = 'https://api.open-meteo.com/v1/forecast?latitude=56.95&longitude=24.11&current=weather_code,cloud_cover,precipitation,visibility,temperature_2m&minutely_15=precipitation&past_minutely_15=4&forecast_minutely_15=1&timezone=Europe%2FRiga';
+const URL = 'https://api.open-meteo.com/v1/forecast?latitude=56.95&longitude=24.11&current=weather_code,cloud_cover,precipitation,visibility,temperature_2m&minutely_15=precipitation&past_minutely_15=3&forecast_minutely_15=1&timezone=Europe%2FRiga';
 const FRESH = 15 * 60e3 /* the server has new values this often */, AGAIN = 60e3, STALE = 2 * 3600e3;
 const CLOCK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Riga', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 /** The hour in Riga, 0 to 24, wherever the player is. */
