@@ -14,6 +14,7 @@ import { assets } from './cloudflare-assets.mjs';
 const WIDTH = 960, // times 4 a multiple of 256, as WebGPU wants it
   HEIGHT = 540,
   LOOK = { turn: 0.6, tilt: 0.2, zoom: 1.1 },
+  /** cars that need another zoom; the aerial of the VAZ moves the middle of the picture up */ ZOOM = { vaz2106: { zoom: 0.95 } },
   LIMIT = 280; /* seconds for one picture: about 75 without a graphics card */
 const root = fileURLToPath(new URL('../', import.meta.url)),
   to = join(root, 'src/cars'),
@@ -50,7 +51,8 @@ try {
   for (const card of cards) {
     const scene = card.scene(key => card.choices.find(c => c.key === key).options[0].value);
     await studio.load(scene);
-    await studio.draw({ getCurrentTexture: () => texture }, ${WIDTH}, ${HEIGHT}, scene, ${JSON.stringify(LOOK)}, false);
+    const look = { ...${JSON.stringify(LOOK)}, ...${JSON.stringify(ZOOM)}[card.id] };
+    await studio.draw({ getCurrentTexture: () => texture }, ${WIDTH}, ${HEIGHT}, scene, look, false);
     const e = device.createCommandEncoder();
     e.copyTextureToBuffer({ texture }, { buffer, bytesPerRow: ${WIDTH * 4} }, [${WIDTH}, ${HEIGHT}]);
     device.queue.submit([e.finish()]);

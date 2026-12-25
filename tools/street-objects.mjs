@@ -3,7 +3,7 @@
 // at a time: own(point) says whether the tile decides about a place, and may only be answered yes for places inside the tile.
 const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 /** models of parked cars, how often each is seen, and whether it comes in different colours */
-const FLEET = [['corolla', 34, 1], ['xc60', 24, 1], ['model3', 20, 1], ['octavia', 9, 0], ['sprinter', 7, 1], ['bolt', 6, 0]];
+const FLEET = [['corolla', 34, 1], ['xc60', 24, 1], ['model3', 20, 1], ['octavia', 9, 0], ['sprinter', 7, 1], ['bolt', 6, 0], ['vaz2106', 5, 1], ['porsche911', 2, 1]];
 const PAINT = ['#eceeee', '#eceeee', '#17181a', '#17181a', '#8f9498', '#8f9498', '#d9dcdd', '#4a4e52', '#4a4e52', '#23436e', '#7d1218', '#28405f', '#3d4a3c', '#5b4a3a'], BIKES = ['#1c1d1f', '#1c1d1f', '#8a1c20', '#24507a', '#d8d6cf', '#2f5a3c', '#767b80', '#b9812a'];
 const rgb = (c, p) => [1, 3, 5].map(k => (parseInt(c.slice(k, k + 2), 16) / 255) ** p);
 const CAR_ROADS = new Set(['trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'residential', 'unclassified', 'living_street']);

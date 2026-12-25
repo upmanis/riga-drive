@@ -100,7 +100,7 @@ export class RenderModels extends RenderPrograms {
         mid: 28,
         max: carved ? 420 : k.startsWith('win') ? 650 : 900,
         mask: tree || car,
-        clear: /^tr[olr]_superb$/.test(k),
+        clear: /^tr[olr]_(superb|vaz2106)$/.test(k),
         tree,
         shadow: !k.startsWith('win') && k !== 'shop' && k !== 'door',
         facing: wall,
