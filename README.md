@@ -7,6 +7,7 @@ A drivable piece of Riga (2,560 × 3,328 m: the Old Town and the centre, the sta
     npm run dev        # play locally, needs a browser with WebGPU
     npm run build      # static site in dist/, upload to any host with HTTPS
     npm run city       # rebuild only what changed, in seconds (larger file)
+                       # which command for which change: "Testing quickly" in CLAUDE.md. Only one city build runs at a time; others wait
     npm run osm        # download fresh map data
 
 | Path | What it does |
@@ -15,6 +16,7 @@ A drivable piece of Riga (2,560 × 3,328 m: the Old Town and the centre, the sta
 | `tools/build-city.mjs` | The first step, `buildTile`: turns map data into the ground, kerbs, buildings, markings and colliders of one tile |
 | `tools/join-city.mjs`, `tools/steps/` | The steps after it, also one tile at a time: lamps and trees, signs, traffic lights, colliders, lanes, things that stand in the streets, footpaths, and the files themselves |
 | `tools/pool.mjs`, `tools/store.mjs` | Runs the steps in several threads, and keeps their results so that only what changed is worked out again |
+| `tools/shared-cache.mjs` | Finds the folder that all worktrees share, and lets only one city build run at a time |
 | `tools/fetch-terrain.mjs`, `tools/terrain.mjs`, `tools/check-terrain.mjs` | The height of the ground: makes `data/terrain.bin` from the laser scan, reads it, checks the finished city against the scan. See below |
 | `tools/world-files.mjs` | Writes the files in `public/world/`, one per tile, and reads them back for checks |
 | `data/buildings/detailed/` | Buildings with more detail than their record, one folder each: `front.json` (described front) or `model.mjs` (hand-coded). See [Building models](#building-models) |
@@ -122,7 +124,16 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 
 The build is a row of steps, and each runs for one tile at a time: `tile`, `furnish` (lamps, trees), `signs`, `lights` (traffic lights), `solid` (colliders), `lanes`, `things` (bins, bollards, bicycles), `parked` (cars), `walk` (footpaths) and `pack` (the files). A step gets the results of earlier steps for its own tile and the ones it needs around it. Where neighbours have to agree, as with the spacing of lamps or parked cars, the tiles take turns in four rounds, so that two neighbours never decide at once.
 
-Results are kept in `node_modules/.cache/tiles` (at most about 3 GB) under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept. Rules for a step:
+Results are kept in `.cache/tiles` of the main checkout (at most about 12 GB), shared by all worktrees, under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept. 
+
+Because the cache is shared, a new worktree only works out what differs from what any other worktree has built. Two things keep this safe:
+
+- Only one city build runs at a time on a computer, whatever worktree it is in; another one says which build it is waiting for. The turn ends with the process, also if it is killed.
+- If a file in `tools/` or `data/`, or a `.json` in `src/`, changes while a build runs, the results from then on are used but not kept, and the build says so at the end. Run it again.
+
+`CACHE=folder npm run city` uses another place for both. Worktrees from before this change still have their own cache in `node_modules/.cache/tiles` and do not wait.
+
+Rules for a step:
 
 - It may read only its `job`, the results named in it, the modules it imports, and data files those modules name in a plain `new URL('...json', import.meta.url)` or `.bin`. `data/buildings/` is counted per building: a record by itself, a folder in `detailed/` with all the code it imports. Anything else must go into the job in `tools/join-city.mjs` or `tools/city.mjs`, or old results are used after it changes.
 - Build a thing only if the tile owns its place (`own(point)`, `ownerOf`), so that no two tiles build it. Houses next door are only claimed, so that shared walls stay hidden. Ground fields are right only near what the tile owns; `tools/ground.mjs` puts neighbouring tiles together and stops with an error where one is missing.
