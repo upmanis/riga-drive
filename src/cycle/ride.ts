@@ -1,6 +1,7 @@
 // How a bicycle rides: one track, so it turns by leaning. The Car steps through here instead of its tyres when its profile has `cycle`.
 import type { Car, Input } from '../car';
 import { clamp, mix } from '../math';
+import { WET } from '../vehicles';
 import { BACK } from './profiles';
 import type { World } from '../world';
 
@@ -39,6 +40,7 @@ export function ride(c: Car, W: World, dt: number, i: Input) {
   const was = u;
   const au = Math.abs(u);
   const ground = W.field(1, c.x, c.z, c.y) > 0 ? 2 : W.field(3, c.x, c.z, c.y) > 0 ? 1 : 0;
+  const grip = 1 - WET[ground] * c.wet;
   const hf = W.groundH(c.x + s * P.a, c.z + k * P.a, c.y);
   const hb = W.groundH(c.x - s * P.b, c.z - k * P.b, c.y);
   const slope = clamp((hf - hb) / wb, -0.35, 0.35);
@@ -51,7 +53,7 @@ export function ride(c: Car, W: World, dt: number, i: Input) {
   let a = -Math.sign(u) * (au > 0.02 ? C.roll[ground] : 0) - C.drag * u * au - G * slope * 0.9;
   if (go) a += i.throttle * Math.min(C.start, C.power / P.body.mass / Math.max(u, 1)) * (1 - 0.55 * r.stand);
   if (c.reversing) a = u > -BACK * i.brake ? -1.8 : 0;
-  const stop = (c.braking ? Math.max(i.brake * C.brake, i.hand ? C.brake * 0.8 : 0) : 0) + (i.throttle > 0 && u <= -0.05 ? 3 : 0);
+  const stop = (c.braking ? Math.max(i.brake * C.brake, i.hand ? C.brake * 0.8 : 0) * grip : 0) + (i.throttle > 0 && u <= -0.05 ? 3 : 0);
   u += a * dt;
   if (stop) u -= clamp(u, -stop * dt, stop * dt);
   if (!go && !c.reversing && (was * u < 0 || u < 0.25)) u -= clamp(u, -2.6 * dt, 2.6 * dt); // the foot holds it, also on a slope
@@ -59,7 +61,7 @@ export function ride(c: Car, W: World, dt: number, i: Input) {
 
   // the keys ask for a bend; the bicycle has to lean into it first
   r.want += clamp(i.steer - r.want, -dt * 3.4, dt * 3.4);
-  const tight = Math.min(0.6, (G * Math.tan(C.lean[ground])) / Math.max(u * u, 0.01));
+  const tight = Math.min(0.6, (G * Math.tan(C.lean[ground]) * grip) / Math.max(u * u, 0.01));
   const bend = r.want * tight * u;
   const L = Math.atan((u * bend) / G);
   r.tilting += ((L - r.lean) * 78 - r.tilting * 15.5) * dt;

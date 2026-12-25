@@ -76,6 +76,21 @@ async function drive(vite) {
   need(world.field(0, car.x, car.z) > 0, 'The car does not start on a road'); run(1); need(Math.abs(car.y - world.groundH(car.x, car.z, car.y)) < .25, 'The car does not rest on the ground');
   let top = 0; const from = [car.x, car.z]; run(4, { throttle: 1 }, () => { top = Math.max(top, car.speed); }); need(top > 5 && Math.hypot(car.x - from[0], car.z - from[1]) > 5, `The car hardly moves: ${(top * 3.6).toFixed(0)} km/h after 4 s at full throttle`);
   let still = false; for (let k = 0; k < 6 * 120 && !still; k++) { step({ brake: 1 }); still = car.speed < .5; } sound(); need(still, `The car does not stop: ${(car.speed * 3.6).toFixed(0)} km/h after 6 s of braking`);
+  // every vehicle needs a longer way to stop on a wet street
+  const dry = {}, { PROFILES } = await load('vehicles');
+  const map = { ...H, origin: [-5000, -5000], size: [10000, 10000] };
+  const flat = { head: map, groundH: () => 0, field: k => k ? -1 : 5, near() {}, segs: [], circles: [], kinds: {} };
+  for (const p of Object.values(PROFILES)) for (const wet of [0, 1]) {
+    const c = new Car(flat);
+    c.take(p, null, 0, 0, 0);
+    if (p.cycle) c.cycle = bikes.adopt(p.id, null, { o: [0, 0, 0], R: [1, 0, 0, 0, 1, 0, 0, 0, 1] }).cycle;
+    const kmh = p.cycle ? 25 : 100;
+    Object.assign(c, { wet, vz: kmh / 3.6 });
+    for (let k = 0; k < 20 * 120 && c.speed > .1; k++) c.step(1 / 120, { throttle: 0, brake: 1, steer: 0, hand: false });
+    if (!wet) dry[p.id] = c.z;
+    else need(c.z > dry[p.id] * 1.2 && c.z < dry[p.id] * 1.45, `${p.id} stops from ${kmh} km/h in ${dry[p.id].toFixed(1)} m when dry and ${c.z.toFixed(1)} m when wet`);
+  }
+  bikes.list = [];
   // the start of the game, on the square before the monument
   if (!place) {
     const { MONUMENT: at } = await load('game/start');

@@ -2,13 +2,14 @@ import { World } from './world';
 import type { Hit } from './impact';
 import { clamp, cross, norm, type M4, type V3 } from './math';
 export interface Input { throttle: number; brake: number; steer: number; hand: boolean }
-import { E36, type Profile } from './vehicles';
+import { E36, WET, type Profile } from './vehicles';
 import type { Cycle } from './cycle/cycle';
 import { ride, Rider } from './cycle/ride';
 const G = 9.81;
 /** The one vehicle that is being driven; its numbers come from vehicles.ts. Planar rigid body with slip-angle tyres and load transfer, plus sprung ride height, pitch and roll. */
 export const EDGE = 5; // the car is stopped this many metres inside the end of the map
 export class Car {
+  /** how wet the streets are, 0 to 1, as in weather.ts */ wet = 0;
   x = 0; z = 0; yaw = 0; vx = 0; vz = 0; w = 0; y = 0; vy = 0; pitch = 0; roll = 0; vp = 0; vr = 0; steer = 0; spin = 0; spinR = 0; ax = 0; ay = 0; rpm = 900; gear = 1; slip = 0; hit = 0; braking = false; reversing = false; wetT = 0; shiftT = 0; safe: number[] = []; hits: Hit[] = []; scrape = 0; scrapeKind = 0; // for the sounds: new collisions, and speed along whatever the body is touching
   /** what is being driven */ profile: Profile = E36; /** its colour, 0 to 255 each, or none for the model's own */ paint: number[] | null = null; /** somebody is at the wheel; if not, there is no such car at the moment, and everybody ignores it */ on = true;
   private contacts = new Set<number>(); private safeT = 0;
@@ -32,7 +33,7 @@ export class Car {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let u = this.vx * s + this.vz * c, v = this.vx * c - this.vz * s; // u forward, v towards local +x
     const au = Math.abs(u), lock = P.lock / (1 + (au / P.lockAt) ** 1.5) + P.lockLeast; this.steer += clamp(i.steer * lock - this.steer, -dt * P.lockRate, dt * P.lockRate);
     // surface grip under the car
-    const grass = this.wld.field(1, this.x, this.z, this.y) > 0, sett = this.wld.field(3, this.x, this.z, this.y) > 0, mu = P.grip[grass ? 2 : sett ? 1 : 0];
+    const grass = this.wld.field(1, this.x, this.z, this.y) > 0, sett = this.wld.field(3, this.x, this.z, this.y) > 0, ground = grass ? 2 : sett ? 1 : 0, mu = P.grip[ground] * (1 - WET[ground] * this.wet);
     let drive = 0, brake = 0; this.reversing = u < .5 && i.brake > 0 && i.throttle === 0; this.braking = !this.reversing && i.brake > 0 || i.hand;
     const ratios = P.gears, ratio = ratios[this.gear - 1] * P.final; this.rpm = Math.max(P.idle, Math.min(P.limit, au / WR * ratio * 9.549)) + (i.throttle && au < 4 ? P.launch * i.throttle * (1 - au / 4) : 0);
     this.shiftT -= dt; if (this.shiftT <= 0) { if (this.rpm > P.up && this.gear < ratios.length) { this.gear++; this.shiftT = P.shiftUp; } else if (this.rpm < P.down && this.gear > 1) { this.gear--; this.shiftT = P.shiftDown; } }
