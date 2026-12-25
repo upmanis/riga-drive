@@ -3,6 +3,7 @@
 //   files     workers and other files that the code names by their path
 //   drive     loads the real city around a place in Node (that of the main checkout, if this worktree has none and does not change it) and lets the car, the other cars and the people move, as main.ts does
 //   accounts  signs a player in and out and saves settings, see tools/check-accounts.mjs
+//   admin     tries to get into the admin pages and compares their numbers, see tools/check-admin.mjs
 //   shaders   prepares every program of the graphics card in a Chrome without a window; only if code for the graphics card differs from origin/main, or with --all
 // Options: --place alberta (a start of the city, see tools/places.mjs), --all, --no-shaders. CHROME=path names another browser.
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
@@ -21,8 +22,8 @@ function changed() { const git = (...a) => execFileSync('git', a, { cwd: root, e
 // ---------- types ----------
 const types = () => new Promise((ok, no) => execFile(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--noEmit'], { cwd: root }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok('no errors')));
 
-// ---------- accounts ----------
-const accounts = () => new Promise((ok, no) => execFile(process.execPath, ['--no-warnings', join(root, 'tools/check-accounts.mjs')], { cwd: root, timeout: 60000 }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok(out.trim()))); // on its own, because drive() replaces fetch
+// ---------- accounts, admin ----------
+const alone = file => new Promise((ok, no) => execFile(process.execPath, ['--no-warnings', join(root, 'tools', file)], { cwd: root, timeout: 60000 }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok(out.trim()))); // on its own, because drive() replaces fetch
 
 // ---------- files ----------
 /** Files that the code names in new URL('./…', import.meta.url), such as workers. Neither the type check nor the other parts notice when one is missing. */
@@ -139,5 +140,5 @@ const vite = await createServer({ root, logLevel: 'error', appType: 'custom', op
 }); } }] });
 if (draws) await vite.listen();
 let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(9)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), part('files', files()), part('accounts', accounts()), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+await Promise.all([part('types', types()), part('files', files()), part('accounts', alone('check-accounts.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
 await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);

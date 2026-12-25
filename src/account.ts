@@ -1,5 +1,6 @@
 import { forget, onChoice, receive, saved, setting, settled, unsaved, type Shared } from './settings';
 import { t } from './language';
+import { Played } from './played';
 // Signing in with Google, and the player's settings on the server: worker/ and "Accounts" in README.md. Nobody has to sign in. Where the site has no
 // server part, as with `npm run dev`, the button stays hidden.
 const $ = (id: string) => document.getElementById(id)!,
@@ -20,9 +21,10 @@ class Refused extends Error {
 }
 /** nobody is signed in any more, or somebody else */
 const stranger = (e: unknown) => e instanceof Refused && (e.status === 401 || e.status === 409);
-const call = async (method: string, path: string, body?: unknown) => {
+const call = async (method: string, path: string, body?: unknown, keepalive = false) => {
   const r = await fetch(path, {
     method,
+    keepalive,
     signal: AbortSignal.timeout(15e3),
     headers: { ...(player ? { 'X-Player': player } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
@@ -70,6 +72,26 @@ const save = (wait = 1500) => {
 };
 onChoice(save);
 
+/** what main.ts counts */
+export const played = new Played();
+/** Sends how much was played since the last time. leaving: the page may be gone before the answer comes. */
+async function report(leaving = false) {
+  const r = player && played.take();
+  if (!r) return;
+  try {
+    await call('POST', '/api/stats', r, leaving);
+  } catch (e) {
+    console.warn((e as Error).message);
+    if (!stranger(e)) return played.back(r);
+    player = null;
+    void begin();
+  }
+}
+setInterval(report, 180e3);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) void report(true);
+});
+
 async function begin() {
   let me: Me;
   try {
@@ -81,6 +103,7 @@ async function begin() {
   if (!me.signIn) return;
   const p = me.player;
   player = p?.id ?? null;
+  played.start(!!p);
   box.hidden = false;
   $('guest').hidden = !!p;
   $('member').hidden = !p;
@@ -142,6 +165,7 @@ doing('signin', async () => {
   await new Promise(() => {}); /* until the page has gone */
 });
 doing('signout', async () => {
+  await report();
   await call('POST', '/api/auth/sign-out', {});
   forget();
   location.reload();
