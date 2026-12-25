@@ -1,5 +1,5 @@
 // The versions of the game, see "Versions" in README.md. changelog.json has one sentence for each release, the newest first. Players read it in the
-// account menu, and `npm run release live` makes the release of the same number on GitHub.
+// account menu, and `npm run release live` makes the release of the same number on GitHub. It also writes the version, if nobody did: tools/next-version.mjs
 //   npm run version:new -- minor "What is new." "Kas jauns."    a new version: major, minor (something new) or patch (only fixes)
 //     --replace    instead of the newest one, if that has not been released
 //   npm run version:publish    makes every release that is missing on GitHub, old ones too. `npm run release live` makes the newest by itself
@@ -83,6 +83,25 @@ export function add(list, kind, en, lv, date, replace = false) {
   return [{ version, date, en, lv }, ...old];
 }
 
+/** The commit that a version was released from, or undefined. */
+export const isReleased = (e, there = tags()) => e.commit ?? there.get(`v${e.version}`);
+
+/** The date in Riga. */
+export const today = () => new Intl.DateTimeFormat('sv', { timeZone: 'Europe/Riga' }).format(new Date());
+
+/** Writes the list, and its newest version into package.json and package-lock.json. */
+export function save(list) {
+  const lock = json('package-lock.json'),
+    { version } = list[0];
+  lock.version = lock.packages[''].version = version;
+  checkVersions(list, version, lock);
+  const page = readFileSync(new URL('package.json', root), 'utf8');
+  writeFileSync(new URL('package.json', root), page.replace(/("version":\s*")[^"]+/, `$1${version}`));
+  writeFileSync(new URL('package-lock.json', root), JSON.stringify(lock, null, 2) + '\n');
+  writeFileSync(LIST, JSON.stringify(list, null, 2) + '\n');
+  return version;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [what, ...rest] = process.argv.slice(2),
     replace = rest.includes('--replace'),
@@ -90,19 +109,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (what === 'new') {
     const list = versions(),
       top = list[0],
-      out = top.commit || tags().has(`v${top.version}`);
+      out = isReleased(top);
     need(!replace || !out, `Version ${top.version} was released: it stays`);
     need(replace || out, `Version ${top.version} has not been released yet. Write one sentence for both, with --replace`);
-    const today = new Intl.DateTimeFormat('sv', { timeZone: 'Europe/Riga' }).format(new Date()),
-      next = add(list, kind, en, lv, today, replace),
-      lock = json('package-lock.json'),
-      { version } = next[0];
-    lock.version = lock.packages[''].version = version;
-    checkVersions(next, version, lock);
-    const page = readFileSync(new URL('package.json', root), 'utf8');
-    writeFileSync(new URL('package.json', root), page.replace(/("version":\s*")[^"]+/, `$1${version}`));
-    writeFileSync(new URL('package-lock.json', root), JSON.stringify(lock, null, 2) + '\n');
-    writeFileSync(LIST, JSON.stringify(next, null, 2) + '\n');
+    const version = save(add(list, kind, en, lv, today(), replace));
     console.log(`Version ${version}. Commit changelog.json, package.json and package-lock.json`);
   } else if (what === 'publish') publish(versions()[0].commit ?? run('git', 'rev-parse', 'HEAD'), true);
   else console.log(checkVersions());

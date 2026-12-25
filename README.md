@@ -499,7 +499,7 @@ Grey pigeons and white gulls walk and peck on the pavements and in the gutters, 
 
 ## Language
 
-The menu in the top right corner, or key `G`, switches the interface between English (start value) and Latvian (Latviski), also while driving. The choice is remembered in the browser. All texts are in `src/language.ts`, with the English text as the key. Signs and street names in the city stay as they are.
+The menu in the top right corner, or key `G`, switches the interface between English and Latvian (Latviski), also while driving. The choice is remembered in the browser. Until there is one, the game starts in Latvian for players in Latvia and in English for all others. Two things say that somebody is in Latvia: the time zone of the computer, which is known at once, and the country that Cloudflare sees, which `/api/me` answers with a yes or no. All texts are in `src/language.ts`, with the English text as the key. Signs and street names in the city stay as they are.
 
 ## Sound
 
@@ -551,13 +551,21 @@ Production is https://rigadrive.com, on Cloudflare. To update it after "Releasin
 
 ### Versions
 
-Every release to production has a version, with one sentence in English and Latvian that says what is new. Players read the list in the account menu, "What is new". `changelog.json` holds it, the newest first, and the version in `package.json` is always that of its first entry. Before a release, in the branch that is merged last:
+Every release to production has a version, with one sentence in English and Latvian that says what is new. Players read the list in the account menu, "What is new". `changelog.json` holds it, the newest first, and the version in `package.json` is always that of its first entry.
+
+`npm run release live` makes the version by itself. Claude Code on this computer reads the commits since the last release, chooses the number (`minor` for something new, `patch` for a release that only repairs) and writes the sentence. It goes to `main` through its own pull request, which the command merges, and then the release goes on. So write in commit messages what changes for players. `npm run version:auto` shows what it would write and changes nothing; it uses your Claude account, and the commits are all it sees.
+
+This needs Claude Code signed in on the command line, once: `claude auth login`. Without that, the command stops at the start and shows the commits. Whoever releases then gives the version along, and the rest goes on by itself:
+
+    npm run release live -- minor "Trams run on the real lines of Riga." "Pa īstajām Rīgas līnijām kursē tramvaji."
+
+To write it yourself, for example for a new chapter (`major`), do so in the branch that is merged last; the release then takes yours:
 
     npm run version:new -- minor "Trams run on the real lines of Riga." "Pa īstajām Rīgas līnijām kursē tramvaji."
 
-`minor` is for something new, `patch` for a release that only repairs, `major` for a new chapter. If the newest version has not been released yet, write one sentence for both and add `--replace`. Write for players: what they see or can do, not how it is made. Commit the three files that it changes.
+If the newest version has not been released yet, write one sentence for both and add `--replace`. Write for players: what they see or can do, not how it is made. Commit the three files that it changes.
 
-`npm run release live` stops at the start if the newest version was released already, so no release goes out without its sentence. When the site serves the new version, it makes the release on GitHub with the same number (such as the tag `v1.6.0`) and sentence. If only that last step fails, the site is already right: run `npm run version:publish` from the same checkout. It makes every release that GitHub does not have, old ones too.
+No release goes out without its sentence: if Claude cannot write it, the command stops before anything is built. When the site serves the new version, it makes the release on GitHub with the same number (such as the tag `v1.6.0`) and sentence. If only that last step fails, the site is already right: run `npm run version:publish` from the same checkout. It makes every release that GitHub does not have, old ones too.
 
 The versions up to 1.7.0 were written down afterwards, from the lists of releases at Netlify and Cloudflare; `commit` says what each was built from. Newer ones need no `commit`: their tag says it. `tools/changelog.mjs` does all this, `src/changelog.ts` shows the list, and `npm run check` tests it.
 
@@ -651,6 +659,14 @@ The table `plays` has one row for each session: `started` and `seen` (its last r
 | Staging: https://riga-drive-admin-test.riga-block.workers.dev | `riga-drive-test` |
 
 Cloudflare Access asks for a login before anything reaches it, and `admin/access.ts` checks the signed pass of Access once more, so without the setup below nobody gets in. Email addresses are not in the list; each is shown on a click.
+
+The tab "Players" has the numbers. The tab "Assets" has a card for every vehicle, bicycle, animal, tree and person of the game, which can be turned, with all its variations and what is known about it.
+
+- `tools/cloudflare-assets.mjs` takes the models from the built city (this worktree's, or else that of the main checkout) and writes them to `admin/page/assets/`, which is not in git. `npm run admin` and `npm run release:admin` do this first.
+- `admin/assets/catalogue.ts` makes the cards from those models and from the lists of the game itself. A new car, tree, bird or person appears by itself; a new kind of variation needs a line there. `npm run check` tries every variation.
+- `admin/assets/studio.ts` draws them with the shaders of the game, on an empty floor. It needs WebGPU.
+
+The commands:
 
     npm run admin                 the pages with made-up players, at http://localhost:5670
     npm run release:admin test    staging, after `npm run release test`, which makes the table
