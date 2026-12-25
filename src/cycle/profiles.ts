@@ -13,7 +13,7 @@ export interface Pace {
 /** metres per second walking backwards with the bicycle between the legs */ export const BACK = 1.1;
 
 /** What the rest of the game wants to know about something that is driven; most of it is about engines and never used here. */
-const cycle = (id: string, axle: number, wr: number, cycle: Pace, eyes: number): Profile => {
+const cycle = (id: string, axle: number, wr: number, cycle: Pace, eyes: [number, number]): Profile => {
   const mass = 95; /* with somebody on it */
   const body = { hw: 0.28, hl: 0.9, zc: 0, mass, iz: (mass * (1.8 ** 2 + 0.56 ** 2)) / 12 };
   const flat = { a: axle, b: axle, tr: 0, along: 4 * axle, across: 1, pitchSpan: 2 * axle, rollSpan: 1 };
@@ -58,13 +58,13 @@ const cycle = (id: string, axle: number, wr: number, cycle: Pace, eyes: number):
     ],
     tops: { bonnet: [0.3, 1], roof: 1.1, boot: [-0.7, 0.8] },
     door: [0.3, 0, 1],
-    cam: { near: [3.9, 1.95], far: [6.6, 2.75], bonnet: [eyes, 1.68] },
+    cam: { near: [3.9, 1.95], far: [6.6, 2.75], bonnet: eyes },
     engine: 'electric',
     cycle,
   };
 };
 export const CYCLES: Profile[] = [
-  cycle('bikeTown', 0.54, 0.335, { power: 300, start: 1.7, brake: 4.3, drag: 0.0052, roll: [0.08, 0.16, 0.55], lean: [0.5, 0.4, 0.28] }, -0.06),
-  cycle('bikeSport', 0.54, 0.34, { power: 380, start: 2, brake: 4.8, drag: 0.0042, roll: [0.06, 0.2, 0.8], lean: [0.58, 0.42, 0.26] }, 0.2),
-  cycle('bikeCourier', 0.53, 0.35, { power: 330, start: 1.8, brake: 4.6, drag: 0.0048, roll: [0.08, 0.14, 0.45], lean: [0.52, 0.43, 0.32] }, 0.04),
+  cycle('bikeTown', 0.54, 0.335, { power: 300, start: 1.7, brake: 4.3, drag: 0.0052, roll: [0.08, 0.16, 0.55], lean: [0.5, 0.4, 0.28] }, [0.14, 1.68]),
+  cycle('bikeSport', 0.54, 0.34, { power: 380, start: 2, brake: 4.8, drag: 0.0042, roll: [0.06, 0.2, 0.8], lean: [0.58, 0.42, 0.26] }, [0.36, 1.5]),
+  cycle('bikeCourier', 0.53, 0.35, { power: 330, start: 1.8, brake: 4.6, drag: 0.0048, roll: [0.08, 0.14, 0.45], lean: [0.52, 0.43, 0.32] }, [0.2, 1.62]),
 ];

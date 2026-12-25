@@ -64,9 +64,9 @@ export const curve = (t: number[][]) => (x: number) => { let k = 0; while (k < t
   return a.slice(1).map((v, j) => { const w = b[j + 1], m = p === a ? w - v : (w - p[j + 1]) / (b[0] - p[0]) * h, n = q === b ? w - v : (q[j + 1] - v) / (q[0] - a[0]) * h; return v + u * (m + u * (3 * (w - v) - 2 * m - n + u * (2 * (v - w) + m + n))); }); };
 /** things done at a car: sitting at the wheel, holding the handle of a door, reaching for the driver, dragging them out, being dragged out, getting in and out */
 export type Act = 'sit' | 'open' | 'reach' | 'pull' | 'pulled' | 'in' | 'out' | /** any pose, given as a row; see figure() */ 'free';
-const LA = .2936, LB = .254 /* upper arm and forearm */, NK = .191 /* head above the shoulders */;
+export const LA = .2936, LB = .254 /* upper arm and forearm */, NK = .191 /* head above the shoulders */;
 /** Bends a limb: joint m is set between a and b with bones l1 and l2, towards the pole (px, py, pz); b is drawn in if it is out of reach. */
-function bend(J: Float32Array, a: number, m: number, b: number, l1: number, l2: number, px: number, py: number, pz: number) {
+export function bend(J: Float32Array, a: number, m: number, b: number, l1: number, l2: number, px: number, py: number, pz: number) {
   a *= 3; m *= 3; b *= 3; let x = J[b] - J[a], y = J[b + 1] - J[a + 1], z = J[b + 2] - J[a + 2]; const L = Math.hypot(x, y, z) || 1e-6, l = clamp(L, Math.abs(l1 - l2) + .06, (l1 + l2) * .998), q = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, l1 * l1 - q * q)); x /= L; y /= L; z /= L;
   const t = px * x + py * y + pz * z; px -= x * t; py -= y * t; pz -= z * t; const p = Math.hypot(px, py, pz) || 1; J[b] = J[a] + x * l; J[b + 1] = J[a + 1] + y * l; J[b + 2] = J[a + 2] + z * l; J[m] = J[a] + x * q + px / p * h; J[m + 1] = J[a + 1] + y * q + py / p * h; J[m + 2] = J[a + 2] + z * q + pz / p * h;
 }
@@ -105,13 +105,13 @@ export function act(g: Gait, kind: Act, t: number, J: Float32Array, foot: Float3
   }
   figure(g, q, J, foot);
 }
-/** The joints of one pose, given as a row like SIT, with the hands and feet where they are to be. Two more numbers may follow: how far each knee points outwards. */
+/** The joints of one pose, given as a row like SIT, with the hands and feet where they are to be. Three more numbers may follow: how far each knee points outwards, and the elbows backwards. */
 export function figure(g: Gait, v: number[], J: Float32Array, foot: Float32Array) {
   const C = Math.cos(g.yaw), S = Math.sin(g.yaw), [hx, y0, hz, lean, side, turn] = v, R = REST[g.variant], set = (k: number, x: number, y: number, z: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; };
   const hw = R[HIL * 3], sw = R[SHL * 3], cs = Math.cos(side), ux = -Math.sin(side), uy = Math.cos(lean) * cs, uz = Math.sin(lean) * cs, sy = y0 + uy * .5;
   let ax = Math.cos(turn), ay = 0, az = -Math.sin(turn); { const d = ax * ux + az * uz; ax -= ux * d; ay -= uy * d; az -= uz * d; const l = Math.hypot(ax, ay, az); ax /= l; ay /= l; az /= l; } // the shoulders stand square to the trunk
   for (const s of [0, 1]) { const d = s ? -1 : 1, f = 6 + s * 4, h = 14 + s * 3; set(HIL + s, hx + d * hw, y0, hz); set(ANL + s, v[f], v[f + 1], v[f + 2]); const out = v[22 + s] ?? 0; bend(P, HIL + s, KNL + s, ANL + s, L1, L2, d * (.18 + out), .5 - out * .5, 1 - out * .6); foot[s * 3] = d * .1; foot[s * 3 + 1] = Math.sin(v[f + 3]); foot[s * 3 + 2] = Math.cos(v[f + 3]);
-    set(SHL + s, hx + ux * .5 + ax * sw * d, sy + ay * sw * d, hz + uz * .5 + az * sw * d); set(HAL + s, v[h], v[h + 1], v[h + 2]); bend(P, SHL + s, ELL + s, HAL + s, LA, LB, d * v[21], -.8, -.35); }
+    set(SHL + s, hx + ux * .5 + ax * sw * d, sy + ay * sw * d, hz + uz * .5 + az * sw * d); set(HAL + s, v[h], v[h + 1], v[h + 2]); bend(P, SHL + s, ELL + s, HAL + s, LA, LB, d * v[21], -.8, -(v[24] ?? .35)); }
   const n = lean + v[20] * .6; set(HEAD, hx + ux * .5 - Math.sin(side * .6) * .19, sy + Math.cos(n) * .19, hz + uz * .5 + Math.sin(n) * .19 + .02); const h = HAR * 3; set(UMB, P[h], P[h + 1] - .02, P[h + 2] + .03); set(TOP, P[h] + .04, P[h + 1] + .73, P[h + 2] - .06);
   for (let k = 0; k < JOINTS; k++) { const o = k * 3, x = P[o] * g.scale, z = P[o + 2] * g.scale; J[o] = g.x + x * C + z * S; J[o + 1] = g.y + P[o + 1] * g.scale; J[o + 2] = g.z - x * S + z * C; } for (const s of [0, 3]) { const x = foot[s], z = foot[s + 2]; foot[s] = x * C + z * S; foot[s + 2] = -x * S + z * C; }
 }

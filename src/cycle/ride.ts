@@ -16,7 +16,9 @@ export class Rider {
   /** metres pushed along with the foot, for walking backwards */ paddled = 0;
   /** 0 to 1: how much the foot swings for that */ paddling = 0;
   /** about to get off: on this foot, if not 0 */ prefer = 0;
+  /** the road under the foot that stands on it, from the wheels up; a step in it takes the foot a moment */ road = NaN;
   /** height of the front wheel a step ago */ kerb = NaN;
+  /** seconds of pushing against something that does not give way */ blocked = 0;
   time = 0;
 }
 const G = 9.81;
@@ -100,7 +102,8 @@ export const readied = (side: number) => (side > 0 ? 0.9 + Math.PI : 0.9);
 /** Pedals turn while the rider pushes, and stop level; in a bend with the inner one up. */
 function feet(c: Car, r: Rider, dt: number, u: number, go: boolean, push: number) {
   const b = c.cycle!;
-  const down = (!go && u < 0.75) || u < -0.05;
+  r.blocked = go && Math.abs(u) < 0.25 ? r.blocked + dt : 0;
+  const down = (!go && u < 0.75) || u < -0.05 || r.blocked > 0.5;
   if (down && r.stand === 0) r.side = r.prefer || (r.lean < -0.03 ? -1 : 1);
   const other = down && r.prefer === -r.side; // on to the other foot
   r.stand = clamp(r.stand + (down && !other ? 3.2 : -2.8) * dt, 0, 1);

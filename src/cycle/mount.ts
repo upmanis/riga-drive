@@ -64,7 +64,7 @@ export function plan(X: World3, offer: Offer, not = ''): Plan | null {
   const at = whereabouts(X, offer);
   const G = groundOf(X.W, at);
   const box = offer.courier;
-  const [px, pz] = R.into(G, [X.walker.x, G.y, X.walker.z]);
+  const [px, , pz] = R.into(G, [X.walker.x, G.y, X.walker.z]);
   const ok = (a: number, b: number) => X.walker.free(...R.outof(G, a, b), box);
   /** nothing between two places; the first of them is not looked at */
   const clear = (p: [number, number], q: [number, number]) => {

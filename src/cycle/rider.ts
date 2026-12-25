@@ -1,5 +1,5 @@
 // The body of somebody on, beside or bending over a bicycle. A pose is a row of numbers as in body.ts, seen from the bicycle's place on the road.
-import { ANL, ANR, HAL, HAR, HEAD, HIL, HIR, ME, REST, SHL, SHR, curve } from '../body';
+import { ANL, ANR, HAL, HAR, HEAD, HIL, HIR, ME, REST, SHL, SHR, curve, bend, LA, LB } from '../body';
 import type { Person } from '../crowd';
 import { clamp, mix, type V3 } from '../math';
 import type { World } from '../world';
@@ -17,6 +17,7 @@ export interface Ground {
 export type Row = number[];
 const HANDS = 14;
 export const FACE = 24;
+/** how far elbows point backwards; less, and an arm that hangs down would lie in line with it and the elbow swing round */ const BACK = 0.8;
 /** from the wrist to the middle of a closed hand */ const PALM = 0.085;
 /** height of the ankle of a flat foot */ export const FLAT = 0.085;
 const ease = (t: number) => {
@@ -49,19 +50,37 @@ export const mirror = (v: Row): Row => {
 /** where a shoulder is: side 1 is the left one */
 function shoulder(v: Row, side: number): V3 {
   const w = REST[ME][SHL * 3] * side;
-  const x = -Math.sin(v[4]) * 0.5 + Math.cos(v[5]) * w;
-  const z = Math.sin(v[3]) * Math.cos(v[4]) * 0.5 - Math.sin(v[5]) * w;
+  const u = [-Math.sin(v[4]), Math.cos(v[3]) * Math.cos(v[4]), Math.sin(v[3]) * Math.cos(v[4])];
+  // the shoulders stand square to the trunk, as in figure()
+  const d = Math.cos(v[5]) * u[0] - Math.sin(v[5]) * u[2];
+  const a = [Math.cos(v[5]) - u[0] * d, -u[1] * d, -Math.sin(v[5]) - u[2] * d];
+  const l = w / Math.hypot(...a);
+  const x = u[0] * 0.5 + a[0] * l;
+  const z = u[2] * 0.5 + a[2] * l;
   const s = Math.sin(v[FACE]);
   const k = Math.cos(v[FACE]);
-  return [v[0] + x * k + z * s, v[1] + Math.cos(v[3]) * Math.cos(v[4]) * 0.5, v[2] - x * s + z * k];
+  return [v[0] + x * k + z * s, v[1] + u[1] * 0.5 + a[1] * l, v[2] - x * s + z * k];
 }
-/** Closes a hand around a point, as far as `how` says; the forearm comes from the shoulder. */
+const ARM = new Float32Array(9);
+/** Closes a hand around a point, as far as `how` says. The palm lies in line with the forearm, so the wrist is that much nearer to the elbow. */
 export function hold(v: Row, side: number, p: V3, how = 1) {
   const o = HANDS + (side > 0 ? 0 : 3);
   const q = shoulder(v, side);
-  const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-  const l = Math.hypot(...d) || 1;
-  for (let i = 0; i < 3; i++) v[o + i] = mix(v[o + i], p[i] + (d[i] / l) * PALM, how);
+  const s = Math.sin(v[FACE]);
+  const k = Math.cos(v[FACE]);
+  const out = side * v[21];
+  const w: V3 = [...p];
+  let from = q;
+  for (let n = 0; n < 12; n++) {
+    const d = [from[0] - w[0], from[1] - w[1], from[2] - w[2]];
+    const l = Math.hypot(...d) || 1;
+    for (let i = 0; i < 3; i++) w[i] = mix(w[i], p[i] + (d[i] / l) * PALM, n ? 0.7 : 1);
+    ARM.set(q);
+    ARM.set(w, 6);
+    bend(ARM, 0, 1, 2, LA, LB, out * k - BACK * s, -0.8, -out * s - BACK * k); // as figure() does, turned the way they face
+    from = [ARM[3], ARM[4], ARM[5]];
+  }
+  for (let i = 0; i < 3; i++) v[o + i] = mix(v[o + i], w[i], how);
 }
 /** Feet that stand low stand on whatever is there: a kerb, a slope. */
 export function grounded(v: Row, G: Ground, W: World): Row {
@@ -105,6 +124,7 @@ export function wear(p: Person, v: Row, G: Ground) {
   const s = Math.sin(v[FACE]);
   const k = Math.cos(v[FACE]);
   const row = v.slice(0, FACE);
+  row.push(BACK);
   row[0] = row[2] = 0;
   for (const o of [6, 10, 14, 17]) {
     const dx = v[o] - v[0];
@@ -142,6 +162,7 @@ const ankle = (p: V3, a: number, k = 1): V3 => {
   const c = Math.cos(a);
   return [p[0], p[1] + 0.092 * c * k - 0.105 * s, p[2] - 0.092 * s * k - 0.105 * c];
 };
+/** a foot follows the ground by no more than this in one step of the game, m */ const STEPS = 1.5 / 120;
 /** The rider as they sit there now: hips on the saddle, feet on the pedals or one on the road, hands on the handlebar. */
 export function seated(c: Cycle, r: Rider, G: Ground, W: World, acc = 0): Row {
   const S = c.shape;
@@ -172,7 +193,9 @@ export function seated(c: Cycle, r: Rider, G: Ground, W: World, acc = 0): Row {
     const x = d * 0.42;
     const z = -0.24 + swing;
     const [wx, wz] = outof(G, x, z);
-    const foot: V3 = [x, W.groundH(wx, wz, G.y) - G.y + FLAT + lift, z];
+    const road = clamp(W.groundH(wx, wz, G.y) - c.y, -0.2, 0.25);
+    r.road = Number.isNaN(r.road) || q < 0.02 ? road : r.road + clamp(road - r.road, -STEPS, STEPS);
+    const foot: V3 = [x, c.y + r.road - G.y + FLAT + lift, z];
     const way = Math.sin(Math.PI * q);
     v.push(mix(on[0], foot[0], q) + d * way * 0.1, mix(on[1], foot[1], q) + way * 0.03, mix(on[2], foot[2], q) - way * 0.05, mix(toe, 0, q));
   }

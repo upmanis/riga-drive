@@ -64,7 +64,7 @@ export class Riding {
     return this.X.W.here(c.x, c.z) && this.X.W.field(2, c.x, c.z, c.y) < 0 ? b : null;
   }
   /** From now on the Car is this bicycle. */
-  start(b: Free, side: number) {
+  start(b: Free, side: number, cut = false) {
     const { bikes, crowd, W } = this.X;
     const { car } = this;
     const c = b.cycle;
@@ -89,6 +89,7 @@ export class Riding {
     this.since = 0;
     const p = crowd.me;
     Object.assign(p, { here: true, mine: true, aboard: true, state: 0, v: 0, crouch: 0 });
+    if (cut) p.fresh = true; // from somewhere else: nothing to move over from
     this.pose();
   }
   /** E while riding: brakes, puts a foot down where there is room, and gets off. */
@@ -109,8 +110,15 @@ export class Riding {
     const k = Math.cos(car.yaw);
     const ok = (side: number) =>
       [-0.45, -0.15].every(f => this.X.walker.free(car.x + side * 0.58 * k + f * s, car.z - side * 0.58 * s + f * k));
+    /** between other bicycles there is room for legs, though not to walk: the player is moved out of them after */
+    const tight = (side: number) => {
+      const x = car.x + side * 0.5 * k - 0.15 * s;
+      const z = car.z - side * 0.5 * s - 0.15 * k;
+      const [a, b] = this.X.W.solid(x, z, car.x, car.z, 0.12, undefined, car.y);
+      return Math.hypot(a - x, b - z) < 0.03 && this.X.W.field(2, x, z, car.y) < -0.6;
+    };
     const l = [car.rider.side, -car.rider.side];
-    return l.find(ok) ?? 0;
+    return l.find(ok) ?? l.find(tight) ?? 0;
   }
   /** After each step on the road: null, or what the player is doing instead now. */
   step(): Dismount | Tumble | null {

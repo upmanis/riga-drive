@@ -45,13 +45,13 @@ export class Player {
     if (cut) busy?.cancel();
     const b = c ? null : this.riding.back(busy && 'free' in busy ? busy.free : null);
     if (b) return this.saddle(b, 1, cut);
-    this.doing = null; const v = c ?? (this.vehicle && this.traffic.left.includes(this.vehicle) ? this.vehicle : this.traffic.left.find(q => q.spec.id === 'e36')); if (!v) return;
+    this.doing = null; const v = c ?? (this.vehicle && this.traffic.left.includes(this.vehicle) ? this.vehicle : this.traffic.left.find(q => q.spec.id === 'e36')); if (!v) { this.mode = 'foot'; return; }
     this.crowd.me.here = false; this.crowd.me.act = null; this.target = null; this.vehicle = null; this.riding.last = null; this.traffic.take(v); this.focus.of = this.car; this.mode = 'drive'; this.moved(cut);
   }
   /** Rides off on a bicycle, with this foot on the road first. */
   private saddle(b: Free, side: number, cut: boolean) {
     this.doing = this.target = this.vehicle = null;
-    this.riding.start(b, side);
+    this.riding.start(b, side, cut);
     this.focus.of = this.car;
     this.mode = 'drive';
     this.moved(cut);
