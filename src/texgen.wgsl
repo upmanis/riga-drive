@@ -1,4 +1,4 @@
-// Generates every surface texture on the GPU at start-up: no image downloads. Tileable by construction.
+// Paints the surfaces on the GPU at start-up. Tileable by construction. Layers 0 to 9 are what is shown until the photos are here (materials.ts); layers 10 and 11 stay.
 struct L { layer: u32, px: f32, a: f32, b: f32 };
 @group(0) @binding(0) var<uniform> U: L;
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1., 0, 1); }
@@ -14,19 +14,19 @@ fn blocks(uv: vec2f, n: vec2f, gap: f32, round: f32, jit: f32) -> vec3f { // hei
 fn surf(uv: vec2f) -> S {
   switch U.layer {
     case 0u: { let v = vor(uv, 160.); let v2 = vor(uv + .37, 70.); let n = fp(uv, 6., 5); let cr = sst(.012, .0, abs(fp(uv, 4., 6) - .52)) * sst(.5, .62, fp(uv + .5, 3., 3)); let st = mix(.72, 1.22, v.y) * mix(.9, 1.1, v2.y); return S((1. - v.x) * .5 + n * .3 - cr * .35, vec3f(st * mix(.82, 1.15, n) * (1. - cr * .22)), .86); }
-    case 1u: { let b = blocks(uv, vec2f(8., 16.), .035, .06, .015); let n = fp(uv, 16., 5); let v = vor(uv, 190.); return S(b.x * 1.5 + n * .12 + b.y * .3, mix(vec3f(.48, .46, .43), vec3f(mix(.8, 1.14, b.y) * mix(.85, 1.12, n) * mix(.93, 1.07, v.y)), b.x), .74); }
+    case 1u: { let b = blocks(uv, vec2f(10., 20.), .035, .06, .015); let n = fp(uv, 16., 5); let v = vor(uv, 190.); return S(b.x * 1.5 + n * .12 + b.y * .3, mix(vec3f(.48, .46, .43), vec3f(mix(.8, 1.14, b.y) * mix(.85, 1.12, n) * mix(.93, 1.07, v.y)), b.x), .74); }
     case 2u: { let b = blocks(uv, vec2f(12., 14.), .05, .3, .07); let n = fp(uv, 30., 4); let t = mix(vec3f(.78, .8, .86), vec3f(1.16, 1.02, .92), b.y); return S(b.x * 2.6 + n * .35 + b.y * .5, mix(vec3f(.5, .47, .42) * mix(.7, 1.2, n), t * mix(.75, 1.2, n), b.x), .62); }
     case 3u: { let n = fp(uv, 5., 6); let g = fp(uv, 90., 3); let st = fp(uv * vec2f(1., 1.), 3., 4); let sv = vor(uv, 210.); let sand = mix(sv.y, 1. - sv.x, .5); let tr = fp(uv * vec2f(1., 1.) + vec2f(n * .05, 0.), 14., 3); return S(g * .3 + n * .3 + sand * .3 + tr * .5, vec3f(mix(.87, 1.09, n) * mix(.95, 1.05, sand) * mix(.965, 1.035, tr)) * mix(vec3f(1.), vec3f(.9, .885, .85), sst(.5, .75, st)), .9); }
-    case 4u: { let b = blocks(uv, vec2f(4., 13.), .055, .05, .02); let n = fp(uv, 40., 4); let t = mix(vec3f(.72, .66, .64), vec3f(1.2, 1.1, 1.02), b.y); return S(b.x * 1.1 + n * .3, mix(vec3f(1.15, 1.55, 1.8), t * mix(.8, 1.15, n), b.x), .85); }
+    case 4u: { let b = blocks(uv, vec2f(6., 18.), .055, .05, .02); let n = fp(uv, 40., 4); let t = mix(vec3f(.72, .66, .64), vec3f(1.2, 1.1, 1.02), b.y); return S(b.x * 1.1 + n * .3, mix(vec3f(1.15, 1.55, 1.8), t * mix(.8, 1.15, n), b.x), .85); }
     case 5u: { let n = fp(uv, 9., 5); let bl = fp(uv * vec2f(1., 1.), 170., 2); let v = vor(uv, 90.); let lv = sst(.32, .2, v.x) * step(.72, v.y); return S(bl * 1.6 + n * .8 + lv * .3, mix(mix(vec3f(.62, .66, .5), vec3f(1.2, 1.15, .95), bl) * mix(.75, 1.2, n), vec3f(2.4, 1.5, .8), lv * .8), .9); }
     case 6u: { let x = fract(uv.x * 4.); let seam = sst(.035, .0, abs(x - .5)); let n = fp(uv, 5., 5); let p = hp(floor(vec2f(uv.x * 4. + .5, uv.y * 2.)), vec2f(4., 2.)); return S(seam * 2.5 + n * .2, vec3f(mix(.8, 1.1, p) * mix(.82, 1.12, n)), .42 + n * .15); }
-    case 7u: { let b = blocks(uv, vec2f(2., 4.), .012, .03, .002); let n = fp(uv, 10., 6); let v = vor(uv, 120.); return S(b.x * 1.6 + n * .35, mix(vec3f(.5), vec3f(mix(.88, 1.08, b.y) * mix(.85, 1.1, n) * mix(.95, 1.05, v.y)), b.x), .76); }
+    case 7u: { let b = blocks(uv, vec2f(3., 6.), .012, .03, .002); let n = fp(uv, 10., 6); let v = vor(uv, 120.); return S(b.x * 1.6 + n * .35, mix(vec3f(.5), vec3f(mix(.88, 1.08, b.y) * mix(.85, 1.1, n) * mix(.95, 1.05, v.y)), b.x), .76); }
     case 8u: { let y = uv.y * 7.; let row = floor(y); let x = fract(uv.x * 9. + .5 * (row % 2.)); let id = hp(vec2f(floor(uv.x * 9. + .5 * (row % 2.)), row), vec2f(9., 7.)); let n = fp(uv, 20., 4); return S(sin(x * PI) * 1.6 - fract(y) * 1.3, vec3f(mix(.72, 1.18, id) * mix(.8, 1.1, n)) * mix(.55, 1., sst(.0, .12, fract(y))), .8); }
     default: { let n = fp(uv, 30., 4); let v = vor(uv, 110.); let m = fp(uv * vec2f(1., 1.), 7., 5); return S(n * .7 + m * .5, mix(vec3f(.68), vec3f(1.28), v.y) * mix(.8, 1.15, m), .55); }
   }
 }
 struct O { @location(0) a: vec4f, @location(1) b: vec4f };
-/// layer 10, 16 m wide: metres to the nearest open crack (r) and to the nearest one filled with tar (g), a quarter of a metre at most; read by cracks in road.wgsl
+/// layer 10, in the picture of slopes, 16 m wide: metres to the nearest open crack (r) and to the nearest one filled with tar (g), a quarter of a metre at most; read by cracks in road.wgsl
 fn crackMap(uv: vec2f) -> vec2f {
   let N = 6.; let q = uv * N + (vec2f(np(uv * 18., vec2f(18.)), np(uv * 18. + 5.5, vec2f(18.))) - .5) * .34 + (vec2f(np(uv * 96., vec2f(96.)), np(uv * 96. + 31.5, vec2f(96.))) - .5) * .06; let c = floor(q); let f = q - c;
   var a = vec2f(9.); var b = vec2f(9.); var ia = 0.; var ib = 0.; var da = 99.; var db = 99.;
@@ -35,4 +35,4 @@ fn crackMap(uv: vec2f) -> vec2f {
 /// layer 11, 1.5 m wide: the finest grain of walls, read by wallNear in wall.wgsl. r: brightness of the grain, half is average; b: noise whose peaks are chips; the other picture holds its slopes
 fn wallMap(uv: vec2f) -> vec4f { let sand = vor(uv + .004 * vec2f(np(uv * 60., vec2f(60.)), np(uv * 60. + 9.5, vec2f(60.))), 330.); let grit = vor(uv + .41, 97.); let n = fp(uv, 24., 5); let lump = fp(uv + .23, 9., 3); let pit = sst(.3, .12, grit.x) * step(.9, grit.y); let h = (1. - sand.x) * .22 + n * 1.3 + lump * .6 - pit * .4;
   return vec4f(sat(.5 * mix(.86, 1.14, sand.y) * mix(.84, 1.16, n) * (1. - .3 * pit)), h * .3, sat((fp(uv + .67, 11., 6) - .5) * 1.9 + .5), 1.); }
-@fragment fn fs(@builtin(position) p: vec4f) -> O { let uv = p.xy * U.px; if (U.layer == 10u) { return O(vec4f(crackMap(uv), 0., 1.), vec4f(0.)); } if (U.layer == 11u) { let e = U.px; let c = wallMap(uv); let d = vec2f(wallMap(uv + vec2f(e, 0.)).g, wallMap(uv + vec2f(0., e)).g) - c.g; return O(c, vec4f(normalize(vec3f(-d * 5., 1.)).xy * .5 + .5, 0., 1.)); } let s = surf(uv); let e = U.px; let k = 1.6; let dx = surf(uv + vec2f(e, 0)).h - s.h; let dy = surf(uv + vec2f(0, e)).h - s.h; let n = normalize(vec3f(-dx * k, -dy * k, 1.)); return O(vec4f(s.c * .5, s.r), vec4f(n.xy * .5 + .5, s.h * .3, 1.)); }
+@fragment fn fs(@builtin(position) p: vec4f) -> O { let uv = p.xy * U.px; if (U.layer == 10u) { return O(vec4f(0.), vec4f(crackMap(uv), 0., 1.)); } if (U.layer == 11u) { let e = U.px; let c = wallMap(uv); let d = vec2f(wallMap(uv + vec2f(e, 0.)).g, wallMap(uv + vec2f(0., e)).g) - c.g; return O(c, vec4f(normalize(vec3f(-d * 5. / (e * 1024.), 1.)).xy * .5 + .5, 0., 1.)); } let s = surf(uv); let e = U.px; let k = 1.6; let dx = surf(uv + vec2f(e, 0)).h - s.h; let dy = surf(uv + vec2f(0, e)).h - s.h; let n = normalize(vec3f(-dx * k, -dy * k, 1.)); return O(vec4f(s.c * .5, s.r), vec4f(n.xy * .5 + .5, s.h * .3, 1.)); }

@@ -1,6 +1,6 @@
 # Riga Drive
 
-A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the station and the Central Market, Ķīpsala, Zaķusala and Pārdaugava, with every bridge between them, and in the east Avoti, Grīziņkalns and the Latgale suburb) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library, and no downloaded art. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
+A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the station and the Central Market, Ķīpsala, Zaķusala and Pārdaugava, with every bridge between them, and in the east Avoti, Grīziņkalns and the Latgale suburb) that runs in the browser. The engine is our own TypeScript and WebGPU code; there is no game engine or 3D library. The surfaces (plaster, brick, asphalt and so on) are [photo scans](#surfaces); all shapes are made in code. Only Vite and TypeScript (build tools) and Earcut (polygon triangulation, offline) are used.
 
     npm install
     npm run cities     # first time: build the city and the small map from the map data (about two minutes)
@@ -183,7 +183,7 @@ Credit for the roof heights: see [Roofs](#roofs).
 
 ## Building models
 
-Read this before adding or changing a building. Models are made in code from descriptions and measurements: no downloaded models, no photo textures, no mesh files in git.
+Read this before adding or changing a building. Models are made in code from descriptions and measurements: no downloaded models, no mesh files in git. Photo textures are welcome; the shared ones are under [Surfaces](#surfaces).
 
 ### Pick the lowest level that is enough
 
@@ -282,7 +282,7 @@ Part of the same map, 900 m north of the monument; `?place=alberta` starts there
 - `tools/shapes.mjs`: outlines for windows (oval, horseshoe, T and others) and for gables
 - `tools/street-walls.mjs`: finds the walls facing a street, from the map
 - `tools/photo/`: `straighten.py` straightens a photo and measures height, `preview.mjs` renders one description as a 3D picture without starting the game, `compare.py` puts photo and 3D side by side, `credits.mjs` collects credits
-- `data/facades/alberta-credits.json`: credits for the 75 photos used. The game contains descriptions only, no photo textures.
+- `data/facades/alberta-credits.json`: credits for the 75 photos used. The fronts contain descriptions only, nothing from the photos themselves.
 
 ## Street signs and posters
 
@@ -456,6 +456,17 @@ Everything is calculated while you play; there are no recordings. Key `N` switch
 - `src/engine.ts`: four kinds of engine (`engine` in `src/vehicles.ts`): six cylinders, four, diesel and electric. The E36 has a straight-six like the BMW M50. Six cylinders fire in the order 1-5-3-6-2-4 into two exhaust branches, a pipe and a silencer; the intake opens up with the throttle.
 - `src/impact.ts`: collisions as short bursts of noise (weight, folding metal, plastic, glass) with nothing that rings, from the speed of the blow and what was hit (stone, metal, wood or hedge), and scraping along walls.
 - `src/audio.ts`: revs, gear changes, tyres, wind, rain, volume and direction. What things are made of is stored in the city file (`kinds`).
+
+## Surfaces
+
+Asphalt, slabs, setts, plaster, brick, grass, sheet metal, ashlar, roof tiles and granite are photo scans from [Poly Haven](https://polyhaven.com/textures) (CC0: free to use, no credit needed), in `public/materials`.
+
+- `node tools/fetch-materials.mjs` makes them again, or only some: `… brick tiles`. The table `LIST` says which scan each surface uses. It needs `brew install jpeg-turbo libavif`.
+- A photo only says how much lighter or darker each spot is than the surface as a whole. The colour itself comes from the building, so one plaster serves every house. Large light and dark patches are mostly taken out, because they show that a picture repeats.
+- How many metres a picture covers is in `src/scene.wgsl`, at each `tx(...)`. It should be near the real size of the scan.
+- The seams of the metal roofs are drawn onto a photo of plain sheet metal; there was no free scan of such a roof. The joints of the ashlar are drawn too, between stones cut out of the photo, because its own are too faint to be seen from the street.
+- `src/materials.ts` loads the photos once the game runs. Until then, or if they cannot be loaded, the painted surfaces of `src/texgen.wgsl` are shown. `?photos=0` keeps those, to compare.
+- `src/compress.wgsl` packs the photos on the graphics card (BC7 and BC5), so 2048 x 2048 pixels take about as much memory as 1024 x 1024 unpacked. Cards without these formats, mostly phones, get 1024 x 1024.
 
 ## Picture quality
 
