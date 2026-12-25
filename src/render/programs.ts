@@ -13,6 +13,7 @@ import texSrc from '../texgen.wgsl?raw';
 import postSrc from '../post.wgsl?raw';
 import bounceSrc from '../bounce.wgsl?raw';
 import rainSrc from '../rain.wgsl?raw';
+import flareSrc from '../flare.wgsl?raw';
 import peopleSrc from '../people.wgsl?raw';
 import roadSrc from '../road.wgsl?raw';
 import wallSrc from '../wall.wgsl?raw';
@@ -112,6 +113,7 @@ export class RenderPrograms extends RenderBase {
       skyM = d.createShaderModule({ code: common + skySrc }),
       texM = d.createShaderModule({ code: common + texSrc }),
       bounceM = d.createShaderModule({ code: common + bounceSrc }),
+      flareM = d.createShaderModule({ code: common + postSrc + flareSrc }),
       rainM = d.createShaderModule({ code: common + postSrc + rainSrc });
     const attr = (shaderLocation: number, offset: number, format: GPUVertexFormat): GPUVertexAttribute => ({ shaderLocation, offset, format });
     const buffers: GPUVertexBufferLayout[] = [
@@ -230,6 +232,15 @@ export class RenderPrograms extends RenderBase {
           fragment: { module: bounceM, entryPoint: k, targets: [{ format: HDR }] },
         }),
       ),
+      later('flare', {
+        layout: d.createPipelineLayout({ bindGroupLayouts: [this.L.rain] }),
+        vertex: { module: flareM, entryPoint: 'vsFlare' },
+        fragment: {
+          module: flareM,
+          entryPoint: 'fsFlare',
+          targets: [{ format: this.fmt, blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }],
+        },
+      }),
       ...['Drop', 'Splash'].map(k =>
         later('rain' + k, {
           layout: d.createPipelineLayout({ bindGroupLayouts: [this.L.rain] }),
@@ -270,7 +281,7 @@ export class RenderPrograms extends RenderBase {
       Object.assign(this.P, { refl, reflM, reflCar, reflMCar, reflCarved });
       this.mirrorOld = true;
     };
-    for (const m of [this.postMod, scene, skyM, texM, bounceM, rainM])
+    for (const m of [this.postMod, scene, skyM, texM, bounceM, flareM, rainM])
       for (const g of (await step(m.getCompilationInfo())).messages)
         if (g.type === 'error') throw new Error(`Shader line ${g.lineNum}:${g.linePos} ${g.message}`);
     this.T.dummyD = this.tex(1, 1, D);

@@ -27,6 +27,7 @@ export interface View {
   at: V3;
   fov: number;
   roll?: number;
+  /** how much the lens flares in the sun, 0 to 1 */ lens?: number;
 }
 export interface CarState {
   mats: M4[];
@@ -39,6 +40,8 @@ export interface CarState {
   /** where the player is */ focus: V3;
   /** somebody sits in it */ own: boolean;
 }
+/** how much the lens flares unless the view says otherwise */
+export const LENS = 0.6;
 export const HDR: GPUTextureFormat = 'rgba16float',
   D: GPUTextureFormat = 'depth32float',
   SH = 2048,

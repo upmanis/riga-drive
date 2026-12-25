@@ -17,7 +17,7 @@ struct Frame {
   rain: vec4f,     // how hard it rains, wind x, z, and how long a drop is seen as a streak, in seconds
   drift: vec4f,    // speed of the camera
   focus: vec4f,    // where the player is, driving or on foot; 1 if one of the other cars has its headlights on by day
-  own: vec4f,      // 1 if somebody sits in the E36: without a driver its tail lamps are out; how much a covered sky is shaded, see dome in bounce.wgsl
+  own: vec4f,      // 1 if somebody sits in the E36: without a driver its tail lamps are out; how much a covered sky is shaded, see dome in bounce.wgsl; how much the lens flares, see flare.wgsl
 };
 const PI = 3.14159265;
 fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }
