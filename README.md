@@ -431,11 +431,22 @@ https://riga-drive.netlify.app (Netlify site `riga-drive`). To update it after `
 
 The speedometer sits above the corner because Netlify's free plan shows a badge there.
 
-### Test copy on Cloudflare
+### Cloudflare
 
-A second copy, https://riga-drive-test.riga-block.workers.dev (Worker `riga-drive-test`), tries out Cloudflare Workers static assets, which do not charge for downloads. The public site stays on Netlify. To update the copy (sign in once with `wrangler login` in place of `wrangler deploy`):
+The site is to move to Cloudflare, which does not charge for downloads. Players still go to Netlify; nothing sends them to Cloudflare yet. There are two copies:
 
-    npm run cloudflare
-    npx -y -p node@22 -p wrangler@4 wrangler deploy
+| Address | What it is for |
+|---|---|
+| https://riga-drive.riga-block.workers.dev | For players, once they are sent there. From the newest `main` only |
+| https://riga-drive-test.riga-block.workers.dev | For trying things out, from any branch. Hidden from search engines |
 
-`npm run cloudflare` builds the site and copies it to `dist-cloudflare/`, with a header that keeps the copy out of search engines. It stops if a file is over Cloudflare's limit of 25 MiB. The `riga-cloudflare` entry in `.claude/launch.json` shows the copy locally. The settings are in `wrangler.jsonc`.
+    npm run release test
+    npm run release live
+
+Each builds the city and the site, uploads them and checks that the address serves what was built. `live` refuses to run with changes that are not committed, or if the checkout is not the newest `main`. A file over Cloudflare's limit of 25 MiB stops the release. Sign in once before the first release: `npx -y -p node@22 -p wrangler@4.177.0 wrangler login`.
+
+To go back to the release before, city included (use the name `riga-drive-test` for the test copy):
+
+    npx -y -p node@22 -p wrangler@4.177.0 wrangler rollback --name riga-drive --message "why"
+
+To look at the copy locally, run `npm run cloudflare` and start `riga-cloudflare` from `.claude/launch.json`. The settings are in `wrangler.jsonc`.
