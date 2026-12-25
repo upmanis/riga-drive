@@ -167,10 +167,7 @@ box.addEventListener('keydown', e => {
   }
   if (e.metaKey || e.ctrlKey) return;
   e.stopPropagation();
-  /* nothing drives while the menu is open */ if (e.code === 'Escape') {
-    open(false);
-    button.focus();
-  }
+  /* nothing drives while the menu is open */ if (e.code === 'Escape') open(false); // without the focus on the button: Space, the handbrake, would press it
 });
 addEventListener('pointerdown', e => {
   if (!menu.hidden && !box.contains(e.target as Node)) open(false);
