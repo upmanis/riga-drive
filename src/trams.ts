@@ -29,7 +29,7 @@ export class Trams {
   /** Puts a tram on a free piece of track near the player: at the start and after a jump also in sight, later only out of it. */
   private place(t: Tram, first: boolean) {
     const f = this.T.focus, W = this.W, found: { w: Track; s: number; order: number }[] = [];
-    for (const w of this.tracks) for (let s = LONG + 2; s < w.n * STEP - 20; s += 24) { const i = s / STEP | 0, d = Math.hypot(w.x[i] - f.x, w.z[i] - f.z); if (d > (first ? 260 : REACH) || d < NEAR || w.line.lights.some(([q]) => s - LONG < q + 24 && s > q - 1) /* not across a junction */) continue; found.push({ w, s, order: this.rnd() + d / 900 }); }
+    for (const w of this.tracks) for (let s = LONG + 2; s < w.n * STEP - 20; s += 24) { const i = s / STEP | 0, d = Math.hypot(w.x[i] - f.x, w.z[i] - f.z); if (d > (first ? 260 : REACH) || d < NEAR || w.line.lights.some(([q]) => s - LONG < q + 24 && s > q - 20) /* not across a junction, nor so near to its light that it could not stop */) continue; found.push({ w, s, order: this.rnd() + d / 900 }); }
     found.sort((a, b) => a.order - b.order); let tries = first ? 60 : 8; const old = { way: t.way, s: t.s };
     for (const { w, s } of found) { if (!tries--) break; t.way = [w]; t.s = s; const pts = [0, 8, 16, 24, LONG].map(q => this.at(t, s - q));
       if (pts.some(([x, z]) => !W.here(x, z) || !this.T.ready(x, z) || Math.hypot(x - f.x, z - f.z) < 25) || this.all.some(o => o !== t && !o.off && o.bodies.some(b => pts.some(([x, z]) => Math.hypot(b.x - x, b.z - z) < (Math.cos(b.yaw - Math.atan2(pts[0][0] - pts[4][0], pts[0][1] - pts[4][1])) > .5 ? APART : 14)))) || [...this.T.out, ...this.T.left].some(c => pts.some(([x, z]) => Math.hypot(c.x - x, c.z - z) < 9)) || !first && !this.unseen(pts)) continue;
