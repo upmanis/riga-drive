@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.8.0",
+    "date": "2026-12-25",
+    "en": "The account menu shows what is new in the game, and your kilometres are saved every minute.",
+    "lv": "Konta izvēlnē redzams, kas spēlē ir jauns, un jūsu kilometri tiek saglabāti ik minūti."
+  },
+  {
     "version": "1.7.0",
     "date": "2026-12-25",
     "commit": "cea1b0ab1b66878ef550174330e6e65dadd73d37",
