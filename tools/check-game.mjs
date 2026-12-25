@@ -1,0 +1,90 @@
+// A quick test of the game without opening it: npm run check
+//   types     the type check
+//   drive     loads the real city around a place in Node (that of the main checkout, if this worktree has none and does not change it) and lets the car, the other cars and the people move, as main.ts does
+//   shaders   prepares every program of the graphics card in a Chrome without a window; only if code for the graphics card differs from origin/main, or with --all
+// Options: --place alberta (a start of the city, see tools/places.mjs), --all, --no-shaders. CHROME=path names another browser.
+// It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
+import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
+const place = has('--place') ? args[args.indexOf('--place') + 1] : undefined;
+const need = (ok, what) => { if (!ok) throw new Error(what); };
+const PAGE = '/check-shaders.html', ANSWER = '/check-shaders-result';
+
+/** Files that differ from origin/main, saved or committed. */
+function changed() { const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), base = git('merge-base', 'HEAD', 'origin/main').trim(); return (git('diff', '--name-only', base) + git('ls-files', '--others', '--exclude-standard')).split('\n').filter(Boolean); }
+/** what the city is built from */ const CITY = /^(data\/|src\/.*\.json$|tools\/(?!check-|cloudflare))/;
+
+// ---------- types ----------
+const types = () => new Promise((ok, no) => execFile(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--noEmit'], { cwd: root }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok('no errors')));
+
+// ---------- drive ----------
+/** The same numbers every time, so that a failure can be repeated. */
+function steadyRandom() { let s = 12345; Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+async function drive(vite) {
+  const own = join(root, 'public/world'), lent = join(SHARED, '../public/world'), city = existsSync(join(own, 'base.pack')) ? own : lent; need(existsSync(join(city, 'base.pack')), 'No city here and none in the main checkout: run npm run city once');
+  if (city !== own) { need(!changed().some(f => CITY.test(f)), 'This branch changes the city, so it needs its own: run npm run city'); console.log('note    drive   no city in this worktree: driving through the one of the main checkout'); }
+  const web = globalThis.fetch, answers = new Map(); let n = 0;
+  globalThis.fetch = async (u, o) => { const m = String(u).match(/^(?:file:\/\/\/)?(world\/[^?]+)/); if (!m) return web(u, o); try { return new Response(await readFile(join(city, m[1].slice(6)))); } catch { return new Response(null, { status: 404 }); } };
+  globalThis.self = { postMessage: m => { const [ok, no] = answers.get(m.id); answers.delete(m.id); if (m.u) ok(m.u); else no(new Error(m.error)); } }; // tile-worker.ts believes it is a worker
+  const load = f => vite.ssrLoadModule(`/src/${f}.ts`);
+  await load('tile-worker'); const { World } = await load('world'), { Car } = await load('car'), { Traffic } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream');
+  steadyRandom();
+  const world = await World.load('world/base.pack', () => {}), H = world.head, T = world.T; if (place) { need(H.spawns?.[place], `No start called ${place}: ${Object.keys(H.spawns ?? {}).join(', ')}`); H.spawn = H.spawns[place]; }
+  const loose = world.loose = new Loose(world); self.onmessage({ data: { reach: H.names.map(() => [1, 0, 1, 1, false]) } }); // sizes matter only for drawing
+  const [X, Z] = H.origin, { x, z } = H.spawn, tiles = [];
+  for (const b of Object.keys(H.blocks)) for (const src of Object.keys(JSON.parse(await readFile(join(city, `l_${b.replace(',', '_')}.json`), 'utf8')).tiles)) {
+    const [i, j] = src.split(',').map(Number), ox = X + i * T, oz = Z + j * T; if (Math.hypot(Math.max(ox - x, 0, x - ox - T), Math.max(oz - z, 0, z - oz - T)) <= NEAR) tiles.push({ key: src, i, j, slot: j % 6 * 6 + i % 6, ox, oz, src });
+  }
+  need(tiles.length, 'No tiles around the start');
+  for (const t of tiles) world.addTile(t, await new Promise((ok, no) => { answers.set(++n, [ok, no]); self.onmessage({ data: { id: n, url: `world/t_${t.src.replace(',', '_')}.pack`, ox: t.ox, oz: t.oz } }); }));
+  const ready = (x, z, r = 9) => [-r, r].every(a => [-r, r].every(b => world.here(x + a, z + b)));
+  const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; crowd.others = () => traffic.solids(); traffic.ready = ready; new Player(world, car, traffic, crowd);
+  let n120 = 0; const step = (i = {}) => { if (!(n120++ % 4)) crowd.frame(1 / 30, [car.x, car.y + 2, car.z], [car.x + Math.sin(car.yaw), car.y + 2, car.z + Math.cos(car.yaw)], 14, 0); /* thirty pictures a second: people walk once in each */ car.step(1 / 120, { throttle: 0, brake: 0, steer: 0, hand: false, ...i }); traffic.step(1 / 120); crowd.step(); loose.step([{ ...car.body, tops: car.profile.tops, x: car.x, y: car.y, z: car.z, yaw: car.yaw, vx: car.vx, vz: car.vz, w: car.w }, ...traffic.solids()], true); };
+  const sound = () => { for (const [what, o] of [['the car', car], ...traffic.out.map(c => [c.spec.id, c]), ...crowd.folk.map((p, k) => ['person ' + k, p])]) need([o.x, o.y, o.z].every(Number.isFinite), `${what} is nowhere: ${o.x}, ${o.y}, ${o.z}`); };
+  const run = (sec, i, each) => { for (let k = 0; k < sec * 120; k++) { step(i); each?.(); } sound(); };
+
+  // the car, alone on the road it starts on
+  need(world.field(0, car.x, car.z) > 0, 'The car does not start on a road'); run(1); need(Math.abs(car.y - world.groundH(car.x, car.z, car.y)) < .25, 'The car does not rest on the ground');
+  let top = 0; const from = [car.x, car.z]; run(4, { throttle: 1 }, () => { top = Math.max(top, car.speed); }); need(top > 5 && Math.hypot(car.x - from[0], car.z - from[1]) > 5, `The car hardly moves: ${(top * 3.6).toFixed(0)} km/h after 4 s at full throttle`);
+  let still = false; for (let k = 0; k < 6 * 120 && !still; k++) { step({ brake: 1 }); still = car.speed < .5; } sound(); need(still, `The car does not stop: ${(car.speed * 3.6).toFixed(0)} km/h after 6 s of braking`);
+  // everybody else
+  car.reset(true); const cars = new Map(traffic.out.map(c => [c, [c.x, c.z]])), folk = crowd.folk.filter(p => p.here && !p.mine).map(p => [p, p.x, p.z]); need(cars.size, 'There are no other cars'); need(folk.length, 'There are no people');
+  run(10); const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
+  need(drove >= cars.size * .3, `Traffic stands still: only ${drove} of ${cars.size} cars moved in 10 s`); need(walked >= folk.length * .3, `People stand still: only ${walked} of ${folk.length} moved in 10 s`);
+  return `${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars and ${walked} of ${folk.length} people moved`;
+}
+
+// ---------- shaders ----------
+const DRAWN = /^src\/(.*\.wgsl|(renderer|people|grass|signs|citysigns)\.ts|signs\.json)$/;
+const chrome = () => [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => p && existsSync(p));
+/** The page the browser opens: it starts the renderer like main.ts, without the city, and sends back what went wrong. */
+const page = `<!doctype html><canvas width=640 height=360></canvas><script type="module">
+const say = r => fetch('${ANSWER}', { method: 'POST', body: JSON.stringify(r) });
+try {
+  const { Renderer } = await import('/src/renderer.ts'), ad = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }); if (!ad) throw new Error('This browser has no WebGPU here');
+  const errs = [], d = await ad.requestDevice({ requiredFeatures: ad.features.has('timestamp-query') ? ['timestamp-query'] : [], requiredLimits: { maxBufferSize: Math.min(ad.limits.maxBufferSize, 1 << 28) } }); d.onuncapturederror = e => errs.push(e.error.message);
+  const cv = document.querySelector('canvas'), ctx = cv.getContext('webgpu'), format = navigator.gpu.getPreferredCanvasFormat(); ctx.configure({ device: d, format, alphaMode: 'opaque' });
+  await new Renderer(d, ctx, cv, format).prepare(() => {}); await d.queue.onSubmittedWorkDone(); if (errs.length) throw new Error(errs.join('\\n')); await say({ ok: true });
+} catch (e) { await say({ error: e.message }); }
+</script>`;
+async function shaders(vite, answer) {
+  const app = chrome(); if (!app) throw new Error('Chrome was not found: name it with CHROME=path, or leave this part out with --no-shaders');
+  const dir = mkdtempSync(join(tmpdir(), 'riga-check-')), port = vite.httpServer.address().port;
+  const p = spawn(app, ['--headless=new', '--enable-unsafe-webgpu', '--no-first-run', '--no-default-browser-check', '--mute-audio', `--user-data-dir=${dir}`, `http://127.0.0.1:${port}${PAGE}`], { stdio: 'ignore' }), gone = new Promise(ok => p.once('exit', ok)); let timer;
+  try {
+    const r = await Promise.race([answer, new Promise((_, no) => { p.once('error', no); p.once('exit', () => no(new Error('Chrome ended without an answer'))); timer = setTimeout(() => no(new Error('No answer from Chrome in 60 s')), 60000); })]);
+    need(!r.error, r.error); return 'all programs prepared';
+  } finally { clearTimeout(timer); p.kill(); await Promise.race([gone, new Promise(f => setTimeout(f, 3000))]); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+}
+
+// ---------- all at once ----------
+const draws = !has('--no-shaders') && (has('--all') || changed().some(f => DRAWN.test(f))); let answered; const answer = new Promise(ok => { answered = ok; });
+const vite = await createServer({ root, logLevel: 'error', appType: 'custom', optimizeDeps: { noDiscovery: true }, server: { host: '127.0.0.1', port: 0, hmr: false, ws: false, watch: null }, plugins: [{ name: 'check', configureServer(s) { s.middlewares.use((q, r, next) => {
+  if (q.url === PAGE) { r.setHeader('Content-Type', 'text/html'); r.end(page); } else if (q.url === ANSWER) { let b = ''; q.on('data', c => { b += c; }).on('end', () => { r.end(); answered(JSON.parse(b)); }); } else next();
+}); } }] });
+if (draws) await vite.listen();
+let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(8)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
+await Promise.all([part('types', types()), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);
