@@ -62,7 +62,7 @@ async function drive(vite) {
   const fetchTile = t => new Promise((ok, no) => { answers.set(++n, [ok, no]); self.onmessage({ data: { id: n, url: `world/t_${t.src.replace(',', '_')}.pack`, ox: t.ox, oz: t.oz } }); });
   for (const t of tiles) world.addTile(t, await fetchTile(t));
   const ready = (x, z, r = 9) => [-r, r].every(a => [-r, r].every(b => world.here(x + a, z + b)));
-  const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; const bikes = new Bikes(world, H.traffic?.cars ?? []); crowd.others = () => [...traffic.solids(), ...bikes.boxes()]; traffic.ready = ready; if (H.trams && H.traffic?.tram) traffic.trams = new Trams(world, traffic, H.trams, H.traffic.tram); const player = new Player(world, car, traffic, crowd, bikes); const birds = new Birds(world, car, crowd, true, ready);
+  const car = new Car(world), traffic = new Traffic(world, car, H.traffic?.cars), crowd = new Crowd(world, car, true, ready); traffic.folk = crowd.folk; const bikes = new Bikes(world, H.traffic?.cars ?? []); crowd.others = () => [...traffic.solids(), ...bikes.boxes()]; crowd.tram = (x, y, z) => traffic.trams?.wants(x, y, z) ?? null; traffic.ready = ready; if (H.trams && H.traffic?.tram) traffic.trams = new Trams(world, traffic, H.trams, H.traffic.tram); const player = new Player(world, car, traffic, crowd, bikes); const birds = new Birds(world, car, crowd, true, ready);
   let every = 4 /* steps to a picture */;
   /** the player's own step: at the wheel, on a bicycle, or on foot, where they stand unless busy */
   const move = i => {
@@ -114,6 +114,7 @@ async function drive(vite) {
     need(!traffic.sound()?.own, 'The siren of the police car cannot be turned off');
     car.profile = mine;
   }
+  for (const { line, halts } of traffic.trams?.tracks ?? []) line.stops.forEach((q, n) => { const light = line.lights.find(([l]) => l > q - 2 && l < q + 12); if (light) need(halts?.[n] < light[0], `Tram ${line.ref} to ${line.to} lets people in past its light, ${light[0]} m along: it stands in the junction while the others have green`); });
   if (trams.length) need(rode, `Trams stand still: none of ${trams.length} bodies moved in 10 s`);
   const drove = [...cars].filter(([c, [x, z]]) => Math.hypot(c.x - x, c.z - z) > 3).length, walked = folk.filter(([p, x, z]) => Math.hypot(p.x - x, p.z - z) > 2).length;
   need(drove >= cars.size * .3, `Traffic stands still: only ${drove} of ${cars.size} cars moved in 10 s`); need(walked >= folk.length * .3, `People stand still: only ${walked} of ${folk.length} moved in 10 s`);
