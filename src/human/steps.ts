@@ -1,7 +1,8 @@
 import type { Gait } from '../body';
-import { ANL, HIL, JOINTS, KNL, L1, L2, PLANT, bend } from '../body';
+import { ANL, HIL, JOINTS, KNL, LIMBS, PLANT, bend } from '../body';
 import { clamp } from '../math';
-import { ease } from './shape';
+import { ease } from './curve';
+import { BALL, HEEL, HIGH } from './motion';
 /** Steps that hold: pose() moves the feet as if everybody walked straight on at one speed. The player starts, stops and turns all the time,
  *  so here a foot on the ground stays where it came down until it is lifted, feet follow kerbs, and after a stop they are set right with a small step. */
 
@@ -13,12 +14,7 @@ const OFF = 0.055,
   TURNED = 0.42,
   LATE = 0.17,
   WOUND = 0.6;
-/** how far behind and before the ankle the foot rolls on the ground, and how high the ankle is, see pose() */
-const HEEL = -0.05,
-  BALL = 0.125,
-  HIGH = 0.085;
-const REACH = (L1 + L2) * 0.998,
-  wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 interface Foot {
   down: boolean;
@@ -53,7 +49,9 @@ export class Steps {
 
   /** Right after pose(): moves the feet in J and `dir` to where they stand. `ground` gives the height of the street. */
   hold(g: Gait, J: Float32Array, dir: Float32Array, dt: number, ground: (x: number, z: number) => number) {
-    const C = Math.cos(g.yaw),
+    const [, , L1, L2] = LIMBS[g.variant],
+      REACH = (L1 + L2) * 0.998,
+      C = Math.cos(g.yaw),
       S = Math.sin(g.yaw),
       busy = this.feet.some(f => f.t >= 0);
     this.still = g.v < 0.12 ? this.still + dt : 0;
@@ -68,12 +66,7 @@ export class Steps {
         down = PLANT[k * 3] > 0;
       if (this.fresh || (Math.hypot(f.x - x, f.z - z) > 1.5 && f.down))
         Object.assign(f, foot(), { down, x, z, yaw: g.yaw, up: this.level(g, ground, x, z) });
-      if (f.t >= 0 && !down) {
-        f.t = -1;
-        f.dx = f.x - x;
-        f.dz = f.z - z;
-        f.turn = wrap(f.yaw - g.yaw);
-      } // the walk lifts it anyway
+      if (!down) f.t = -1; // the walk lifts it anyway, from where it is: dx and dz stay
       if (f.t >= 0) {
         f.t += dt / (g.v < 0.12 ? 0.32 : 0.2);
         const e = ease(clamp(f.t, 0, 1));

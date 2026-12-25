@@ -17,7 +17,6 @@ import { Bikes } from './cycle/bikes';
 import { Knocked } from './cycle/knocked';
 import { Crowd } from './crowd';
 import { Birds } from './birds';
-import { RESTS } from './people';
 import { rainfall } from './weather';
 import { clamp } from './math';
 import { t as tr, tError } from './language';
@@ -124,7 +123,6 @@ async function start() {
   crowd.riders = () => traffic.out.filter(c => c.spec.cycle);
   traffic.struck = (...hit) => crowd.struck(...hit);
   const knocked = new Knocked({ crowd, traffic, bikes });
-  traffic.rest.forEach((m, k) => crowd.view.stains.set(m, RESTS + k * 16));
   if (+(ask ?? 0) > 0) crowd.want = Math.min(256, +ask!);
   const knock = () => {
     const cars = [

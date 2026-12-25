@@ -1,87 +1,169 @@
 import { clamp, mix, type V3 } from './math';
-import { head, type Face } from './human/head';
-import { hand, leg, shoe } from './human/limbs';
-import { gear } from './human/gear';
-import { arms, belt } from './human/guard';
-import { EXTRA, INNER, LOWER, SCREEN, SHOE, Shape, UPPER, bell, curve, ease, sst, steps, type Ring } from './human/shape';
-export { EXTRA, HAIR, INNER, LOWER, SCREEN, SHOE, SKIN, SOLE, TRIM, UPPER } from './human/shape';
-/** The people of the city: one skeleton for walking and for falling, and their bodies as meshes. All are adults. Metres; a person looks towards +z, their left is +x. */
+import { GUARD, LOOKS, VARIANTS } from './human/cast';
+import { curve, ease } from './human/curve';
+import { LOOSE, move, strideOf } from './human/motion';
+import { AXES, HAND, PHONE, PLACE, RIG, UMBRELLA, draw, type Rig } from './human/rig';
+import rigs from './human/rigs.json';
+export { CIVIL, COURIER, GUARD, LOOKS, ME, POLICEMAN, POLICEWOMAN, VARIANTS, type Look } from './human/cast';
+/** How the people of the city stand, walk, sit and fall: 15 joints for each, from which rig.ts works out the bones of their bodies. All are adults. Metres; a person looks towards +z, their left is +x. */
 export const HEAD = 0, SHL = 1, SHR = 2, ELL = 3, ELR = 4, HAL = 5, HAR = 6, HIL = 7, HIR = 8, KNL = 9, KNR = 10, ANL = 11, ANR = 12, UMB = 13, TOP = 14;
-export const JOINTS = 15, BONES = 15 /* the last two: umbrella and telephone */, CIVIL = 10 /* builds that walk the streets */, POLICEMAN = 10, POLICEWOMAN = 11, /** the honour guard at the Freedom Monument, see guards.ts */ GUARD = 12, VARIANTS = 14, ME = 13 /* the player's own, see fit() */, LODS = 3;
-const rest = (woman: boolean, broad = 0) => { const s = woman ? .16 : .185 + broad, h = woman ? .1 : .095; return new Float32Array([0, 1.62, .02, s, 1.43, 0, -s, 1.43, 0, s + .03 + broad, 1.115, -.012, -s - .03 - broad, 1.115, -.012, s + .042 + broad, .862, .028, -s - .042 - broad, .862, .028, h, .93, 0, -h, .93, 0, h + .003, .5, .01, -h - .003, .5, .01, h + .005, .085, -.015, -h - .005, .085, -.015, 0, 1, .4, 0, 1.75, .4]); };
-/** a strong build: how much further out each shoulder is, and again the elbow from it */ const BROAD = .011;
-export const REST = Array.from({ length: VARIANTS }, (_, k) => rest(k > 4 && k < CIVIL || k === POLICEWOMAN));
-export const LA = .3166, LB = .2565; // upper arm and forearm
-/** thigh and shin */ export const L1 = .43, L2 = .416;
+export const JOINTS = 15, BONES = RIG, LODS = 3;
+/** for each build: how men or women are made */
+const RIGS: Rig[] = LOOKS.map(l => (l.woman ? rigs.women : rigs.men));
+/** the joints of somebody who stands with the arms down */
+export const REST = RIGS.map(r => Float32Array.from(r.rest));
+/** for each build: upper arm and forearm, thigh and shin, hips to shoulders, shoulders to head */
+export const LIMBS = RIGS.map(r => r.limbs);
+if (LOOKS.length !== VARIANTS) throw new Error('The numbers in cast.ts do not fit its list');
 
 // ---------- joints to bones ----------
-const F = new Float32Array(BONES * 12), A = [0, 0, 0], B = [0, 0, 0];
-/** Writes one frame: x, y, z axes and origin. y points along `up`, x is as close to `side` as it can be. */
-function frame(o: Float32Array, k: number, ux: number, uy: number, uz: number, sx: number, sy: number, sz: number, px: number, py: number, pz: number) {
-  let l = Math.hypot(ux, uy, uz) || 1; ux /= l; uy /= l; uz /= l; let d = ux * sx + uy * sy + uz * sz; sx -= ux * d; sy -= uy * d; sz -= uz * d; l = Math.hypot(sx, sy, sz);
-  if (l < 1e-4) { sx = uy; sy = -ux; sz = 0; d = ux * sx + uy * sy; l = Math.hypot(sx, sy) || 1; } sx /= l; sy /= l; sz /= l;
-  k *= 12; o[k] = sx; o[k + 1] = sy; o[k + 2] = sz; o[k + 3] = ux; o[k + 4] = uy; o[k + 5] = uz; o[k + 6] = sy * uz - sz * uy; o[k + 7] = sz * ux - sx * uz; o[k + 8] = sx * uy - sy * ux; o[k + 9] = px; o[k + 10] = py; o[k + 11] = pz;
-}
-/** `foot`: directions of both feet; without them they hang from the shins. */
-function frames(J: Float32Array, o: Float32Array, foot?: Float32Array, turn = 0, phone = false) {
-  const j = (a: number, k: number) => J[a * 3 + k], mid = (a: number, b: number, t: number[]) => { for (let k = 0; k < 3; k++) t[k] = (j(a, k) + j(b, k)) / 2; }; mid(SHL, SHR, A); mid(HIL, HIR, B); const ux = A[0] - B[0], uy = A[1] - B[1], uz = A[2] - B[2];
-  const hx = j(HIL, 0) - j(HIR, 0), hy = j(HIL, 1) - j(HIR, 1), hz = j(HIL, 2) - j(HIR, 2), cx = j(SHL, 0) - j(SHR, 0), cy = j(SHL, 1) - j(SHR, 1), cz = j(SHL, 2) - j(SHR, 2);
-  
-  /** along the spine, but upright on the line through both hips or both shoulders: with the hips tilted the back bends to the side */
-  const upon = (k: number, x: number, y: number, z: number, at: number[]) => { const q = .85 * (ux * x + uy * y + uz * z) / (x * x + y * y + z * z || 1); frame(o, k, ux - x * q, uy - y * q, uz - z * q, x, y, z, at[0], at[1], at[2]); };
-  upon(0, hx, hy, hz, B);
-  upon(1, cx, cy, cz, A);
-  const tc = Math.cos(turn), ts = Math.sin(turn); frame(o, 2, j(HEAD, 0) - A[0], j(HEAD, 1) - A[1], j(HEAD, 2) - A[2], cx * tc - o[18] * ts * .35, cy * tc - o[19] * ts * .35, cz * tc - o[20] * ts * .35 /* the head turns; shoulders are about .35 m apart */, j(HEAD, 0), j(HEAD, 1), j(HEAD, 2));
-  const limb = (k: number, a: number, b: number, from: number) => { const f = from * 12; frame(o, k, j(a, 0) - j(b, 0), j(a, 1) - j(b, 1), j(a, 2) - j(b, 2), o[f], o[f + 1], o[f + 2], j(a, 0), j(a, 1), j(a, 2)); };
-  limb(3, SHL, ELL, 1); limb(4, SHR, ELR, 1); limb(5, ELL, HAL, 1); limb(6, ELR, HAR, 1); if (phone) frame(o, 6, o[75], o[76], o[77], o[12] * .35 + o[15] - o[18] * .5, o[13] * .35 + o[16] - o[19] * .5, o[14] * .35 + o[17] - o[20] * .5, o[81], o[82], o[83]); /* palm up */ limb(7, HIL, KNL, 0); limb(8, HIR, KNR, 0); limb(9, KNL, ANL, 0); limb(10, KNR, ANR, 0);
-  for (const s of [0, 1]) { const f = (9 + s) * 12, a = (ANL + s) * 3; let zx = o[f + 6] - o[f + 3] * .45, zy = o[f + 7] - o[f + 4] * .45, zz = o[f + 8] - o[f + 5] * .45; if (foot) { zx = foot[s * 3]; zy = foot[s * 3 + 1]; zz = foot[s * 3 + 2]; } const sx = o[f], sy = o[f + 1], sz = o[f + 2]; frame(o, 11 + s, zy * sz - zz * sy, zz * sx - zx * sz, zx * sy - zy * sx, sx, sy, sz, J[a], J[a + 1], J[a + 2]); }
-  frame(o, 13, j(TOP, 0) - j(UMB, 0), j(TOP, 1) - j(UMB, 1), j(TOP, 2) - j(UMB, 2), cx, cy, cz /* turns with the person */, j(UMB, 0), j(UMB, 1), j(UMB, 2)); o.copyWithin(14 * 12, 6 * 12, 7 * 12);
-}
-const flat = new Float32Array([0, 0, 1, 0, 0, 1]), RF = REST.map(r => { const o = new Float32Array(BONES * 12); frames(r, o, flat); return o; });
-/** Gives the player the joints that go with a look. The mesh follows in people.ts. */
-export function fit(K: Look) { REST[ME].set(rest(!!K.woman, K.strong ? BROAD : 0)); frames(REST[ME], RF[ME], flat); }
 /** What the mesh needs to know about its person. `girth`: how stout, 1 = as modelled; `turn`: where the head looks, to their left. */
-export interface Build { variant: number; scale: number; umbrella: boolean; phone: boolean; girth: number; turn: number }
-/** Bone matrices (three rows each) that carry the mesh of this person from its rest pose to the joints J. */
-export function bones(g: Build, J: Float32Array, out: Float32Array, at: number, foot?: Float32Array) {
-  frames(J, F, foot, g.turn, g.phone); const R = RF[g.variant]; for (let b = 0; b < BONES; b++) { const f = b * 12, o = at + f, s = b === 13 && !g.umbrella || b === 14 && !g.phone ? 0 : g.scale, G = b < 2 ? g.girth : b === 3 || b === 4 || b > 6 && b < 11 ? 1 + (g.girth - 1) * .5 : 1, D = b < 2 ? 1 + (g.girth - 1) * 1.5 : G; for (let r = 0; r < 3; r++) { let t = F[f + 9 + r]; for (let c = 0; c < 3; c++) { const m = (F[f + r] * R[f + c] * G + F[f + 3 + r] * R[f + 3 + c] + F[f + 6 + r] * R[f + 6 + c] * D) * s; out[o + r * 4 + c] = m; t -= m * R[f + 9 + c]; } out[o + r * 4 + 3] = t; } }
+export interface Build {
+  variant: number;
+  scale: number;
+  umbrella: boolean;
+  phone: boolean;
+  girth: number;
+  turn: number;
+  /** what motion capture knows beyond the joints, see rig.ts: as it is drawn, and as the pose wants it */ detail: Float32Array;
+  wish: Float32Array;
+  /** how far telephone and umbrella are raised, 0 to 1; not a number: as far as they will be */ raised: [number, number];
+  /** how far the hands are closed, rad */ fists: number;
+}
+const FISTS: [number, number] = [0, 0], MADE = { scale: 1, girth: 1, turn: 0, grip: FISTS };
+/** how fast wrists, back and head follow the pose, 1/s */ const FOLLOW = 40;
+const upOf = (g: Build, k: 0 | 1) => (Number.isNaN(g.raised[k]) ? +(k ? g.umbrella : g.phone && !g.umbrella) : g.raised[k]);
+/** Raises or lowers what they hold in dt seconds. */
+export function raise(g: Build, dt: number) {
+  for (const k of [0, 1] as const) {
+    const to = +(k ? g.umbrella : g.phone && !g.umbrella), is = upOf(g, k);
+    g.raised[k] = is + clamp(to - is, -dt * 2.2, dt * 2.2);
+  }
+}
+/** Bone matrices (three rows each) that carry the mesh of this person to the joints J. Without `dt` the details of the pose are there at once. */
+export function bones(g: Build, J: Float32Array, out: Float32Array, at: number, foot?: Float32Array, dt = 1) {
+  const D = g.detail, W = g.wish, e = 1 - Math.exp(-dt * FOLLOW);
+  for (let k = 0; k < D.length; k += 4) {
+    const f = D[k] * W[k] + D[k + 1] * W[k + 1] + D[k + 2] * W[k + 2] + D[k + 3] * W[k + 3] < 0 ? -e : e;
+    let l = 0;
+    for (let m = k; m < k + 4; m++) {
+      D[m] = D[m] * (1 - e) + W[m] * f;
+      l += D[m] * D[m];
+    }
+    l = 1 / Math.sqrt(l || 1);
+    for (let m = k; m < k + 4; m++) D[m] *= l;
+  }
+  const [phone, shade] = [ease(upOf(g, 0)), ease(upOf(g, 1))], rifle = g.variant === GUARD;
+  MADE.scale = g.scale;
+  MADE.girth = g.girth;
+  MADE.turn = g.turn;
+  FISTS[0] = Math.max(g.fists, rifle ? 0 : shade * 1.05);
+  FISTS[1] = Math.max(g.fists, phone * 0.3);
+  draw(RIGS[g.variant], MADE, J, foot, D, out, at);
+  out.fill(0, at + UMBRELLA * 12, at + RIG * 12);
+  if (g.umbrella && rifle) thing(out, at + UMBRELLA * 12, [J[UMB * 3], J[UMB * 3 + 1], J[UMB * 3 + 2]], stick(J), g.scale, true);
+  else if (shade > 0.02) thing(out, at + UMBRELLA * 12, palm(0, g.scale, 0.085, 0.028), stick(J), g.scale * Math.min(1, shade * 1.3), true);
+  if (phone > 0.02) {
+    const h = (HAND + 1) * 9, v = (n: number, f = 1): V3 => [AXES[h + n] * f, AXES[h + n + 1] * f, AXES[h + n + 2] * f];
+    thing(out, at + PHONE * 12, palm(1, g.scale, 0.115, 0.036), [v(0), v(3), v(6)], g.scale * Math.min(1, phone * 2), false);
+  }
+}
+/** a place in the left (0) or right hand: along the fingers, and out of the palm */
+function palm(s: 0 | 1, k: number, along: number, out: number): V3 {
+  const h = (HAND + s) * 9, t = (HAND + s) * 3;
+  return [0, 1, 2].map(r => PLACE[t + r] + (AXES[h + r] * along + AXES[h + 3 + r] * out) * k) as V3;
+}
+/** the axes of what is held upright */
+function stick(J: Float32Array): [V3, V3, V3] {
+  const d = (a: number, b: number): V3 => [0, 1, 2].map(r => J[a * 3 + r] - J[b * 3 + r]) as V3, unit = (v: V3): V3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const y = unit(d(TOP, UMB)), s = d(SHL, SHR), t = s[0] * y[0] + s[1] * y[1] + s[2] * y[2], x = unit([s[0] - y[0] * t, s[1] - y[1] * t, s[2] - y[2] * t]);
+
+  return [x, y, [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]];
+}
+/** Puts a thing somewhere. An umbrella or rifle is modelled round the joint for it, a telephone round 0. */
+function thing(out: Float32Array, o: number, p: V3, [x, y, z]: [V3, V3, V3], k: number, held: boolean) {
+  for (let r = 0; r < 3; r++) out.set([x[r] * k, y[r] * k, z[r] * k, p[r] - (held ? (y[r] * 1 + z[r] * 0.4) * k : 0)], o + r * 4);
 }
 
 // ---------- walking ----------
-export interface Gait extends Build { x: number; y: number; z: number; yaw: number; v: number; phase: number; time: number; crouch: number; limp: number; /** hands in the pockets */ pockets: boolean;
-  /** leaning forwards as they speed up and back as they brake, and into a turn, to their left; rad */ surge?: number; bank?: number }
+export interface Gait extends Build {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  v: number;
+  phase: number;
+  time: number;
+  crouch: number;
+  limp: number;
+  /** which of the walks in motion.ts is theirs */ way: number;
+  /** leaning forwards as they speed up and back as they brake, and into a turn, to their left; rad */ surge?: number;
+  bank?: number;
+}
 /** Set by pose() for each foot: whether it is on the ground, and the place it stands on, seen from the person: to the left, forwards. */
 export const PLANT = new Float32Array(6);
 /** metres covered by a left and a right step */
-export const stride = (v: number, scale: number) => (.75 + .47 * v) * scale;
-const T0 = Math.PI * 2, P = new Float32Array(JOINTS * 3);
+export const stride = (g: Pick<Gait, 'v' | 'scale' | 'variant' | 'way'>) => strideOf(g.v / g.scale, !!LOOKS[g.variant].woman, g.way) * g.scale;
+const P = new Float32Array(JOINTS * 3), GO = { v: 0, phase: 0, time: 0, woman: false, way: 0, phone: 0, umbrella: 0 };
+/** Walking, running and standing, from motion capture. */
 export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
-  const R = REST[g.variant], v = g.v / g.scale, run = ease(clamp((v - 1.9) / 1.4, 0, 1)), go = clamp(v / .6, 0, 1), T = Math.PI * 2, c = g.crouch, set = (k: number, x: number, y: number, z: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; };
-  const still = 1 - go, rest = Math.sin(g.time * .23 + g.scale * 90), lean1 = Math.sign(rest) * Math.min(1, Math.abs(rest) * 2.5) /* standing, the weight goes from one leg to the other */, over = Math.cos((g.phase - .31) * T0) /* 1 when the left foot carries */, stance = mix(.62, .34, run), half = (.75 + .47 * v) * stance / 2 * go, behind = half * mix(.19, .3, run) /* the body is further forward than the middle between the footprints */;
-  const sway = (Math.sin(g.time * .9) * .005 + lean1 * .034) * still + over * .018 * go * (1 - run * .7), drop = over * .012 * go + lean1 * .011 * still, mid = mix(mix(.928 - .011 * Math.abs(lean1), .905, go), .872, run) - .47 * c - (Math.cos((g.phase - .05) * T * 2) * .02 * (1 - run) + Math.cos((g.phase - .16) * T * 2) * .036 * run) * go /* walking, the hips are lowest with both feet down and highest over the standing leg; running, the other way round */ + Math.sin(g.time * 1.6) * .002 * still, twist = Math.cos((g.phase - .02) * T) * mix(.1, .14, run) * go;
-  for (const s of [0, 1]) { const side = s ? -1 : 1, p = (g.phase + s * .5) % 1, hx = R[HIL * 3] * side + sway, hz = side * twist * .16 - .1 * c; const hipY = mid + side * drop, land = mix(.33, .1, run), push = mix(-1.02, -1.1, run); let fz = 0, fy = .085, pitch = 0;
-    /** the ankle over a foot at z that is tipped up by a: it rolls over the heel, then over the ball */ const roll = (z: number, a: number): [number, number] => { const b = a > 0 ? -.05 : .125, C = Math.cos(a), S = Math.sin(a); return [z + b - b * C - .085 * S, .085 * C - b * S]; };
-    if (p < stance) { const t = p / stance, k = clamp((t - mix(.58, .42, run)) / mix(.42, .58, run), 0, 1); pitch = land * (1 - ease(clamp(t / .16, 0, 1))) + push * k ** 1.7; [fz, fy] = roll(half * (1 - 2 * t) - behind, pitch); }
-    else { const t = (p - stance) / (1 - stance), a = roll(-half - behind, push), b = roll(half - behind, land), m = -2 * half * (1 - stance) / stance * .55, t2 = t * t, t3 = t2 * t; /* leaves the ground and comes back to it moving backwards, as the ground does */ fz = (2 * t3 - 3 * t2 + 1) * a[0] + (t3 - 2 * t2 + t) * m + (3 * t2 - 2 * t3) * b[0] + (t3 - t2) * m; fy = mix(a[1], b[1], ease(t)) + Math.sin(Math.PI * t ** mix(.8, .72, run)) * mix(.028, .27 * clamp((v - 1.2) / 3, .45, 1), run); pitch = mix(push * (1 - ease(clamp(t / mix(.55, .8, run), 0, 1))), land * 1.05, ease(clamp((t - .35) / .65, 0, 1))); }
-    fz *= go; fy = mix(.085, fy, go); pitch *= go;
-    const ax = (R[ANL * 3] + .02 * still + .07 * c - .032 * go) * side + sway * .1, az = fz - .015 + (s ? .16 : -.2) * c; let dy = fy - hipY, dz = az - hz; const dx = ax - hx, L = Math.hypot(dx, dy, dz), max = (L1 + L2) * .998; if (L > max) { dy *= max / L; dz *= max / L; } const l = Math.min(L, max), a = (L1 * L1 - L2 * L2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, L1 * L1 - a * a)), q = Math.hypot(dy, dz) || 1; // the knee bends forwards
-    set(HIL + s, hx, hipY, hz); set(KNL + s, hx + dx * a / l + side * .05 * c, hipY + dy * a / l + dz / q * h, hz + dz * a / l - dy / q * h); set(ANL + s, ax, hipY + dy, hz + dz);
-    PLANT[s * 3] = +(p < stance || g.v < .12);
-    PLANT[s * 3 + 1] = ax;
-    PLANT[s * 3 + 2] = (p < stance ? half * (1 - 2 * p / stance) - behind : 0) * go - .015 + (s ? .16 : -.2) * c;
-    foot[s * 3] = side * .12; foot[s * 3 + 1] = Math.sin(pitch); foot[s * 3 + 2] = Math.cos(pitch); }
-  const breath = Math.sin(g.time * 1.6) * still, bank = g.bank ?? 0;
-  const lean = .045 * go + .15 * run + c * .95 + (g.surge ?? 0), up = .5, sy = mid + Math.cos(lean) * up, sz = Math.sin(lean) * up - .1 * c, broad = R[ELL * 3] - R[SHL * 3] - .03;
-  for (const s of [0, 1]) { const side = s ? -1 : 1, x = R[SHL * 3] * side + sway * .55, z = sz - side * twist * .36, y = sy - side * drop * .7 + breath * .003; set(SHL + s, x, y, z); const beat = -Math.cos((g.phase + s * .5 - .035) * T) /* 1 with the arm in front */, swing = (beat * mix(.12 + .17 * Math.min(1, v / 1.5), .6, run) - mix(.04, .26, run)) * go + lean * .5 + Math.sin(g.time * .71 + side + g.scale * 50) * .025 * still, flex = mix(.2 + .02 * breath + (.1 + .15 * beat) * go, 1.5 + .14 * beat, run); const phone = s === 1 && (g.phone || g.umbrella) && run < .5 && c < .1;
-    if (phone) { set(ELR, x - .034, y - .306, z + .079); if (g.umbrella) set(HAR, x + .018, y - .108, z + .234); else set(HAR, x + .085, y - .176, z + .266); } else if (g.pockets && run < .1 && c < .1) { const ex = x + side * .08, ez = z - .145 + swing * .04; set(ELL + s, ex, y - .27, ez); set(HAL + s, ex - side * .1, y - .48, ez + .107); /* the hand itself ends up inside the jacket */ } else { const a = swing + .05, b = a + flex, ex = x + side * (.03 + broad + .025 * run), ey = y - LA * Math.cos(a), ez = z + LA * Math.sin(a); set(ELL + s, ex, ey, ez); set(HAL + s, ex + side * (.02 - (.03 + .02 * beat) * go * (1 - run) - (.09 + .05 * beat) * run), ey - LB * Math.cos(b), ez + LB * Math.sin(b)); } }
-  const look = g.phone && !g.umbrella && run < .5 ? .075 : .02 + run * .02; set(HEAD, sway * .5 - bank * .12, sy + breath * .002 + .19 * Math.cos(lean * .6) - look * .3, sz + .19 * Math.sin(lean * .6) + look); const h = HAR * 3; set(UMB, P[h], P[h + 1] - .02, P[h + 2] + .03); set(TOP, P[h] + .04, P[h + 1] + .73, P[h + 2] - .06);
-  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), roll = g.limp * Math.sin(g.phase * T) * .05 * go + bank; for (let k = 0; k < JOINTS; k++) { const o = k * 3, x = (P[o] + Math.max(0, P[o + 1] - .1) * roll) * g.scale, z = P[o + 2] * g.scale; J[o] = g.x + x * C + z * S; J[o + 1] = g.y + P[o + 1] * g.scale; J[o + 2] = g.z - x * S + z * C; } for (const s of [0, 3]) { const x = foot[s], z = foot[s + 2]; foot[s] = x * C + z * S; foot[s + 2] = -x * S + z * C; }
+  const [LA, LB, L1, L2] = LIMBS[g.variant], c = g.crouch;
+  GO.v = g.v / g.scale;
+  GO.phase = g.phase;
+  GO.time = g.time + g.scale * 90;
+  GO.woman = !!LOOKS[g.variant].woman;
+  GO.way = g.way;
+  GO.phone = ease(upOf(g, 0));
+  GO.umbrella = g.variant === GUARD ? 0 : ease(upOf(g, 1));
+  move(GO, P, foot, g.wish, PLANT);
+  const go = clamp(g.v / 0.6, 0, 1), drop = 0.47 * c, back = 0.1 * c, lean = c * 0.95 + (g.surge ?? 0);
+  if (lean || c) {
+    // the trunk leans from the hips, with head and arms
+    const y = (P[HIL * 3 + 1] + P[HIR * 3 + 1]) / 2, z = (P[HIL * 3 + 2] + P[HIR * 3 + 2]) / 2, C = Math.cos(lean), S = Math.sin(lean);
+    for (let o = 0; o < HIL * 3; o += 3) {
+      const a = P[o + 1] - y, b = P[o + 2] - z;
+      P[o + 1] = y - drop + a * C - b * S;
+      P[o + 2] = z - back + a * S + b * C;
+    }
+  }
+  for (const s of [0, 1]) {
+    const h = (HIL + s) * 3, a = (ANL + s) * 3, side = s ? -1 : 1, apart = 0.07 * c * side, ahead = (s ? 0.16 : -0.2) * c;
+    P[h + 1] -= drop;
+    P[h + 2] -= back;
+    P[a] += apart;
+    P[a + 2] += ahead;
+    PLANT[s * 3 + 1] += apart;
+    PLANT[s * 3 + 2] += ahead;
+    if (g.v < 0.12) PLANT[s * 3] = 1;
+  }
+  // knees and elbows stay on their side, with bones as long as they are
+  for (const [a, m, b, l1, l2] of [[SHL, ELL, HAL, LA, LB], [SHR, ELR, HAR, LA, LB], [HIL, KNL, ANL, L1, L2], [HIR, KNR, ANR, L1, L2]]) {
+    const leg = a >= HIL, o = m * 3, q = a * 3, e = b * 3;
+    // where the joint lies beside the line from one end to the other: that way it bends
+    const x = P[e] - P[q], y = P[e + 1] - P[q + 1], z = P[e + 2] - P[q + 2], t = ((P[o] - P[q]) * x + (P[o + 1] - P[q + 1]) * y + (P[o + 2] - P[q + 2]) * z) / (x * x + y * y + z * z || 1);
+    bend(P, a, m, b, l1, l2, P[o] - P[q] - x * t, P[o + 1] - P[q + 1] - y * t, P[o + 2] - P[q + 2] - z * t + (leg ? 0.012 + 0.6 * c : 0));
+  }
+  const h = HAL * 3;
+  P.set([P[h], P[h + 1] - 0.02, P[h + 2] + 0.03, P[h] - 0.05, P[h + 1] + 0.73, P[h + 2] - 0.06], UMB * 3);
+  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), roll = g.limp * Math.sin(g.phase * Math.PI * 2) * 0.05 * go + (g.bank ?? 0);
+  for (let o = 0; o < JOINTS * 3; o += 3) {
+    const x = (P[o] + Math.max(0, P[o + 1] - 0.1) * roll) * g.scale, z = P[o + 2] * g.scale;
+    J[o] = g.x + x * C + z * S;
+    J[o + 1] = g.y + P[o + 1] * g.scale;
+    J[o + 2] = g.z - x * S + z * C;
+  }
+  for (const s of [0, 3]) {
+    const x = foot[s], z = foot[s + 2];
+    foot[s] = x * C + z * S;
+    foot[s + 2] = -x * S + z * C;
+  }
 }
+/** Nothing is known but the joints: wrists, back and head hang loose. */
+export const loosen = (g: Build) => g.wish.set(LOOSE[+!!LOOKS[g.variant].woman]);
 
 // ---------- at a car ----------
 /** things done at a car: sitting at the wheel, holding the handle of a door, reaching for the driver, dragging them out, being dragged out, getting in and out */
 export type Act = 'sit' | 'open' | 'reach' | 'pull' | 'pulled' | 'in' | 'out' | /** any pose, given as a row; see figure() */ 'free';
-const NK = .191 /* head above the shoulders */;
 /** Bends a limb: joint m is set between a and b with bones l1 and l2, towards the pole (px, py, pz); b is drawn in if it is out of reach. */
 export function bend(J: Float32Array, a: number, m: number, b: number, l1: number, l2: number, px: number, py: number, pz: number) {
   a *= 3; m *= 3; b *= 3; let x = J[b] - J[a], y = J[b + 1] - J[a + 1], z = J[b + 2] - J[a + 2]; const L = Math.hypot(x, y, z) || 1e-6, l = clamp(L, Math.abs(l1 - l2) + .06, (l1 + l2) * .998), q = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, l1 * l1 - q * q)); x /= L; y /= L; z /= L;
@@ -89,8 +171,9 @@ export function bend(J: Float32Array, a: number, m: number, b: number, l1: numbe
 }
 /** Gives all bones their length again after two poses have been mixed. */
 export function mend(J: Float32Array, variant: number, k: number) {
+  const [LA, LB, L1, L2, TR, NK] = LIMBS[variant];
   const R = REST[variant], v = (a: number, b: number, l: number, q = 1) => { a *= 3; b *= 3; const x = J[a] - J[b], y = J[a + 1] - J[b + 1], z = J[a + 2] - J[b + 2], f = l / (Math.hypot(x, y, z) || 1) * q; return [x * f, y * f, z * f]; }, mid = (a: number, b: number) => [0, 1, 2].map(j => (J[a * 3 + j] + J[b * 3 + j]) / 2);
-  const h = mid(HIL, HIR), s = mid(SHL, SHR), l = .5 * k / (Math.hypot(s[0] - h[0], s[1] - h[1], s[2] - h[2]) || 1), n = h.map((q, j) => q + (s[j] - q) * l), H = v(HIL, HIR, R[HIL * 3] * k), S = v(SHL, SHR, R[SHL * 3] * k), N = [0, 1, 2].map(j => J[j] - s[j]), f = Math.max(1, NK * k / (Math.hypot(N[0], N[1], N[2]) || 1));
+  const h = mid(HIL, HIR), s = mid(SHL, SHR), l = TR * k / (Math.hypot(s[0] - h[0], s[1] - h[1], s[2] - h[2]) || 1), n = h.map((q, j) => q + (s[j] - q) * l), H = v(HIL, HIR, R[HIL * 3] * k), S = v(SHL, SHR, R[SHL * 3] * k), N = [0, 1, 2].map(j => J[j] - s[j]), f = Math.max(1, NK * k / (Math.hypot(N[0], N[1], N[2]) || 1));
   const pole = (a: number, m: number) => [0, 1, 2].map(j => J[m * 3 + j] - J[a * 3 + j]) as V3, E = [pole(SHL, ELL), pole(SHR, ELR), pole(HIL, KNL), pole(HIR, KNR)]; for (let j = 0; j < 3; j++) { J[j] = n[j] + N[j] * f; J[SHL * 3 + j] = n[j] + S[j]; J[SHR * 3 + j] = n[j] - S[j]; J[HIL * 3 + j] = h[j] + H[j]; J[HIR * 3 + j] = h[j] - H[j]; }
   bend(J, SHL, ELL, HAL, LA * k, LB * k, ...E[0]); bend(J, SHR, ELR, HAR, LA * k, LB * k, ...E[1]); bend(J, HIL, KNL, ANL, L1 * k, L2 * k, ...E[2]); bend(J, HIR, KNR, ANR, L1 * k, L2 * k, ...E[3]);
 }
@@ -104,7 +187,7 @@ const SIT = [0, .5, 0, -.22, 0, 0, /**/ .13, .205, .6, .15, /**/ -.1, .205, .63,
 /** Like pose(), for one of these; t runs from 0 to 1. The place is that of the hips on the ground, which standing is also that of the feet; seated, the feet are .6 m in front of it. `seat`: height of the hips on the seat; `grab`: where the hands hold on, a place in the world. */
 export function act(g: Gait, kind: Act, t: number, J: Float32Array, foot: Float32Array, seat = .5, grab?: V3) {
   t = clamp(t, 0, 1); if (kind === 'out') { kind = 'in'; t = 1 - t; } const up = seat / g.scale - .5; let v: number[], high = 0, hold = 0, wide = 0;
-  if (kind === 'in' || kind === 'reach' || kind === 'open') { pose(g, J, foot); /* starts from however they stand */ const a = (k: number) => P[k], m = (a: number, b: number, k: number) => (P[a * 3 + k] + P[b * 3 + k]) / 2, stand = [0, m(HIL, HIR, 0), m(HIL, HIR, 1), m(HIL, HIR, 2), Math.asin(clamp((m(SHL, SHR, 2) - m(HIL, HIR, 2)) / .5, -1, 1)), 0, 0, ...[ANL, ANR].flatMap(k => [a(k * 3), a(k * 3 + 1), a(k * 3 + 2), 0]), ...[HAL, HAR].flatMap(k => [a(k * 3), a(k * 3 + 1), a(k * 3 + 2)]), 0, .5]; v = curve([stand, ...(kind === 'in' ? IN : kind === 'open' ? GRIP : TAKE)])(kind === 'in' ? t : ease(t)); if (kind === 'in') high = ease(t); else if (kind === 'open') hold = ease(clamp(t * 2, 0, 1)); else { hold = ease(clamp(t * 2 - 1, 0, 1)); wide = hold; } }
+  if (kind === 'in' || kind === 'reach' || kind === 'open') { pose(g, J, foot); /* starts from however they stand */ const a = (k: number) => P[k], m = (a: number, b: number, k: number) => (P[a * 3 + k] + P[b * 3 + k]) / 2, stand = [0, m(HIL, HIR, 0), m(HIL, HIR, 1), m(HIL, HIR, 2), Math.asin(clamp((m(SHL, SHR, 2) - m(HIL, HIR, 2)) / LIMBS[g.variant][4], -1, 1)), 0, 0, ...[ANL, ANR].flatMap(k => [a(k * 3), a(k * 3 + 1), a(k * 3 + 2), 0]), ...[HAL, HAR].flatMap(k => [a(k * 3), a(k * 3 + 1), a(k * 3 + 2)]), 0, .5]; v = curve([stand, ...(kind === 'in' ? IN : kind === 'open' ? GRIP : TAKE)])(kind === 'in' ? t : ease(t)); if (kind === 'in') high = ease(t); else if (kind === 'open') hold = ease(clamp(t * 2, 0, 1)); else { hold = ease(clamp(t * 2 - 1, 0, 1)); wide = hold; } }
   else if (kind === 'pull') { v = PULL(t); hold = 1; wide = 1 - ease(t); } else if (kind === 'pulled') { v = OUT(t); high = 1 - ease(t); } else { v = SIT; high = 1; }
   const lift = up * (kind === 'in' || kind === 'pulled' || kind === 'sit' ? high : wide);
   const C = Math.cos(g.yaw), S = Math.sin(g.yaw), q = [...v];
@@ -122,116 +205,19 @@ export function act(g: Gait, kind: Act, t: number, J: Float32Array, foot: Float3
   }
   figure(g, q, J, foot);
 }
+/** m; more only looks as if they sat down */ const SINK = .07;
 /** The joints of one pose, given as a row like SIT, with the hands and feet where they are to be. Four more numbers may follow: how far each knee points outwards, the elbows backwards, and how upright the right hand holds an umbrella or a rifle, 1 = quite. */
 export function figure(g: Gait, v: number[], J: Float32Array, foot: Float32Array) {
-  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), [hx, y0, hz, lean, side, turn] = v, R = REST[g.variant], set = (k: number, x: number, y: number, z: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; };
-  const hw = R[HIL * 3], sw = R[SHL * 3], cs = Math.cos(side), ux = -Math.sin(side), uy = Math.cos(lean) * cs, uz = Math.sin(lean) * cs, sy = y0 + uy * .5;
+  const [LA, LB, L1, L2, TR, NK] = LIMBS[g.variant];
+  loosen(g);
+  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), [hx, , hz, lean, side, turn] = v, R = REST[g.variant], set = (k: number, x: number, y: number, z: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; };
+  const hw = R[HIL * 3], sw = R[SHL * 3], cs = Math.cos(side), ux = -Math.sin(side), uy = Math.cos(lean) * cs, uz = Math.sin(lean) * cs;
+  let low = 0; // the rows are for legs of one length: hips sink until shorter ones reach the ground or the pedal
+  for (const s of [0, 1]) { const f = 6 + s * 4, flat = Math.hypot(v[f] - hx - (s ? -hw : hw), v[f + 2] - hz), far = (L1 + L2) * .995; if (flat < far) low = Math.max(low, v[1] - v[f + 1] - Math.sqrt(far * far - flat * flat)); }
+  const y0 = v[1] - Math.min(low, SINK), sy = y0 + uy * TR;
   let ax = Math.cos(turn), ay = 0, az = -Math.sin(turn); { const d = ax * ux + az * uz; ax -= ux * d; ay -= uy * d; az -= uz * d; const l = Math.hypot(ax, ay, az); ax /= l; ay /= l; az /= l; } // the shoulders stand square to the trunk
   for (const s of [0, 1]) { const d = s ? -1 : 1, f = 6 + s * 4, h = 14 + s * 3; set(HIL + s, hx + d * hw, y0, hz); set(ANL + s, v[f], v[f + 1], v[f + 2]); const out = v[22 + s] ?? 0; bend(P, HIL + s, KNL + s, ANL + s, L1, L2, d * (.18 + out), .5 - out * .5, 1 - out * .6); foot[s * 3] = d * .1; foot[s * 3 + 1] = Math.sin(v[f + 3]); foot[s * 3 + 2] = Math.cos(v[f + 3]);
-    set(SHL + s, hx + ux * .5 + ax * sw * d, sy + ay * sw * d, hz + uz * .5 + az * sw * d); set(HAL + s, v[h], v[h + 1], v[h + 2]); bend(P, SHL + s, ELL + s, HAL + s, LA, LB, d * v[21], -.8, -(v[24] ?? .35)); }
-  const n = lean + v[20] * .6; set(HEAD, hx + ux * .5 - Math.sin(side * .6) * .19, sy + Math.cos(n) * .19, hz + uz * .5 + Math.sin(n) * .19 + .02); const h = HAR * 3; set(UMB, P[h], P[h + 1] - .02, P[h + 2] + .03); const tip = 1 - (v[25] ?? 0); set(TOP, P[h] + .04 * tip, P[h + 1] + .73, P[h + 2] + .03 - .09 * tip);
+    set(SHL + s, hx + ux * TR + ax * sw * d, sy + ay * sw * d, hz + uz * TR + az * sw * d); set(HAL + s, v[h], v[h + 1], v[h + 2]); bend(P, SHL + s, ELL + s, HAL + s, LA, LB, d * v[21], -.8, -(v[24] ?? .35)); }
+  const n = lean + v[20] * .6; set(HEAD, hx + ux * TR - Math.sin(side * .6) * NK, sy + Math.cos(n) * NK, hz + uz * TR + Math.sin(n) * NK + .02); const h = HAR * 3; set(UMB, P[h], P[h + 1] - .02, P[h + 2] + .03); const tip = 1 - (v[25] ?? 0); set(TOP, P[h] + .04 * tip, P[h + 1] + .73, P[h + 2] + .03 - .09 * tip);
   for (let k = 0; k < JOINTS; k++) { const o = k * 3, x = P[o] * g.scale, z = P[o + 2] * g.scale; J[o] = g.x + x * C + z * S; J[o + 1] = g.y + P[o + 1] * g.scale; J[o + 2] = g.z - x * S + z * C; } for (const s of [0, 3]) { const x = foot[s], z = foot[s + 2]; foot[s] = x * C + z * S; foot[s + 2] = -x * S + z * C; }
-}
-
-// ---------- bodies ----------
-/** what the shader draws on a jacket or coat (spare.x) */ const PLAIN = 0, ZIP = 1, BUTTONS = 2, SEAMS = 3;
-
-/** What each build wears. `hem`: how far down the top reaches. */
-export interface Look { woman?: boolean; /** muscular */ strong?: boolean; top: 'jacket' | 'coat' | 'greatcoat' /* of the honour guard, with a belt; buttons and collar tabs are painted by `guard` in people.wgsl */ | 'hoodie' | 'puffer' | 'blazer' | 'dress' | 'jumper' | 'uniform' /* of the police: closed, its panels are painted by `police` in people.wgsl */ | 'vest' /* tight and without sleeves; the shader paints its edges, `vest` in people.wgsl */; hem: number; hair: 'crop' /* very short */ | 'short' | 'swept' | 'long' | 'bob' | 'bun' | 'tail'; beard?: boolean; hat?: boolean; /** the hat is a peaked cap with a badge; 'tall': the stiff one of the honour guard */ peak?: boolean | 'tall'; /** black gloves, and a rifle where others have an umbrella */ rifle?: boolean; /** belt with holster and radio */ belt?: boolean; scarf?: boolean; pack?: boolean; bag?: boolean; boots?: number; /** wide or narrow trouser legs */ leg?: number; face?: Face }
-export const LOOKS: Look[] = [
-  { top: 'jacket', hem: .86, hair: 'swept', face: { jaw: .2, nose: .4 } }, { top: 'coat', hem: .55, hair: 'short', hat: true, scarf: true, face: { jaw: .8, brow: .6, wide: .5, chin: .5 } }, { top: 'hoodie', hem: .84, hair: 'short', pack: true, leg: .95, face: { jaw: -.7, nose: -.3, cheeks: .5 } }, { top: 'puffer', hem: .82, hair: 'swept', beard: true, face: { wide: .7, lips: .5, brow: .7 } }, { top: 'blazer', hem: .79, hair: 'short', leg: .97, face: { jaw: -.3, nose: .8, cheeks: -.7 } },
-  { woman: true, top: 'jacket', hem: .88, hair: 'long', leg: .84, boots: .2, face: { cheeks: .4, lips: .3 } }, { woman: true, top: 'coat', hem: .52, hair: 'bun', bag: true, leg: .76, boots: .34, face: { jaw: -.5, nose: .5, lips: -.4 } }, { woman: true, top: 'dress', hem: .5, hair: 'bob', leg: .7, face: { jaw: .4, lips: .8, cheeks: .7 } }, { woman: true, top: 'puffer', hem: .74, hair: 'tail', hat: true, leg: .8, boots: .26, face: { nose: -.6, wide: .3, cheeks: .6 } }, { woman: true, top: 'jumper', hem: .84, hair: 'bob', scarf: true, bag: true, leg: 1.12, face: { jaw: .5, nose: .3, wide: .4, chin: .4 } },
-  { top: 'uniform', hem: .9, hair: 'crop', hat: true, peak: true, belt: true, boots: .16, face: { jaw: .5, brow: .4, chin: .3 } },
-  { woman: true, top: 'uniform', hem: .9, hair: 'tail', hat: true, peak: true, belt: true, leg: .92, boots: .16, face: { cheeks: .4, nose: -.2 } },
-  { top: 'greatcoat', hem: .37, hair: 'crop', hat: true, peak: 'tall', rifle: true, leg: .84, boots: .42, face: { jaw: .4, chin: .4, cheeks: -.3 } }];
-
-/** trunk: height, half width, half depth, how far forward */
-const TRUNK = [[[.8, .166, .116, -.012], [.87, .17, .124, -.014], [.93, .166, .12, -.011], [1.02, .154, .11, -.002], [1.12, .154, .108, .003], [1.22, .165, .115, .005], [1.32, .177, .121, .003], [1.38, .185, .113, -.002],
-    [1.415, .172, .1, -.008], [1.44, .138, .083, -.013], [1.462, .106, .071, -.015], [1.485, .068, .062, -.013]],
-  [[.8, .172, .118, -.014], [.87, .177, .126, -.016], [.93, .17, .121, -.013], [1, .152, .108, -.004], [1.09, .129, .095, .002], [1.18, .133, .099, .005], [1.265, .146, .12, .012], [1.33, .149, .111, .006], [1.38, .156, .097, -.002],
-    [1.415, .143, .085, -.007], [1.44, .113, .071, -.011], [1.462, .083, .062, -.012], [1.485, .057, .056, -.012]],
-  /* the player: narrow waist, broad back and chest */ [[.8, .165, .115, -.012], [.87, .168, .122, -.014], [.93, .163, .117, -.011], [1.02, .15, .103, -.003], [1.12, .156, .105, .002], [1.22, .176, .117, .004], [1.32, .194, .129, .003],
-    [1.38, .198, .12, -.003], [1.415, .182, .107, -.009], [1.44, .148, .091, -.014], [1.462, .117, .079, -.017], [1.485, .076, .069, -.015]]].map(curve);
-/** How far a point beside the shoulder follows the arm. X: where the joint is, x: outwards. */
-const follow = (X: number, x: number, y: number) => sst(-.075, .06, x - X + .35 * (1.38 - y));
-/** Trunk and sleeve are separate pieces that run into each other. Round the armhole both are laid on one surface, a soft union of the two, with the same normals and
- *  the same bones, so that no edge shows where one dives into the other. `wide`: height to half width, half depth and centre of the trunk; `path`: x, y, z and radius along the sleeve. */
-function armhole(m: Shape, sleeve: number, end: number, trunk: number, trunkEnd: number, d: number, X: number, wide: (y: number) => number[], path: number[][], U: number) {
-  const Y0 = 1.2, H = .01, rows = steps(Y0, 1.5, 30).map(wide), SOFT = .06, g = [0, 0, 0];
-  const body = (x: number, y: number, z: number) => { const t = clamp((y - Y0) / H, 0, 29.99), k = Math.floor(t), a = rows[k], b = rows[k + 1], u = t - k, rx = mix(a[0], b[0], u), rz = mix(a[1], b[1], u); z -= mix(a[2], b[2], u); const e = 2 / .94, q = (Math.abs(x / rx) ** e + Math.abs(z / rz) ** e) ** (1 / e) || 1e-6, l = Math.hypot(x, z) || 1e-6, slope = ((b[0] - a[0]) * Math.abs(x) + (b[1] - a[1]) * Math.abs(z)) / l / H; return l * (1 - 1 / q) / Math.sqrt(1 + slope * slope); };
-  const arm = (x: number, y: number, z: number) => { let best = 9; for (let k = 0; k + 1 < path.length; k++) { const a = path[k], b = path[k + 1], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], t = clamp(((x - a[0]) * ux + (y - a[1]) * uy + (z - a[2]) * uz) / (ux * ux + uy * uy + uz * uz), 0, 1); best = Math.min(best, Math.hypot(x - a[0] - ux * t, y - a[1] - uy * t, z - a[2] - uz * t) - mix(a[3], b[3], t)); } return best; };
-  const both = (x: number, y: number, z: number) => { const a = body(x, y, z), b = arm(x, y, z), h = Math.max(SOFT - Math.abs(a - b), 0) / SOFT; return Math.min(a, b) - h * h * SOFT / 4; };
-  const slope = (x: number, y: number, z: number) => { const h = .002; g[0] = both(x + h, y, z) - both(x - h, y, z); g[1] = both(x, y + h, z) - both(x, y - h, z); g[2] = both(x, y, z + h) - both(x, y, z - h); const l = Math.hypot(g[0], g[1], g[2]) || 1; g[0] /= l; g[1] /= l; g[2] /= l; };
-  for (const [from, to, own, other] of [[trunk, trunkEnd, body, arm], [sleeve, end, arm, body]] as const) for (let k = from; k < to; k++) {
-    const o = k * 3; let x = m.p[o] * d, y = m.p[o + 1], z = m.p[o + 2]; if (x < .04 || y < 1.21 || y > 1.47) continue; const far = other(x, y, z), high = sst(1.27, 1.35, y) /* the armpit stays a fold */, near = sst(SOFT * 1.3, SOFT * .4, far) * high; const inside = own === body && body(x, y, z) < -.013 /* the front edge, folded in */; if (far > SOFT * 1.3) { if (own === body) continue; }
-    else if (far > -.04 && near > 0 && !inside) { let f = both(x, y, z); const level = mix(f, -.006 * sst(-.008, -.035, far) /* deeper inside, it dives under */, near); slope(x, y, z); for (let n = 0; n < 4 && Math.abs(f - level) > 2e-4; n++) { f -= level; x -= g[0] * f; y -= g[1] * f; z -= g[2] * f; f = both(x, y, z); slope(x, y, z); } m.p[o] = x * d; m.p[o + 1] = y; m.p[o + 2] = z; m.known.push([k, g[0] * d, g[1], g[2], near]); }
-    if (own === body && (!high || inside)) continue; const w = follow(X, x, y), e = k * 4, was = m.e[e] === 1 ? m.e[e + 2] / 255 : 1; if (m.e[e] > 1 && m.e[e + 1] !== U) continue; /* towards the elbow */ m.e[e] = 1; m.e[e + 1] = U; m.e[e + 2] = Math.round((own === arm ? mix(was, w, high) : w * high * sst(-.05, -.015, far)) * 255);
-  }
-}
-/** Chest, belly and back under a tight shirt. */
-function muscles(m: Shape, from: number, to: number) {
-  for (let k = from; k < to; k++) { const o = k * 3, x = m.p[o], y = m.p[o + 1], z = m.p[o + 2], ax = Math.abs(x), face = sst(.02, .07, Math.abs(z)); if (!face) continue;
-    m.p[o + 2] += face * (z > 0 ? .021 * bell(ax - .078, .058) * bell(y - 1.335, y > 1.335 ? .07 : .042) - .005 * bell(x, .014) * sst(1.0, 1.12, y) * sst(1.42, 1.36, y) + .0024 * bell(ax - .036, .026) * sst(.96, 1.02, y) * sst(1.27, 1.22, y) * (.4 + Math.cos((y - 1.035) / .073 * Math.PI * 2)) - .004 * bell(ax - .088, .02) * sst(.98, 1.05, y) * sst(1.28, 1.2, y)
-      : .008 * bell(x, .02) * sst(.95, 1.05, y) * sst(1.44, 1.36, y) - .012 * bell(ax - .1, .05) * bell(y - 1.34, .06) - .006 * bell(ax - .12, .045) * bell(y - 1.2, .07) - .004 * bell(ax - .04, .024) * sst(1.2, 1.05, y)); }
-}
-
-export function bodyMesh(K: Look, lod: number) {
-  const woman = !!K.woman, strong = !!K.strong, R = rest(woman, strong ? BROAD : 0), m = new Shape([20, 12, 7][lod], [1, 1, 2][lod]), at = (k: number) => [R[k * 3], R[k * 3 + 1], R[k * 3 + 2]], fine = lod < 2, best = lod === 0, limb = [14, 9, 5][lod], trunk = TRUNK[strong ? 2 : +woman];
-  const open = K.top === 'jacket' || K.top === 'blazer', long = K.hem < .7, bare = K.top === 'vest', quilt = K.top === 'puffer', thick = { jacket: .014, coat: .016, greatcoat: .016, hoodie: .012, puffer: .024, blazer: .011, dress: .003, jumper: .01, uniform: .014, vest: .003 }[K.top];
-  const puff = (y: number) => quilt && fine ? .013 * (Math.sqrt(Math.abs(Math.sin(y / .075 * Math.PI))) - .7) : 0, on = (a: number[], b: number[], t: number) => a.map((q, k) => mix(q, b[k], t));
-
-  // ---- trunk: hips in trousers, a shirt, and over it whatever is worn; below the hips cloth follows the thighs
-  const share = (y: number) => sst(.98, 1.24, y), pull = (y: number) => { const w = .95 * sst(1.02, .76, y); return (q: number): [number, number] => [q > 0 ? 7 : 8, w * sst(0, .45, Math.abs(q))]; };
-  const cloth = (y: number, off: number, t = 1): Ring => { const [x, z, c] = trunk(Math.max(.8, y)), f = sst(.9, .5, y); off += .012 * sst(.95, .84, y); return { c: [0, y, c], r: [x + off + f * (K.top === 'dress' ? .055 : .028), z + off + f * .045], a: 0, t, ...(y < .95 ? { pull: pull(y) } : { b: 1, w: share(y) }) }; };
-  const ys = (a: number, b: number, d: number[]) => steps(a, b, Math.max(2, Math.round((b - a) / d[lod])));
-  if (!long) m.loft([[.79, .03, .05, -.004, .7], [.805, .085, .085, -.007, .85], [.83, .135, .108, -.01, 1], [.87, .16, .117, -.013, 1], [.93, .16, .114, -.011, 1], [1, .15, .105, -.004, 1]].map(([y, x, z, c, t]) => ({ c: [0, y, c], r: [x, z], a: 0, t, ...(y < .92 ? { pull: pull(y) } : {}) })), LOWER, { caps: false });
-  if (open && fine) m.loft(ys(.95, 1.485, [.045, .08]).map(y => { const c = cloth(y, best ? .001 : -.006), q = { ...c, r: [c.r[0] - .022 * sst(1.37, 1.42, y), c.r[1]] }, h = sst(1.27, 1.35, y); return h ? { ...q, a: 1, pull: (x: number): [number, number] => [x > 0 ? 3 : 4, h * follow(R[SHL * 3], Math.abs(x) * q.r[0], y)] } : q; } /* the arms take it along, like the jacket */), INNER, { square: .94, caps: false });
-  const shut = K.top === 'blazer' ? (y: number) => Math.max(.05, mix(.06, .5, sst(1.08, 1.4, y)) + .25 * sst(1.0, K.hem, y)) : (y: number) => .3 + .12 * sst(1.2, 1.46, y), line = { jacket: SEAMS, blazer: SEAMS, coat: BUTTONS, greatcoat: PLAIN, puffer: ZIP, hoodie: PLAIN, dress: PLAIN, jumper: PLAIN, uniform: ZIP, vest: PLAIN }[K.top];
-  const waist = (y: number) => K.top === 'coat' && woman ? -.012 * bell(y - 1.09, .07) : K.top === 'greatcoat' ? -.007 * bell(y - 1.08, .06) : 0, rib = (y: number) => K.top === 'jacket' || K.top === 'hoodie' || K.top === 'jumper' ? -.004 * sst(K.hem + .055, K.hem + .02, y) : 0;
-  const off = (y: number) => (bare ? 1 + 4 * sst(1, .89, y) /* loose over the trousers */ : 1) - .75 * sst(1.4, 1.484, y), trunk0 = m.c.length;
-  m.loft([...ys(K.hem, 1.38, quilt ? [.0187, .0375, .15] : best && bare ? [.022, .075, .15] : [.04, .075, .15]), ...(fine ? [1.4, 1.42, 1.44, 1.46] : [1.43]), 1.484].map((y, k) => cloth(y, (thick + puff(y) + waist(y) + rib(y)) * off(y), k ? 1 : .8)), UPPER, { square: .94, gap: open && fine ? shut : undefined, x: line, ...(bare && best ? { seg: 40 } : {}) }); const trunk1 = m.c.length;
-  if (K.top === 'coat' && woman && fine) m.loft([1.068, 1.076, 1.104, 1.112].map((y, k) => cloth(y, k % 3 ? .013 : .002, .72)), UPPER);
-
-  // ---- round the neck
-  const neck = (y: number, x: number, z: number, c: number, w = .1, t = 1): Ring => ({ c: [0, y, c], r: [x, z], a: 1, b: 2, w, t });
-  if (fine) {
-    if (K.scarf) { for (const [y, r, t] of [[1.462, .086, .92], [1.497, .076, 1]]) m.loft([[-.024, -.014], [-.017, 0], [0, .008], [.017, 0], [.024, -.014]].map(([h, o]) => neck(y + h, r + o, r + o + .002, .002, .15, t)), EXTRA); m.tube([[1.47, .1], [1.4, .128], [1.3, .146], [1.2, .15], [1.12, .146]].map(([y, z], k) => ({ c: [.045 + k * .004, y, z - (woman ? .004 : 0)], r: [.034, .009], a: 1, b: 0, w: 1 - share(y), t: k === 4 ? .8 : 1 })), EXTRA, [1, 0, 0], { seg: 8, square: .6 }); }
-    else if (K.top === 'hoodie') { m.tube([[-.012, 1.475, .085, .018], [.05, 1.485, .062, .024], [.085, 1.49, .01, .028], [.082, 1.478, -.055, .036], [0, 1.462, -.1, .05], [-.082, 1.478, -.055, .036], [-.085, 1.49, .01, .028], [-.05, 1.485, .062, .024], [.012, 1.473, .087, .018]].map(([x, y, z, r]) => ({ c: [x, y, z], r: [r, r * .8], a: 1, b: 2, w: .08, t: .94 })), UPPER, [0, 1, 0], { seg: best ? 10 : 6, caps: false }); if (best) for (const d of [-1, 1]) m.tube([[1.455, .098], [1.4, .125], [1.33, .139], [1.27, .142]].map(([y, z]) => ({ c: [.032 * d, y, z], r: [.0032, .0032], a: 1 })), INNER, [1, 0, 0], { seg: 5 }); }
-    else if (K.top === 'greatcoat') m.loft([[1.45, .096, 0, .9], [1.462, .098, 0, 1], [1.488, .08, .1, 1], [1.514, .069, .15, 1], [1.516, .064, .15, .8], [1.47, .058, .1, .5]].map(([y, r, w, t]) => neck(y, r, r - .002, -.01, w, t)), UPPER, { gap: () => .16, caps: false }); // turned down
-    else if (K.top !== 'dress' && !bare) { const tall = quilt ? .055 : K.top === 'coat' ? .045 : K.top === 'jumper' ? .022 : .035, w = quilt ? .074 : .066, g = K.top === 'jumper' ? undefined : () => quilt ? .3 : .45; m.loft([neck(1.468, w + .012, w + .01, -.01, 0, .9), neck(1.476 + tall * .5, w + .006, w + .006, -.01, .1), neck(1.476 + tall, w, w + .002, -.01, .15), neck(1.474 + tall, w - .008, w - .006, -.01, .15, .6), neck(1.47, w - .012, w - .01, -.01, .1, .5)].sort(() => 0), UPPER, { gap: g, caps: false }); }
-    if (open) { m.loft([neck(1.462, .068, .064, -.01, 0), neck(1.492, .062, .062, -.008, .15), neck(1.505, .059, .06, -.006, .25), neck(1.506, .054, .055, -.006, .25, .6)], INNER, { gap: K.top === 'blazer' ? () => .12 : undefined, caps: false }); }
-    if (K.top === 'blazer') { m.tube([[1.487, .054, .013], [1.468, .068, .015], [1.45, .08, .011], [1.4, .109, .017], [1.32, .132, .022], [1.24, .1285, .026], [1.16, .122, .028]].map(([y, z, w]) => ({ c: [0, y, z], r: [w, .005], a: 1, b: 0, w: 1 - share(y) })), EXTRA, [1, 0, 0], { seg: 8, square: .7 }); // tie
-      for (const d of [-1, 1]) { const E = (y: number, inn: number, wide: number): Ring => { const g = shut(y), [x, z, c] = trunk(y), a = g + inn, o = thick + .004; return { c: [Math.sin(a) * (x + o) * d, y, c + Math.cos(a) * (z + o)], r: [wide, .0035], a: 1, b: 0, w: 1 - share(y), t: .84 }; }; m.tube([E(1.1, .03, .004), E(1.2, .1, .018), E(1.3, .16, .03), E(1.365, .2, .04), E(1.385, .16, .026), E(1.42, .14, .024)], UPPER, [1, 0, 0], { seg: 6, square: .7 }); } }
-  }
-
-  for (const s of [0, 1]) { const d = s ? -1 : 1, sh = at(SHL + s), el = at(ELL + s), ha = at(HAL + s), hi = at(HIL + s), kn = at(KNL + s), an = at(ANL + s), k = woman ? .84 : 1, U = 3 + s, W = 5 + s, X = sh[0] * d;
-    // ---- sleeves run out of the trunk and over the shoulder
-    const o = thick * .55, arm = (c: number[], r: number, a: number, b = a, w = 0, t = 1, q = 0): Ring => ({ c, r: [r * k + o + q, r * k * (strong ? 1.12 : 1.06) + o + q], a, b, w, t }), M = (soft: number, strong: number) => K.strong ? strong : soft, S = (x: number, y: number, r: number, w: number, t = 1) => arm([d * (X + x), y, -.002], r, 1, U, w, t), fluff = (t: number) => quilt && best ? .009 * (Math.sqrt(Math.abs(Math.sin(t * Math.PI))) - .7) : 0, cuff = K.top === 'jacket' || K.top === 'hoodie' || K.top === 'jumper' ? .8 : 1;
-    const low = quilt && best ? steps(.1, .95, 13).map(t => arm(on(el, ha, t), mix(.044, .037, t), W, W, 0, 1, fluff(t * 3.6))) : bare ? [arm(on(el, ha, .2), M(.0445, .0475), W), arm(on(el, ha, .42), M(.04, .0435), W), arm(on(el, ha, .65), .0345, W), arm(on(el, ha, .84), .027, W)] : [arm(on(el, ha, .28), .0415, W), arm(on(el, ha, .6), .037, W), arm(on(el, ha, .86), .0325, W)];
-    const sleeve = m.c.length; m.tube([S(-.09, 1.366, .04, 0), S(-.05, 1.372, .044, .2), S(-.024, 1.368, M(.047, .05), .45), S(-.004, 1.354, M(.05, .0545), .7), S(M(.007, .009), 1.322, M(.0515, .057), .92), ...(quilt && best ? steps(.52, .86, 5).map(t => arm(on(sh, el, t), mix(.05, .044, t), U, U, 0, 1, fluff(t * 3.4))) : [...(strong ? [arm(on(sh, el, .52), .051, U)] : []), arm(on(sh, el, M(.52, .68)), M(.049, .0505), U), arm(on(sh, el, M(.75, .84)), M(.045, .0445), U)]), arm(on(sh, el, .94), M(.0425, .0395), U, W, .3), arm(on(el, ha, .08), M(.042, .042), U, W, .72), ...low, ...(bare ? [arm(on(el, ha, .94), .0235, W), arm(on(el, ha, 1.01), .0212, W)] : [arm(on(el, ha, .9), .034 * cuff, W, W, 0, .9), arm(on(el, ha, 1.0), .033 * cuff, W, W, 0, .9)])], UPPER, [1, 0, 0], { seg: limb, x: bare ? 5 : 0 });
-    if (fine) armhole(m, sleeve, m.c.length, trunk0, trunk1, d, X, y => { const q = cloth(y, thick * off(y)); return [q.r[0], q.r[1], q.c[2]]; }, [[-.09, 1.366, .04], [-.05, 1.372, .044], [-.024, 1.368, M(.047, .05)], [-.004, 1.354, M(.05, .0545)], [M(.007, .009), 1.322, M(.0515, .057)], [M(.0165, .021), 1.262, M(.049, .0535)], [M(.0225, .0305), 1.2, M(.046, .052)]].map(([x, y, r]) => [X + x, y, -.002, r * k * 1.03 + o]), U);
-    if (open && best) m.tube([arm(on(el, ha, .97), .027, W), arm(on(el, ha, 1.045), .027, W)].map(q => ({ ...q, r: q.r.map(x => x - o + .002) })), INNER, [1, 0, 0], { seg: limb });
-    hand(m, ha, W, d, woman, best, K.rifle ? SHOE : undefined);
-    leg(m, K, lod, s, hi, kn, an, long);
-    const C = 9 + s, B = 11 + s;
-    shoe(m, an, B, d, woman, lod, !!K.boots);
-    if (K.boots) m.loft([.07, .11, mix(.11, K.boots, .5), K.boots - .008, K.boots].map((y, n) => { return { c: [an[0], y, an[2] - .003 - .008 * sst(.12, .3, y)], r: [.043 + .012 * sst(.12, .3, y), .051 + .016 * sst(.12, .3, y)], a: n ? C : B, b: C, w: n ? 0 : .4, t: n > 3 ? .75 : 1 }; }), SHOE, { seg: limb });
-  }
-
-  if (bare && strong && fine) muscles(m, trunk0, trunk1);
-
-  head(m, K, lod);
-  if (K.belt && fine) gear(m, (y, off) => cloth(y, off));
-
-  if (K.top === 'greatcoat') belt(m, (y, off) => cloth(y, off + waist(y)));
-
-  // ---- what they carry
-  if (K.pack && fine) { m.loft([[.99, .115, .04, -.165], [1.005, .14, .062, -.178], [1.1, .15, .078, -.19], [1.25, .148, .074, -.19], [1.37, .135, .06, -.178], [1.425, .11, .038, -.165], [1.435, .08, .02, -.16]].map(([y, x, z, c]) => ({ c: [0, y, c], r: [x, z], a: 1, b: 0, w: 1 - share(y) })), EXTRA, { square: .55 }); m.loft([[1.03, .09, .02], [1.045, .108, .03], [1.17, .108, .03], [1.185, .09, .02]].map(([y, x, z]) => ({ c: [0, y, -.25], r: [x, z], a: 1, b: 0, w: 1 - share(y), t: .88 })), EXTRA, { square: .5 });
-    for (const d of [-1, 1]) m.tube([[.1, 1.4, -.135], [.108, 1.462, -.06], [.112, 1.458, .02], [.118, 1.4, .108], [.128, 1.29, .128], [.14, 1.18, .1], [.165, 1.1, .02], [.15, 1.06, -.1]].map(([x, y, z]) => ({ c: [x * d, y, z], r: [.022, .006], a: 1, b: 0, w: 1 - share(y), t: .85 })), EXTRA, [1, 0, 0], { seg: 6, square: .6 }); }
-  if (K.bag && fine) { m.loft([[.7, .035, .13], [.712, .045, .142], [.82, .042, .138], [.925, .026, .128], [.935, .014, .12]].map(([y, x, z]) => ({ c: [.262, y, -.03], r: [x, z], a: 0 })), EXTRA, { seg: best ? 16 : 10, square: .5 });
-    for (const z of [-1, 1]) m.tube([[.262, .91, .085], [.25, 1.05, .1], [.205, 1.25, .088], [.158, 1.4, .06], [.136, 1.462, .012]].map(([x, y, q]) => ({ c: [x, y, -.03 * sst(1.4, 1.1, y) + q * z], r: [.0045, .008], a: 1, b: 0, w: 1 - share(y), t: .8 })), EXTRA, [1, 0, 0], { seg: 5 }); }
-  if (K.rifle) arms(m, at(UMB), lod);
-  else { const u = at(UMB), n = [16, 16, 8][lod], pole = (y: number, r: number, t = 1): Ring => ({ c: [u[0], u[1] + y, u[2]], r: [r, r], a: 13, t }); m.loft([pole(-.1, .012), pole(.02, .009), pole(.75, .006)], SHOE, { seg: 5 }); m.skin([pole(.7, .04, .5), pole(.665, .27, .5), pole(.61, .41, .5), pole(.53, .505, .6), pole(.54, .51), pole(.625, .42), pole(.69, .28), pole(.735, .1), pole(.8, .006)].map(q => Array.from({ length: n }, (_, k) => { const a = k / n * Math.PI * 2, r = q.r[0] * (k % 2 && n > 8 ? .965 : 1), low = k % 2 && n > 8 ? .02 * (q.r[0] / .5) ** 2 : 0; return { p: [q.c[0] + Math.cos(a) * r, q.c[1] + low, q.c[2] + Math.sin(a) * r], e: [13, 13, 0], t: q.t! }; })), EXTRA); }
-  if (fine) { const h = at(HAR), Q = (x: number, t: number, y = 0): Ring => ({ c: [h[0] + x, h[1] - .066, h[2] + .008 + y], r: [.036 * t, .072 * t], a: 14 }); m.tube([Q(.024, .96), Q(.025, 1), Q(.031, 1), Q(.032, .96)], SHOE, [0, 0, 1], { seg: 12, square: .35 }); m.tube([Q(.0322, .9), Q(.0326, .9)], SCREEN, [0, 0, 1], { seg: 12, square: .3 }); }
-  return m.pack();
 }
