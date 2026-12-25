@@ -264,6 +264,7 @@ fn shade(i: VO, ff: bool) -> FO {
     }
     case 27u: { s.em = i.c * 3.2; }
     case 36u: { if (dot(N, v) < 0. && !REFL) { s.n = -N; } s = person(s, i, N, T, B, wet, max(length(dpx), length(dpy))); } // see people.wgsl
+    case 41u: { s = plumage(s, i, N, v, wet, max(length(dpx), length(dpy))); } // see birds.wgsl
     default: {}
   }
   if (!REFL && dist < NEAR && (mat < 3u || mat == 9u || mat == 30u || mat == 33u) && abs(N.y) < .7) {

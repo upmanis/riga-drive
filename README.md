@@ -57,6 +57,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/renderer.ts`, `src/render/`, `src/*.wgsl`, `src/scene/` | Renderer: shadows, one bounce of sunlight, or the shade under a covered sky (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure, temporal anti-aliasing |
 | `src/road.wgsl` | Wear on the streets, drawn by the ground shader without any geometry: cracks, tar seams, repaired patches, manhole covers, drains along the kerb. Places are chosen by chance from the position on the map, not from real data. The crack pattern itself is drawn once at the start (`crackMap` in `src/texgen.wgsl`) |
 | `src/wall.wgsl` | Walls seen from less than 24 m: the grain of plaster, brick and stone, small chips (most near the ground) and hairline cracks. The grain is one extra picture made at the start (`wallMap` in `src/texgen.wgsl`) |
+| `src/flare.wgsl` | The flare of the lens when the sun is in the picture and not behind a house: a faint star and three reflections. Strongest from the bonnet, none through the eyes of the player. After the LensFlare of [Shaders](https://github.com/shader-effects-inc/shaders) (MIT, the licence is in the file) |
 | `src/grass.ts`, `src/grass.wgsl` | Grass blades (to 26 m) and fallen leaves (to 30 m) around the camera. The graphics card makes up each one from its number and the ground map, so nothing is stored or loaded; the TypeScript half picks the square metres in view. Leaves lie under trees and along kerbs. They cast no shadow and are left out of the road mirror |
 | `src/streets.ts`, `tools/streets.mjs` | Lanes and footpaths, cut by tile and joined again in the game |
 | `src/stream.ts`, `src/tile-worker.ts` | Loads and drops tiles around the car; fetching and unpacking happen in two background workers |
@@ -64,6 +65,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/player.ts`, `src/walker.ts`, `src/takeover.ts`, `src/parked.ts`, `src/focus.ts` | The player on foot, getting in and out, taking over cars, parked cars that can be taken; see [On foot](#on-foot-and-driving-other-cars) |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crowd.ts`, `src/body.ts`, `src/outfit.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
+| `src/birds.ts`, `src/bird-places.ts`, `src/bird-model.ts`, `src/birds.wgsl`, `src/render/birds.ts` | Pigeons and gulls, see below. `?birds=0`: none |
 | `src/trams.ts` | The trams, see below |
 | `src/loose.ts` | Signs on posts, bus stop signs, traffic lights, tall and old-style lamp posts, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down, with their lamps off, until the page is reloaded. Trees, bollards and parked cars stay solid |
 | `src/knockable.ts` | How heavy each of those things is: one row of numbers per object (weight, speed that breaks it, what it costs the car) |
@@ -464,6 +466,15 @@ About 150 people at a time walk the real footpaths, pavements, squares and cross
 - Below roughly 22 km/h most people get up again and limp away; harder blows kill.
 - Blood: flying drops, marks on clothes and on the car, smears, pools and tyre tracks. What is on the ground is painted into a picture of 2048 x 2048 that travels with the car (`src/blood.ts`), so it is gone once the car is about 50 m away.
 
+## Birds
+
+Grey pigeons and white gulls walk and peck on the pavements and in the gutters, swim on the Daugava and circle above the roofs. At most 640 at a time, within 125 m of the player, those in the air within 190 m.
+
+- `src/bird-places.ts` deals them out to squares of 32 m from the place on the map alone, so a corner has the same flocks each time: spread evenly, about 65 in reach on an ordinary street, but 430 to 480 at the Central Station and the bus station (`CRUMBS`) and 150 to 320 along the Daugava (`river`, which leaves out the canal). More gulls live at the river, more pigeons at the stations.
+- `src/bird-model.ts` makes both from code, in three levels of detail (about 2,700, 900 and 270 triangles), with wings twice: folded and spread. `src/birds.wgsl` moves and paints them. A joint that moves in one of the two files must move in the other.
+- They fly up from cars and from people who run, and the flock follows. Each has its own `nerve`: some leave too late for a fast car. Then they circle, and come back once the player is gone.
+- Above 8 km/h the player's car kills them: the bumper throws them or they go under it, with feathers and a little blood; wheels flatten those that lie on the road. Other cars only scare them. `game.birds.kills` counts.
+
 ## Language
 
 The menu in the top right corner, or key `G`, switches the interface between English (start value) and Latvian (Latviski), also while driving. The choice is remembered in the browser. All texts are in `src/language.ts`, with the English text as the key. Signs and street names in the city stay as they are.
@@ -505,7 +516,7 @@ In the browser console:
 
 - `game.R.prof` gives milliseconds per drawing step. Steps overlap on Apple chips, so do not add them up.
 - `game.R.count` gives triangles per step.
-- `game.R.skip = new Set(['refl'])` leaves a step or a model out. The time saved is its real cost. Steps: `pre` (needs `main` off too), `main`, `refl`, `shadow`, `ao`, `aoBlur`, `bounce`, `bounceSoft`, `bloom`, `final`, `hidden` (then everything behind buildings is drawn too).
+- `game.R.skip = new Set(['refl'])` leaves a step or a model out. The time saved is its real cost. Steps: `pre` (needs `main` off too), `main`, `refl`, `shadow`, `ao`, `aoBlur`, `bounce`, `bounceSoft`, `bloom`, `final`, `rain`, `flare`, `hidden` (then everything behind buildings is drawn too).
 - Models are picked one by one each frame (`choose` in `src/render/passes.ts`), one draw call per model and detail level. Squares of 44 m that stand fully behind buildings are left out; the answer comes a few frames late, so they have a margin of 5 m.
 
 A Mac in Low Power Mode draws several times slower. Compare old and new versions back to back.

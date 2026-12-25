@@ -215,6 +215,13 @@ export class RenderPasses extends RenderTiles {
       });
       r.setBindGroup(1, this.G.view, [slot * 256]); /* the sky follows */
     }
+    if (!this.skip.has('birds')) {
+      this.birds.draw(r, P, eye, mode, slot, reach, n => {
+        this.draws++;
+        this.tris += n;
+      });
+      r.setBindGroup(1, this.G.view, [slot * 256]);
+    }
     if (!refl && !sh && !this.skip.has('grass')) {
       this.grass.draw(r, P, eye, mode === 'main', n => {
         this.draws++;

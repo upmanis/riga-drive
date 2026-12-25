@@ -3,6 +3,7 @@ import type { Car } from '../car';
 import { clamp, mix, type V3 } from '../math';
 import type { Player } from '../player';
 import type { View } from '../renderer';
+import { LENS } from '../render/types';
 import type { World } from '../world';
 
 export class Camera {
@@ -77,7 +78,7 @@ export class Camera {
       const t = this.glide * this.glide * (3 - 2 * this.glide),
         a = this.was,
         m = (p: V3, q: V3) => p.map((n, i) => mix(n, q[i], t)) as V3;
-      v = { eye: m(a.eye, v.eye), at: m(a.at, v.at), fov: mix(a.fov, v.fov, t) };
+      v = { eye: m(a.eye, v.eye), at: m(a.at, v.at), fov: mix(a.fov, v.fov, t), lens: mix(a.lens ?? LENS, v.lens ?? LENS, t) };
     }
     return (this.shown = v);
   }
@@ -100,7 +101,7 @@ export class Camera {
         z = w.z + k * 0.1,
         a = -0.04 - this.tilt;
       this.eyeY = y;
-      return { eye: [x, y, z], at: [x + s * Math.cos(a) * 10, y + Math.sin(a) * 10, z + k * Math.cos(a) * 10], fov: 1.15 };
+      return { eye: [x, y, z], at: [x + s * Math.cos(a) * 10, y + Math.sin(a) * 10, z + k * Math.cos(a) * 10], fov: 1.15, lens: 0 /* eyes have none */ };
     }
     const far = kind === 1 ? 5.4 : player.mode === 'busy' ? 4.3 : 2.9,
       side = kind === 1 ? 0 : 0.28 /* a little over the right shoulder */,
@@ -139,6 +140,7 @@ export class Camera {
         eye: [car.x + f[0] * b + jx, h + jy, car.z + f[2] * b],
         at: [car.x + f[0] * b + Math.sin(a) * 10, h - 0.3 - this.tilt * 6 - car.pitch * 6, car.z + f[2] * b + Math.cos(a) * 10],
         fov: 1.1,
+        lens: 1,
       };
     }
     const [far, high] = kind === 1 ? C.far : C.near,

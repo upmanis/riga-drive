@@ -3,7 +3,7 @@ import { photos } from './materials';
 import type { World } from './world';
 import { SignStore } from './signstore';
 import { invert, lookAt, mul, norm, ortho, persp, type M4, type V3 } from './math';
-import { type Mood, type View, type CarState, HDR, type Kind, D, SH, NEAR, DYN, OWN, INST, DROPS, SPLASHES, STREAK, MODELS } from './render/types';
+import { type Mood, type View, type CarState, HDR, type Kind, D, SH, NEAR, DYN, OWN, INST, DROPS, SPLASHES, STREAK, LENS, MODELS } from './render/types';
 import { RenderPasses } from './render/passes';
 export type { CarState, Geometry, Mood, View } from './render/types';
 
@@ -282,7 +282,7 @@ export class Renderer extends RenderPasses {
     f.set(others.lights, O.traffic + NEAR * 8);
     f.set(this.plane, O.traffic + NEAR * 8 + 8);
     f.set(
-      [M.rain, 1.1, -0.6, STREAK, ...this.drift, 0, ...car.focus, +others.at.some((s, k) => k % 8 === 7 && s >= 4), +car.own, M.sunI > 0 ? 0 : M.dome, 0, 0],
+      [M.rain, 1.1, -0.6, STREAK, ...this.drift, 0, ...car.focus, +others.at.some((s, k) => k % 8 === 7 && s >= 4), +car.own, M.sunI > 0 ? 0 : M.dome, v.lens ?? LENS, 0],
       O.traffic + NEAR * 8 + 12,
     );
     f.set([...v.eye, car.time], O.cam);
@@ -416,15 +416,20 @@ export class Renderer extends RenderPasses {
       this.G['f' + n],
       [this.ctx.getCurrentTexture().createView()],
       'final',
-      M.rain > 0 && !this.skip.has('rain')
-        ? r => {
-            r.setBindGroup(0, this.G.rain);
-            r.setPipeline(this.P.rainDrop);
-            r.draw(4, Math.ceil(DROPS * M.rain));
-            r.setPipeline(this.P.rainSplash);
-            r.draw(4, Math.ceil(SPLASHES * M.rain));
-          }
-        : undefined,
+      r => {
+        if (M.rain > 0 && !this.skip.has('rain')) {
+          r.setBindGroup(0, this.G.rain);
+          r.setPipeline(this.P.rainDrop);
+          r.draw(4, Math.ceil(DROPS * M.rain));
+          r.setPipeline(this.P.rainSplash);
+          r.draw(4, Math.ceil(SPLASHES * M.rain));
+        }
+        if (M.sunI > 0 && !this.skip.has('flare')) {
+          r.setBindGroup(0, this.G.rain);
+          r.setPipeline(this.P.flare);
+          r.draw(3);
+        }
+      },
     );
     this.tq = undefined;
     if (ts) {
