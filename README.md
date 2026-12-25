@@ -564,7 +564,7 @@ To look at the copy locally, run `npm run cloudflare` and start `riga-cloudflare
 
 ## Accounts
 
-Players can sign in with Google, and then have their settings on every computer. Nobody has to. `worker/` runs on Cloudflare and answers `/api/`; everything else is still files, which cost nothing.
+Players sign in with Google before the game starts, and have their settings on every computer. `src/main.ts` waits for `entry` in `src/account.ts`, which shows the way in on the loading page. The game starts without it only where signing in is not possible at all: with `npm run dev` and `npm run preview`, and on a copy that does not have its secrets yet. The files of the game and the city are still public, so this keeps out visitors, not somebody who takes the code apart. `worker/` runs on Cloudflare and answers `/api/`; everything else is still files, which cost nothing.
 
 | Address | What it does |
 |---|---|
@@ -582,7 +582,7 @@ Players can sign in with Google, and then have their settings on every computer.
 
 ### Switching it on
 
-Without its three secrets a copy works as before and shows no account button. For each copy once:
+Without its three secrets a copy lets everybody play and shows no account button. **So production needs them before the release that should ask for a sign-in.** For each copy once:
 
 1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients) make a client of the type "Web application". Use one for the test copy and another for production. Redirect address: `https://rigadrive.com/api/auth/callback/google`, for the test copy `https://riga-drive-test.riga-block.workers.dev/api/auth/callback/google`. On the consent screen, name `https://rigadrive.com/privacy` as the privacy page and publish the app; until then only test users can sign in.
 2. Release the copy once, so that it exists with its database.
@@ -596,7 +596,7 @@ A new `BETTER_AUTH_SECRET` signs everybody out. To try it locally, put the three
 
 ## Player stats
 
-For signed-in players the database keeps one row for each day (of Riga): visits, seconds played and metres driven, in the table `stats`. Nothing is counted for anybody else, and not where somebody drives.
+For signed-in players the database keeps one row for each day (of Riga): visits, seconds played and metres driven, in the table `stats`. Not where somebody drives.
 
 - `src/played.ts` counts while something moves and for a minute after, and `src/account.ts` sends it every three minutes and when the page is left.
 - `worker/stats.ts` cuts down what cannot be true: more time than has passed, or speeds no car reaches. The numbers still come from the browser, so do not give prizes for them. After half an hour without a report it is a new visit.

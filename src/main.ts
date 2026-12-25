@@ -1,6 +1,6 @@
 // Starts the game and keeps it going: loads the city, puts car, traffic, people and trams into it, and moves and draws everything.
 // The parts with a life of their own are in game/: page, sky, settings, controls, camera, atlas, hud.
-import { played } from './account';
+import { entry, played } from './account';
 import { noPinch } from './touch';
 import { Car, type Input } from './car';
 import { Renderer, type CarState, type View } from './renderer';
@@ -30,6 +30,7 @@ const cv = $<HTMLCanvasElement>('view');
 noPinch(); // from the loading page on
 async function start() {
   if (!navigator.gpu) return msg('This browser does not support WebGPU. Try a current version of Chrome, Edge or Safari on a computer.', true);
+  await entry; // nobody plays without signing in
   // the city is on its way while the browser looks for the graphics card, which can take seconds, and while the card's programs are prepared
   msg('Loading the city…');
   const asks = new URLSearchParams(location.search),
