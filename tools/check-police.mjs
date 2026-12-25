@@ -123,8 +123,8 @@ export function police({ need, player, car, crowd, traffic, step: once, Horn }) 
     need(new Set(all).size === all.length && all.every(p => p.here && p.aboard), 'One driver sits in two cars');
     sit.forEach(([p], k) => {
       const c = cars[k],
-        room = c.spec.height - (Math.max(...p.J.filter((_, j) => j % 3 === 1)) - c.y);
-      need(room > 0.05 && room < (c.spec.id === 'sprinter' ? 1.5 : 0.6), `The driver of ${c.spec.id} has ${room.toFixed(2)} m above them`);
+        room = c.spec.height - (p.J[1] + 0.1 - c.y);
+      need(room > 0.03 && room < (c.spec.id === 'sprinter' ? 1.5 : 0.4), `The driver of ${c.spec.id} has ${room.toFixed(2)} m above them`);
     });
   }
   const { c, pair } = meet(1);

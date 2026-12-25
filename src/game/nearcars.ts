@@ -6,7 +6,7 @@ import type { Traffic, Vehicle } from '../traffic';
 import type { World } from '../world';
 
 /** at most; the renderer has room for them, see CARS in render/types.ts */
-const MOST = 8;
+const MOST = 16;
 /** metres from the camera at which one changes, and at which it changes back */
 const NEAR = 24,
   FAR = 29;
