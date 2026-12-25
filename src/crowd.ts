@@ -1,10 +1,11 @@
-import type { Car } from './car'; import type { Place3 } from './focus'; import type { Vehicle } from './traffic'; import type { Act } from './body'; import type { World } from './world'; import type { Corner, Stretch } from './streets'; import { BloodMap } from './blood'; import { CUTS, DROPS, FOLK, GUARDS, LOOK, OWN, PULLED, STAINS, WOUNDS, type PeopleView } from './people'; import { clamp, mix, type V3 } from './math'; import { FLESH } from './impact'; import { Steps } from './human/steps'; import { PLAYER, coloursOf, lookOf, type Outfit } from './outfit'; import { dress, hex } from './wardrobe';
-import { ANL, ANR, BONES, CIVIL, GUARD, POLICEMAN, POLICEWOMAN, ELL, ELR, HAL, HAR, HEAD, HIL, HIR, JOINTS, KNL, KNR, LOOKS, ME, REST, SHL, SHR, TOP, UMB, act, bones, figure, fit, mend, pose, stride, type Gait } from './body';
+import type { Car } from './car'; import type { Place3 } from './focus'; import type { Vehicle } from './traffic'; import type { Act } from './body'; import type { World } from './world'; import type { Corner, Stretch } from './streets'; import { BloodMap } from './blood'; import { CUTS, DROPS, FOLK, GUARDS, LOOK, OWN, PULLED, STAINS, WOUNDS, type PeopleView } from './people'; import { clamp, mix, type V3 } from './math'; import { FLESH } from './impact'; import { Steps } from './human/steps'; import { PLAYER, coloursOf, type Outfit } from './outfit'; import { dress } from './wardrobe'; import { LOOSE, MINE } from './human/motion';
+import { ANL, ANR, BONES, CIVIL, GUARD, POLICEMAN, POLICEWOMAN, ELL, ELR, HAL, HAR, HEAD, HIL, HIR, JOINTS, KNL, KNR, LOOKS, ME, REST, SHL, SHR, TOP, UMB, act, bones, figure, loosen, mend, pose, raise, stride, type Gait } from './body';
 import type { Shed } from './cycle/box';
 const WALK = 0, WAIT = 1, FLEE = 2, DOWN = 3, RISE = 4, NOWHERE: Corner = { x: 0, z: 0, out: [] }, NONE: Stretch = { a: NOWHERE, b: NOWHERE, half: 0, cross: false, busy: 0 }, REACH = 115 /* metres around the player that are filled with people */, G = 9.81, STEP = 1 / 120, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t: number) => t * t * (3 - 2 * t);
 /** how well people dodge: seconds ahead at which they notice the car, and how fast they run (m/s, plus their pace). Lower = easier to run over */
 const NOTICE = 1.1, DASH = 2.9;
 /** a courier's drop from the saddle hurts no more than this: the blow, wheels or the way he slides may, see rolling.ts */ const OFF_BIKE = 2.9;
+/** builds that are seen at the wheel */ const DRIVERS = LOOKS.flatMap((l, k) => k < CIVIL && !l.walks ? [k] : []);
 /** the furthest a joint of somebody thrown out of a car moves in one step, m */ const SNAP = .05;
 
 // ---------- the falling body: 13 weighted joints held together by sticks ----------
@@ -17,6 +18,8 @@ const APART = [[HEAD, HIL, .86], [HEAD, HIR, .86], [HIL, ANL, .56], [HIR, ANR, .
 const TOUCH: [number[], number][] = [...Array.from({ length: 13 }, (_, k): [number[], number] => [[k], SIZE[k]]), [[HIL, KNL], .085], [[HIR, KNR], .085], [[KNL, ANL], .06], [[KNR, ANR], .06], [[SHL, SHR, HIL, HIR], .13]];
 const measure = (r: Float32Array) => { const d = (a: number, b: number) => Math.hypot(r[a * 3] - r[b * 3], r[a * 3 + 1] - r[b * 3 + 1], r[a * 3 + 2] - r[b * 3 + 2]); return { stick: STICKS.map(([a, b]) => d(a, b)), apart: APART.map(([a, b, k]) => d(a, b) * k) }; }, LENGTHS = REST.map(measure);
 
+/** how far hands are closed while they do something, rad: round a wheel, a handle, a handlebar or a collar */
+const GRASP: Record<Act, number> = { sit: .9, open: .8, reach: .6, pull: 1, pulled: .2, in: .3, out: .3, free: .9 };
 /** how far the body reaches behind the middle of the axles */ const REAR_OF = (b: { hl: number; zc: number }) => b.hl - b.zc;
 
 export class Person implements Gait {
@@ -24,7 +27,7 @@ export class Person implements Gait {
   /** on a bicycle: not somebody on foot, whom drivers let across */ aboard = false;
   /** a courier without his bicycle, drawn by cycle/afoot.ts */ guise: Vehicle | null = null;
   /** the box from his back, once it came off */ box: Shed | null = null;
-  x = 0; y = 0; z = 0; yaw = 0; v = 0; phase = 0; scale = 1; variant = 0; time = 0; phone = false; umbrella = false; crouch = 0; limp = 0; pockets = false; girth = 1; turn = 0; surge = 0; bank = 0; rain = false;
+  x = 0; y = 0; z = 0; yaw = 0; v = 0; phase = 0; scale = 1; variant = 0; time = 0; phone = false; umbrella = false; crouch = 0; limp = 0; girth = 1; turn = 0; surge = 0; bank = 0; rain = false; way = 0; fists = 0; raised: [number, number] = [NaN, NaN]; detail = LOOSE[0].slice(); wish = LOOSE[0].slice();
   here = false; state = WALK; /** seconds in this state */ since = 0; /** the state ends after */ until = 0; edge = NONE; from = NOWHERE; to = NOWHERE; side = 0; pace = 1.3; nerve = .4; seen = 0; stuck = 0; fx = 0; fz = 0;
   J = new Float32Array(JOINTS * 3); O = new Float32Array(JOINTS * 3); /** joints when getting up began */ S = new Float32Array(JOINTS * 3); foot = new Float32Array(6); floor = new Float32Array(JOINTS); fresh = true;
   dead = false; hurt = 0; bleeding = 0; asleep = false; calm = 0; pool = 0; wounds = 0; bump = 0; hitAt = -9; markAt = -9; /** blood left for the ground while sliding */ smear = 1;
@@ -38,7 +41,7 @@ export class Crowd {
   folk: Person[] = Array.from({ length: FOLK }, () => new Person()); view: PeopleView; hits = 0; /** people wanted around the player */ want = 150;
   /** the city around the player was still loading after a jump: everybody appears at once when it is there */ private empty = true; private set = new Set<number>(); private blood = new BloodMap(); private speed = new Float32Array(DROPS * 3); private drop = 0; private stainAt = 0; private tyres = [0, 0, 0, 0]; private lastX = NaN; private lastZ = NaN; private spare = new Float32Array(JOINTS * 3); private life = new Float32Array(DROPS); private flying = new Float32Array(DROPS * 8); private tick = 0; private scare: [number, number, number] | null = null;
   constructor(private wld: World, private car: Car, private on = true, /** whether everything within r metres is loaded */ private ready: (x: number, z: number, r: number) => boolean = () => true, private rnd: () => number = Math.random) {
-    this.focus = car; this.view = { me: lookOf(PLAYER), n: 0, at: new Float32Array(FOLK * 4), variant: new Uint8Array(FOLK), bones: new Float32Array(FOLK * BONES * 12), prev: new Float32Array(FOLK * BONES * 12), looks: new Float32Array(FOLK * LOOK), drops: new Float32Array(DROPS * 8), dropN: 0, stains: new Float32Array(STAINS), blood: this.blood }; this.wear(PLAYER);
+    this.focus = car; this.view = { n: 0, at: new Float32Array(FOLK * 4), variant: new Uint8Array(FOLK), bones: new Float32Array(FOLK * BONES * 12), prev: new Float32Array(FOLK * BONES * 12), looks: new Float32Array(FOLK * LOOK), drops: new Float32Array(DROPS * 8), dropN: 0, stains: new Float32Array(STAINS), blood: this.blood }; this.wear(PLAYER);
   }
   private pt(n: Corner): [number, number] { return [n.x, n.z]; }
   private pick<T>(l: T[]) { return l[Math.floor(this.rnd() * l.length)]; }
@@ -48,14 +51,14 @@ export class Crowd {
   /** the player on foot */ get me() { return this.folk[0]; }
   /** what the player has on */ outfit = PLAYER;
   /** Dresses the player, see outfit.ts. Works at any time; wounds stay. */
-  wear(o: Outfit) { this.outfit = o; const look = this.view.me = lookOf(o); fit(look); LENGTHS[ME] = measure(REST[ME]); this.colours(); }
-  private colours() { for (const [slot, colour, kind] of coloursOf(this.outfit)) this.view.looks.set([...hex(colour), kind], slot * 4); }
+  wear(o: Outfit) { this.outfit = o; this.colours(); }
+  private colours() { for (const [slot, colour] of coloursOf(this.outfit)) this.view.looks.set(colour, slot * 4); }
   /** Puts somebody there who is moved by the game: the player (dressed by wear) or a driver (random). They go when `here` is set to false. */
   appear(p: Person, x: number, z: number, yaw: number, y?: number, officer = false, guard = false) {
-    const k = this.folk.indexOf(p), me = k === 0, r = me ? () => .5 : this.rnd /* the player must not disturb the course of chance */; Object.assign(p, { here: true, mine: true, aboard: false, guise: null, act: null, fresh: true, state: WALK, since: 0, until: 0, edge: NONE, from: NOWHERE, to: NOWHERE, x, z, yaw, y: this.wld.groundH(x, z, y), v: 0, phase: 0, time: r() * 99, crouch: 0, limp: 0, turn: 0, surge: 0, bank: 0, phone: false, umbrella: false, pockets: false, rain: false, dead: false, hurt: 0, bleeding: 0, asleep: false, calm: 0, pool: 0, wounds: 0, bump: 0, hitAt: -9, markAt: -9, smear: 1, seen: 0, stuck: 0, soft: false, leaving: false, rest: 0, doing: '', mixing: 9 });
-    if (me) { p.variant = ME; p.scale = 1; p.girth = 1; this.view.looks.fill(0, 0, LOOK); this.colours(); this.view.variant[0] = p.variant; return; }
-    p.variant = guard ? GUARD : officer ? (r() < .3 ? POLICEWOMAN : POLICEMAN) : [0, 1, 3, 4, 5, 7, 8][Math.floor(r() * 7)]; /* nobody drives with a bag on */
-    p.scale = LOOKS[p.variant].woman ? .91 + r() * .08 : .97 + r() * (officer ? .05 : .1); p.girth = .94 + r() ** 2 * .24; p.side = r() * 1.7 + .1; p.pace = 1.05 + r() * .6; p.nerve = .3 + r() * .7; this.dress(p, k);
+    const k = this.folk.indexOf(p), me = k === 0, r = me ? () => .5 : this.rnd /* the player must not disturb the course of chance */; Object.assign(p, { here: true, mine: true, aboard: false, guise: null, act: null, fresh: true, state: WALK, since: 0, until: 0, edge: NONE, from: NOWHERE, to: NOWHERE, x, z, yaw, y: this.wld.groundH(x, z, y), v: 0, phase: 0, time: r() * 99, crouch: 0, limp: 0, turn: 0, surge: 0, bank: 0, phone: false, umbrella: false, fists: 0, raised: [NaN, NaN], rain: false, dead: false, hurt: 0, bleeding: 0, asleep: false, calm: 0, pool: 0, wounds: 0, bump: 0, hitAt: -9, markAt: -9, smear: 1, seen: 0, stuck: 0, soft: false, leaving: false, rest: 0, doing: '', mixing: 9 });
+    if (me) { p.variant = ME; p.scale = 1; p.girth = 1; p.way = MINE; this.view.looks.fill(0, 0, LOOK); this.colours(); this.view.variant[0] = p.variant; return; }
+    p.variant = guard ? GUARD : officer ? (r() < .3 ? POLICEWOMAN : POLICEMAN) : DRIVERS[Math.floor(r() * DRIVERS.length)];
+    p.scale = LOOKS[p.variant].woman ? .91 + r() * .08 : .97 + r() * (officer ? .05 : .1); p.girth = .94 + r() ** 2 * .24; p.side = r() * 1.7 + .1; p.pace = 1.05 + r() * .6; p.nerve = .3 + r() * .7; p.way = k % 3; this.dress(p, k);
   }
   /** A free place for a driver; if all are taken, that of the one furthest away. */
   driver(): Person { const l = this.folk.slice(1, 1 + PULLED), far = (p: Person) => p.mine ? -1 : Math.hypot(p.x - this.focus.x, p.z - this.focus.z); return l.find(p => !p.here) ?? l.reduce((a, b) => far(b) > far(a) ? b : a); }
@@ -113,6 +116,8 @@ export class Crowd {
   }
   /** The pose of somebody the game moves. A new one takes over within .12 s, seen from the person, so that nothing jumps. */
   private own(p: Person, dt: number) {
+    raise(p, dt);
+    p.fists += ((p.act ? GRASP[p.act.kind] : p.v > 2.2 ? .7 : 0) - p.fists) * Math.min(1, dt * 9);
     const J = p.J, F = p.foot, A = p.act, kind = A?.kind ?? 'walk', B = p.was, n = JOINTS * 3; if (kind !== p.doing) { if (p.doing && !p.fresh) { const [x, y, z, yaw] = p.spot, C = Math.cos(yaw), S = Math.sin(yaw); for (let o = 0; o < n + 6; o += 3) { const foot = o >= n, a = foot ? F[o - n] : J[o] - x, b = foot ? F[o - n + 2] : J[o + 2] - z; B[o] = a * C - b * S; B[o + 1] = foot ? F[o - n + 1] : J[o + 1] - y; B[o + 2] = a * S + b * C; } p.mixing = 0; } p.doing = kind; }
     if (A) { let grab = A.grab; if (kind === 'pull' || kind === 'reach') { const far = (o: Person) => Math.hypot(o.x - p.x, o.z - p.z), held = this.folk.slice(1, OWN).filter(o => o.here && o.mine && o.act && !o.fresh && far(o) < 1.6), d = held.sort((a, b) => far(a) - far(b))[0]?.J; if (d) grab = [0, 1, 2].map(j => (d[SHL * 3 + j] + d[SHR * 3 + j]) / 2) as V3; /* the hands hold on to the driver */ } if (A.row) figure(p, A.row, J, F); else act(p, A.kind, A.t, J, F, A.seat, grab); } else pose(p, J, F);
     if (p === this.me) { if (A || p.fresh) this.steps.reset(); if (!A) this.steps.hold(p, J, F, dt, (x, z) => this.wld.groundH(x, z, p.y)); }
@@ -125,13 +130,13 @@ export class Crowd {
       const A = this.pt(E.a), B = this.pt(E.b), t = this.rnd(), x = A[0] + (B[0] - A[0]) * t, z = A[1] + (B[1] - A[1]) * t, dx = x - eye[0], dz = z - eye[2], d = Math.hypot(dx, dz); if (Math.hypot(x - me.x, z - me.z) < 6 || Math.hypot(x - me.x, z - me.z) > REACH || !this.wld.here(x, z)) continue;
       if (!first && d < 100 && (dx * look[0] + dz * look[2]) / d > .5 && this.wld.ray(eye[0], eye[2], dx / d, dz / d, d) > d - 1) continue; // never where the player would see it happen
       if (this.folk.some(o => o.here && o !== p && Math.hypot(o.x - x, o.z - z) < 1.1)) continue;
-      Object.assign(p, { here: true, guise: null, state: WALK, since: 0, until: 8 + this.rnd() * 60, edge: E, v: 0, crouch: 0, limp: 0, dead: false, hurt: 0, bleeding: 0, asleep: false, calm: 0, pool: 0, wounds: 0, bump: 0, hitAt: -9, markAt: -9, smear: 1, seen: 0, stuck: 0, fresh: true, time: this.rnd() * 99, phase: this.rnd() }); [p.from, p.to] = this.rnd() < .5 ? [E.a, E.b] : [E.b, E.a]; p.side = this.rnd() ** 1.3 * 1.7 + .1; p.pace = 1.05 + this.rnd() * .6; p.nerve = .3 + this.rnd() * .7; p.variant = Math.floor(this.rnd() * CIVIL); p.scale = LOOKS[p.variant].woman ? .91 + this.rnd() * .08 : .97 + this.rnd() * .1; p.girth = .94 + this.rnd() ** 2 * .24; p.turn = 0; p.phone = this.rnd() < .16; p.pockets = !LOOKS[p.variant].bag && this.rnd() < .4; p.rain = this.rnd() < .65; p.umbrella = false;
+      Object.assign(p, { here: true, guise: null, state: WALK, since: 0, until: 8 + this.rnd() * 60, edge: E, v: 0, crouch: 0, limp: 0, dead: false, hurt: 0, bleeding: 0, asleep: false, calm: 0, pool: 0, wounds: 0, bump: 0, hitAt: -9, markAt: -9, smear: 1, seen: 0, stuck: 0, fresh: true, time: this.rnd() * 99, phase: this.rnd() }); [p.from, p.to] = this.rnd() < .5 ? [E.a, E.b] : [E.b, E.a]; p.side = this.rnd() ** 1.3 * 1.7 + .1; p.pace = 1.05 + this.rnd() * .6; p.nerve = .3 + this.rnd() * .7; p.variant = Math.floor(this.rnd() * CIVIL); p.scale = LOOKS[p.variant].woman ? .91 + this.rnd() * .08 : .97 + this.rnd() * .1; p.girth = .94 + this.rnd() ** 2 * .24; p.turn = 0; p.phone = this.rnd() < .16; p.way = Math.floor(this.rnd() * 3); p.raised = [NaN, NaN]; p.fists = 0; p.rain = this.rnd() < .65; p.umbrella = false;
       const T = this.pt(p.to), F = this.pt(p.from), L = Math.hypot(T[0] - F[0], T[1] - F[1]) || 1, ux = (T[0] - F[0]) / L, uz = (T[1] - F[1]) / L, off = Math.min(E.half, p.side); p.x = x - uz * off; p.z = z + ux * off; p.yaw = Math.atan2(ux, uz); p.y = this.wld.groundH(p.x, p.z); this.dress(p, k); return; } p.here = false;
   }
   /** Colours of one person, see wardrobe.ts. */
   private dress(p: Person, k: number) {
     const o = k * LOOK;
-    dress(LOOKS[p.variant], this.rnd, this.view.looks, o);
+    dress(p.variant, this.rnd, this.view.looks, o);
     this.view.looks.fill(0, o + WOUNDS, o + LOOK);
     this.view.variant[k] = p.variant;
   }
@@ -145,9 +150,9 @@ export class Crowd {
     const day = hour >= 9 && hour < 20 ? 1 : hour >= 20 ? mix(1, .3, (hour - 20) / 4) : hour < 5 ? .15 : mix(.15, 1, (hour - 5) / 4), want = this.on ? Math.round(this.want * day * mix(1, .7, rain)) : 0; let n = 0; V.prev.set(V.bones); let quota = !jump ? 3 : whole ? FOLK : 0;
     if (!this.car.on) this.tyres.fill(0);
     this.folk.forEach((p, k) => { const o = k * 4, i = k - OWN, wanted = i >= 0 && i < want; if (p.here && !p.mine) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (jump ? d > REACH : d > REACH + 14 || !wanted && d > 60 && !this.sees(p, eye, look)) p.here = false; } if (!p.here && wanted && quota > 0) { quota--; this.place(p, k, jump, eye, look); } V.at[o + 3] = +(p.here && !p.guise); if (!p.here) return; n = k + 1;
-      p.time += dt; p.since += dt; if (p.mine) this.own(p, dt); else if (p.state <= FLEE) this.walk(p, dt, rain); else if (p.state === RISE) this.rise(p); else this.lie(p, i < 0 ? k + FOLK : i, dt);
+      p.time += dt; p.since += dt; if (p.mine) this.own(p, dt); else if (p.state <= FLEE) this.walk(p, dt, rain); else if (p.state === RISE) this.rise(p); else { loosen(p); this.lie(p, i < 0 ? k + FOLK : i, dt); }
       if (p.state !== DOWN) { V.at[o] = p.x; V.at[o + 1] = p.y + .9; V.at[o + 2] = p.z; } else { V.at[o] = p.x; V.at[o + 1] = (p.J[HIL * 3 + 1] + p.J[SHL * 3 + 1]) / 2; V.at[o + 2] = p.z; }
-      if (p.state !== DOWN || !p.asleep || p.fresh) bones(p, p.J, V.bones, k * BONES * 12, p.state === DOWN || p.state === RISE && p.since < .6 ? undefined : p.foot); if (p.fresh) { V.prev.set(V.bones.subarray(k * BONES * 12, (k + 1) * BONES * 12), k * BONES * 12); p.fresh = false; } }); V.n = n; this.scare = null; this.riders().forEach((c, k) => this.bleed(c, k, dt)); this.fly(dt);
+      if (p.state !== DOWN || !p.asleep || p.fresh) bones(p, p.J, V.bones, k * BONES * 12, p.state === DOWN || p.state === RISE && p.since < .6 ? undefined : p.foot, p.fresh ? 1 : dt); if (p.fresh) { V.prev.set(V.bones.subarray(k * BONES * 12, (k + 1) * BONES * 12), k * BONES * 12); p.fresh = false; } }); V.n = n; this.scare = null; this.riders().forEach((c, k) => this.bleed(c, k, dt)); this.fly(dt);
   }
   private sees(p: Person, eye: V3, look: V3) { return (p.x - eye[0]) * look[0] + (p.z - eye[2]) * look[2] > -2; }
   /** Is the car about to come through here? */
@@ -182,7 +187,7 @@ export class Crowd {
     else if (tram && tx * tram.nx + tz * tram.nz < 0) want = 0;
     const moving = Math.hypot(tx, tz); if (want > 0 && moving > .01) { const y = Math.atan2(tx, tz); p.yaw = wrap(p.yaw + clamp(wrap(y - p.yaw), -dt * (p.state === FLEE ? 11 : 4.5), dt * (p.state === FLEE ? 11 : 4.5))); want *= Math.max(.15, Math.cos(wrap(y - p.yaw))); } p.v += clamp(want - p.v, -dt * 6, dt * (p.state === FLEE ? 6 : 3)); if (p.v < .02) p.v = 0;
     let x = p.x + Math.sin(p.yaw) * p.v * dt, z = p.z + Math.cos(p.yaw) * p.v * dt; if (p.v > 0) { [x, z] = this.wld.solid(x, z, p.x, p.z, .27, undefined, p.y); if (W.field(2, x, z, p.y) > -.6 || !W.here(x, z)) { x = p.x; z = p.z; p.fx = -p.fx; p.fz = -p.fz; p.yaw += 2; } }
-    const went = Math.hypot(x - p.x, z - p.z); p.stuck = want > .5 && went < p.v * dt * .3 ? p.stuck + dt : Math.max(0, p.stuck - dt); if (p.stuck > 2.5) { p.stuck = 0; if (p.state === FLEE) p.since = p.until; else { [p.from, p.to] = [p.to, p.from]; p.side = this.rnd() * 1.5; } } p.x = x; p.z = z; const h = W.groundH(x, z, p.y); p.y += (h - p.y) * Math.min(1, dt * 12); p.phase = (p.phase + went / stride(p.v / p.scale, p.scale)) % 1; p.umbrella = p.rain && rain > p.nerve * .9 /* not all at the same moment */ && p.state !== FLEE; { const t = p.time, glance = p.phone || p.state === FLEE ? 0 : Math.sin(t * .43 + p.scale * 90) * Math.abs(Math.sin(t * .19)) * (p.state === WAIT ? .95 : .55); p.turn += (glance - p.turn) * Math.min(1, dt * 4); } pose(p, p.J, p.foot);
+    const went = Math.hypot(x - p.x, z - p.z); p.stuck = want > .5 && went < p.v * dt * .3 ? p.stuck + dt : Math.max(0, p.stuck - dt); if (p.stuck > 2.5) { p.stuck = 0; if (p.state === FLEE) p.since = p.until; else { [p.from, p.to] = [p.to, p.from]; p.side = this.rnd() * 1.5; } } p.x = x; p.z = z; const h = W.groundH(x, z, p.y); p.y += (h - p.y) * Math.min(1, dt * 12); p.phase = (p.phase + went / stride(p)) % 1; p.umbrella = p.rain && rain > p.nerve * .9 /* not all at the same moment */ && p.state !== FLEE; { const t = p.time, glance = p.phone || p.state === FLEE ? 0 : Math.sin(t * .43 + p.scale * 90) * Math.abs(Math.sin(t * .19)) * (p.state === WAIT ? .95 : .55); p.turn += (glance - p.turn) * Math.min(1, dt * 4); } raise(p, dt); p.fists += ((p.state === FLEE ? .8 : 0) - p.fists) * Math.min(1, dt * 5); pose(p, p.J, p.foot);
   }
   /** back to the nearest path */
   private join(p: Person) { let best = 1e9, E = p.edge; for (let r = 1; r < 5 && best > 1e8; r += 1) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const k of this.wld.streets.near(p.x, p.z, i, j) ?? []) { const A = this.pt(k.a), B = this.pt(k.b), L2 = (B[0] - A[0]) ** 2 + (B[1] - A[1]) ** 2 || 1, t = clamp(((p.x - A[0]) * (B[0] - A[0]) + (p.z - A[1]) * (B[1] - A[1])) / L2, 0, 1), d = Math.hypot(A[0] + (B[0] - A[0]) * t - p.x, A[1] + (B[1] - A[1]) * t - p.z) + (k.cross ? 6 : 0); if (d < best) { best = d; E = k; } } p.edge = E; [p.from, p.to] = this.rnd() < .5 ? [E.a, E.b] : [E.b, E.a]; }

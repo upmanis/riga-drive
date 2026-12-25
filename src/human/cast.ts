@@ -8,6 +8,8 @@ export interface Look {
   avatar: string;
   /** clothes that are dyed in other colours: jacket or shirt, trousers or skirt */
   dye?: { upper?: boolean; lower?: boolean };
+  /** clothes of one cloth throughout: all of it takes the dye, also where it is worn or faded */
+  even?: ('upper' | 'lower')[];
   /** clothes that look like skin: no skin is looked for among them */
   plain?: ('upper' | 'lower')[];
   /** drives no car in these */
@@ -19,21 +21,21 @@ const man = (name: string, avatar: string, more: Partial<Look> = {}): Look => ({
   woman = (name: string, avatar: string, more: Partial<Look> = {}): Look => ({ name, avatar, woman: true, dye: both, ...more });
 
 export const LOOKS: Look[] = [
-  man('Man in a corduroy jumper', 'Adults/Male_Adult_02', { plain: ['upper'] }),
+  man('Man in a corduroy jumper', 'Adults/Male_Adult_02', { even: ['lower'], plain: ['upper'] }),
   man('Man in a tweed jacket', 'Adults/Male_Adult_03', { dye: legs, plain: ['upper'] }),
-  man('Man in a waistcoat', 'Adults/Male_Adult_05', { dye: legs, plain: ['upper', 'lower'] }),
-  man('Man in a shirt', 'Adults/Male_Adult_06'),
-  man('Man in a jacket', 'Adults/Male_Adult_07', { plain: ['upper'] }),
-  man('Man in a track top', 'Adults/Male_Adult_10'),
+  man('Man in a waistcoat', 'Adults/Male_Adult_05', { even: ['lower'], dye: legs, plain: ['upper', 'lower'] }),
+  man('Man in a shirt', 'Adults/Male_Adult_06', { even: ['upper', 'lower'] }),
+  man('Man in a jacket', 'Adults/Male_Adult_07', { even: ['lower'], plain: ['upper'] }),
+  man('Man in a track top', 'Adults/Male_Adult_10', { even: ['lower'] }),
   man('Man in a denim jacket', 'Adults/Male_Adult_12', { dye: {}, plain: ['upper', 'lower'] }),
-  man('Man in a cardigan', 'Adults/Male_Adult_13', { dye: legs, plain: ['upper'] }),
+  man('Man in a cardigan', 'Adults/Male_Adult_13', { even: ['lower'], dye: legs, plain: ['upper'] }),
   man('Man in a suit', 'Professions/Business_Male_03', { dye: {}, plain: ['upper'] }),
-  woman('Woman in a shirt', 'Adults/Female_Adult_01'),
+  woman('Woman in a shirt', 'Adults/Female_Adult_01', { even: ['upper', 'lower'] }),
   woman('Woman in a leather jacket', 'Adults/Female_Adult_04', { plain: ['lower'] }),
-  woman('Woman in a blazer', 'Adults/Female_Adult_05', { plain: ['upper'] }),
+  woman('Woman in a blazer', 'Adults/Female_Adult_05', { even: ['lower'], plain: ['upper'] }),
   woman('Woman in a short coat', 'Adults/Female_Adult_07'),
-  woman('Woman in a long cardigan', 'Adults/Female_Adult_09', { plain: ['upper'] }),
-  woman('Woman in a jacket', 'Adults/Female_Adult_14', { plain: ['upper'] }),
+  woman('Woman in a long cardigan', 'Adults/Female_Adult_09', { even: ['lower'], plain: ['upper'] }),
+  woman('Woman in a jacket', 'Adults/Female_Adult_14', { even: ['lower'], plain: ['upper'] }),
   woman('Woman in a skirt', 'Adults/Female_Adult_15', { walks: true }),
   woman('Woman in a costume', 'Professions/Business_Female_02', { plain: ['lower'] }),
   woman('Woman in a pinstripe suit', 'Professions/Business_Female_04', { dye: {} }),

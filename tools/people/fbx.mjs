@@ -93,6 +93,8 @@ export function load(file) {
       s: get('Lcl Scaling', [1, 1, 1]),
       pre: get('PreRotation', [0, 0, 0]),
       post: get('PostRotation', [0, 0, 0]),
+      /** moves the mesh only */
+      own: ['Translation', 'Rotation', 'Scaling'].map(k => get(`Geometric${k}`, k === 'Scaling' ? [1, 1, 1] : [0, 0, 0])),
       parent: null,
       curves: {},
     });
@@ -150,7 +152,7 @@ export function load(file) {
           index: val(cluster, 'Indexes') ?? [],
           weight: val(cluster, 'Weights') ?? [],
           /** the mesh and the bone when the skin was made */
-          mesh: val(cluster, 'Transform'),
+          mesh: mul(val(cluster, 'Transform'), trs(m.own[0], euler(m.own[1]), m.own[2])),
           link: val(cluster, 'TransformLink'),
         }));
         return {

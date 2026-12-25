@@ -61,7 +61,6 @@ const HEAD = 0,
   SH = 1,
   EL = 3,
   HA = 5,
-  HI = 7,
   KN = 9,
   AN = 11;
 /** heel and ball of the foot, seen from the ankle, and how high the ankle is */
@@ -122,6 +121,12 @@ const wayOf = (woman: boolean, way: number) => WAYS[+woman][way % 3];
 export function strideOf(v: number, woman: boolean, way: number) {
   const [a, b, t] = gear(wayOf(woman, way), v);
   return mix(a.stride, b.stride, t) * (v < a.v ? mix(SHORT, 1, v / a.v) : v > b.v ? Math.sqrt(v / b.v) : 1);
+}
+
+/** the phase at which the left foot (0) or the right one (1) leaves the ground, walking */
+export function leaves(foot: number, woman: boolean, way: number) {
+  const { on, share } = wayOf(woman, way)[1].feet[foot];
+  return wrap(on + share);
 }
 
 export interface Goer {
@@ -216,8 +221,8 @@ export function move(g: Goer, P: Float32Array, foot: Float32Array, detail: Float
       plant[s * 3 + 2] = S[(AN + s) * 3 + 2];
     }
   }
-  if (g.phone > 0) hold(PHONES[+g.woman], g.phone, true);
-  if (g.umbrella > 0) hold(UMBRELLAS[+g.woman], g.umbrella, false);
+  if (g.phone > 0) hold(PHONES[+g.woman], g.phone, 1);
+  if (g.umbrella > 0) hold(UMBRELLAS[+g.woman], g.umbrella, 0);
   P.set(W.subarray(0, POINTS));
   foot.set(W.subarray(POINTS, TURNS));
   detail.set(W.subarray(TURNS));
@@ -227,8 +232,8 @@ export function blend(a: Float32Array, i: number, b: Float32Array, j: number, o:
   const f = a[i] * b[j] + a[i + 1] * b[j + 1] + a[i + 2] * b[j + 2] + a[i + 3] * b[j + 3] < 0 ? far - 1 : 1 - far;
   for (let m = 0; m < 4; m++) o[k + m] = a[i + m] * far + b[j + m] * f;
 }
-/** The right arm, and with a telephone the head, as in a clip of somebody who stands and holds it; seen from the chest. */
-function hold(c: Clip, share: number, head: boolean) {
+/** The left arm (0) with an umbrella, or the right one (1) with a telephone and the head, as in a clip of somebody who stands and holds it; seen from the chest. */
+function hold(c: Clip, share: number, arm: 0 | 1) {
   H.fill(0);
   pick(c, 0, 0, WIDE, 1, H);
   plain(H, undefined, 0, FA);
@@ -236,12 +241,12 @@ function hold(c: Clip, share: number, head: boolean) {
   const C = 27,
     from = (n: number) => (H[SH * 3 + n] + H[SH * 3 + 3 + n]) / 2,
     to = (n: number) => (W[SH * 3 + n] + W[SH * 3 + 3 + n]) / 2;
-  for (const j of head ? [HEAD, EL + 1, HA + 1] : [EL + 1, HA + 1]) {
+  for (const j of arm ? [HEAD, EL + 1, HA + 1] : [EL, HA]) {
     const v = [0, 1, 2].map(n => H[j * 3 + n] - from(n)),
       q = [0, 1, 2].map(r => v[0] * FA[C + r * 3] + v[1] * FA[C + r * 3 + 1] + v[2] * FA[C + r * 3 + 2]);
     for (let n = 0; n < 3; n++) W[j * 3 + n] = mix(W[j * 3 + n], to(n) + q[0] * FB[C + n] + q[1] * FB[C + 3 + n] + q[2] * FB[C + 6 + n], share);
   }
-  for (const b of head ? [SKULL, ARM + 1, FOREARM + 1, HAND + 1] : [ARM + 1, FOREARM + 1, HAND + 1]) blend(H, turn(b), W, turn(b), W, turn(b), share);
+  for (const b of arm ? [SKULL, ARM + 1, FOREARM + 1, HAND + 1] : [ARM, FOREARM, HAND]) blend(H, turn(b), W, turn(b), W, turn(b), share);
 }
 /** How the bones lie when somebody just stands: for all that no clip knows, like falling and sitting. */
 export const LOOSE = [false, true].map(woman => {

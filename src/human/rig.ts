@@ -205,6 +205,8 @@ const F = new Float32Array(20 * 9),
   T = new Float32Array(30 * 3),
   Q = new Float32Array(4);
 
+/** the axes and places of the bones that `draw` worked out last */
+export { R as AXES, T as PLACE };
 /** The matrices, three rows each, that carry the mesh of an avatar to the joints J. */
 export function draw(rig: Rig, g: Hold, J: Nums, foot: Nums | undefined, detail: Nums, out: Float32Array, at: number) {
   const k = g.scale,
@@ -288,7 +290,7 @@ export function draw(rig: Rig, g: Hold, J: Nums, foot: Nums | undefined, detail:
       turned(R, i, D, d + 3, R, o);
       if (!bent) continue;
       Q[0] = Q[1] = 0;
-      Q[2] = Math.sin((-bent * share) / 2);
+      Q[2] = Math.sin((bent * share) / 2);
       Q[3] = Math.cos((bent * share) / 2);
       turned(R, o, Q, 0, R, o);
     }

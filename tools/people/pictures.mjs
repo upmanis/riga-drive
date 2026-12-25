@@ -122,7 +122,7 @@ function dyed(p, map, slot, all) {
     const l = light(d, o);
     const dark = Math.min(1, (d[o] + d[o + 1] + d[o + 2]) / 130);
     const off = Math.hypot(a - r, b - g) * dark;
-    const m = all ? 1 : (1 - smooth(0.035, 0.07, off)) * (1 - smooth(5, 9, l / (usual + 0.004)));
+    const m = all ? 1 : (1 - smooth(0.045, 0.09, off)) * (1 - smooth(5, 9, l / (usual + 0.004)));
     mask[k] = m;
     sum += l * m;
     n += m;
@@ -196,7 +196,7 @@ export const layersOf = {
       const masks = [];
       [TOP, LEGS].forEach((slot, k) => {
         if (!(police || look.dye?.[k ? 'lower' : 'upper'])) return;
-        const m = dyed(p, map, slot, police && !look.woman);
+        const m = dyed(p, map, slot, (police && !look.woman) || look.even?.includes(k ? 'lower' : 'upper'));
         shade[k] = +m.shade.toFixed(4);
         masks.push(m.mask);
       });
