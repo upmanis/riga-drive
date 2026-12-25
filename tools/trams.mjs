@@ -26,6 +26,12 @@ function lightsOf(P, lights) {
     if (along) found.push({ s: along.s, phase: q.phase, with: true }); else if (across) found.push({ s: Math.max(0, across.s - 5), phase: q.phase ^ 1, with: false, c: across.c }); }
   found.sort((a, b) => a.s - b.s); const mine = found.filter(f => f.with).filter((f, i, l) => !i || f.s - l[i - 1].s > 12), rest = found.filter(f => !f.with && !mine.some(m => (m.phase >> 1) === (f.phase >> 1) && f.s - m.s > -14 && f.s - m.s < 45)), more = [];
   for (const f of rest) { const g = more.at(-1); if (g && f.s - g.s < 40) { if (f.c < g.c) g.phase = f.phase, g.c = f.c; } else more.push({ ...f }); }
-  // of two lights at one junction only the first counts: at the second a tram would stand across the junction while the others have green
-  return [...mine, ...more].sort((a, b) => a.s - b.s).filter((f, i, l) => !l.slice(0, i).some(e => e.phase === f.phase && f.s - e.s < 45)).map(f => [f.s, f.phase]);
+  return onePerJunction([...mine, ...more].sort((a, b) => a.s - b.s)).map(f => [f.s, f.phase]);
+}
+/** Of two lights at one junction only the first counts: at the second a tram would stand across the junction while the others have green.
+ *  Only a light that stays can take away the next one. Otherwise a light 60 m on, at another junction, would go because of one in between that is gone itself. */
+export function onePerJunction(lights) {
+  const kept = [];
+  for (const f of lights) if (!kept.some(e => e.phase === f.phase && f.s - e.s < 45)) kept.push(f);
+  return kept;
 }

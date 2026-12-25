@@ -41,7 +41,7 @@ The E36 row holds **exactly today's numbers**, including two rounded ones that d
 ### Traffic: `src/traffic.ts`
 
 - `focus` for `place`, `behind`, the pull in `extend`, sight checks and distances in `decide`, and `step` for fallen couriers (`behind` measures from `focus` itself); the car for `player`, `touches`, `parked`, `crash`, braking.
-- Vehicles without a driver: never `decide`, `rejoin` or `place`; they slide when hit and stop. They stay when cars are switched off (`V`) and freeze, picture included, unless `stream.ready` holds around them: heights near a missing tile are wrong, not empty.
+- Vehicles without a driver: never `decide`, `rejoin` or `place`; they slide when hit and stop. They freeze, picture included, unless `stream.ready` holds around them: heights near a missing tile are wrong, not empty.
 - A taken traffic car is replaced by one out of sight, so the streets stay full.
 - At most 6 left cars besides the E36; the oldest one out of sight and over 80 m away disappears.
 
@@ -103,7 +103,7 @@ First the shared interfaces, by one hand. Then, at the same time, each agent onl
 
 Decided after review, because the parts depend on it:
 
-- A car without a driver has a life of its own: it only slides, stops and stands. It takes no part in giving way, never gets a lane, shows no lamps, and is kept in `traffic.left`, which `V` and `?traffic=0` do not touch.
+- A car without a driver has a life of its own: it only slides, stops and stands. It takes no part in giving way, never gets a lane, shows no lamps, and is kept in `traffic.left`, which `?traffic=0` does not touch.
 - The limit of 6 left cars besides the E36 is hard: if none is out of sight, the furthest one goes.
 - A thrown-out driver does not touch the car they came from until clear of it, and takes no injury from the fall.
 - `Car.take` clears all motion and sets the safe place, so `R` never leads back to where the last car stood.
@@ -117,7 +117,7 @@ Decided after review, because the parts depend on it:
 - **Takeover**: each model, from both sides, in a queue, at a red light, beside a wall; the driver never ends up in a wall or in the car. Take a car, leave it, take it again; take several in a row.
 - **Parked cars**: taken one disappears from its place with its walls, also after driving 700 m away and back.
 - **On foot**: walls, trees, canal, bridge, map edge, moving cars; a car left in a lane; a 630 m walk and back; `R` and map jump.
-- `?people=0`, `?traffic=0`, `V`, rain, night, all cameras, both languages, touch size.
+- `?people=0`, `?traffic=0`, rain, night, all cameras, both languages, touch size.
 - Frame rate no worse than before. `npm run build` passes, no console errors.
 
 ## Risks
