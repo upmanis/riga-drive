@@ -26,6 +26,7 @@ import { Camera } from './game/camera';
 import { Controls } from './game/controls';
 import { Horn } from './game/horn';
 import { Hud } from './game/hud';
+import { Menu } from './game/menu';
 import { $, msg, progress } from './game/page';
 import { Quality } from './game/settings';
 import { Sky } from './game/sky';
@@ -170,6 +171,10 @@ async function start() {
       snd.hush(on);
     },
   });
+  const menu = new Menu(world.head.traffic?.cars ?? [], on => {
+    controls.clear();
+    snd.hush(on || document.hidden);
+  });
   const controls = new Controls(() => snd.start(), {
     KeyT: () => sky.nextMood(),
     KeyC: () => camera.turn(),
@@ -184,13 +189,16 @@ async function start() {
     KeyH: () => horn.press(),
     KeyN: () => snd.toggle(),
     KeyM: () => atlas.open($('atlas').hidden === true),
-    Escape: () => atlas.back(),
+    Escape: e => {
+      if (atlas.shown) atlas.back();
+      else menu.open(e);
+    },
     KeyQ: () => quality.turn(),
     KeyF: () => hud.turnStats(),
   });
   const horn = new Horn(car, player, traffic, () => controls.down('KeyH'));
   document.addEventListener('visibilitychange', () => {
-    if ($('atlas').hidden) snd.hush(document.hidden);
+    if ($('atlas').hidden && !menu.shown) snd.hush(document.hidden);
   });
   player.sound = what => {
     if (what === 'grab' || what === 'lift') return snd.bike(what === 'grab' ? 0.5 : 1);
@@ -281,7 +289,7 @@ async function start() {
   };
   const loop = (t: number) => {
     requestAnimationFrame(loop);
-    if (paused || atlas.shown) {
+    if (paused || atlas.shown || menu.shown) {
       last = t;
       hud.rest(t);
       return;

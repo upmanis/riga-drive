@@ -24,7 +24,8 @@ Every surface takes an entry of `MAT`. Lamps light up by themselves in the game:
 
 - Corners counter-clockwise seen from outside. A wrong side shows pink in the preview and is invisible in the game.
 - Wheel arches must be real openings: leave the body surface out around the wheel, and add a dark liner behind it.
-- Panel gaps, door handles, mirrors, wipers and grille bars are geometry. Set thin dark strips 2 to 3 mm above the surface; two surfaces in the same place flicker.
+- No dark lines between panels (doors, bonnet, tailgate, bumpers): they look drawn on, and the owner of the game does not want them.
+- Door handles, mirrors, wipers and grille bars are geometry. Set thin dark strips 2 to 3 mm above the surface; two surfaces in the same place flicker.
 - Number plates: `plate(m, id, [0, y, z], 1)` in front and `-1` behind.
 - Makers' emblems and names come only from `tools/traffic/badges.mjs`, in our own drawing, where the real car has them, front and back.
   They are trademarks of their owners; `BRANDS=0` leaves them off, like the lettering of the Bolt taxi.

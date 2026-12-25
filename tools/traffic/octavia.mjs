@@ -1,7 +1,7 @@
 // Skoda Octavia Mk4 liftback (2020 to 2024, before the facelift) as a Riga taxi. 4.689 x 1.829 x 1.470 m, wheelbase 2.686 m, overhangs .910 and 1.093 m.
 // The published width runs over the door handles; the sheet metal is 1.79 m wide. Track 1.543 m in front and 1.535 m at the rear: SPEC has the middle.
 // Emblem on the bonnet, SKODA and OCTAVIA on the tailgate. Names and emblems are trademarks of their owners; `BRANDS=0` leaves them off.
-// The skin is lofted from feature lines (sill, bumper, shoulder crease, belt); lamps, grille, windows, panel gaps and wheel arches are then cut into it.
+// The skin is lofted from feature lines (sill, bumper, shoulder crease, belt); lamps, grille, windows and wheel arches are then cut into it.
 import { Mesh, M, MAT, add, cross, mul, norm, sub, hex, sat, smooth, mix, mixv, mir, cr, curve, Soup, box, tube, plate, wheelFrom } from './kit.mjs';
 import { openDoors } from './doors.mjs'; import { clearCabin } from './clear.mjs';
 import { DARK_CHROME, emblem, letters } from './badges.mjs';
@@ -189,12 +189,6 @@ export function body() {
   };
   const foreSide = flankAt(onNose), aftSide = flankAt(onTail);
 
-  // panel gap: a dark strip of width w just above the skin; f turns the two coordinates and a lift into a point
-  const gaps = new Soup(), line = (f, pts, w = .006, mat = MAT.dark, step = .035) => { const P = []; pts.forEach((b, i) => { if (!i) return P.push(b); const a = pts[i - 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 1; k <= n; k++) P.push(mixv(a, b, k / n)); }); { const e = P.length - 1; P.splice(e, 0, mixv(P[e], P[e - 1], .1)); P.splice(1, 0, mixv(P[0], P[1], .1)); } // both ends dip into the skin
-    const S = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [-(b[1] - a[1]) / l * w / 2, (b[0] - a[0]) / l * w / 2], h = i === 0 || i === P.length - 1 ? -.003 : .0055; return [f(p[0] + d[0], p[1] + d[1], -.004), f(p[0] + d[0], p[1] + d[1], h), f(p[0] - d[0], p[1] - d[1], h), f(p[0] - d[0], p[1] - d[1], -.004)]; });
-    for (let i = 0; i + 1 < S.length; i++) { const A = S[i], B = S[i + 1], q = [A[1], A[2], B[2], B[1]], o = sub(f(...P[i], .1), f(...P[i], 0)), n = cross(sub(q[1], q[0]), sub(q[2], q[0])), flip = n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0; for (let k = 0; k < 3; k++) { const e = [A[k], A[k + 1], B[k + 1], B[k]]; gaps.both(...(flip ? e.reverse() : e), mat); } } };
-  const onDeck = (x, z, o) => [x, deck(x, z) + o * .6, z];
-
   // wheel arches
   for (const w of [AX, -AX]) { const r = .374, P = Array.from({ length: 25 }, (_, k) => { const a = k / 24 * Math.PI; return [w + Math.cos(a) * r, R + Math.sin(a) * r]; }); P.push([w - r, .1], [w + r, .1]); s.sink(zy, P, flank, [-.05, 0, 0], null, MAT.black); }
 
@@ -259,24 +253,13 @@ export function body() {
   tailPart([[.5, .951], [.725, .955], [.762, .935], [.79, .875], [.8, .9], [.775, .963], [.7, .977], [.55, .974]], MAT.brake);
   tailPart([[.622, .899], [.675, .899], [.675, .912], [.622, .912]], MAT.amber);
   tailPart([[.47, .9], [.57, .896], [.57, .914], [.475, .914]], MAT.reverse);
-  line(onTail, [[.614, 1.045], [.612, .98], [.6, .87], [.565, .765], [.535, .71], [.5, .688], [.45, .678], [-.003, .675]].map(aft)); // tailgate
-  line(onDeck, [[.614, onTail(...aft([.614, 1.045]))[2] + .022], [.612, -2.0]]);
-  line(onSide, [[-2.05, .803], [-1.9, .775], [-1.7, .735], [-1.55, .7]], .007); // joint of the bumper
   s.sink(tail, round([[-.1, .79], [.3, .79], [.335, .81], [.35, .925], [-.1, .934]].map(aft), [0, .01, .015, .02, 0]), isTail, [0, 0, .012], PAINT, PAINT);
   const low = round([[-.1, .2], [.72, .2], [.7, .31], [.665, .37], [.61, .405], [.54, .42], [-.1, .42]].map(aft), [0, 0, .02, .02, .02, .02, 0]);
   s.sink(tail, low, isTail, [0, 0, .012], MAT.black, MAT.black);
   tailPart([[.555, .51], [.7, .506], [.775, .495], [.74, .462], [.7, .455], [.58, .472]], REDLENS);
-  line(onTail, [[.555, .51], [0, .512]].map(aft), .006);
 
-  // flanks: doors, bumper joint, handles
-  line(onSide, [[.8, .955], [.87, .886], [.89, .8], [.905, .68], [.9, .5], [.875, .36], [.83, .31], [-.16, .31]], .006, MAT.dark, .02);
-  line(onSide, [[-.2263, .99], [-.215, .7], [-.165, .5], [-.16, .31]], .006, MAT.dark, .02);
-  line(onSide, [[-.16, .31], [-.76, .31], [-.85, .35], [-.92, .5], [-1.03, .7], [-1.17, .85], [-1.285, 1.02]], .006, MAT.dark, .02);
-  line(onSide, [[1.8, .66], [1.66, .655], [1.6, .64]], .007);
+  // flanks: the sill
   s.paint(zy, [[-1.0, .1], [1.0, .1], [1.0, .212], [-1.0, .212]], flank, MAT.black);
-  // bonnet joint
-  line(onSide, [[1.7, .795], [1.6, .812], [1.343, .85], [1.1, .872], [.87, .886]], .008);
-  gaps.into(m);
   s.into(m);
 
   // greenhouse and roof
