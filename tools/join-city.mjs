@@ -2,7 +2,7 @@
 // tools/steps/ gets one tile, and the results of earlier steps for the tiles around it. Here is only the order of the steps, who needs what, and the few things that belong to the whole city:
 // which junctions have lights, which lanes and paths lead somewhere, the list of all kinds of models, and the largest numbers that the game must make room for.
 import { REGION, SIGNS_W, World, signRoom } from './world-files.mjs'; import { AREAS, PLACE as PL, areaAt } from './places.mjs'; import { KERB, NX, NZ, TILE, WX, WZ, X0, Z0, inside, ownerOf } from './shared.mjs'; import { load } from './detailed.mjs'; import { boxOf, passed, wider } from './map-index.mjs'; import { LOOK } from './signage.mjs'; import { get } from './store.mjs'; import { NEAR } from './terrain.mjs';
-import { SIDE, WIDE, isHouse, walkKind } from './steps/walk.mjs'; import { networks, strongest } from './streets.mjs'; import { forCars } from './traffic/roads.mjs'; import { junctionsOf } from './traffic/signals.mjs';
+import { SIDE, WIDE, isHouse, walkKind } from './steps/walk.mjs'; import { networks, strongest } from './streets.mjs'; import { forCars } from './traffic/open.mjs'; import { junctionsOf } from './traffic/signals.mjs';
 const ij = k => k.split(',').map(Number), add = (to, from) => { for (const [k, v] of Object.entries(from ?? {})) to[k] = (to[k] ?? 0) + v; return to; }, sum = results => [...results.values()].reduce((s, r) => add(s, r.meta.stats), {});
 /** Tiles of the same round are never next to each other. */
 const roundOf = k => { const [i, j] = ij(k); return i % 2 + j % 2 * 2; };
@@ -26,7 +26,7 @@ export async function joinCity({ pool, map, built, frame, signs, about, folders,
   const streets = map.roads.filter(w => forCars(w.tags)), streetSet = new Set(streets), meet = new Map(); for (const w of streets) for (const n of w.nodes) (meet.get(n) ?? meet.set(n, new Set()).get(n)).add(w);
   const more = ws => new Set([...ws].flatMap(w => w.nodes.flatMap(n => [...meet.get(n)]))), solidOf = from => q => ({ ground: part(built, q, 'ground'), solid: part(from, q, 'near') });
   const lanes = await pool.run('lanes', keys, k => { const first = map.ways(wider(boxOf(square(k)), 40), w => streetSet.has(w)), next = more(first); return { tile: ij(k), osm: map.pick(new Set([...more(next)].map(w => w.id))), near: from([...passed([...next].map(map.pts), 16)].sort(), q => ({ ...solidOf(solid)(q), stops: part(lights, q, 'stops') })) }; });
-  const links = new Map([...lanes.values()].flatMap(r => r.meta.links)), use = strongest(links), at = new Map(); for (const [k, r] of lanes) { let n = 0; for (const [id] of r.meta.links) if (use.has(id)) at.set(id, [...ij(k), n++]); } log('traffic lanes', use.size, 'of', links.size, JSON.stringify(sum(lanes)));
+  const links = new Map([...lanes.values()].flatMap(r => r.meta.links)), OUT = 'away'; /* whoever leaves the map comes back in on any other street */ for (const r of lanes.values()) for (const id of r.meta.away) links.get(id).push(OUT); links.set(OUT, [...lanes.values()].flatMap(r => r.meta.come)); const use = strongest(links); use.delete(OUT); links.delete(OUT); const at = new Map(); for (const [k, r] of lanes) { let n = 0; for (const [id] of r.meta.links) if (use.has(id)) at.set(id, [...ij(k), n++]); } log('traffic lanes', use.size, 'of', links.size, JSON.stringify(sum(lanes)));
 
   /** the lanes of a tile that lead somewhere, and the ones after them */ const leading = k => [...new Set(lanes.get(k).meta.links.filter(([id]) => use.has(id)).flatMap(([id, n]) => [id, ...n]))].filter(id => use.has(id));
 
