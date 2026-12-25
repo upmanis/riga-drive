@@ -319,6 +319,7 @@ Key `E` (`Y` on a gamepad) gets you out of a car that stands still, and into the
 - Drivers watch the player closely: whoever is on their lane, or will be within `WATCH` seconds (`src/traffic.ts`) if they walk on like this, is let across.
 - `src/takeover.ts`: the sequence of getting in and out, with the time each part takes. The poses are in `act()` in `src/body.ts`.
 - `src/vehicles.ts`: one row per model with weight, engine, gears, brakes, grip, steering, suspension and cameras. A new model needs a row here.
+- Wet streets take grip away from every model, for braking, bends and pulling away: `WET` in `src/car.ts`. It follows how wet the streets look, so it lasts until they have dried.
 - `src/traffic.ts`: cars without a driver (`left`), six at most besides the E36, and how far their doors are open (`open`).
 - Front doors: `tools/traffic/doors.mjs` cuts them out of the finished body of each car when the city is built. The models with open doorways are drawn only while a door moves. See `docs/traffic-car-format.md`.
 
