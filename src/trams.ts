@@ -67,7 +67,7 @@ export class Trams {
   }
   /** The pivots are on the track, and each body reaches from one to the next. */
   private pose(t: Tram, u: number) {
-    const P = [0, 1, 2, 3].map(k => { const s = this.pivot(t, k), [x, z] = this.at(t, s); if (this.W.here(x, z)) t.y[k] += (this.W.groundH(x, z, t.y[k]) - t.y[k]) * u; return [x, z]; });
+    const P = [0, 1, 2, 3].map(k => { const s = this.pivot(t, k), [x, z, low] = this.at(t, s); if (this.W.here(x, z)) { const d = (this.W.groundH(x, z, low ? t.y[k] : undefined) - t.y[k]) * u, most = u / 12 * (.5 + t.v * .25); t.y[k] += clamp(d, -most, most); } return [x, z]; }); // no track is steep: at the end of some bridges the ground has a gap, which a tram must not fall into
     t.bodies.forEach((b, k) => { const [ax, az] = P[k], [bx, bz] = P[k + 1], yaw = Math.atan2(ax - bx, az - bz); b.x = (ax + bx) / 2; b.z = (az + bz) / 2; b.y = (t.y[k] + t.y[k + 1]) / 2; b.yaw = yaw; b.pitch = Math.atan2(t.y[k + 1] - t.y[k], 2 * PIVOT); b.v = t.v; b.vx = Math.sin(yaw) * t.v; b.vz = Math.cos(yaw) * t.v; b.w = 0; b.brake = t.brake; b.loose = 0; });
   }
   /** Adds them to what the renderer draws: bodies, pictures, display and bogies, eleven matrices for each tram. */
