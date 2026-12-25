@@ -37,7 +37,8 @@ A drivable piece of Riga (2,560 × 3,328 m: the Old Town and the centre, the sta
 | `…/detailed/nativity-cathedral`, `art-museum`, `art-academy`, `powder-tower`, `cat-house` | The Nativity Cathedral, the National Museum of Art, the Art Academy, the Powder Tower and the Cat House. Each `model.mjs` says at its top what was measured and what is a guess |
 | `…/detailed/` old town | `st-peters`, `riga-cathedral`, `st-james`, `st-john`, `our-lady-of-sorrows`, `st-saviours`, `st-mary-magdalene`, `reformed-church`, `riga-castle`, `blackheads`, `town-hall`, `occupation-museum`, `three-brothers`, `great-guild`, `small-guild`, `saeima`, `riga-bourse`, `dannenstern-house`, `mencendorff-house`. The extension of the Occupation Museum is newer than the scan, so it comes from photographs only |
 | `…/detailed/` station and market | `central-station`, `origo`, `origo-one`, `bus-station`, `forum-stockmann` and the five halls `market-*`. The names Origo, Forum Cinemas, Stockmann and Latvijas Dzelzceļš are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without. The heights of `origo-one`, newer than the scan, are a guess |
-| `…/detailed/` centre and suburb | `old-gertrude`, `alexander-nevsky`, `university`, `corner-house`, `dailes-theatre`, `world-trade-centre` (heights measured, façades a guess), `peter-paul-church`, `bank-of-latvia`, `latvian-society`, `riga-circus`, `academy-of-sciences`, `jesus-church`, `annunciation-church`, `ghetto-museum-house` and three warehouses `spikeri-*` |
+| `…/detailed/` centre and suburb | `old-gertrude`, `alexander-nevsky`, `university`, `corner-house`, `world-trade-centre` (heights measured, façades a guess), `peter-paul-church`, `bank-of-latvia`, `latvian-society`, `riga-circus`, `academy-of-sciences`, `jesus-church`, `annunciation-church`, `ghetto-museum-house` and three warehouses `spikeri-*` |
+| `…/detailed/dailes-theatre` | The Dailes Theatre: glass foyer on columns, the hall with its folded concrete relief (`relief.mjs`, a sheet of flat facets that checks itself for gaps), chamber hall, stage tower. The rear is a guess and the posters are invented; `BRANDS=0 npm run cities` builds it without the names |
 | `…/detailed/` left bank | `national-library`, `saules-akmens` (Swedbank), `radisson-daugava`, `lu-nature-house`, `lu-science-house`, `lu-letters-house` (almost all a guess: no open photograph), `tv-centre`, `railway-museum`. The names Swedbank and Radisson Blu are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without |
 | `data/bridges.json`, `data/bridges/`, `tools/bridges.mjs` | The bridges, see [Bridges](#bridges) |
 | `tools/tracks.mjs` | Railway and tram tracks |
@@ -101,7 +102,7 @@ A bridge is a pair of levels, so that cars and people can be on it and under it.
 | `width` | For a bridge that the map draws only as a line: its width, from which it gets an outline |
 | `under` | Streets that the map calls tunnels but which run through a railway embankment under this bridge. The ground is dug out for them |
 
-- `tools/fetch-terrain.mjs` works out both levels: the deck from the scan, without vehicles and masts, and the ground below it from what lies on either side. Run it again after changing `data/bridges.json`. Where the land goes on level with a deck, `tools/abutments.mjs` then brings the ground up to it, or there would be a trench along the edge; low ground that the scan measured there stays.
+- `tools/fetch-terrain.mjs` works out both levels: the deck from the scan, without vehicles and masts, and the ground below it from what lies on either side. Run it again after changing `data/bridges.json`. Where the land goes on level with a deck, `tools/abutments.mjs` then brings the ground up to it, or there would be a trench along the edge, and fills holes along the roads that leave a deck; low ground that the scan measured there stays.
 - In the game, `groundH`, `land`, `field` and `near` of `src/world.ts` take the height of whoever asks. More than 1.6 m below the deck counts as under it. Leave the height out only for things that are always on top. People of the city walk on decks, never under them; the player can do both. Colliders can belong to one level (1 = on the deck, 2 = under it).
 - `data/bridges/<name>/model.mjs` draws the bridge: `export default { soffit, sides, rails, lamps, slab, build(ctx), far(ctx) }`. `false` leaves out that part of the plain deck; `build` adds piers, arches, cables, the real railing; `far` is the version for the distance. Each file says at its top what was measured in the scan, what comes from photographs and what is a guess. No open photograph shows the railings of the bridges `kronvalda-west`, `krastmala`, `muitas`, `mukusalas`, `buru` and `library-footbridge`: they are plain.
 - `node tools/draw-bridge.mjs vansu out.png 0 15 4` draws one without the game.
@@ -441,3 +442,12 @@ https://riga-drive.netlify.app (Netlify site `riga-drive`). To update it after `
     npx netlify-cli deploy --prod --no-build --dir dist --site c3028076-82a2-4072-889e-dbbf9b3d845a
 
 The speedometer sits above the corner because Netlify's free plan shows a badge there.
+
+### Test copy on Cloudflare
+
+A second copy, https://riga-drive-test.riga-block.workers.dev (Worker `riga-drive-test`), tries out Cloudflare Workers static assets, which do not charge for downloads. The public site stays on Netlify. To update the copy (sign in once with `wrangler login` in place of `wrangler deploy`):
+
+    npm run cloudflare
+    npx -y -p node@22 -p wrangler@4 wrangler deploy
+
+`npm run cloudflare` builds the site and copies it to `dist-cloudflare/`, with a header that keeps the copy out of search engines. It stops if a file is over Cloudflare's limit of 25 MiB. The `riga-cloudflare` entry in `.claude/launch.json` shows the copy locally. The settings are in `wrangler.jsonc`.

@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-cloudflare
+.wrangler
 # built by `npm run cities`
 public/*.pack
 public/world/
