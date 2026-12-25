@@ -1,6 +1,6 @@
 // Lists the buildings of one district with everything the map knows. Usage: node tools/list-buildings.mjs old-town|centre|north|castle|left-bank|south-old-town|south|east|avoti|latgale > list.json
-import { readFileSync } from 'node:fs'; import { PLACE as P, scale } from './places.mjs';
-const E = JSON.parse(readFileSync(new URL('../data/' + P.osm, import.meta.url))).elements, [KX, KZ] = scale(P), N = new Map(), W = new Map();
+import { readFileSync } from 'node:fs'; import { splitOsm } from './osm.mjs'; import { PLACE as P, scale } from './places.mjs';
+const E = splitOsm(JSON.parse(readFileSync(new URL('../data/' + P.osm, import.meta.url))).elements), [KX, KZ] = scale(P), N = new Map(), W = new Map();
 for (const e of E) if (e.type === 'node') N.set(e.id, [(e.lon - P.lon) * KX, -(e.lat - P.lat) * KZ]); else if (e.type === 'way' && (!W.has(e.id) || e.tags)) W.set(e.id, e);
 const cen = r => [0, 1].map(k => r.reduce((a, p) => a + p[k], 0) / r.length), area = r => Math.abs(r.reduce((a, p, i) => { const q = r[(i + 1) % r.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
 /** Every building stands in exactly one district. */
