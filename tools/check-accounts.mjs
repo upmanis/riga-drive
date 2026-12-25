@@ -238,6 +238,15 @@ try {
   need(late?.metres === 1000 && late.walked === 100, 'Forgets what did not arrive');
   P.arrived(late, { session: { driven: 1000, walked: 100 }, total: { driven: 5000, walked: 700 } });
   need(P.distances.session.driven === 1000 && P.distances.total.walked === 700, 'Counts twice what has arrived');
+  need(P.so(Date.now() + 2e6).session.driven === 0 && P.so(Date.now() + 2e6).total.driven === 5000, 'An old session goes on in the game');
+  const both = [0, 1].map(() => (go(10, true), P.take())),
+    says = n => ({ session: { driven: n, walked: 0 }, total: { driven: n, walked: 0 } });
+  P.arrived(both[1], says(5200));
+  P.arrived(both[0], says(5100));
+  need(P.distances.total.driven === 5200, 'A late answer takes kilometres away');
+  go(10, true);
+  P.arrived(P.take(), null);
+  need(P.distances.total.driven === 5300, 'A report that arrived without an answer is lost or counted twice');
   go(10, true);
   const other = P.take();
   P.start(true);

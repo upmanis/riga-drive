@@ -46,7 +46,7 @@ export function unseat(X: { crowd: Crowd; traffic: Traffic; bikes: Bikes }, c: V
   [HAL, HAR].forEach((j, k) => put(j, end(15 + k, S.arm.fore)));
   const neck = mid(col(M[13], 3), col(M[14], 3));
   put(HEAD, along(along(neck, col(M[0], 1), 0.2), col(M[0], 2), 0.06));
-  for (let j = HAR + 1; j < JOINTS; j++) if (j !== HEAD) put(j, col(M[14], 3));
+  for (let j = ANR + 1; j < JOINTS; j++) put(j, col(M[14], 3));
   for (const k of [0, 1]) p.foot.set(col(M[11 + k], 2), k * 3);
   mend(J, p.variant, p.scale);
   p.fresh = false;

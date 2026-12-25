@@ -146,7 +146,11 @@ async function start() {
       player.driving
         ? { x: car.x, z: car.z, yaw: car.yaw, speed: car.speed }
         : { x: player.focus.x, z: player.focus.z, yaw: camera.yaw, speed: player.walker.v },
-    waiting: () => (player.driving ? null : (player.riding.last?.cycle ?? player.vehicle)),
+    waiting: () => {
+      const bike = player.riding.last;
+      if (player.driving) return null;
+      return bike && bikes.list.includes(bike) ? bike.cycle : player.vehicle;
+    },
     ready: (x, z) => stream.ready(x, z),
     jump: to => {
       player.seat();
@@ -208,13 +212,14 @@ async function start() {
     birds.step();
     knock();
   };
+  /** false: nothing has moved */
   const tick = (dt: number, i: Input) => {
     const { x, z } = player.focus;
     stream.update(x, z);
     if (!stream.ready(x, z)) {
       acc = 0;
       stream.waits++;
-      return;
+      return false;
     } /* the car stands still until there is ground under it */
     if (!landed) {
       landed = true;
@@ -229,6 +234,7 @@ async function start() {
       move(i);
       acc -= 1 / 120;
     }
+    return true;
   };
   /** the E36, driven or standing somewhere */
   let own: CarState | null = null;
@@ -280,8 +286,7 @@ async function start() {
       sweep = +controls.keys.has('BracketRight') - +controls.keys.has('BracketLeft');
     if (sweep) sky.turnTime(sweep * dt * 2);
     sky.step(dt);
-    tick(dt, i);
-    const pace = Math.abs(player.driving ? car.speed : player.walker.v);
+    const pace = tick(dt, i) ? Math.abs(player.driving ? car.speed : player.walker.v) : 0;
     // a bicycle is driven like a car, but its kilometres are neither by car nor on foot
     played.step(raw, player.driving && !car.cycle ? pace * dt : 0, player.mode === 'foot' ? pace * dt : 0, pace > 0.3);
     draw(dt);

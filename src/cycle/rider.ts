@@ -200,7 +200,7 @@ export function seated(c: Cycle, r: Rider, G: Ground, W: World, acc = 0): Row {
     r.road = Number.isNaN(r.road) || q < 0.02 ? road : r.road + clamp(road - r.road, -STEPS, STEPS);
     const foot: V3 = [x, c.y + r.road - G.y + FLAT + lift, z];
     const way = Math.sin(Math.PI * q);
-    v.push(mix(on[0], foot[0], q) + d * way * 0.1, mix(on[1], foot[1], q) + way * 0.03, mix(on[2], foot[2], q) - way * 0.05, mix(toe, 0, q));
+    v.push(mix(on[0], foot[0], q) + d * way * 0.1, mix(on[1], foot[1], q) + way * 0.03, mix(on[2], foot[2], q) - way * 0.05, mix(toe - nose, 0, q));
   }
   v.push(0, 0, 0, 0, 0, 0, -up * (lean + push * 0.05) * 1.3 - nose * 0.4, 0.55, 0.04, 0.04, 0);
   const look = clamp(c.steer * 0.25, -0.2, 0.2);

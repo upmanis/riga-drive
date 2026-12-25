@@ -71,7 +71,9 @@ async function answer(q: Request, env: Env): Promise<Response> {
   }
   const stats = what === 'POST /api/stats',
     wrong = await (stats ? addStats : writeSettings)(env.DB, id, given),
-    r = wrong ? json({ error: wrong }, 400) : json({ ok: true, ...(stats ? { distances: await readDistances(env.DB, id) } : {}) });
+    // the report is stored by now: an error here must not make the game send it again
+    distances = stats && !wrong ? await readDistances(env.DB, id).catch(e => (console.error(e), null)) : undefined,
+    r = wrong ? json({ error: wrong }, 400) : json({ ok: true, distances });
   for (const c of s.headers.getSetCookie()) r.headers.append('Set-Cookie', c); // as in me()
   return r;
 }

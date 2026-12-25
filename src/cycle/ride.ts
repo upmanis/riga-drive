@@ -117,11 +117,13 @@ function feet(c: Car, r: Rider, dt: number, u: number, go: boolean, push: number
   }
   // a quarter turn from the top is level; standing, the free foot waits a little in front of the top, ready to push
   let left: number;
+  let round = TAU;
   if (r.stand > 0) left = ahead(readied(r.side) - b.crank, TAU);
   else if (Math.abs(r.lean) > 0.2) left = ahead((r.lean > 0 ? 0 : Math.PI) - b.crank, TAU);
-  else left = ahead(Math.PI / 2 - b.crank, Math.PI);
-  if (left > TAU - 0.05) left = 0;
+  else left = ahead(Math.PI / 2 - b.crank, (round = Math.PI));
+  if (left > round - 0.05) left = 0;
   r.cadence += (Math.min(4.5, left * 6) - r.cadence) * Math.min(1, dt * 12);
+  r.cadence = Math.min(r.cadence, left / dt); // not past it, or they would go round once more
 }
 /** The bicycle goes where the Car is. */
 export function sync(c: Car) {
