@@ -58,7 +58,7 @@ function layer(g: G, id: string, k: number, w: number, h: number) {
   else if (id === 'dial') { // Laima clock: figures at the quarters, strokes between them
     g.translate(m, m); g.font = `400 ${m * .24}px 'Open Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`; g.textAlign = 'center';
     for (let i = 1; i <= 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), y = -Math.cos(a); if (i % 3) line(m * .022, [x * m * .74, y * m * .74], [x * m * .9, y * m * .9]); else g.fillText(String(i), x * m * .78, y * m * .78 + m * .015); } }
-  else if (id.startsWith('ad_')) advert(g, id.slice(3), k, w, h, disc, line, black, white);
+  else if (id.startsWith('ad_')) { g.save(); advert(g, id.slice(3), k, w, h, disc, line, black, white); g.restore(); }
   else if (id === 'teabar') { if (!k) box(0, .1, 1, .8); } // Apsara tea house, see data/buildings/detailed/apsara
   else if (id === 'teadiamond' && !k) { // corners of the picture are cut off by the board
     const d = (q: number) => { g.beginPath(); g.moveTo(m, h * (.5 - q)); g.lineTo(w * (.5 + q), h / 2); g.lineTo(m, h * (.5 + q)); g.lineTo(w * (.5 - q), h / 2); g.fill(); }; d(.52); black(); d(.44); white();
@@ -73,7 +73,7 @@ function advert(g: G, id: string, k: number, w: number, h: number, disc: (x: num
   else if (id === 'book') { if (!k) path('M-6 62Q-44 34 -88 46V-54Q-44 -66 -6 -38ZM6 62Q44 34 88 46V-54Q44 -66 6 -38Z'); else for (const s of [-1, 1]) for (const y of [-26, -4, 18]) line(6, [s * 24, y + 2], [s * 70, y - 8]); }
   else if (id === 'song') { if (!k) { oval(-42, 52, 26, 19, -.35); oval(44, 36, 26, 19, -.35); line(10, [-20, 46], [-20, -56]); line(10, [66, 30], [66, -72]); path('M-25 -62L71 -80V-48L-25 -30Z'); } else for (const [x, y, r] of [[-70, -40, 9], [20, 78, 8], [-2, 4, 7], [84, 76, 10]]) disc(x, y, r); }
   else if (id === 'leaf') { if (k) path('M-62 66C-92 -40 -10 -86 80 -80C86 8 44 84 -40 62Z'); else line(8, [-84, 90], [-40, 40], [44, -46]); }
-  else if (id === 'honey') { const hex = (x: number, y: number, r: number) => { g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + Math.sin(i * Math.PI / 3) * r, y + Math.cos(i * Math.PI / 3) * r); g.closePath(); }; for (const [x, y, full] of [[-36, -50, 0], [36, -50, 1], [0, 12, 0], [72, 12, 0], [-72, 12, 1], [36, 74, 0], [-36, 74, 0]]) if (!k) { hex(x, y, 34); g.lineWidth = 8; g.lineJoin = 'round'; g.stroke(); } else if (full) { hex(x, y, 24); g.fill(); } }
+  else if (id === 'honey') { g.scale(.88, .88); const hex = (x: number, y: number, r: number) => { g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + Math.sin(i * Math.PI / 3) * r, y + Math.cos(i * Math.PI / 3) * r); g.closePath(); }; for (const [x, y, full] of [[-36, -50, 0], [36, -50, 1], [0, 12, 0], [72, 12, 0], [-72, 12, 1], [36, 74, 0], [-36, 74, 0]]) if (!k) { hex(x, y, 34); g.lineWidth = 8; g.lineJoin = 'round'; g.stroke(); } else if (full) { hex(x, y, 24); g.fill(); } }
   else if (id === 'cheese') { if (k) { oval(0, 6, 86, 58); black(); path('M0 6L96 -34V40Z'); white(); } else for (const [x, y, a] of [[-50, -8, .5], [-18, -30, 1.2], [-24, 28, -.4], [12, 38, .8], [-58, 24, 1.6], [22, -26, 0]]) oval(x, y, 11, 4.5, a); }
 }
 function shape(g: G, k: string, w: number, h: number) {

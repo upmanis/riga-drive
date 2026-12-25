@@ -1,5 +1,5 @@
 // The tram tracks in the streets, and the wire above them: grooved rails, poles at the kerb or hooks in the house walls, and wires across the street.
-// The rails are laid along track(), and tools/trams.mjs sends the trams along the same line.
+// The rails are laid along tracksOf(), and tools/trams.mjs sends the trams along the same line.
 import { M } from './geom.mjs';
 /** half the distance between the inner edges of the rails (1524 mm) */ const HALF = .762, WIRE = 5.7, EVERY = 30 /* metres between supports */;
 /** A smooth line through the points of a track: on the map a bend is a few straight pieces. Depends on nothing but the points, so every tile that sees the track gets the same line.
@@ -11,12 +11,26 @@ export function track(l) {
     for (let j = 1; j < k; j++) { const t = j / k, t2 = t * t, t3 = t2 * t; out.push([0, 1].map(c => (2 * t3 - 3 * t2 + 1) * a[c] + (t3 - 2 * t2 + t) * d * u[c] + (3 * t2 - 2 * t3) * b[c] + (t3 - t2) * d * v[c])); } out.push([...b, i + 1]); }
   return out;
 }
+/** the least distance between the middles of two tracks with trams going opposite ways: the trams are 2.5 m wide */ const APART = 2.95;
+/** The lines of all tram tracks, as track() makes them, but pushed apart where the map draws two directions so close together that the trams would touch (down to 1.7 m). Both sides move by half of what is missing.
+ *  How far a point moves depends only on where it lies, so pieces of a track still meet at their ends. Where tracks cross or join nothing moves. → Map: way → [[x, z, number of the point on the map]] */
+export function tracksOf(ways, pts) {
+  const all = [...ways].filter(w => w.tags.railway === 'tram').map(w => [w, track(pts(w))]).filter(([, l]) => l.length > 1), S = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, G = 8, grid = new Map(), key = (x, z) => Math.floor(x / G) + ',' + Math.floor(z / G);
+  for (const [, l] of all) for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3) || 1; for (let k = 0; k <= n; k++) { const q = key(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n); (grid.get(q) ?? grid.set(q, new Set()).get(q)).add(a); a.next = b; } }
+  const push = (x, z, u) => { let best = APART, move = [0, 0]; const seen = new Set(); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const a of grid.get(key(x + i * G, z + j * G)) ?? []) { if (seen.has(a)) continue; seen.add(a); const b = a.next, dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz), c = (dx * u[0] + dz * u[1]) / d; if (c > -.9) continue;
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / d / d)), ox = x - a[0] - dx * t, oz = z - a[1] - dz * t, o = Math.hypot(ox, oz); if (o < best && o > .1) { best = o; const f = (APART - o) / 2 / o * S(.9, 1.7, o) * S(-.9, -.96, c); move = [ox * f, oz * f]; } } return move; };
+  const ends = new Map(), at = p => p[0] + ',' + p[1], made = all.map(([w, l]) => { const fine = l.flatMap((b, i) => { const a = l[i - 1], n = a ? Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4) : 1; return [...Array.from({ length: n - 1 }, (_, k) => [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n, undefined, true]), b]; });
+    const moves = fine.map((p, i) => { const a = fine[Math.max(0, i - 1)], b = fine[Math.min(fine.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return push(p[0], p[1], [(b[0] - a[0]) / d, (b[1] - a[1]) / d]); }); for (const i of [0, fine.length - 1]) { const k = at(fine[i]); (ends.get(k) ?? ends.set(k, []).get(k)).push(moves[i]); } return { w, fine, moves }; });
+  return new Map(made.map(({ w, fine, moves }) => { const last = fine.length - 1; let m = [...moves]; for (const i of [0, last]) { const e = ends.get(at(fine[i])); m[i] = [0, 1].map(c => e.reduce((s, v) => s + v[c], 0) / e.length); } // ways that meet share their end
+    for (let k = 0; k < 6; k++) m = m.map((v, i) => { if (!i || i === last) return v; const p = fine[i - 1], q = fine[i + 1], a = Math.hypot(fine[i][0] - p[0], fine[i][1] - p[1]), b = Math.hypot(fine[i][0] - q[0], fine[i][1] - q[1]), t = a / (a + b); return [0, 1].map(c => (v[c] + m[i - 1][c] * (1 - t) + m[i + 1][c] * t) / 2); }); // no kinks
+    const still = v => !v || Math.abs(v[0]) + Math.abs(v[1]) < .002; return [w, fine.flatMap((p, i) => p[3] && still(m[i - 1]) && still(m[i]) && still(m[i + 1]) ? [] /* a point that is not needed */ : [[p[0] + m[i][0], p[1] + m[i][1], p[2]]])]; }));
+}
 /** across the track, from the middle outwards: [from, to, colour, material]: inner lip, groove, head, and the dark joint to the paving on both sides. They lie side by side, never on top of each other. */
 const SECTION = [[.655, .705, [.05, .049, .047], M.RUBBER], [.705, .722, [.3, .27, .24], M.RAIL], [.722, HALF, [.012, .012, .012], M.RUBBER], [HALF, HALF + .066, [.62, .62, .63], M.RAIL], [HALF + .066, HALF + .125, [.05, .049, .047], M.RUBBER]];
 const POLE = [.055, .068, .062], BLACK = [.03, .03, .03];
-/** strip, under, samp…: as in tools/build-city.mjs. post(x, z): something that cars bump into. */
-export function buildTramway({ mesh, ways, pts, own, inside, strip, lowAt, lay, layLow, groundT, groundH, road, wall, water }) {
-  const tracks = [...ways].filter(w => w.tags.railway === 'tram').map(w => ({ w, l: track(pts(w)) })).filter(t => t.l.length > 1), posts = [], wire = (a, b, r = .011) => mesh.tube(a, b, r, r, 3, BLACK, M.METAL);
+/** lines: from tracksOf(). strip, under, samp…: as in tools/build-city.mjs. post(x, z): something that cars bump into. */
+export function buildTramway({ mesh, lines, own, inside, strip, lowAt, lay, layLow, groundT, groundH, road, wall, water }) {
+  const tracks = [...lines].map(([w, l]) => ({ w, l })), posts = [], wire = (a, b, r = .011) => mesh.tube(a, b, r, r, 3, BLACK, M.METAL);
   for (const { w, l } of tracks) for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1]; if (!inside(a) || !inside(b)) continue; const normal = k => { const p = l[Math.max(0, k - 1)], q = l[Math.min(l.length - 1, k + 1)], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / d, (q[0] - p[0]) / d]; }, u = normal(i), v = normal(i + 1), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], low = lowAt(w, ...m);
     for (const s of [-1, 1]) for (const [r0, r1, col, mat] of SECTION) { const o = s * (r0 + r1) / 2; strip([a[0] + u[0] * o, a[1] + u[1] * o], [b[0] + v[0] * o, b[1] + v[1] * o], r1 - r0, col, mat, .014, low ? layLow : lay); }
     if (!low && own(m)) wire([a[0], groundT(a[0], a[1]) + WIRE, a[1]], [b[0], groundT(b[0], b[1]) + WIRE, b[1]]); }

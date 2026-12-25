@@ -1,13 +1,13 @@
 // The tram lines for the game, one list for the whole map: where each line runs, its stops, and the traffic lights it waits at. Those are the lights of the cars, on the same clock (lightsAt in src/traffic.ts).
-import { readFileSync } from 'node:fs'; import { track } from './tramway.mjs';
+import { readFileSync } from 'node:fs'; import { tracksOf } from './tramway.mjs';
 const { lines: LINES, stops: STOPS } = JSON.parse(readFileSync(new URL('../data/tram-lines.json', import.meta.url)));
 const STEP = 2 /* metres between points */, dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 /** N: points of the map; Wy: its ways; lights: from trafficSignals; under(x, z): is there a bridge above
  *  → [{ ref, to, p: places every 2 m in fiftieths of a metre, the first one as it is and then the change of the change, low: [from, to] parts below a bridge, stops: [metres], lights: [[metres, phase]], then: the line it goes on as at its last stop }] */
 export function tramLines({ N, Wy, inside, lights, under }) {
-  const out = []; for (const { ref, to, ways } of LINES) {
+  const out = [], tracks = tracksOf(Wy.values(), w => w.nodes.map(n => N.get(n).p)); for (const { ref, to, ways } of LINES) {
     // the ways in a row, each along its smooth line; where one begins in the middle of the other, only the part that is used
-    let run = []; for (const id of ways) { const w = Wy.get(id); if (!w) continue; const l = track(w.nodes.map(n => N.get(n).p)).map(([x, z, k]) => ({ x, z, id: k === undefined ? 0 : w.nodes[k], low: !(w.tags.bridge && w.tags.bridge !== 'no') && !!under(x, z) })).flatMap((q, i, l) => { const a = l[i - 1], n = a ? Math.ceil(dist([a.x, a.z], [q.x, q.z]) / 4) : 1; return [...Array.from({ length: n - 1 }, (_, k) => ({ x: a.x + (q.x - a.x) * (k + 1) / n, z: a.z + (q.z - a.z) * (k + 1) / n, id: 0, low: q.low })), q]; }); // close together, so that the line ends at the very edge of the map
+    let run = []; for (const id of ways) { const w = Wy.get(id); if (!tracks.has(w)) continue; const l = tracks.get(w).map(([x, z, k]) => ({ x, z, id: k === undefined ? 0 : w.nodes[k], low: !(w.tags.bridge && w.tags.bridge !== 'no') && !!under(x, z) })).flatMap((q, i, l) => { const a = l[i - 1], n = a ? Math.ceil(dist([a.x, a.z], [q.x, q.z]) / 4) : 1; return [...Array.from({ length: n - 1 }, (_, k) => ({ x: a.x + (q.x - a.x) * (k + 1) / n, z: a.z + (q.z - a.z) * (k + 1) / n, id: 0, low: q.low })), q]; }); // close together, so that the line ends at the very edge of the map
       if (run.length) { const j = l.findIndex(q => q.id && q.id === run.at(-1).id); if (j >= 0) l.splice(0, j + 1); else { const i = run.findLastIndex(q => q.id === l[0].id); if (i >= 0) run.length = i; else if (dist([run.at(-1).x, run.at(-1).z], [l[0].x, l[0].z]) > 3) { console.warn(`tram ${ref} to ${to}: a gap before way ${id}`); if (run.length > 60) break; run = []; } } } run.push(...l); }
     const parts = [[]]; for (const q of run) if (inside([q.x, q.z])) parts.at(-1).push(q); else if (parts.at(-1).length) parts.push([]);
     for (const part of parts) { if (part.length < 2) continue; const S = [0]; for (let i = 1; i < part.length; i++) S.push(S[i - 1] + dist([part[i - 1].x, part[i - 1].z], [part[i].x, part[i].z])); const L = S.at(-1); if (L < 150) continue; const n = Math.floor(L / STEP), P = [], low = []; let i = 0;
