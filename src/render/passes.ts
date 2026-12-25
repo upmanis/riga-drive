@@ -18,6 +18,7 @@ export class RenderPasses extends RenderTiles {
     at: [],
     e36: null,
     lights: [],
+    beacons: [],
   };
   /** the plane of the mirror image: x y z of its normal, minus its distance from the origin */ protected plane = [0, 1, 0, 0];
   /** Chooses the models one step has to draw, each with the detail its own distance asks for, and lines them up in one draw call per model and detail. */

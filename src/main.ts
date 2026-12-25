@@ -170,6 +170,9 @@ async function start() {
     KeyL: () => {
       lights = lights < 0 ? (sky.light.lamps > 0 ? 0 : 1) : 1 - lights;
     },
+    KeyB: () => {
+      traffic.beacon = !traffic.beacon;
+    },
     KeyN: () => snd.toggle(),
     KeyM: () => atlas.open($('atlas').hidden === true),
     Escape: () => atlas.back(),

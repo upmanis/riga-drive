@@ -4828,5 +4828,90 @@
 "led": 1
 }
 ]
+},
+{
+"id": "plate_superb",
+"rect": [
+1064,
+3676,
+400,
+86
+],
+"bg": "#f4f4f2",
+"inks": [
+"#1b3f94",
+"#141414",
+"#ffffff"
+],
+"items": [
+{
+"t": "PD-2026",
+"s": 75,
+"c": "#141414",
+"x": 0.55,
+"y": 0.5,
+"f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"shape": "lv"
+}
+]
+},
+{
+"id": "police_word",
+"rect": [
+8,
+3424,
+880,
+134
+],
+"bg": "#f2f4f5",
+"inks": [
+"#1247b5"
+],
+"items": [
+{
+"shape": "police_word"
+}
+]
+},
+{
+"id": "police_motto",
+"rect": [
+320,
+3206,
+1144,
+84
+],
+"bg": "#f2f4f5",
+"inks": [
+"#1247b5"
+],
+"items": [
+{
+"shape": "police_motto"
+}
+]
+},
+{
+"id": "police_phone",
+"rect": [
+1520,
+3404,
+508,
+110
+],
+"bg": "#f2f4f5",
+"inks": [
+"#1247b5",
+"#9d2235"
+],
+"items": [
+{
+"shape": "police_phone"
+}
+]
 }
 ]

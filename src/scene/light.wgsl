@@ -96,6 +96,7 @@ fn lampLight(c0: vec3f, i: VO, s: Sf, mat: u32, v: vec3f, da: vec3f, f0: vec3f, 
     }
   } // floodlit monument
   let own = CAR && ((mat == 13u && i.e.x > .5) || mat == 15u); // the player's own paint and glass
+  let film = select(0., .5, mat == 13u && i.e.y > .28 && i.e.y < .32); // the stripes of a police car throw light back to where it comes from
   if (F.carI.x > .0 && !own) {
     let fw = vec3f(sin(F.car.w), -.035, cos(F.car.w));
     let rt = vec3f(fw.z, 0., -fw.x);
@@ -110,7 +111,7 @@ fn lampLight(c0: vec3f, i: VO, s: Sf, mat: u32, v: vec3f, da: vec3f, f0: vec3f, 
       let beam = sst(.55, .0, abs(cx)) * sst(.035, -.03, cy) * sst(-.42, -.02, cy) * step(0., cz);
       let at = beam * 1500. / (d2 + 45.) * sat(1. - d2 / 6400.);
       let col = vec3f(1., .87, .68) * at * F.carI.x;
-      c += col * da * sat(dot(s.n, -ln)) / PI + col * ggx(s.n, v, -ln, max(s.r, .2), f0) * .25;
+      c += col * da * (sat(dot(s.n, -ln)) / PI + film) + col * ggx(s.n, v, -ln, max(s.r, .2), f0) * .25;
     }
   }
   {
@@ -121,6 +122,23 @@ fn lampLight(c0: vec3f, i: VO, s: Sf, mat: u32, v: vec3f, da: vec3f, f0: vec3f, 
     if (d2 < 60. && i.mine != 1u) {
       c += vec3f(1., .04, .02) * da * sat(dot(s.n, -d * inverseSqrt(d2)) + .2) * sat(dot(-q, bw) - 1.9) / (d2 + .6) *
         (F.par.y * F.own.x * .25 + F.carI.y * 1.1);
+    }
+  }
+  if (F.par.y > .01) { // the flashing lamps of police cars, one light on each side of the roof
+    for (var k = 0; k < i32(F.own.w); k++) {
+      let A = F.beacons[k];
+      let q = A.xyz + vec3f(0., 1.6, 0.) - i.w;
+      if (dot(q, q) > 1600.) { continue; }
+      let left = vec3f(cos(A.w), 0., -sin(A.w)) * .4;
+      for (var j = 0; j < 2; j++) {
+        let d = q + left * select(1., -1., j == 1);
+        let d2 = dot(d, d);
+        let ln = d * inverseSqrt(d2);
+        let fade = sat(1. - d2 / 1600.);
+        let col = select(BEACON_BLUE, BEACON_RED, j == 1) * beacon(F.cam.w, f32(j) * .5) * 34. * fade * fade / (d2 + 4.) * F.par.y;
+        c += col * da * sat(dot(s.n, ln)) / PI;
+        if (!glass || ground) { c += col * ggx(s.n, v, ln, max(s.r, .14), f0) * .4; }
+      }
     }
   }
   if (F.par.y > .01 || F.focus.w > .5) {
