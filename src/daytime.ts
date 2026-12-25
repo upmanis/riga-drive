@@ -1,8 +1,14 @@
 import type { Mood } from './renderer'; import { clamp, mix, type V3 } from './math';
 // The sun over Riga on a dry day in late April, on summer time: up at about 6, highest at about 13:20, down at about 20:40.
-const LAT = 56.95 * Math.PI / 180, DECL = 12 * Math.PI / 180, NOON = 13.35;
-/** Direction to the sun; x is east, y up, z south. */
-export function sunAt(hour: number): V3 { const h = (hour - NOON) * Math.PI / 12, c = Math.cos(DECL) * Math.cos(h); return [-Math.cos(DECL) * Math.sin(h), Math.sin(LAT) * Math.sin(DECL) + Math.cos(LAT) * c, Math.sin(LAT) * c - Math.cos(LAT) * Math.sin(DECL)]; }
+const RAD = Math.PI / 180, LAT = 56.95 * RAD, LON = 24.11, DECL = 12 * RAD, NOON = 13.35;
+/** Direction to the sun from its declination and hour angle; x is east, y up, z south. */
+const direction = (decl: number, h: number): V3 => { const c = Math.cos(decl) * Math.cos(h); return [-Math.cos(decl) * Math.sin(h), Math.sin(LAT) * Math.sin(decl) + Math.cos(LAT) * c, Math.sin(LAT) * c - Math.cos(LAT) * Math.sin(decl)]; };
+export const sunAt = (hour: number) => direction(DECL, (hour - NOON) * Math.PI / 12);
+/** The real sun over Riga at a moment (milliseconds since 1970), to about a hundredth of a degree: the short formula of the Astronomical Almanac. */
+export function sunOn(ms: number): V3 {
+  const d = ms / 864e5 - 10957.5, g = (357.529 + .98560028 * d) * RAD, l = (280.459 + .98564736 * d + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * RAD, tilt = 23.439 * RAD;
+  return direction(Math.asin(Math.sin(tilt) * Math.sin(l)), ((18.697374558 + 24.06570982441908 * d) % 24 * 15 + LON) * RAD - Math.atan2(Math.cos(tilt) * Math.sin(l), Math.cos(l)));
+}
 type Key = Pick<Mood, 'sunI' | 'sunCol' | 'zenith' | 'horizon' | 'haze' | 'glow' | 'lamps' | 'lit' | 'exposure' | 'colour'> & { /** height of the sun: sine of its angle above the horizon */ y: number; contrast: number };
 // Contrast stays above 1 because that also switches on automatic exposure (post.wgsl), which must not flip on and off while the clock moves.
 const KEYS: Key[] = [
@@ -18,9 +24,9 @@ const KEYS: Key[] = [
 export const clockText = (hour: number) => { const m = Math.round(hour * 60) % 1440; return `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 /** An hour from text such as 18:30 or 18.5; null when it is not a time of day. */
 export function readClock(s: string | null): number | null { const q = /^(\d{1,2})(?::([0-5]\d)|(\.\d+))?$/.exec(s ?? ''); if (!q) return null; const h = +q[1] + +(q[2] ?? 0) / 60 + +(q[3] ?? 0); return h < 24 ? h : null; }
-/** The light at any hour, 0 to 24, in dry weather with a few clouds. */
-export function daylight(hour: number): Mood {
-  const sun = sunAt(hour), y = clamp(sun[1], KEYS[0].y, KEYS[KEYS.length - 1].y); let k = 0; while (k < KEYS.length - 2 && y > KEYS[k + 1].y) k++;
+/** The light at any hour, 0 to 24, or under a given sun, in dry weather with a few clouds. */
+export function daylight(hour: number, sun = sunAt(hour)): Mood {
+  const y = clamp(sun[1], KEYS[0].y, KEYS[KEYS.length - 1].y); let k = 0; while (k < KEYS.length - 2 && y > KEYS[k + 1].y) k++;
   const a = KEYS[k], b = KEYS[k + 1], t = (y - a.y) / (b.y - a.y), n = (p: number, q: number) => mix(p, q, t), g = (p: number, q: number) => p * (q / p) ** t, c = (p: V3, q: V3): V3 => [g(p[0], q[0]), g(p[1], q[1]), g(p[2], q[2])]; // brightness changes by equal factors, as the eye sees it
   return { name: 'Clear', sun, sunI: n(a.sunI, b.sunI), sunCol: c(a.sunCol, b.sunCol), shadow: 1, zenith: c(a.zenith, b.zenith), cloud: .4, horizon: c(a.horizon, b.horizon), haze: n(a.haze, b.haze), glow: c(a.glow, b.glow), stars: 0, wet: 0, rain: 0, lamps: n(a.lamps, b.lamps), lit: n(a.lit, b.lit), dome: 0, exposure: g(a.exposure, b.exposure), contrast: n(a.contrast, b.contrast), colour: n(a.colour ?? 1, b.colour ?? 1) };
 }
