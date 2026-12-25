@@ -1,6 +1,7 @@
 // Every asset with all its variations, as cards. What there is comes from the built city (assets.json) and from the lists of the game itself, so that
 // a new car, coat or person shows up here by itself. A choice on a card is one variation; the scene is what the studio draws for it.
 import { FEATHER, GULL, PIGEON, SIZES, birdMesh } from '../../src/bird-model';
+import { calliper, type Axle } from '../../src/axles';
 import { FLY } from '../../src/birds';
 import { EXTRA, HAIR, INNER, LOOKS, LOWER, ME, SHOE, SKIN, SOLE, UMB, UPPER, bodyMesh, pose, type Look } from '../../src/body';
 import { Person } from '../../src/crowd';
@@ -61,6 +62,12 @@ const at = (x: number, y: number, z: number, yaw = 0): M4 =>
 /** four wheels as in Traffic.models: left before right, front before rear */
 const wheels = (axle: number, track: number, r: number, steer: number) =>
   [1, -1].flatMap(z => [1, -1].map(g => at((g * track) / 2, r, z * axle, (z > 0 ? steer : 0) + (g < 0 ? Math.PI : 0))));
+/** wheels in front and behind that differ, and the callipers in front: [mesh, matrices] */
+const ownWheels = (id: string, axle: number, front: Axle, back: Axle, steer: number): [string, M4[]][] => [
+  [`trw_${id}`, wheels(axle, front.track, front.wheelR, steer).slice(0, 2)],
+  [`trb_${id}`, wheels(axle, back.track, back.wheelR, 0).slice(2)],
+  [`trk_${id}`, [1, -1].map(g => calliper([(g * front.track) / 2, front.wheelR, axle], steer, g))],
+];
 /** a front door, turned about its hinge as in Traffic.doorsAt */
 function door([hx, hz]: number[], side: number, open: number): M4 {
   const S = Math.sin(open * side),
@@ -127,6 +134,10 @@ function vehicle(list: Listed, spec: Spec): Card {
         .filter(Boolean)
         .join(', '),
     lods = list.meshes[parked]?.lods.length ?? 0;
+  const back = spec.back,
+    whole = back
+      ? triangles(list, [`tr_${id}`]) + 2 * triangles(list, [`trw_${id}`, `trb_${id}`, `trk_${id}`])
+      : triangles(list, mine ? ['carBody'] : [`tr_${id}`]) + 4 * triangles(list, mine ? ['wheel'] : [`trw_${id}`]);
   const choices: Choice[] = [];
   if (!mine)
     choices.push({
@@ -139,7 +150,7 @@ function vehicle(list: Listed, spec: Spec): Card {
       key: 'model',
       name: 'Model',
       options: [
-        plain('Driving', -1, `${number(triangles(list, [`tr_${id}`]) + 4 * triangles(list, [`trw_${id}`]))} triangles`),
+        plain('Driving', -1, `${number(whole)} triangles`),
         ...Array.from({ length: lods }, (_, k) => plain(`Parked, ${DETAIL[k].toLowerCase()}`, k, `${number(triangles(list, [parked], k))} triangles`)),
       ],
     });
@@ -158,14 +169,14 @@ function vehicle(list: Listed, spec: Spec): Card {
       ['Name in the code', id],
       ['Length, width, height', [spec.front + spec.rear, spec.width, spec.height].map(n => number(n, 2)).join(' × ') + ' m'],
       ['Wheelbase', metres(spec.axle * 2)],
-      ['Track', metres(spec.track)],
-      ['Wheel', `${number(spec.wheelR * 200)} cm across`],
+      ['Track', back ? `${metres(spec.track)} in front, ${metres(back.track)} behind` : metres(spec.track)],
+      ['Wheel', back ? `${number(spec.wheelR * 200)} cm across in front, ${number(back.wheelR * 200)} behind` : `${number(spec.wheelR * 200)} cm across`],
       ['Mass', `${number(spec.mass)} kg`],
       ...(p ? driving(p) : []),
       ['Colours', mine ? 'One, black' : colours.length === 1 && !colours[0] ? 'One, as modelled' : number(colours.length)],
       ['In traffic', mine ? 'Only the player’s' : `${seen.length} of ${FLEET.length} cars`],
       ['Parked in the city', number(list.count[parked] ?? 0)],
-      ['Triangles', number(triangles(list, mine ? ['carBody'] : [`tr_${id}`]) + 4 * triangles(list, mine ? ['wheel'] : [`trw_${id}`]))],
+      ['Triangles', number(whole)],
     ],
     choices,
     scene: of => {
@@ -173,14 +184,15 @@ function vehicle(list: Listed, spec: Spec): Card {
         lod = lods ? of<number>('model') : -1;
       if (lod >= 0) return { parts: [{ mesh: parked, lod, mats: [IDENTITY], paint }] };
       const [left, right] = hinge ? of<number[]>('doors') : [0, 0],
-        ajar = left + right > 0,
         more = { paint, lamps: mine ? 0 : of<number>('lamps'), moves: true },
-        body = ajar ? `tro_${id}` : mine ? 'carBody' : `tr_${id}`,
+        body = hinge ? /* as in the game: with a cabin behind clear windows */ `tro_${id}` : mine ? 'carBody' : `tr_${id}`,
         parts: Part[] = [
           { mesh: body, mats: [IDENTITY], ...more },
-          { mesh: mine ? 'wheel' : `trw_${id}`, mats: wheels(spec.axle, spec.track, spec.wheelR, of<number>('steer')), ...more },
+          ...(back
+            ? ownWheels(id, spec.axle, spec, back, of<number>('steer')).map(([mesh, mats]) => ({ mesh, mats, ...more }))
+            : [{ mesh: mine ? 'wheel' : `trw_${id}`, mats: wheels(spec.axle, spec.track, spec.wheelR, of<number>('steer')), ...more }]),
         ];
-      if (ajar) parts.push({ mesh: `trl_${id}`, mats: [door(hinge, 1, left)], ...more }, { mesh: `trr_${id}`, mats: [door(hinge, -1, right)], ...more });
+      if (hinge) parts.push({ mesh: `trl_${id}`, mats: [door(hinge, 1, left)], ...more }, { mesh: `trr_${id}`, mats: [door(hinge, -1, right)], ...more });
       const [lights, brake, reverse] = mine ? of<number[]>('lamps') : [];
       return { parts, e36: mine ? { lights, brake, reverse } : undefined };
     },

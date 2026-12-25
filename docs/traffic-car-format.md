@@ -16,11 +16,16 @@ Metres, real size. x = the car's left (+x), y = up, z = forwards (+z). The origi
 - `front`, `rear`: distance from the origin to the front and rear bumper, both positive; `front + rear = length`.
 - `width`: without mirrors. `height`: without a roof sign. `track`: distance between the wheel centres. `mass`: kg.
 - Wheel: centred on its axle, axle along x, outer face towards +x. Build it with `lathe` around y and pass it through `wheelFrom`.
-- Body limit 30,000 triangles, wheel 5,000. Aim for about 15,000 and 3,000. Nothing lower than 0.1 m.
+- Body limit 30,000 triangles, wheel 5,000. Aim for about 15,000 and 3,000. Nothing lower than 0.1 m. Only the Porsche, the best car of the game, has more:
+  about 36,000 in the body.
+- Other wheels behind than in front (the Porsche): `back: { track, wheelR }` in SPEC, and `PARTS` names the models: `trw_` front wheel, `trb_` rear wheel,
+  `trk_` front brake calliper, which steers but does not turn. The rear callipers are part of the body. The game reads the same sizes from `back` in
+  `src/vehicles.ts`; which models a car has is in `src/axles.ts`.
+- A cabin of its own in place of the plain seats and dashboard: `furnish(mesh, cabin)` in the cabin given to `openDoors`, see `porsche-cabin.mjs`.
 
 ## Surfaces
 
-Every surface takes an entry of `MAT`. Lamps light up by themselves in the game: `head` and `drl` (white, front), `tail`, `brake`, `amber`, `reverse`, `sign(colour)`. `lens` is the unlit clear housing. `glass` is dark tinted, and nothing behind it is visible, so no interior is needed. Paint comes from `MAT.paint(hex('#rrggbb'))`; the colour is the one seen in sunlight in the game, and the preview shows it darker.
+Every surface takes an entry of `MAT`. Lamps light up by themselves in the game: `head` and `drl` (white, front), `tail`, `brake`, `amber`, `reverse`, `sign(colour)`. `lens` is the unlit clear housing. `glass` is dark tinted in `body()`; in `doors()` give the result of `openDoors` to `clearCabin` in `clear.mjs`, which makes the windows clear and furnishes the back. Nothing but the cabin may lie behind a pane, or pass `cut: true`. Paint comes from `MAT.paint(hex('#rrggbb'))`; the colour is the one seen in sunlight in the game, and the preview shows it darker.
 
 - Corners counter-clockwise seen from outside. A wrong side shows pink in the preview and is invisible in the game.
 - Wheel arches must be real openings: leave the body surface out around the wheel, and add a dark liner behind it.

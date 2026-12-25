@@ -114,6 +114,19 @@ export function police({ need, player, car, crowd, traffic, step: once, Horn }) 
     for (let k = 0; k < 8; k++) step();
     need(crowd.me.here && crowd.me.aboard, 'Nobody is seen at the wheel of the VAZ-2106');
   }
+  // one can look into every car: each has its own driver, who sits below the roof
+  {
+    const cars = traffic.out.filter(c => !c.spec.cycle && !c.driverless),
+      sit = cars.map(c => player.crew.of(c)),
+      all = sit.flat();
+    need(cars.length && sit.every((l, k) => l?.length === (cars[k].spec.id === 'superb' ? 2 : 1)), 'Nobody sits in one of the cars');
+    need(new Set(all).size === all.length && all.every(p => p.here && p.aboard), 'One driver sits in two cars');
+    sit.forEach(([p], k) => {
+      const c = cars[k],
+        room = c.spec.height - (p.J[1] + 0.1 - c.y);
+      need(room > 0.03 && room < (c.spec.id === 'sprinter' ? 1.5 : 0.4), `The driver of ${c.spec.id} has ${room.toFixed(2)} m above them`);
+    });
+  }
   const { c, pair } = meet(1);
   need(wait(6, () => c.open[0] > 0.3), 'The door of the police car does not open');
   player.doing.cancel();
