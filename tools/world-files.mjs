@@ -6,20 +6,33 @@
 //   public/world/t_I_J.pack   one 256 m tile: geometry, placed models, colliders, lamps, ground, the list of its signs, and the lanes and paths that begin there
 //   public/world/f_I_J.pack   simple versions of 4 x 4 tiles for the distance
 //   public/world/rim.pack     invented houses around the map
-// Every file: magic, length of the JSON, JSON, then plain arrays, all gzipped. Positions are metres from the tile's own corner, so a tile can be put anywhere.
+// Every file: magic, length of the JSON, JSON, then plain arrays, all gzipped; the corners of meshes lie as in planes.mjs. Positions are metres from the tile's own corner, so a tile can be put anywhere.
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { gzipSync, gunzipSync } from 'node:zlib'; import { M } from './geom.mjs'; import { isKit } from './kit-models.mjs'; import { LOW, NEAR } from './terrain.mjs'; import { TILE, WX, WZ, X0, Z0, shelve } from './shared.mjs';
+import { LAID, PLAIN, lay, openCity, pieces } from './planes.mjs';
 export const DIR = new URL('../public/world/', import.meta.url), CELLS = 6, REGION = 4, /** tiles per side of a block of the list; a multiple of REGION. LIST=4 makes small blocks, to test loading them */ BLOCK = +process.env.LIST || 16;
 if (BLOCK % REGION) throw new Error(`LIST must be a multiple of ${REGION}`);
 const version = file => createHash('sha1').update(file).digest('hex').slice(0, 8);
-/** magic, length of the JSON, JSON, arrays */
-export const packed = (head, bufs) => { const j = Buffer.from(JSON.stringify(head)), pre = Buffer.alloc(8), padH = (4 - j.length % 4) % 4; pre.writeUInt32LE(0x41474952, 0); pre.writeUInt32LE(j.length + padH, 4); return gzipSync(Buffer.concat([pre, j, Buffer.alloc(padH, 32), ...bufs]), { level: process.env.RELEASE ? 6 : 4 }); }; // level 9 takes almost five times as long as 6, for files 1% smaller
+/** magic, length of the JSON, JSON, arrays. corners: where in the arrays the corners of meshes are, [first byte, how many]; they are laid out anew, see planes.mjs */
+export const packed = (head, bufs, corners = []) => {
+  const laid = pieces(corners),
+    data = Buffer.concat(bufs); // a copy: what is in the cache stays as it is
+  lay(data, laid);
+  const j = Buffer.from(JSON.stringify(laid.length ? { ...head, laid } : head)),
+    pre = Buffer.alloc(8),
+    padH = (4 - j.length % 4) % 4;
+  pre.writeUInt32LE(laid.length ? LAID : PLAIN, 0);
+  pre.writeUInt32LE(j.length + padH, 4);
+  return gzipSync(Buffer.concat([pre, j, Buffer.alloc(padH, 32), data]), { level: process.env.RELEASE ? 6 : 4 }); // level 9 takes almost five times as long as 6, for files 1% smaller
+};
 export class Pack {
-  constructor() { this.bufs = []; this.off = 0; }
+  constructor() { this.bufs = []; this.off = 0; this.corners = []; }
   add(ta) { const b = Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength), at = this.off; this.bufs.push(b); this.off += b.length; const pad = (4 - this.off % 4) % 4; if (pad) { this.bufs.push(Buffer.alloc(pad)); this.off += pad; } return at; }
+  /** the corners of a mesh, 32 bytes each */
+  addCorners(ta) { const at = this.add(ta); this.corners.push([at, ta.byteLength / 32]); return at; }
   /** the finished file, zipped */
-  bytes(head) { return packed(head, this.bufs); }
+  bytes(head) { return packed(head, this.bufs, this.corners); }
 }
-export const readPack = name => { const raw = gunzipSync(readFileSync(new URL(name, DIR))), n = raw.readUInt32LE(4); return { head: JSON.parse(raw.subarray(8, 8 + n)), data: raw.subarray(8 + n) }; };
+export const readPack = name => openCity(gunzipSync(readFileSync(new URL(name, DIR))));
 const steps = I => { for (let k = I.length - 1; k > 2; k--) I[k] -= I[k - 3]; return I; }; // indices as differences pack better
 const listName = b => `l_${b.replace(',', '_')}.json`, f1 = v => +v.toFixed(1);
 /** The signs of one tile: the designs with their places in the tile's own picture, and for each corner of the sign mesh, which starts at corner v0, the number of its design (65535: none), so that the game can move it to where it paints that design. */
@@ -47,7 +60,7 @@ function cut(P, meshes, list, ox, oz, S) {
     i.sort((a, b) => a.n - b.n); for (const { q, n: kind, kit } of i) { if (runs.at(-3) !== kind) runs.push(kind, n, 0); runs[runs.length - 1]++; const v = [q.x - ox, q.y, q.z - oz, q.yaw, ...q.s]; F.set(kit ? v.map((v, j) => j === 3 ? Math.round(v * 2048) / 2048 : Math.round(v * 256) / 256) : v, n * 7); C.set([...q.tint.map(v => Math.round(Math.min(1, v) * 255)), Math.floor(q.seed * 255)], n * 4); n++; } // rounded numbers pack better
     out.push({ ...(m.length ? { m: [o0, o - o0, ...mn.map(f1), ...mx.map(f1)] } : {}), r: runs });
   }
-  return { nv, v: P.add(V), ni, i: P.add(steps(I)), n, f: P.add(F), c: P.add(C), cells: out };
+  return { nv, v: P.addCorners(V), ni, i: P.add(steps(I)), n, f: P.add(F), c: P.add(C), cells: out };
 }
 /** One tile. meshes, signs, fields: from its own results; insts, segs, circles and what they are made of: what stands in it; lights: also those of the tiles around; built: is there a building in this half-metre cell of the map; streets: its lanes and paths. */
 export function packTile({ i, j, meshes, signs, fields, lowRoad, w, h, insts, names, segs, segK, circles, cirK, segL = [], cirL = [], lights, built, streets }) {
@@ -73,7 +86,7 @@ function density(i, j, built) {
 /** The invented houses around the map, and models that stand just outside it. */
 export function packRim({ mesh, insts, names }) { const P = new Pack(), g = cut(P, [mesh], numbered(insts, names), X0, Z0, 1024); return { file: P.bytes(g), max: { rim: g.cells.length, inst: g.n } }; }
 /** Simple versions of up to 4 x 4 tiles. l: [{ i, j, far }] */
-export function packFar(l) { const P = new Pack(), nv = l.reduce((s, t) => s + t.far.nv, 0), V = new Uint8Array(nv * 32), I = new Uint32Array(l.reduce((s, t) => s + t.far.i.length, 0)), tiles = {}; let v0 = 0, o = 0; for (const { i, j, far } of l) { V.set(far.v, v0 * 32); const o0 = o; for (const q of far.i) I[o++] = q + v0; v0 += far.nv; const c = far.cells; tiles[i + ',' + j] = [o0, o - o0, ...[0, 1, 2].map(a => f1(Math.min(...c.map(q => q.mn[a])))), ...[0, 1, 2].map(a => f1(Math.max(...c.map(q => q.mx[a]))))]; } return P.bytes({ nv, v: P.add(V), ni: I.length, i: P.add(steps(I)), tiles }); }
+export function packFar(l) { const P = new Pack(), nv = l.reduce((s, t) => s + t.far.nv, 0), V = new Uint8Array(nv * 32), I = new Uint32Array(l.reduce((s, t) => s + t.far.i.length, 0)), tiles = {}; let v0 = 0, o = 0; for (const { i, j, far } of l) { V.set(far.v, v0 * 32); const o0 = o; for (const q of far.i) I[o++] = q + v0; v0 += far.nv; const c = far.cells; tiles[i + ',' + j] = [o0, o - o0, ...[0, 1, 2].map(a => f1(Math.min(...c.map(q => q.mn[a])))), ...[0, 1, 2].map(a => f1(Math.max(...c.map(q => q.mx[a]))))]; } return P.bytes({ nv, v: P.addCorners(V), ni: I.length, i: P.add(steps(I)), tiles }); }
 /** Puts finished files into public/world/, if they are not there already, and the lists of them. The version is a short hash, which the game adds to the address so that an old copy is never used. */
 export class World {
   constructor() { mkdirSync(DIR, { recursive: true }); this.sizes = {}; this.files = { tiles: {}, far: {} }; this.keep = new Set(); }

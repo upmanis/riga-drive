@@ -17,6 +17,7 @@ import { onPost } from './check-guards.mjs';
 import { jumpOut } from './check-bailout.mjs';
 import { tryStarts } from './check-starts.mjs';
 import { onePerJunction } from './trams.mjs';
+import { lay, pieces } from './planes.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
 const place = has('--place') ? args[args.indexOf('--place') + 1] : undefined;
@@ -50,6 +51,18 @@ async function files() {
 }
 
 // ---------- drive ----------
+/** What tools/planes.mjs does to the corners of a mesh, src/planes.ts has to undo, byte by byte. */
+async function planes(load) {
+  const { restore } = await load('planes'),
+    n = 70001,
+    was = Uint8Array.from({ length: 12 + n * 32 }, (_, k) => k * k >> 5),
+    now = was.slice(),
+    list = pieces([[4, n]]);
+  lay(now, list);
+  need(Buffer.compare(was, now), 'The corners of meshes are not laid out in planes');
+  await restore(now, list);
+  need(!Buffer.compare(was, now), 'The corners of meshes come out of a city file differently');
+}
 /** The same numbers every time, so that a failure can be repeated. */
 function steadyRandom() { let s = 12345; Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 async function drive(vite) {
@@ -59,6 +72,7 @@ async function drive(vite) {
   globalThis.fetch = async (u, o) => { const m = String(u).match(/^(?:file:\/\/\/)?(world\/[^?]+)/); if (!m) return web(u, o); try { return new Response(await readFile(join(city, m[1].slice(6)))); } catch { return new Response(null, { status: 404 }); } };
   globalThis.self = { postMessage: m => { const [ok, no] = answers.get(m.id); answers.delete(m.id); if (m.u) ok(m.u); else no(new Error(m.error)); } }; // tile-worker.ts believes it is a worker
   const load = f => vite.ssrLoadModule(`/src/${f}.ts`);
+  await planes(load);
   await load('tile-worker'); const { World } = await load('world'), { Car } = await load('car'), { Traffic } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams'), { Birds } = await load('birds'), { Bikes } = await load('cycle/bikes');
   steadyRandom();
   const world = await World.load('world/base.pack', () => {}), H = world.head, T = world.T; if (place) { need(H.spawns?.[place], `No start called ${place}: ${Object.keys(H.spawns ?? {}).join(', ')}`); H.spawn = H.spawns[place]; }

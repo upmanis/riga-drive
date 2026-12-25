@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { build } from 'vite';
+import { openCity } from './planes.mjs';
 import { SHARED } from './shared-cache.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   to = join(root, 'admin/page/assets'),
@@ -18,12 +19,7 @@ export function city() {
   if (!found) throw new Error('There is no built city to take the models from: run npm run city');
   return { dir: found, own: found === all[0] };
 }
-/** the start of every file of the city: 'RIGA', length of the head, the head; then the numbers it points to */
-export function open(file) {
-  const raw = gunzipSync(readFileSync(file)),
-    n = raw.readUInt32LE(4);
-  return { head: JSON.parse(raw.subarray(8, 8 + n)), data: raw.subarray(8 + n) };
-}
+export const open = file => openCity(gunzipSync(readFileSync(file)));
 
 /** which file a model goes into; open doors are large and come only when asked for */
 function packOf(name) {

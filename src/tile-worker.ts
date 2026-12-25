@@ -1,14 +1,22 @@
 // Fetches and unpacks tiles away from the main thread, so that driving never waits for them. Also paints the signs of each tile. Answers with arrays that only have to be copied to the graphics card.
 import { paintCitySigns, type Design, type Look } from './citysigns';
+import { LAID, PLAIN, restore } from './planes';
 export interface Cell { a: number[]; b: number[]; runs: number[][]; mesh?: number[] }
 /** the lanes and paths that begin in a tile, see tools/streets.mjs */
 export interface StreetFile { lanes?: { v: number; u?: number; p: number[]; stop?: [number, number]; next: { to: [number, number, number]; turn: number; p: number[] }[] }[]; walk?: { p: number[]; e: number[] } }
 export interface TileFile extends StreetFile { nv: number; v: number; ni: number; i: number; n: number; f: number; c: number; cells: { m?: number[]; r: number[] }[]; fields: number; /** heights above sea level */ land: number; dense: number; grid: number; lights: number; nl: number; segs: number; ns: number; segK: string; circles: number; nc: number; cirK: string; tiles?: Record<string, number[]>; /** under bridges, see tools/bridges.mjs: height of the ground, metres inside a road; walls and posts of one level only: [number, 1 on the deck or 2 under it, height of the deck] */ low?: number; lowRoad?: number; segL?: [number, number, number][]; cirL?: [number, number, number][]; /** the designs on its signs, and from corner v0 on the number of the design at each of n corners (65535: none) */ signs?: { w: number; h: number; list: Design[]; v0: number; n: number; of: number } }
 export interface Unpacked { head: TileFile; buf: ArrayBuffer; base: number; placed: Float32Array; spots: Float32Array; cells: Cell[]; water: number[][]; /** its painted signs */ art?: ImageBitmap }
-/** some hosts gunzip for us, some do not */
-export async function openPack(buf: ArrayBuffer): Promise<{ head: unknown; buf: ArrayBuffer; base: number }> {
+/** some hosts gunzip for us, some do not. breathe: see restore in planes.ts */
+export async function openPack(buf: ArrayBuffer, breathe = false): Promise<{ head: unknown; buf: ArrayBuffer; base: number }> {
   if (new Uint8Array(buf, 0, 2).join() === '31,139') buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  const d = new DataView(buf); if (d.getUint32(0, true) !== 0x41474952) throw new Error('City file is not valid'); const n = d.getUint32(4, true); return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))), buf, base: 8 + n };
+  const d = new DataView(buf),
+    magic = d.getUint32(0, true),
+    n = d.getUint32(4, true),
+    base = 8 + n;
+  if (magic !== PLAIN && magic !== LAID) throw new Error('City file is not valid');
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n)));
+  if (head.laid) await restore(new Uint8Array(buf, base), head.laid, breathe);
+  return { head, buf, base };
 }
 /** per kind of model: half width, lowest, highest, half depth, and whether it lies flat on a wall */
 let reach: number[][] = [], look: Look | undefined;
