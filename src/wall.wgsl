@@ -11,5 +11,5 @@ fn wallNear(mat: u32, uv: vec2f, ux: vec2f, uy: vec2f, y: f32, near: f32, a0: ve
     let edge = 1.12 - .3 * foot * sst(.4, .75, worn) - .1 * sst(.6, .8, worn); let peak = g.b + (vnoise(uv * 4.3 + 3.) - .5) * .34 + (vnoise(uv * 23.) - .5) * .1; // the second noise hides that the picture repeats
     let w = px * 1.6 + .03; let chip = sst(edge - w * .5, edge + w * .5, peak) * k; // chips: the pale or dark ground under the surface
     if (soft) { s.a = mix(s.a, s.a * .62 + vec3f(.075, .07, .062) * g.r * 2., chip * .75); } else { s.a = mix(s.a, s.a * select(1.22, .72, mat == 1u && worn > .5), chip * .8); } s.r = mix(s.r, .93, chip); s.ao *= 1. - .14 * chip;
-    let old = sst(.5, .72, vnoise(uv * .19 + 77.) + foot * .1) * select(.45, 1., soft); if (old > 0. && mat != 1u) { let d = textureSampleGrad(tA, sR, uv / 5., 10, ux / 10., uy / 10.).r * .25 * 5. / 16.; let h = line(d, .0014 + .0022 * old, px) * old * k; s.a *= 1. - .62 * h; s.ao *= 1. - .3 * h; } } // hairlines
+    let old = sst(.5, .72, vnoise(uv * .19 + 77.) + foot * .1) * select(.45, 1., soft); if (old > 0. && mat != 1u) { let d = textureSampleGrad(tB, sR, uv / 5., 10, ux / 10., uy / 10.).r * .25 * 5. / 16.; let h = line(d, .0014 + .0022 * old, px) * old * k; s.a *= 1. - .62 * h; s.ao *= 1. - .3 * h; } } // hairlines
   s.n = normalize(n0 + T * bump.x + B * bump.y); return s; }

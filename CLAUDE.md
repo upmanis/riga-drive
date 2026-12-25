@@ -77,8 +77,8 @@ How it works: "Tiles" in `README.md`.
 
 One session does this for five to ten finished pull requests, when the user asks for it. No other session merges to `main` meanwhile.
 
-1. A new worktree with a branch `batch-DATE` from `origin/main`. Merge the branches of the pull requests one by one, the smallest first, and run `npm run check` after each. One that fails or has a conflict that is not plain stays out; say so in its pull request.
-2. Once for all: `npm run cities`, then `npm run build`.
+1. A new worktree with a branch `batch-DATE` from `origin/main`. Merge the branches of the pull requests one by one, the smallest first, and run `npm run check` after each; before step 2 its drive has no city for changed map data and says so, the types and shaders count. One that fails or has a conflict that is not plain stays out; say so in its pull request.
+2. Once for all: `npm run cities`, then `npm run build` and `npm run check`.
 3. One visit with the browser to `riga-release`: the game starts without console errors, and everything the pull requests ask to look at is right. If something is wrong, fix it in the batch, or take that feature out.
 4. One pull request for the batch, merged with a merge commit, so that GitHub marks the pull requests in it as merged too.
 5. In the main checkout `git pull --ff-only && npm run city`, so that `npm run check` in other worktrees drives through the present city.
