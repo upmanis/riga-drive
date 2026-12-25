@@ -489,11 +489,11 @@ The speedometer sits above the corner because Netlify's free plan shows a badge 
 
 ### Cloudflare
 
-The site is to move to Cloudflare, which does not charge for downloads. Players still go to Netlify; nothing sends them to Cloudflare yet. There are two copies:
+Production is https://rigadrive.com on Cloudflare, which does not charge for downloads. The old Netlify address still works and does not send players there yet. There are two copies:
 
 | Address | What it is for |
 |---|---|
-| https://riga-drive.riga-block.workers.dev | For players, once they are sent there. From the newest `main` only |
+| https://rigadrive.com | Production, for players. From the newest `main` only. Also at https://riga-drive.riga-block.workers.dev |
 | https://riga-drive-test.riga-block.workers.dev | For trying things out, from any branch. Hidden from search engines |
 
     npm run release test
@@ -504,5 +504,7 @@ Each builds the city and the site, uploads them and checks that the address serv
 To go back to the release before, city included (use the name `riga-drive-test` for the test copy):
 
     npx -y -p node@22 -p wrangler@4.177.0 wrangler rollback --name riga-drive --message "why"
+
+The domain is registered at Namecheap, and its nameservers are Cloudflare's. `npm run release live` attaches it to the live copy. Two settings are only in the Cloudflare dashboard, under `rigadrive.com`: "Always Use HTTPS" (browsers offer WebGPU on https only) and a redirect rule from `www` to `rigadrive.com`.
 
 To look at the copy locally, run `npm run cloudflare` and start `riga-cloudflare` from `.claude/launch.json`. The settings are in `wrangler.jsonc`.
