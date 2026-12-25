@@ -47,7 +47,7 @@ const pull = (T: number, kW: number, full: number, top: number) => (rpm: number)
 /** Body below the windows and cabin above, each a point [height, z] on the face and how steeply it falls: bonnet, top of the body, windscreen, roof, rear window. */
 const hull = (b: Shape, bonnet: number[], top: number, cabin: number, screen: number[], roof: number, back: number[]): Hull[] => { const ends = [face(0, 1, 0, b.hl + b.zc), face(0, -1, 0, b.zc - b.hl)], slope = ([y, z, k]: number[], e: number) => face(1, k * e, y, z);
   return [{ hw: b.hw, faces: [...ends, slope(bonnet, 1), face(1, 0, top, 0), face(-1, 0, .2, 0)] }, { hw: cabin, faces: [...ends, slope(screen, 1), face(1, 0, roof, 0), slope(back, -1), face(-1, 0, .6, 0)] }]; };
-const O = shape(2.253, 2.436, 1.829, 1400), C = shape(2.25, 2.12, 1.79, 1350), T = shape(2.28, 2.37, 1.79, 1430), X = shape(2.3025, 2.3855, 1.902, 1900), M = shape(2.2785, 2.4155, 1.849, 1750), S = shape(2.8325, 3.0995, 2.02, 2300), P = shape(2.35, 2.519, 1.864, 1640);
+const O = shape(2.253, 2.436, 1.829, 1400), C = shape(2.25, 2.12, 1.79, 1350), T = shape(2.28, 2.37, 1.79, 1430), X = shape(2.3025, 2.3855, 1.902, 1900), M = shape(2.2785, 2.4155, 1.849, 1750), S = shape(2.8325, 3.0995, 2.02, 2300), P = shape(2.3255, 2.5435, 1.864, 1640);
 /** 2.0 diesel, 150 hp, front drive: calm, runs wide at the limit */
 const OCTAVIA: Profile = {
   id: 'octavia', body: O, ...on(1.343, 1.539), wr: .327, cg: .54, torque: pull(340, 110, 1700, 4600), idle: 820, limit: 4600, up: 3900, down: 1350, shiftUp: .2, shiftDown: .15, launch: 900,
@@ -95,11 +95,11 @@ const SPRINTER: Profile = {
 };
 /** police car: 2.0 diesel, 200 hp, all wheels: quick, sure and stiffer than the taxi */
 const SUPERB: Profile = {
-  ...OCTAVIA, id: 'superb', seatX: .38, body: P, ...on(1.4205, 1.576), wr: .334, cg: .55, torque: pull(400, 147, 1700, 4800), limit: 4800, up: 4200, down: 1500, shiftUp: .1, shiftDown: .08, launch: 1300,
+  ...OCTAVIA, id: 'superb', seatX: .38, body: P, ...on(1.4205, 1.578), wr: .334, cg: .55, torque: pull(400, 147, 1700, 4800), limit: 4800, up: 4200, down: 1500, shiftUp: .1, shiftDown: .08, launch: 1300,
   gears: [3.56, 2.53, 1.68, 1.02, .79, .64, .55], final: 4.05, front: .55, reverse: [6200, 9], brake: 18600, brakeFront: .7,
   grip: [1.03, .91, .6], rear: 1.12, stiff: [10.8, 13.8], hand: .66, calm: 8, traction: .85, lock: .6, lockRate: 3, drag: .36, roll: 195, rollGrass: 540,
   heave: [260, 25], pitching: [175, 18], rolling: [160, 17], dive: .0052, lean: .0068,
-  hull: hull(P, [.8, 2.25, .16], 1.06, .72, [1.24, .72, .55], 1.47, [1.33, -1.6, .4]), tops: { bonnet: [1.12, .95], roof: 1.47, boot: [-2.15, 1.09] }, door: [P.hw, .12, .52],
+  hull: hull(P, [.8, 2.25, .16], 1.06, .72, [1.24, .72, .55], 1.42, [1.33, -1.6, .4]), tops: { bonnet: [1.12, .95], roof: 1.42, boot: [-2.15, 1.05] }, door: [P.hw, .12, .52],
   cam: { near: [6.6, 2.1], far: [10.2, 3.3], bonnet: [1.25, 1.25] },
 };
 /** every vehicle that can be driven, by id */
