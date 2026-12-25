@@ -1,16 +1,14 @@
 # Roofs to review
 
-429 buildings whose height was not measured before and whose match with the city's 3D model was not clear enough to correct them automatically. Their records are unchanged. How the others were measured: "Roofs" in the README.
+409 buildings whose height was not measured before and whose match with the city's 3D model was not clear enough to correct them automatically. Their records are unchanged. How the others were measured: "Roofs" in the README.
 
 `ours` and `city` are the height of the roof edge above the pavement in metres, `rise` is how far the city's roof goes up from there. The largest differences come first. The city's number is only a hint here: the last column says why it may be wrong.
 
 
-## centre (95)
+## centre (93)
 
 | Map ID | Building | Record from | m² | ours | city | rise | Why it needs a look |
 |---|---|---|---|---|---|---|---|
-| 88324632 | Dzirnavu iela 60A | typical | 408 | 4.8 | 23 | 2.8 | 1 floors on the map, but 23 m high |
-| 160913778 | Tērbatas iela 15/17 (courtyard wing) | typical | 130 | 12.5 | 26.3 | 3.9 | roof edge at different heights (middle half spans 4.3 m) |
 | 160968533 | Elizabetes iela 61 (ground floor) | photo | 220 | 5 | 14.6 | 0.6 | 1 floors in the photograph, but 14.6 m high |
 | 161228608 | Raiņa bulvāris 3A | typical | 230 | 12.5 | 21.2 | 1.6 | roof edge at different heights (middle half spans 4.5 m) |
 | 162715958 | Dzirnavu iela 57A (tower) | photo | 137 | 30.2 | 38.7 | 12.6 | roof rises 12.6 m: tower or taller part |
@@ -105,20 +103,10 @@
 | 1050719759 | Gatehouse on Vingrotāju iela | typical | 51 | 3.5 | 3.4 | 0.5 | only 75 % covered by the city model |
 | 129820718 | Tērbatas iela 13 | photo | 455 | 19.8 | 19.8 | 4.7 | roof edge at different heights (middle half spans 3.2 m) |
 
-## north (120)
+## north (110)
 
 | Map ID | Building | Record from | m² | ours | city | rise | Why it needs a look |
 |---|---|---|---|---|---|---|---|
-| 161991917 | Brīvības iela 49/53 | typical | 1959 | 36.7 | 9.4 | 36.8 | roof edge at different heights (middle half spans 33.6 m); roof rises 36.8 m: tower or taller part; 10 floors on the map, but 9.4 m high |
-| 151635082 | Ģertrūdes iela 6A | typical | 302 | 23.6 | 6.8 | 2.5 | roof edge at different heights (middle half spans 3.1 m); 6 floors on the map, but 6.8 m high |
-| 158064991 | Krišjāņa Valdemāra iela 38 | typical | 405 | 19.8 | 4.8 | 16.4 | roof rises 16.4 m: tower or taller part |
-| 88171330 | Dzirnavu iela 42 | typical | 1249 | 23.6 | 9.1 | 4.4 | 4 buildings of the city model on one outline |
-| 100409371 | Courtyard building at -120, -976 | typical | 418 | 19.9 | 5.5 | 17.1 | roof rises 17.1 m: tower or taller part |
-| 877454878 | Emiļa Melngaiļa iela 2A | typical | 993 | 22 | 7.7 | 0.2 | roof edge at different heights (middle half spans 3.2 m) |
-| 1157912865 | Courtyard building at 300, -787 | typical | 1317 | 22 | 9.6 | 16.2 | drawn from several parts on the map; roof edge at different heights (middle half spans 13.1 m); roof rises 16.2 m: tower or taller part |
-| 159185270 | Ģertrūdes iela 5A | typical | 104 | 8.8 | 20.8 | 1.5 | roof edge at different heights (middle half spans 4.9 m) |
-| 100409348 | Dzirnavu iela 31 | typical | 226 | 12.4 | 24.2 | 2.7 | roof edge at different heights (middle half spans 3.4 m) |
-| 87914853 | Strēlnieku iela 5 | typical | 135 | 12.5 | 23.7 | 1.1 | only 75 % covered by the city model; 2 buildings of the city model on one outline |
 | 100409358 | Dzirnavu iela 31 | typical | 436 | 7.1 | 17.5 | 7.5 | roof edge at different heights (middle half spans 4 m); 2 floors on the map, but 17.5 m high |
 | 99886710 | M4a, Mednieku iela 4A | photo | 747 | 25.4 | 15.6 | 7 | roof edge at different heights (middle half spans 3.8 m); 7 floors in the photograph, but 15.6 m high |
 | 1377801510 | Courtyard building at 212, -865 | typical | 137 | 12.5 | 3 | 0.1 | only 67 % covered by the city model; 2 buildings of the city model on one outline |
@@ -230,18 +218,10 @@
 | 158064981 | Skolas iela 24 | typical | 257 | 23.6 | 23.6 | 1.1 | roof edge at different heights (middle half spans 15.2 m) |
 | 515861260 | Courtyard building at -382, -938 | typical | 127 | 8.8 | 8.8 | 0.8 | only 75 % covered by the city model |
 
-## old-town (214)
+## old-town (206)
 
 | Map ID | Building | Record from | m² | ours | city | rise | Why it needs a look |
 |---|---|---|---|---|---|---|---|
-| 636691342 | St George's Church (museum) | photo | 752 | 36.8 | 12.4 | 11.2 | drawn from several parts on the map; church: tower or dome; roof edge at different heights (middle half spans 3.3 m); roof rises 11.2 m: tower or taller part |
-| 157394368 | Krišjāņa Barona iela 18 | typical | 103 | 19.9 | 3.1 | 10.1 | 3 buildings of the city model on one outline; roof rises 10.1 m: tower or taller part |
-| 171923605 | near Zigfrīda Annas Meierovica bulvāris 12 | typical | 155 | 16.2 | 0.1 | 16.7 | only 71 % covered by the city model; roof edge below 2.2 m; roof rises 16.7 m: tower or taller part |
-| 160701578 | Alfrēda Kalniņa iela 3A | typical | 150 | 19.8 | 4.7 | 2.5 | roof edge at different heights (middle half spans 3.3 m) |
-| 168955827 | Smilšu iela 10 | photo | 351 | 12.5 | 24.4 | 2.1 | 3 floors in the photograph, but 24.4 m high; mansard in the photograph, but no steep part in the city model: its edge may be the top of the mansard |
-| 130003538 | Kaļķu iela 11 | photo | 225 | 16.1 | 4.6 | 0.1 | only 81 % covered by the city model; 4 floors in the photograph, but 4.6 m high; mansard in the photograph, flat in the city model; mansard in the photograph, but no steep part in the city model: its edge may be the top of the mansard |
-| 157821180 | Tirgoņu iela 9 | typical | 100 | 15.5 | 4 | 10.2 | roof rises 10.2 m: tower or taller part |
-| 45068146 | Vaļņu iela 19 | typical | 904 | 23.6 | 12.9 | 12.5 | roof edge at different heights (middle half spans 13.2 m); roof rises 12.5 m: tower or taller part; 6 floors on the map, but 12.9 m high |
 | 87493930 | near Pils iela 22 | typical | 201 | 19.8 | 9.1 | 4.9 | 5 floors on the map, but 9.1 m high |
 | 87191523 | Pils iela 23 | photo | 1229 | 11.9 | 22.3 | 1.9 | 3 floors on the map, but 22.3 m high |
 | 157394371 | near Krišjāņa Barona iela 20 | typical | 90 | 19.9 | 9.6 | 10.8 | roof rises 10.8 m: tower or taller part |
