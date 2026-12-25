@@ -90,6 +90,7 @@ async function start() {
   if (traffic.cars.length && world.head.trams && world.head.traffic?.tram) traffic.trams = new Trams(world, traffic, world.head.trams, world.head.traffic.tram);
   traffic.folk = crowd.folk;
   crowd.others = () => [...traffic.solids(), ...bikes.boxes()];
+  crowd.tram = (x, y, z) => traffic.trams?.wants(x, y, z) ?? null;
   const birds = new Birds(world, car, crowd, asks.get('birds') !== '0', (x, z, r) => stream.ready(x, z, r)); /* ?birds=0: none */
   const later = (what: 'doors' | 'monument', then = () => {}, wait = 3000) => {
     world
@@ -174,6 +175,14 @@ async function start() {
     },
     KeyL: () => {
       lights = lights < 0 ? (sky.light.lamps > 0 ? 0 : 1) : 1 - lights;
+    },
+    KeyB: () => {
+      traffic.beacon = !traffic.beacon;
+    },
+    KeyH: () => {
+      if (!player.driving || car.profile.id !== 'superb') return;
+      traffic.siren = !(traffic.siren && traffic.beacon);
+      if (traffic.siren) traffic.beacon = true;
     },
     KeyN: () => snd.toggle(),
     KeyM: () => atlas.open($('atlas').hidden === true),
@@ -292,6 +301,7 @@ async function start() {
     played.step(raw, player.driving && !car.cycle ? pace * dt : 0, player.mode === 'foot' ? pace * dt : 0, pace > 0.3);
     draw(dt);
     snd.update(car, i.throttle, i.hand, dt, player.driving && camera.kind === 2, sky.light.rain, player.driving);
+    snd.siren(traffic.sound(), camera.now, player.driving ? [car.vx, car.vz] : [0, 0], player.driving && camera.kind === 2);
     atlas.update(dt);
     hud.show();
     quality.adapt(t, hud.fps);

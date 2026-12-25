@@ -15,10 +15,12 @@ const LEAP = 0.55;
 const ACROSS = 1.4;
 /** radians the door opens */ const WIDE = 0.95;
 /** metres from the side of the car at which they let go */ const CLEAR = 0.55;
-/** upwards, as they push off, m/s */ const HOP = 1;
+/** upwards, as they push off, m/s */ const HOP = 0.5;
 /** up to this speed over the ground they stay on their feet, m/s */ export const RUNS = 3.6;
 /** still this fast, they roll and hold their arms over the head, m/s */ const ROLLS = 2.5;
 /** hurt more than this they are out cold and hold nothing */ const LIMP = 9;
+/** a trunk no higher than this lies, m */ const LOW = 0.28;
+/** seconds after the leap in which they must lie down */ const LATEST = 9;
 /** seconds between two marks the road leaves on the same joint */ const AGAIN = 0.14;
 const DT = 1 / 120;
 
@@ -182,6 +184,13 @@ export class Bailout {
       this.grazed[n] = 0;
       crowd.graze(me, j, hard, vx, vz);
     });
+    if (v < ROLLS && this.t < LATEST) {
+      const high = Math.max(...[HEAD, SHL, SHR, HIL, HIR].map(j => J[j * 3 + 1] - me.floor[j]));
+      if (high > LOW) {
+        stretch(J, O, dt);
+        me.calm = 0; // not at rest yet
+      }
+    }
     if (v < ROLLS || !down) return;
     if (me.hurt > 3) me.smear = Math.max(me.smear, Math.min(1, v / 11)); // as long as the road tears at them it does not dry up
     if (me.hurt < LIMP || me.since < 0.5) tuck(J, O, dt);
@@ -211,6 +220,27 @@ function tuck(J: Float32Array, O: Float32Array, dt: number) {
       O[i + q] += d[q] * f * 0.9;
     }
   }
+}
+/** All strength gone: somebody who still kneels or sits folds out flat, head one way and feet the other. */
+function stretch(J: Float32Array, O: Float32Array, dt: number) {
+  const x = J[HEAD * 3] - (J[ANL * 3] + J[ANR * 3]) / 2;
+  const z = J[HEAD * 3 + 2] - (J[ANL * 3 + 2] + J[ANR * 3 + 2]) / 2;
+  const l = Math.hypot(x, z);
+  const [ux, uz] = l > 0.05 ? [x / l, z / l] : [1, 0];
+  const push = 16 * dt * dt;
+  for (const [j, way] of [
+    [HEAD, 1],
+    [SHL, 1],
+    [SHR, 1],
+    [KNL, -1],
+    [KNR, -1],
+    [ANL, -1.4],
+    [ANR, -1.4],
+  ]) {
+    O[j * 3] -= ux * push * way;
+    O[j * 3 + 2] -= uz * push * way;
+  }
+  for (const j of [HIL, HIR]) O[j * 3 + 1] += push * 0.5;
 }
 /** The trunk has no thickness for the physics, and would slide along flat. The road turns it over instead, as fast as the speed allows. */
 function roll(p: Person, vx: number, vz: number, v: number) {

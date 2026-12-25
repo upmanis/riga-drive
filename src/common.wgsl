@@ -17,11 +17,16 @@ struct Frame {
   rain: vec4f,     // how hard it rains, wind x, z, and how long a drop is seen as a streak, in seconds
   drift: vec4f,    // speed of the camera
   focus: vec4f,    // where the player is, driving or on foot; 1 if one of the other cars has its headlights on by day
-  own: vec4f,      // 1 if somebody sits in the E36: without a driver its tail lamps are out; how much a covered sky is shaded, see dome in bounce.wgsl; how much the lens flares, see flare.wgsl
+  own: vec4f,      // 1 if somebody sits in the E36: without a driver its tail lamps are out; how much a covered sky is shaded, see dome in bounce.wgsl; how much the lens flares, see flare.wgsl; how many of the beacons are used
+  beacons: array<vec4f, 4>, // police cars with their blue and red lamps on: x, y, z, yaw
 };
 const PI = 3.14159265;
 fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }
 fn sst(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); } // like smoothstep, but edges may run downwards on every browser
+/** The flash of a police lamp at time t, 0 to 1. phase: 0 or .5, so that two lamps take turns; both together stay under three flashes a second. */
+fn beacon(t: f32, phase: f32) -> f32 { let p = fract(t * 1.4 + phase); return sst(0., .05, p) * (1. - sst(.32, .5, p)); }
+const BEACON_BLUE = vec3f(.1, .28, 1.);
+const BEACON_RED = vec3f(1., .05, .04);
 fn h21(p: vec2f) -> f32 { var q = fract(vec3f(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 fn h22(p: vec2f) -> vec2f { var q = fract(vec3f(p.xyx) * vec3f(.1031, .103, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 fn vnoise(p: vec2f) -> f32 { let i = floor(p); let f = fract(p); let u = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2f(1, 0)), u.x), mix(h21(i + vec2f(0, 1)), h21(i + vec2f(1, 1)), u.x), u.y); }

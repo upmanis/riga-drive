@@ -27,6 +27,7 @@ export function jumpOut({ need, player, car, crowd, step }) {
     let x0 = 0;
     let z0 = 0;
     let slid = 0;
+    let high = 0;
     for (; seconds < 25 && player.mode !== 'foot'; seconds += 1 / 120) {
       step();
       const now = Array.from(J.subarray(0, JOINTS * 3));
@@ -40,6 +41,7 @@ export function jumpOut({ need, player, car, crowd, step }) {
           deep = Math.max(deep, me.floor[j / 3] - now[j + 1]);
         }
         last = now;
+        if (me.asleep) high = Math.max(...[0, 1, 2, 7, 8].map(j => now[j * 3 + 1] - me.floor[j]));
       }
     }
     need(player.mode === 'foot' && me.mine, `The player does not get up after a jump at ${kmh} km/h`);
@@ -49,11 +51,12 @@ export function jumpOut({ need, player, car, crowd, step }) {
     need(fell === kmh > 13, `At ${kmh} km/h the player ${fell ? 'falls' : 'does not fall'}`);
     need(jerk < v * 1.8 + 8, `A joint moves at ${jerk.toFixed(0)} m/s after a jump at ${kmh} km/h`);
     need(deep < 0.2, `The player sinks ${deep.toFixed(2)} m into the road at ${kmh} km/h`);
+    need(high < 0.4, `The player does not lie down after a jump at ${kmh} km/h: ${high.toFixed(2)} m high`);
     need(me.hurt > before || !fell, `A jump at ${kmh} km/h hurts no more than a slower one`);
     need(kmh < 40 ? me.hurt < 6 : me.wounds > 0 && me.limp > 0.5, `At ${kmh} km/h: hurt ${me.hurt.toFixed(1)}, ${me.wounds} wounds`);
     before = me.hurt;
     told.push(fell ? `${kmh} km/h ${slid.toFixed(0)} m, hurt ${me.hurt.toFixed(1)}, ${me.wounds} wounds, up after ${seconds.toFixed(0)} s` : `${kmh} km/h on their feet`);
-    if (process.env.TELL) console.log(told.at(-1), 'jerk', jerk.toFixed(1), 'deep', deep.toFixed(3), 'limp', me.limp.toFixed(2), 'car', rolled.toFixed(0), 'pool', me.pool.toFixed(1));
+    if (process.env.TELL) console.log(told.at(-1), 'jerk', jerk.toFixed(1), 'deep', deep.toFixed(3), 'high', high.toFixed(2), 'limp', me.limp.toFixed(2), 'car', rolled.toFixed(0), 'pool', me.pool.toFixed(1));
   }
   player.seat();
   need(player.driving, 'The player does not get back to the wheel after a jump');

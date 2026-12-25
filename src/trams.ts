@@ -5,15 +5,16 @@ export interface TramInfo { spec: Spec; /** the colour of each advertisement; th
 /** the box of a body, as in traffic.ts */ type Box = Pick<Vehicle, 'x' | 'z' | 'yaw' | 'vx' | 'vz' | 'hw' | 'hl' | 'zc'> & { y?: number };
 /** places every 2 m from the end of a tram to AHEAD: [x, z, direction x, direction z, bend] */ type Path = number[][];
 /** a point every 2 m: place, direction, speed limit */
-interface Track { x: Float64Array; z: Float64Array; v: Float64Array; /** how much it bends: 1 / radius */ bend: Float64Array; low: Uint8Array; n: number; line: Line }
+interface Track { x: Float64Array; z: Float64Array; v: Float64Array; /** how much it bends: 1 / radius */ bend: Float64Array; low: Uint8Array; n: number; line: Line; /** where the front stands at each stop */ halts: number[] }
 const STEP = 2, PIVOT = 4.25, OVER = 3 /* as in tools/traffic/tram.mjs */, LONG = 6 * PIVOT + 2 * OVER, FAST = 11.5 /* m/s */, SPEED_UP = .95, BRAKE = 1.25, HARD = 2.8, SHARP = 2 /* for a light that has just changed */, SIDE = .75 /* m/s² felt in a bend */, STAND = 9 /* seconds at a stop */, PAST = 11 /* metres its front stands beyond the sign of the stop */,
-  SEEN = 440 /* they are drawn up to 450 m */, NEAR = 45, REACH = 330 /* where one is put */, APART = 95 /* metres between two trams */, AHEAD = 46 /* metres in which it looks for other tracks */, KINDS = ['a', 'b', 'c'];
+  SEEN = 440 /* they are drawn up to 450 m */, NEAR = 45, REACH = 330 /* where one is put */, APART = 95 /* metres between two trams */, AHEAD = 46 /* metres in which it looks for other tracks */, CLEAR = 2.8 /* people wait this far from the middle of a track */, KINDS = ['a', 'b', 'c'];
 class Tram {
   /** the track ahead: its line, and the one after it */ way: Track[] = []; /** place of its front on the first of them */ s = 0; v = 0; goal = 0; off = true; /** seconds left at the stop */ stand = 0; /** lights that are not green: does it stop? */ seen = new Map<number, boolean>(); /** the last stop it served */ served = -1; /** seconds it brakes after a collision */ shock = 0; brake = false; stuck = 0; /** held up by a car or a person, not by a light */ blocked = false;
-  /** a tram that it is locked with, and for how many seconds more it takes no notice of it */ past: Tram | null = null; free = 0; /** seconds it has been standing */ still = 0;
+  /** a tram that it is locked with, and for how many seconds more it takes no notice of it */ past: Tram | null = null; free = 0; /** seconds it has been standing */ still = 0; /** seconds it has been standing because of the same car */ jam = 0; /** seconds for which it pushes cars out of its way */ nudge = 0;
   y = [0, 0, 0, 0]; spin = 0; bodies: Vehicle[];
   constructor(public n: number, spec: Spec) { this.bodies = KINDS.map((k, i) => { const S = { ...spec, id: 'tram' + k, front: i ? PIVOT : PIVOT + OVER, rear: i < 2 ? PIVOT : PIVOT + OVER }, b = new Vehicle(S, -1); b.driverless = b.rails = true; b.off = false; return b; }); }
 }
+/** a car or bicycle of the traffic with somebody at the wheel */ const driven = (o: object) => o instanceof Vehicle && !o.driverless;
 /** The trams: one for each advertisement. They run on the tracks of the map along the real lines, stop at their stops, and wait at the same traffic lights as the cars, on the same clock. Drivers give way to them; they brake for whoever is on the track. */
 export class Trams {
   all: Tram[]; private tracks: Track[]; /** the bodies of those on the streets */ bodies: Vehicle[] = []; private think = 0; private lastX = NaN; private lastZ = NaN; private fresh = true; /** which tram of a pair goes first */ private first = new Map<number, Tram>(); /** what each tram has under it and ahead, for one round of decisions */ private paths = new Map<Tram, Path>();
@@ -35,7 +36,7 @@ export class Trams {
     found.sort((a, b) => a.order - b.order); let tries = first ? 60 : 8; const old = { way: t.way, s: t.s };
     for (const { w, s } of found) { if (!tries--) break; t.way = [w]; t.s = s; const pts = [0, 8, 16, 24, LONG].map(q => this.at(t, s - q));
       if (pts.some(([x, z]) => !W.here(x, z) || !this.T.ready(x, z) || Math.hypot(x - f.x, z - f.z) < 25) || this.all.some(o => o !== t && !o.off && o.bodies.some(b => pts.some(([x, z]) => Math.hypot(b.x - x, b.z - z) < (Math.cos(b.yaw - Math.atan2(pts[0][0] - pts[4][0], pts[0][1] - pts[4][1])) > .5 ? APART : 14)))) || [...this.T.out, ...this.T.left].some(c => pts.some(([x, z]) => Math.hypot(c.x - x, c.z - z) < 9)) || !first && !this.unseen(pts)) continue;
-      t.off = false; t.seen.clear(); t.v = Math.min(5, this.limit(t, s)); t.stand = t.shock = t.stuck = t.still = t.free = 0; this.paths.delete(t); t.blocked = false; t.served = w.line.stops.findLastIndex(q => q + PAST < s + 12); [0, 1, 2, 3].forEach(k => { const [x, z, low] = this.at(t, this.pivot(t, k)); t.y[k] = W.groundH(x, z, low ? -1e9 : undefined); }); this.pose(t, 1); this.list(); return true; }
+      t.off = false; t.seen.clear(); t.v = Math.min(5, this.limit(t, s)); t.stand = t.shock = t.stuck = t.still = t.free = t.jam = t.nudge = 0; this.paths.delete(t); t.blocked = false; t.served = w.halts.findLastIndex(q => q < s + 12); [0, 1, 2, 3].forEach(k => { const [x, z, low] = this.at(t, this.pivot(t, k)); t.y[k] = W.groundH(x, z, low ? -1e9 : undefined); }); this.pose(t, 1); this.list(); return true; }
     t.way = old.way; t.s = old.s; return false;
   }
   private pivot(t: Tram, k: number) { return t.s - OVER - k * 2 * PIVOT; }
@@ -45,15 +46,17 @@ export class Trams {
     for (let d = -LONG; d < reach; d += STEP) { const q = this.limit(t, t.s + d); v = Math.min(v, d > 0 ? Math.sqrt(q * q + 2 * BRAKE * .8 * d) : q); } // the whole tram has to be through the bend
     let base = 0; t.way.forEach((w, k) => {
       for (const [q, phase] of w.line.lights) { const gap = base + q - t.s; if (gap < -.8 || gap > reach + 6) continue; const lit = lightsAt(this.T.clock, phase); if (!(lit & 4 || lit === 2)) { t.seen.delete(q); continue; } t.seen.set(q, t.seen.get(q) || gap - .5 > t.v * t.v / 2 / SHARP); if (!t.seen.get(q)) continue; stopAt(gap - 1); if (gap < 25) held = true; } // the lights of the cars; when they change it decides once: it goes on only if it could not stop any more, or stops after all if something slows it down first
-      w.line.stops.forEach((q, n) => { const no = k * 1000 + n; if (no <= t.served) return; const gap = base + Math.min(q + PAST, w.line.then === undefined ? 1e9 : w.n * STEP - 1) - t.s; if (gap < -6) { t.served = no; return; } if (gap > reach) return; stopAt(gap); if (gap < .8 && t.v < .3) { t.served = no; t.stand = STAND; } }); base += w.n * STEP; });
+      w.halts.forEach((q, n) => { const no = k * 1000 + n; if (no <= t.served) return; const gap = base + Math.min(q, w.line.then === undefined ? 1e9 : w.n * STEP - 1) - t.s; if (gap < -6) { t.served = no; return; } if (gap > reach) return; stopAt(gap); if (gap < .8 && t.v < .3) { t.served = no; t.stand = STAND; } }); base += w.n * STEP; });
     if (t.stand > 0) { t.stand -= .1; v = 0; held = true; }
     // cars, the player, other trams and people on the track ahead
-    t.blocked = false; const mine = new Set<unknown>(t.bodies), y = t.y[0], f = this.at(t, t.s), rest: Box[] = [...(me ? [me] : []), ...this.T.solids().filter(o => !mine.has(o) && !(t.free > 0 && t.past!.bodies.includes(o as Vehicle)))].filter(o => Math.abs((o.y ?? y) - y) < 2.5 && Math.hypot(o.x - f[0], o.z - f[1]) < reach + 14);
+    t.blocked = false; const mine = new Set<unknown>(t.bodies), y = t.y[0], f = this.at(t, t.s), rest: Box[] = [...(me ? [me] : []), ...this.T.solids().filter(o => !mine.has(o) && !(t.nudge > 0 && driven(o)) && !(t.free > 0 && t.past!.bodies.includes(o as Vehicle)))].filter(o => Math.abs((o.y ?? y) - y) < 2.5 && Math.hypot(o.x - f[0], o.z - f[1]) < reach + 14);
     for (const o of rest) { const oncoming = (o as Vehicle).rails && Math.cos(o.yaw - t.bodies[0].yaw) < -.8, side = oncoming ? .9 /* it stays on its own track */ : 1.3; for (let d = 0; d < reach; d += 1) { const [x, z] = this.at(t, t.s + d); if (!this.inside(o, x, z, side, .2)) continue; const [a, b] = this.at(t, t.s + d + 1), along = Math.max(0, o.vx * (a - x) + o.vz * (b - z)); stopAt(d - 2.2, d < reach * .6 ? HARD * .7 : BRAKE, along); if (d < 14 && along < .5) { after = o; if ((o as Vehicle).rails || (o as Vehicle).wait && !ring(o as Vehicle, q => mine.has(q))) held = behind = true; else t.blocked = true; } break; } }
     for (const p of this.T.folk) { if (!p.here || p.aboard || Math.abs(p.y - y) > 2.5 || Math.hypot(p.x - f[0], p.z - f[1]) > reach + 2) continue; const nx = p.x + Math.sin(p.yaw) * p.v, nz = p.z + Math.cos(p.yaw) * p.v; for (let d = 0; d < reach; d += 1) { const [x, z] = this.at(t, t.s + d); if (Math.min(Math.hypot(p.x - x, p.z - z), Math.hypot(nx - x, nz - z)) < 1.55) { stopAt(d - 2, HARD * .7); if (d < 14) t.blocked = true; break; } } }
     for (const o of this.all) if (o !== t && !o.off && !(t.free > 0 && t.past === o) && Math.hypot(o.bodies[0].x - f[0], o.bodies[0].z - f[1]) < 90) { const gap = this.meets(t, o); if (gap !== null) { stopAt(gap - 5); if (gap < 14) { held = behind = true; after ??= o.bodies[0]; } } }
     // two trams that stand in each other's way, which the rules above should not allow: one goes on past the other
     t.still = t.v < .1 ? t.still + .1 : 0; t.free -= .1; if (t.still > 8 && t.free <= 0) { const o = this.all.find(o => o !== t && !o.off && o.bodies.includes(after as Vehicle)); if (o && t.n < o.n && o.still > 8 && t.bodies.includes(o.bodies[0].after as unknown as Vehicle)) { t.past = o; t.free = 15; } }
+    // a car that gets away neither forwards nor back: after a while the tram pushes it aside at a walking pace
+    t.jam = t.v < .1 && t.blocked && after && driven(after) && !(after as Vehicle).wait ? t.jam + .1 : 0; t.nudge = Math.max(0, t.nudge - .1); if (t.jam > 12) { t.jam = 0; t.nudge = 6; } if (t.nudge > 0) v = Math.min(v, .8);
     t.goal = t.shock > 0 ? 0 : v; for (const b of t.bodies) { b.after = after as Vehicle | null; b.wait = t.v < .6 && held && !t.blocked; }
     t.stuck = t.v < .2 && (t.blocked || behind) ? t.stuck + (t.blocked ? .1 : .03 /* the one in front may be at a light, then at a stop */) : 0;
   }
@@ -68,6 +71,16 @@ export class Trams {
     const go = !old || d < 0 || e < 0 || gap - 6 > v * v / 2 / BRAKE ? near : old; this.first.set(key, go); if (go === t) return null;
     const [m, l] = t === p ? [P, Q] : [Q, P], a = m[LONG / STEP | 0]; if (a && l.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.3 && a[2] * b[2] + a[3] * b[3] > .8)) return null; // on the same track already, behind it: that is seen from the bodies
     return t === p ? d : e;
+  }
+  /** For people: is this place on the track just ahead of a tram that wants to go on? Then the way off the track and how far from its middle the place is, both to the side it lies on. */
+  wants(x: number, y: number, z: number): { nx: number; nz: number; off: number } | null {
+    for (const t of this.all) {
+      if (t.off || t.v < 1 && !t.blocked && t.goal < .3 /* it waits for something else */ || Math.abs(t.y[0] - y) > 2.5) continue;
+      const f = t.bodies[0]; if (Math.hypot(f.x - x, f.z - z) > AHEAD + 8) continue;
+      const P = this.path(t), from = LONG / STEP | 0, to = Math.min(P.length, from + Math.ceil(Math.max(12, t.v * 4) / STEP));
+      for (let i = from; i < to; i++) { const [a, b, ux, uz] = P[i], dx = x - a, dz = z - b, along = dx * ux + dz * uz; if (Math.abs(along) > STEP * .6) continue; const side = dx * uz - dz * ux, s = Math.sign(side) || 1; if (Math.abs(side) < CLEAR) return { nx: uz * s, nz: -ux * s, off: Math.abs(side) }; }
+    }
+    return null;
   }
   /** something hit this body, or it hit something */ struck(b: Vehicle) { const t = this.all.find(t => t.bodies.includes(b)); if (t) t.shock = 3; }
   // ---------- movement ----------
@@ -98,5 +111,7 @@ function unfold(line: Line): Track {
   const q = [...line.p]; for (let i = 2; i < q.length; i++) q[i] += i < 4 ? q[i - 2] : 2 * q[i - 2] - q[i - 4]; const n = q.length / 2 - 1, x = new Float64Array(n + 1), z = new Float64Array(n + 1), v = new Float64Array(n + 1), bends = new Float64Array(n + 1), low = new Uint8Array(n + 1); for (let i = 0; i <= n; i++) { x[i] = q[i * 2] / 50; z[i] = q[i * 2 + 1] / 50; }
   for (const [a, b] of line.low) for (let i = a / STEP | 0; i <= b / STEP; i++) low[i] = 1;
   for (let i = 0; i <= n; i++) { const a = clamp(i - 3, 0, n - 6), b = a + 3, c = a + 6, u = Math.atan2(x[b] - x[a], z[b] - z[a]), w = Math.atan2(x[c] - x[b], z[c] - z[b]), bend = Math.abs(Math.atan2(Math.sin(w - u), Math.cos(w - u))) / (3 * STEP); bends[i] = bend; v[i] = Math.min(FAST, Math.max(3, Math.sqrt(SIDE / Math.max(bend, 1e-4)))); }
-  return { x, z, v, bend: bends, low, n, line };
+  // with a light just behind the stop people get in before the light: past it the tram would stand in the junction while the others have green
+  const halts = line.stops.map(q => { const light = line.lights.find(([l]) => l > q - 2 && l < q + PAST + 2); return light ? light[0] - 1.5 : q + PAST; });
+  return { x, z, v, bend: bends, low, n, line, halts };
 }
