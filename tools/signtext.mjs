@@ -20,8 +20,11 @@ const K = {
 export const SCHEME = JSON.parse(readFileSync(new URL('../src/schemes.json', import.meta.url))), SCHEMES = Object.keys(SCHEME);
 /** Slips of the pen in the map, corrected on the sign. */
 const FIX = [['apdrošinašas', 'apdrošināšanas'], ['regulatoru iestādei', 'regulatoru iestāde'], ['rehabilitacijas', 'rehabilitācijas'], ['Tradicijas', 'Tradīcijas'], ['Latvijas republikas', 'Latvijas Republikas'], ['Korejas republikas', 'Korejas Republikas'], ['Nīderlandes karalistes', 'Nīderlandes Karalistes'], ['Latvijas universitātes', 'Latvijas Universitātes'], ['Ārlietu Ministrija', 'Ārlietu ministrija']];
+/** Places whose real signs are on a modelled house: MILU, which the map puts next door to lacplesa-43, and the kebab shop of caka-39, which has a new name. */
+const MODELLED = new Set([13909770878, 11576242518]);
 /** Turns the map's tags into a sign, or nothing when the place would not have one on the street. */
 export function business(t, id) {
+  if (MODELLED.has(id)) return;
   const lv = String(t.level ?? '0').split(/[;,]/).map(Number); if (!lv.some(l => l > -2 && l < 1)) return; // upstairs and underground places have no street front
   let kind = null, office = false, m;
   if ((m = t.shop) && m !== 'vacant' && m !== 'erotic' && m !== 'mall') kind = m; else if (['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'biergarten', 'nightclub', 'bank', 'pharmacy', 'cinema', 'theatre', 'casino', 'ice_cream', 'dentist', 'clinic', 'doctors', 'bureau_de_change', 'post_office', 'library', 'car_rental', 'university', 'school', 'kindergarten', 'college', 'driving_school', 'arts_centre', 'courthouse', 'dancing_school', 'townhall', 'food_court'].includes(t.amenity)) kind = t.amenity;
