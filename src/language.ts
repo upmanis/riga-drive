@@ -22,7 +22,9 @@ const LV = {
 };
 export type Text = keyof typeof LV; export type Language = 'en' | 'lv';
 const TABLES: Record<Language, Record<string, string> | null> = { en: null, lv: LV }, listeners: (() => void)[] = [];
-let current: Language = setting('language') === 'lv' ? 'lv' : 'en';
+/** Without a choice of the player: the clock of the computer is known at once, the country only when the server has answered, see inLatvia. */
+const first = (): Language => (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Riga' ? 'lv' : 'en');
+let current: Language = setting('language') === null ? first() : setting('language') === 'lv' ? 'lv' : 'en';
 const look = (s: string) => TABLES[current]?.[s] ?? s;
 export const t = (s: Text) => look(s);
 /** Error texts: the known ones are translated, with a status number such as "(404)" kept at the end. */
@@ -31,6 +33,12 @@ export const language = () => current;
 /** Runs now and again after every change of language. */
 export const onLanguage = (f: () => void) => { listeners.push(f); f(); };
 export function setLanguage(l: Language) { current = l; choose('language', l); for (const f of listeners) f(); }
+/** The server says that this visitor is in Latvia. It is only a start value: it is not stored, and a choice of the player goes before it. */
+export function inLatvia() {
+  if (setting('language') !== null || current === 'lv') return;
+  current = 'lv';
+  for (const f of listeners) f();
+}
 onSetting('language', l => setLanguage(l === 'lv' ? 'lv' : 'en'));
 
 // fixed texts in index.html: remember the English once, then fill in the chosen language; texts that main.ts writes are left alone
