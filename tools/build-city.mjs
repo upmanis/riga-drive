@@ -1,5 +1,5 @@
 // The third step of the city build, after tile-ground.mjs and tile-houses.mjs; tools/city.mjs runs them, tools/join-city.mjs the steps after them.
-// buildTile: everything on the streets of one tile, its simple version for the distance, and the finished tile put together. The parts are in streets/: markings, lamps, walls, furniture, far.
+// buildTile: everything on the streets of one tile, its simple version for the distance, and the finished tile put together. The parts are in streets/: markings, lamps, walls, furniture, fountain, far.
 import { PLACE as PL } from './places.mjs';
 import { RES, TILE, X0, Z0, heights, packWorld } from './shared.mjs';
 import { collect, layOf, readJob } from './tile-common.mjs';
@@ -7,6 +7,7 @@ import { markings } from './streets/markings.mjs';
 import { lampsAndTrees } from './streets/lamps.mjs';
 import { walls } from './streets/walls.mjs';
 import { furniture } from './streets/furniture.mjs';
+import { fountain, paved } from './streets/fountain.mjs';
 import { farTile } from './streets/far.mjs';
 const MON = PL.monument;
 
@@ -88,6 +89,7 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
   const { lamps, trees, benches } = lampsAndTrees(tile, lit);
   const { deckY } = walls(tile);
   furniture(tile, crossP, deckY);
+  fountain(tile);
 
   // ---------- spawn: Brīvības bulvāris / Raiņa bulvāris, facing the monument ----------
   const spawnAt = [];
@@ -121,9 +123,10 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
       for (let x = 0; x < cw * 2; x++, o += 5) {
         const i = (oz + y) * FW + ox + x;
         fields[o] = q8(sRoad[i]);
-        fields[o + 1] = q8(sGrass[i]);
-        fields[o + 2] = maskAt(mBridge, cx + (x + 0.5) / 2, cz + (y + 0.5) / 2) ? -127 : q8(sWater[i]);
-        /* no bank on a bridge */ fields[o + 3] = q8(sSett[i]);
+        const at = [cx + (x + 0.5) / 2, cz + (y + 0.5) / 2];
+        fields[o + 1] = paved(at, 1.5) ? -127 : q8(sGrass[i]);
+        fields[o + 2] = maskAt(mBridge, ...at) || paved(at, 6) ? -127 : q8(sWater[i]);
+        /* no bank on a bridge or round the fountain */ fields[o + 3] = q8(sSett[i]);
         fields[o + 4] = sBld[i] > 0 ? 1 : 0;
       }
   }
