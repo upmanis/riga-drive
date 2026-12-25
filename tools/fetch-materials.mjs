@@ -48,4 +48,4 @@ async function make(name, { id, mean, rough, even, tint, seams }) {
   const size = await save(`${name}-color`, color) + await save(`${name}-relief`, relief); console.log(name.padEnd(8), id.padEnd(22), `${(size / 1e6).toFixed(2)} MB`); return size;
 }
 mkdirSync(TMP, { recursive: true }); mkdirSync(OUT, { recursive: true }); const only = process.argv.slice(2), todo = Object.entries(LIST).filter(([k]) => !only.length || only.includes(k)); let sum = 0;
-await Promise.all([0, 1].map(async () => { for (let j; j = todo.shift();) sum += await make(...j); })); console.log(`together ${(sum / 1e6).toFixed(1)} MB`); if (process.env.CLEAN) rmSync(TMP, { recursive: true });
+await Promise.all([0, 1].map(async () => { for (let j; j = todo.shift();) { const n = await make(...j); sum += n; } })); console.log(`together ${(sum / 1e6).toFixed(1)} MB`); if (process.env.CLEAN) rmSync(TMP, { recursive: true });
