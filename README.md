@@ -224,9 +224,9 @@ Read this before adding or changing a building. Models are made in code from des
 ### Research first
 
 1. Find the OpenStreetMap ID, outline and tags: `node tools/list-buildings.mjs centre` (or another file name in `data/buildings/`). The outline decides position and width; do not move it to fit a photo.
-2. Use only photos with an open licence, such as those on Wikimedia Commons. Look at them for shapes, sizes and colours; never copy pixels into the game, and do not commit the photos.
+2. Use photos with an open licence, such as those on Wikimedia Commons, or Google Street View (allowed by the owner since 25 December 2026). Look at them for shapes, sizes and colours; never copy pixels into the game, and do not commit the photos.
 3. Measure instead of guessing. `tools/photo/straighten.py` works out the height of a front from its known width.
-4. Write down every photo used: `refs` in the record (level 1), `source` in the description (level 2), `data/photo-credits.json` (levels 3 and 4).
+4. Write down every photo used, for Street View the address and the date of the picture: `refs` in the record (level 1), `source` in the description (level 2), `data/photo-credits.json` (levels 3 and 4).
 5. Be honest about gaps. A guess is `typical`, never `photo`; sides no photo shows stay plain and are named in `notes` or in the comment at the top of the file.
 
 ### Rules for the geometry
