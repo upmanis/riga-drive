@@ -1,3 +1,4 @@
+import { LOOKS } from './body';
 import type { Car } from './car';
 import type { Crowd, Person } from './crowd';
 import { clamp } from './math';
@@ -13,6 +14,9 @@ export type Pair = [Person, Person];
 /** rows of `figure` in body.ts, seen from the seat: at the wheel, and with the hands in the lap */
 const DRIVES = [0, 0.53, -0.03, -0.2, 0, 0, 0.12, 0.39, 0.66, 0.3, -0.1, 0.39, 0.64, 0.2, 0.15, 0.95, 0.32, -0.15, 0.95, 0.32, 0.3, 0.5];
 const RESTS = [0, 0.53, -0.03, -0.24, 0, 0, 0.13, 0.39, 0.62, 0.2, -0.13, 0.39, 0.66, 0.3, 0.11, 0.75, 0.2, -0.1, 0.75, 0.22, 0.32, 0.6];
+/** from the hips to the top of the head of a man and a woman who sit, and how far the roof of a car stays above that, m */
+const SITS = [0.917, 0.832],
+  CLEAR = 0.07;
 /** how far to the side of the car's middle somebody sits in front */
 export const seatX = (P: Profile) => P.seatX ?? P.body.hw - 0.4;
 
@@ -81,6 +85,8 @@ export class Crew {
     p.yaw = c.yaw;
     p.aboard = true;
     const row = side > 0 ? [...DRIVES] : [...RESTS];
+    // the tall ones have their seat lower
+    row[1] = Math.min(row[1], (P.tops.roof - CLEAR) / p.scale - SITS[+!!LOOKS[p.variant].woman]);
     row[5] = Math.sin(p.time * 0.37 + p.scale * 90) * 0.07; // they look about
     if (side > 0) {
       const a = clamp(steer * 1.6, -0.8, 0.8); // the hands go round with the wheel

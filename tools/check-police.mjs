@@ -1,5 +1,7 @@
 // Part of `npm run check`: two officers sit in every police car, and when the player takes it, one is pulled out and the other gets out by the
 // door on their own side and runs away. Tried from both sides, and given up halfway. Its lamps and siren are off until the player switches them on.
+/** the inside of the roof of the police car, m */ const ROOF = 1.42;
+
 export function police({ officers, need, player, car, crowd, traffic, step: once, Horn }) {
   const t0 = Date.now();
   let pressed = false;
@@ -44,6 +46,8 @@ export function police({ officers, need, player, car, crowd, traffic, step: once
     pair.forEach((p, k) => {
       const [a, b] = seen(c, p);
       need(p.here && p.aboard && officers.includes(p.variant), 'Somebody else than an officer sits in the police car');
+      // from the joint of the head to its top: 0.17 m
+      need(p.J[1] + 0.17 * p.scale < c.y + ROOF, 'The head of an officer is in the roof');
       need(Math.abs(a - (k ? -0.38 : 0.38)) < 0.1 && Math.abs(b) < 0.5, `An officer sits beside the seat: ${a.toFixed(2)}, ${b.toFixed(2)}`);
       const head = p.J[1] - c.y;
       need(head > 1 && head < 1.3, `The head of an officer is ${head.toFixed(2)} m above the road`);
