@@ -59,6 +59,9 @@ const halton = (i: number, b: number) => {
 const around = (a: number): M4 => new Float32Array([Math.cos(a), 0, -Math.sin(a), 0, 0, 1, 0, 0, Math.sin(a), 0, Math.cos(a), 0, 0, 0, 0, 1]);
 const moved = (x: number, y: number, z: number): M4 => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
 
+/** the maps of the city, see programs.ts: format and size */
+const MAPS: Partial<Record<GPUTextureFormat, number>> = { rgba8snorm: FIELD, rg8unorm: LAND, r8unorm: FIELD / 4 };
+
 export class Studio extends RenderModels {
   private made = new Map<string, Promise<Model>>();
   private light: Light = 'day';
@@ -107,7 +110,8 @@ export class Studio extends RenderModels {
   }
   /** Without a city its maps are a single point. */
   protected override tex(w: number, h: number, format: GPUTextureFormat, mips = 1, layers = 1, usage = 0x14) {
-    const map = w === FIELD || w === LAND || w === FIELD / 4;
+    // the size alone does not tell: a picture can be as wide as a map, but only maps are filled from outside (usage 6) in these formats
+    const map = usage === 6 && MAPS[format] === w;
     return super.tex(map ? 1 : w, map ? 1 : h, format, mips, layers, usage);
   }
   setLight(l: Light) {

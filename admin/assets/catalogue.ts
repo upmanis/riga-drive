@@ -2,7 +2,7 @@
 // a new car, coat or person shows up here by itself. A choice on a card is one variation; the scene is what the studio draws for it.
 import { FEATHER, GULL, PIGEON, SIZES, birdMesh } from '../../src/bird-model';
 import { FLY } from '../../src/birds';
-import { EXTRA, HAIR, INNER, LOOKS, LOWER, ME, SHOE, SKIN, SOLE, UPPER, bodyMesh, pose, type Look } from '../../src/body';
+import { EXTRA, HAIR, INNER, LOOKS, LOWER, ME, SHOE, SKIN, SOLE, UMB, UPPER, bodyMesh, pose, type Look } from '../../src/body';
 import { Person } from '../../src/crowd';
 import { show } from '../../src/cycle/afoot';
 import { Cycle, PIECES, PROPPED } from '../../src/cycle/cycle';
@@ -198,7 +198,12 @@ function tram(list: Listed): Card {
     ads = signs.filter(s => s.id.startsWith('tram_ad_')).map(s => s.id.slice(8)),
     sections = ['a', 'b', 'c'],
     names = Object.keys(meshes).filter(k => /^tr_tram/.test(k)),
-    { spec } = T;
+    { spec } = T,
+    /* sections and wheels, and one advertisement and one display */
+    bare = triangles(list, names) + 4 * triangles(list, ['trw_tram']),
+    films = T.films.map((_, n) => triangles(list, sections.map(s => `trx_ad${n}${s}`))),
+    displays = Object.values(T.routes).map(n => triangles(list, [`trx_rt${n}`])),
+    [least, most] = [Math.min, Math.max].map(f => bare + f(...films) + f(...displays));
   return {
     id: 'tram',
     group: 'Vehicles',
@@ -212,7 +217,7 @@ function tram(list: Listed): Card {
       ['Mass of a section', `${number(spec.mass)} kg`],
       ['Advertisements', `${T.films.length}, one tram for each`],
       ['Lines', `${new Set(Object.keys(T.routes).map(r => r.split(' ')[0])).size}, ${Object.keys(T.routes).length} displays`],
-      ['Triangles', number(triangles(list, names) + 4 * triangles(list, ['trw_tram']))],
+      ['Triangles', least === most ? number(least) : between(least, most, 'with advertisement and line', 0)],
     ],
     choices: [
       { key: 'ad', name: 'Advertisement', options: T.films.map((c, n) => ({ name: capital(ads[n] ?? `Number ${n + 1}`), value: n, swatch: hexOf(c) })) },
@@ -433,6 +438,13 @@ const reachOf = (m: { v: Float32Array }, j: number) => {
   }
   return high - low;
 };
+/** height of a person; every model holds an umbrella, which is only shown in the rain, see pack() in human/shape.ts for the bytes */
+function tallness({ v }: { v: Float32Array }) {
+  const bone = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  let high = 0;
+  for (let o = 0; o < v.length; o += 8) if (bone[o * 4 + 28] !== UMB) high = Math.max(high, v[o + 1]);
+  return high;
+}
 const birdDetail = (kind: number): Choice => ({
   key: 'lod',
   name: 'Detail',
@@ -563,7 +575,7 @@ function human(K: Look, variant: number): Card {
     W = wardrobe(K),
     [short, tall] = me ? [1, 1] : TALL[K.woman ? 'woman' : 'man'],
     meshes = [0, 1, 2].map(lod => bodyMesh(K, lod)),
-    height = reachOf(meshes[0], 1),
+    height = tallness(meshes[0]),
     worn = [K.hat && 'hat', K.scarf && 'scarf', K.pack && 'backpack', K.bag && 'bag'].filter(Boolean) as string[],
     /* a shirt shows only under these */ under = K.top === 'jacket' || K.top === 'blazer' || K.top === 'coat',
     choices: Choice[] = [{ key: 'move', name: 'Doing', options: K.bag || me ? MOVES : [...MOVES, POCKETS] }];
