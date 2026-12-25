@@ -1,0 +1,7 @@
+{
+  // the test copy on Cloudflare, see "Test copy on Cloudflare" in README.md: files only, no code runs on the server
+  "name": "riga-drive-test",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "./dist-cloudflare" }
+}
