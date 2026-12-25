@@ -276,6 +276,7 @@ async function start() {
       sweep = +controls.keys.has('BracketRight') - +controls.keys.has('BracketLeft');
     if (sweep) sky.turnTime(sweep * dt * 2);
     sky.step(dt);
+    car.wet = sky.weather.wet;
     tick(dt, i);
     const pace = Math.abs(player.driving ? car.speed : player.walker.v);
     played.step(raw, player.driving ? pace * dt : 0, pace > 0.3);
