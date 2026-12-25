@@ -13,7 +13,8 @@ export interface Ground {
   z: number;
   yaw: number;
 }
-/** Hips x, y, z; trunk forwards, to the right, turned; left ankle x, y, z, toes up; right ankle; left wrist; right wrist; head hanging; elbows out; knees out, left and right; which way they face. */
+/** Hips x, y, z; trunk forwards, to the right, turned; left ankle x, y, z, toes up; right ankle; left wrist; right wrist;
+ * head hanging; elbows out; knees out, left and right; which way they face. */
 export type Row = number[];
 const HANDS = 14;
 export const FACE = 24;
@@ -111,7 +112,8 @@ export function rowOf(p: Person, G: Ground): Row {
   const R = at(SHR);
   const turned = wrap(Math.atan2(-(L[2] - R[2]), L[0] - R[0]) - face);
   const toes = (k: number) => Math.asin(clamp(p.foot[k * 3 + 1], -1, 1));
-  return [...h, lean, -Math.asin(clamp(ux / l, -1, 1)), turned, ...at(ANL), toes(0), ...at(ANR), toes(1), ...at(HAL), ...at(HAR), (nod - lean) / 0.6, 0.5, 0, 0, face];
+  const limbs = [...at(ANL), toes(0), ...at(ANR), toes(1), ...at(HAL), ...at(HAR)];
+  return [...h, lean, -Math.asin(clamp(ux / l, -1, 1)), turned, ...limbs, (nod - lean) / 0.6, 0.5, 0, 0, face];
 }
 /** Puts the body there: the place under the hips is where they are for the rest of the game. */
 export function wear(p: Person, v: Row, G: Ground) {
@@ -242,7 +244,8 @@ export function mounting(beside: Row, sitting: Row): (t: number) => Row {
   [1, 0.2],
 ]);
 
-/** Lifting one that lies on its left side, handlebar and saddle towards them. Hands are put where they hold it. After the time: hips; trunk; feet; head, elbows, knees; which way they face. */
+/** Lifting one that lies on its left side, handlebar and saddle towards them. Hands are put where they hold it.
+ * After the time: hips; trunk; feet; head, elbows, knees; which way they face. */
 export const NEAR_SIDE: Row[] = [
   [0.3, 1.5, 0.53, -0.13, 1.05, 0, 0, 1.31, FLAT, 0.06, 0, 1.31, FLAT, -0.33, 0, 1, 0.2, 0, 1, 0.2, -0.3, -0.35, 0.4, 0.22, 0.22, -1.57],
   [0.4, 1.49, 0.52, -0.13, 1.07, 0, 0, 1.31, FLAT, 0.06, 0, 1.31, FLAT, -0.33, 0, 1, 0.2, 0, 1, 0.2, -0.3, -0.35, 0.4, 0.22, 0.22, -1.57],
@@ -283,5 +286,6 @@ export function backwards(v: Row, d: number, length = 0.36) {
 const TAU = Math.PI * 2;
 /** Beside a courier who stands: hands on his shoulders, */
 export const REACH: Row = [0.74, 0.9, -0.12, 0.2, 0, 0, 0.72, FLAT, 0.05, 0, 0.8, FLAT, -0.3, 0, 0.25, 1.4, 0.1, 0.25, 1.4, -0.2, -0.05, 0.6, 0, 0, -1.57];
+/** feet a step apart */ const APART = [0.42, FLAT, 0.05, 0, 0.8, FLAT + 0.02, -0.3, -0.35];
 /** and arms straight, a step after him. */
-export const SHOVE: Row = [0.57, 0.87, -0.12, 0.42, 0, 0, 0.42, FLAT, 0.05, 0, 0.8, FLAT + 0.02, -0.3, -0.35, 0, 1.36, 0.08, 0, 1.36, -0.22, -0.2, 0.5, 0, 0, -1.57];
+export const SHOVE: Row = [0.57, 0.87, -0.12, 0.42, 0, 0, ...APART, 0, 1.36, 0.08, 0, 1.36, -0.22, -0.2, 0.5, 0, 0, -1.57];

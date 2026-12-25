@@ -1,4 +1,5 @@
-// The player and a bicycle: getting on from beside it, after lifting it from the ground, pulling it out from between others or pushing a courier off; getting off; and being thrown off.
+// The player and a bicycle: getting on from beside it, after lifting it from the ground, pulling it out from
+// between others or pushing a courier off; getting off; and being thrown off.
 import type { Car } from '../car';
 import type { Crowd } from '../crowd';
 import { clamp, mix, type V3 } from '../math';
@@ -515,7 +516,8 @@ export class Tumble {
     p.limp = 0;
     this.over = 'out';
     // on their feet where there is room to stand: not in a wall, and not in the canal
-    const spot = [0, 0.4, 0.8, 1.3, 2, 3, 4.5, 6].flatMap(r => Array.from({ length: r ? 12 : 1 }, (_, k) => [p.x + Math.sin(k / 1.91) * r, p.z + Math.cos(k / 1.91) * r]));
+    const ring = (r: number) => Array.from({ length: r ? 12 : 1 }, (_, k) => [p.x + Math.sin(k / 1.91) * r, p.z + Math.cos(k / 1.91) * r]);
+    const spot = [0, 0.4, 0.8, 1.3, 2, 3, 4.5, 6].flatMap(ring);
     const [x, z] = spot.find(q => walker.free(q[0], q[1])) ?? [p.x, p.z];
     if (Math.hypot(x - p.x, z - p.z) > 0.5 || W.field(2, p.x, p.z, p.y) > -0.6) p.fresh = true;
     walker.put(x, z, p.yaw);

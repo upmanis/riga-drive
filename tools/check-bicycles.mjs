@@ -1,4 +1,5 @@
-// The part of `npm run check` about bicycles: one is taken from the street, ridden and left; its rider is thrown off and picks it up again; a courier loses his.
+// The part of `npm run check` about bicycles: one is taken from the street, ridden and left; its rider is thrown off
+// and picks it up again; a courier loses his.
 /** the joints a body is held together by; the others are the umbrella */ const JOINTS = 13;
 /** metres a joint may move between two pictures: a jump is more */ const JUMP = 0.35;
 

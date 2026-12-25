@@ -111,14 +111,15 @@ export class Riding {
     const ok = (side: number) =>
       [-0.45, -0.15].every(f => this.X.walker.free(car.x + side * 0.58 * k + f * s, car.z - side * 0.58 * s + f * k));
     /** between other bicycles there is room for legs, though not to walk: the player is moved out of them after */
-    const tight = (side: number) => {
+    const tight = (side: number, most = 0.03) => {
       const x = car.x + side * 0.5 * k - 0.15 * s;
       const z = car.z - side * 0.5 * s - 0.15 * k;
       const [a, b] = this.X.W.solid(x, z, car.x, car.z, 0.12, undefined, car.y);
-      return Math.hypot(a - x, b - z) < 0.03 && this.X.W.field(2, x, z, car.y) < -0.6;
+      return Math.hypot(a - x, b - z) < most && this.X.W.field(2, x, z, car.y) < -0.6;
     };
     const l = [car.rider.side, -car.rider.side];
-    return l.find(ok) ?? l.find(tight) ?? 0;
+    // put back by R into a full rack they squeeze out: without this they could never get off there
+    return l.find(ok) ?? l.find(s => tight(s)) ?? l.find(s => tight(s, 0.2)) ?? l.find(s => tight(s, 0.45)) ?? 0;
   }
   /** After each step on the road: null, or what the player is doing instead now. */
   step(): Dismount | Tumble | null {
