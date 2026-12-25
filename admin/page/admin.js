@@ -120,7 +120,6 @@ const line = cells => make('tr', {}, ...cells.map(c => make('td', {}, c)));
 const NAMES = {
   language: ['Language', { en: 'English', lv: 'Latvian' }],
   sky: ['Time and weather', { live: 'Real time', custom: 'Custom' }],
-  cars: ['Other cars', { 0: 'Off', 1: 'On' }],
 };
 let turn = 0;
 const period = days =>
