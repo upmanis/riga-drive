@@ -112,7 +112,7 @@ struct VO { @builtin(position) p: vec4f, @location(0) uv: vec2f };
   let th = uv.y * PI;
   let d = vec3f(sin(th) * sin(ph), cos(th), sin(th) * cos(ph));
   var c = sky(normalize(vec3f(d.x, max(d.y, .001), d.z)), true);
-  if (d.y < 0.) { c = mix(c, F.horizon.rgb * .28, sst(0., -.08, d.y)); }
+  if (d.y < 0.) { c = mix(c, F.horizon.rgb * .28, sst(-.05, -.15, d.y)); } // not at once: fog() looks close to the horizon
   return vec4f(c, 1.);
 }
 struct FO { @location(0) c: vec4f, @location(1) v: vec2f };
@@ -125,7 +125,12 @@ struct FO { @location(0) c: vec4f, @location(1) v: vec2f };
   if (REFL) { d = reflect(d, F.mirror.xyz); d = normalize(vec3f(d.x, abs(d.y), d.z)); }
   var o: FO;
   let e = normalize(vec3f(d.x, max(d.y, .001), d.z));
-  o.c = vec4f(mix(sky(e, false), F.horizon.rgb * .28, sst(0., -.08, d.y)), select(1., 0., REFL)); // in the mirror image: endlessly far, see waterLight
+  var seen = sky(e, false);
+  if (d.y < 0. && !REFL) { // the land beyond the city: its far end is lost in the haze, so there is no edge to the world
+    let far = max(F.cam.y, 2.) / max(-d.y, 1e-4);
+    seen = mix(seen, F.horizon.rgb * vec3f(.3, .31, .26), exp(-far * .0006));
+  }
+  o.c = vec4f(seen, select(1., 0., REFL)); // in the mirror image: endlessly far, see waterLight
   o.v = (c.xy / c.w - p.xy / p.w) * vec2f(.5, -.5);
   return o;
 }

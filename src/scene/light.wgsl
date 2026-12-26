@@ -45,12 +45,13 @@ fn shadow(w: vec3f, n: vec3f, fp: vec2f) -> f32 {
   if (c == 3) { return 1.; }
   let uv = q.xy * vec2f(.5, -.5) + .5; let a = chance * 6.283; var s = 0.; let r = select(1.6, 2.4, c == 0) / 2048.;
   let rot = vec2f(cos(a), sin(a)) * r;
-  for (var k = 0; k < 8; k++) {
+  let looks = select(5, 8, c == 0); // the coarser maps are blurred enough by themselves; the pictures before and after fill in the rest
+  for (var k = 0; k < looks; k++) {
     let o = DISC[k];
     s += textureSampleCompareLevel(tShadow, sS, uv + vec2f(o.x * rot.x - o.y * rot.y, o.x * rot.y + o.y * rot.x), c, q.z -
       select(.0006 * f32(c + 1), .00013, c == 0) /* 13 cm close by, so that feet stand in their shadow */);
   }
-  return s / 8.;
+  return s / f32(looks);
 }
 fn ggx(n: vec3f, v: vec3f, l: vec3f, r: f32, f0: vec3f) -> vec3f {
   let h = normalize(v + l);
@@ -82,9 +83,9 @@ fn lampLight(c0: vec3f, i: VO, s: Sf, mat: u32, v: vec3f, da: vec3f, f0: vec3f, 
       let ln = d * inverseSqrt(d2);
       let mast = L.w > .7;
       var at = sat(1. - d2 * d2 / select(41000., 410000., mast)); // dark at 14 and at 25 metres: up to there the list of a square names the lamp
-      at *= at / (d2 + select(.8, 20., mast)); // the lamp of a mast is no point: a wall close to it must not burn out
+      at *= at / (d2 + select(6., 150., mast)); // no lamp is a point: a wall or a tree close to it must not burn out
       // the lamp of a mast throws more light to the sides than down, so that the road between two of them is nearly as bright as below one
-      at *= select(34., 72. * sst(.12, .42, ln.y) / max(ln.y * ln.y * ln.y, .16), mast);
+      at *= select(80., 100. * sst(.12, .42, ln.y) / max(ln.y * ln.y * ln.y, .16), mast);
       let col = select(vec3f(1., .62, .3), vec3f(1., .74, .46), mast) * at * F.par.y;
       c += col * da * sat(dot(s.n, ln)) / PI;
       if (!glass || ground) { c += col * ggx(s.n, v, ln, max(s.r, .14), f0) * .55; }
@@ -100,6 +101,7 @@ fn lampLight(c0: vec3f, i: VO, s: Sf, mat: u32, v: vec3f, da: vec3f, f0: vec3f, 
   } // floodlit monument
   let own = CAR && ((mat == 13u && i.e.x > .5) || mat == 15u); // the player's own paint and glass
   let film = select(0., .5, mat == 13u && i.e.y > .28 && i.e.y < .32); // the stripes of a police car throw light back to where it comes from
+  if (F.par.y < .01 && F.carI.x <= 0. && F.carI.y <= 0. && F.focus.w < .5) { return c; } // by day
   if (F.carI.x > .0 && !own) {
     let fw = vec3f(sin(F.car.w), -.035, cos(F.car.w));
     let rt = vec3f(fw.z, 0., -fw.x);
@@ -175,6 +177,7 @@ struct FO { @location(0) c: vec4f, @location(1) v: vec2f };
 fn fog(c: vec3f, w: vec3f, d: vec3f, dist: f32) -> vec3f {
   let k = 1. - exp(-pow(dist * F.horizon.a, 1.35) * exp(-max(w.y, 0.) * .008));
   if (k < .0015) { return c; }
-  let fc = skySoft(normalize(vec3f(d.x, max(d.y, .04), d.z)), 5.) * .92;
+  // the sky at the horizon, so that the city fades into it without an edge
+  let fc = skySoft(normalize(vec3f(d.x, max(d.y, .02), d.z)), 3.);
   return mix(c, fc, sat(k));
 }
