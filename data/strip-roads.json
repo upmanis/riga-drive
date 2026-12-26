@@ -391,5 +391,5 @@
   "1534544995": {"lanes": "2", "width": "8.3", "maxspeed": "50"},
   "1559395718": {"lanes": "2", "width": "7.2", "maxspeed": "30"},
   "1565415281": {"lanes": "2", "width": "7.5", "source:width": "typical", "maxspeed": "30"},
-  "1565415282": {"lanes": "2", "width": "7.5", "source:width": "typical", "maxspeed": "30"}
+  "1565415282": {"lanes": "2", "width": "7.5", "source:width": "typical", "maxspeed": "30", "tunnel": null, "layer": null}
 }

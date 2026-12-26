@@ -7,10 +7,24 @@ import { readFileSync } from 'node:fs';
 const read = n => JSON.parse(readFileSync(new URL('../../data/' + n, import.meta.url)));
 const ROADS = read('strip-roads.json');
 const PIECES = read('strip-pieces.json');
+/**
+ * Streets that got lost between the city and the strip: 20 m of Vienības gatve, whose city end is a way of its own.
+ * On the loop at the airport the road under the new railway station is called a tunnel on the map; it lies level with the ground,
+ * so data/strip-roads.json takes that away.
+ */
+const LOST = [
+  {
+    type: 'way',
+    id: 391001591,
+    nodes: [3370017290, 26841285],
+    tags: { highway: 'secondary', name: 'Vienības gatve', surface: 'paving_stones', lanes: '4', width: '13.5' },
+  },
+];
 
 /** The elements of the map with the tags above. Changes nothing outside the strip. */
 export function stripRoads(elements) {
-  const out = [];
+  const strip = elements.some(e => e.strip); // not on the maps of other places
+  const out = strip ? [...LOST] : [];
   let next = 7e12;
   for (const e of elements) {
     const pieces = e.type === 'way' && e.strip && e.tags && PIECES[e.id];
