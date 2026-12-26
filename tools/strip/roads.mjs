@@ -21,12 +21,22 @@ const LOST = [
   },
 ];
 
+/**
+ * Rooms under the raised road at the airport terminal. A road is cut by every house, so these two would close it: here they are roofs,
+ * which are not in the way of a street. The model of the terminal stands for them (parts in its model.mjs).
+ */
+const BELOW_ROAD = new Set([1529650132, 628393739]);
+
 /** The elements of the map with the tags above. Changes nothing outside the strip. */
 export function stripRoads(elements) {
   const strip = elements.some(e => e.strip); // not on the maps of other places
   const out = strip ? [...LOST] : [];
   let next = 7e12;
   for (const e of elements) {
+    if (e.type === 'way' && BELOW_ROAD.has(e.id)) {
+      out.push({ ...e, tags: { ...e.tags, building: 'roof' } });
+      continue;
+    }
     const pieces = e.type === 'way' && e.strip && e.tags && PIECES[e.id];
     if (!pieces) {
       out.push(e);
