@@ -180,7 +180,7 @@ class Skin {
       return [{ p: [p[0], p[1], p[2]], mat }, { p: [p[0], p[2], p[3]], mat }];
     });
     for (const f of all) {
-      const s = span(f.p.map(at)), t = on(f.p[0].slice(3), f) ? T.filter(q => meet(q[1], s)) : [];
+      const s = span(f.p.map(at)), nm = norm(f.p.reduce((a, v) => [a[0] + v[3], a[1] + v[4], a[2] + v[5]], [0, 0, 0])), t = on(nm, f) ? T.filter(q => meet(q[1], s)) : [];
       if (!t.length) { out.push(f); continue; }
       const q = f.p.map(at), whole = !outline.some((o, i) => cuts(q, o, outline[(i + 1) % outline.length]));
       const [a, b] = whole ? holds(outline, middle(q)) ? [[f.p], []] : [[], [f.p]] : cutFace(f.p, t.map(q => q[0]), at).map(l => join(l, at));
@@ -272,10 +272,10 @@ const endZ = (x, y, e) => {
 
 // ---- outlines on the side, [z, y] ----
 /** all the glass with its black frames, the door window, the quarter window behind it, and the door along the middle of its gap */
-const WINDOWS = [[.8, .79], [.39, 1.08], [-.4, 1.075], [-.58, .79]];
-const PANE = soft([[.74, .8], [.4, 1.068], [-.2, 1.075], [-.23, .8]], .015);
+const WINDOWS = [[.82, .78], [.52, .935], [.31, 1.07], [-.4, 1.077], [-.58, .78]];
+const PANE = soft([[.76, .8], [.5, .925], [.34, 1.05], [-.2, 1.07], [-.23, .8]], .015);
 const LAST = soft([[-.28, .8], [-.28, 1.072], [-.4, 1.06], [-.56, .8]], .012);
-const DOOR = [[.82, .25], [.82, .78], [.78, .8], [.39, 1.08], [-.22, 1.09], [-.25, .8], [-.28, .78], [-.28, .25]];
+const DOOR = [[.82, .25], [.82, .78], [.78, .8], [.5, .94], [.3, 1.06], [-.22, 1.075], [-.25, .8], [-.28, .78], [-.28, .25]];
 /** wheel arches: [z, y, radius], and the corners of their edge from the sill in front of the wheel over it to the sill behind */
 const ARCHES = [[AX, .316, .355], [-AX, .331, .38]];
 const archOf = ([z, y, r]) => {
@@ -414,7 +414,7 @@ export function body() {
   const LOWER = [PLASTIC[0], PLASTIC[1], [0, 0]], W2 = .007;
 
   // ---- glass ----
-  const SCREEN = soft([[0, .955], [.35, .925], [.6, .85], [.745, .76], [.6, .29], [.35, .305], [0, .315]], .03);
+  const SCREEN = soft([[0, .955], [.35, .925], [.6, .85], [.76, .75], [.63, .27], [.35, .305], [0, .315]], .03);
   const PANEL = [[0, .925], [.33, .897], [.56, .83], [.7, .75], [.575, .32], [.33, .33], [0, .34]];
   const BACK = soft([[0, -.435], [.5, -.44], [.5, -.635], [0, -.635]], .03);
   k.fill(xz, SCREEN, BLACK, above).fill(xz, PANEL, MAT.glass, above).fill(xz, grow(BACK, .02), BLACK, above).fill(xz, BACK, MAT.glass, above);
@@ -541,7 +541,7 @@ export function body() {
 
   // ---- mirrors ----
   // sections from the foot outwards: [x, rear and front end, lower and upper end]; a flat arm from the front of the door
-  const shell2 = [[.88, .58, .74, .85, .915], [.92, .56, .76, .84, .925], [.98, .55, .77, .835, .93], [1.04, .56, .76, .84, .925], [1.08, .58, .74, .85, .915],
+  const shell2 = [[.905, .58, .74, .85, .915], [.93, .56, .76, .84, .925], [.98, .55, .77, .835, .93], [1.04, .56, .76, .84, .925], [1.08, .58, .74, .85, .915],
     [1.095, .61, .71, .865, .9]];
   const MR = 16, bend = (c, n) => Math.sign(c) * Math.abs(c) ** n;
   const on3 = ([x, z0, z1, y0, y1], i) => {
@@ -559,8 +559,8 @@ export function body() {
   const mirrorGlass = soft([[.91, .855], [1.065, .855], [1.075, .905], [1.04, .918], [.91, .915]], .012, [0, .33, .67, 1]);
   for (const t of parts(mirrorGlass)) both(...t.map(([x, y]) => [x, y, .575]), CHROME, true);
   for (const g of [1, -1]) {
-    box(m, [g > 0 ? .84 : -.96, .845, .63], [.12, .02, .06], PAINT);
-    box(m, [g > 0 ? .83 : -.86, .8, .62], [.03, .05, .08], PAINT);
+    box(m, [g > 0 ? .84 : -.96, .845, .63], [.12, .02, .06], BLACK);
+    box(m, [g > 0 ? .83 : -.86, .8, .62], [.03, .05, .08], BLACK);
   }
   // wipers
   for (const [a, b] of [[.45, -.1], [-.05, -.6]]) {
@@ -589,7 +589,9 @@ export function body() {
 // ---- front doors, see doors.mjs ----
 export const DOORS = {
   outline: DOOR, window: PANE, mirror: { z: [.53, .8], y: [.79, .95], x: .9 },
-  hinge: [.86, .8], paint: PAINT, thick: .055, jamb: .07, min: .6,
+  // the black arm of the mirror reaches into the door: a part of its own, not the skin of the door
+  also: f => f.every(v => v[11] === BLACK[0] && v[8] === BLACK[1][0] && v[1] > .79 && v[1] < .95 && v[2] > .6 && v[2] < .8 && Math.abs(v[0]) > .8),
+  hinge: [.86, .8], paint: PAINT, thick: .055, jamb: .07, min: .3,
   cabin: { floor: FLOOR, roof: 1.08, dash: .55, back: -.52, half: .76, top: .52, belt: .78, front: 1, gap: .006,
     seat: [.36, .25, -.08], wheel: [.36, .66, .32], wide: .85,
     // only faces that look outwards, above the belt, and not the buttresses: the walls of cut openings would be pushed out through the paint

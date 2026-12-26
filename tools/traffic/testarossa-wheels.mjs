@@ -5,7 +5,7 @@ const INCH = .0254, TAU = Math.PI * 2, SIDES = 40;
 /** width of the tyre, radius of rim and tyre, width of the rim, height of the wheel face over the middle of the tyre from hub to rim, radius of the disc */
 export const FRONT = { wide: .225, rim: 8 * INCH, r: .316, j: 8 * INCH, face: [[.05, .068], [.1, .072], [.15, .082], [.2, .098]], disc: .145, in: 0 };
 export const REAR = { wide: .255, rim: 8 * INCH, r: .331, j: 10 * INCH, face: [[.05, .08], [.1, .084], [.15, .095], [.2, .112]], disc: .145, in: 0 };
-const SILVER = [M.CHROME, [.3, .305, .315], [0, 0]], LIP = [M.CHROME, [.6, .61, .62], [0, 0]], WELL = [M.METAL, [.035, .035, .036], [0, 0]],
+const SILVER = [M.CHROME, [.5, .505, .515], [0, 0]], LIP = [M.CHROME, [.6, .61, .62], [0, 0]], WELL = [M.METAL, [.035, .035, .036], [0, 0]],
   IRON = [M.METAL, [.26, .26, .265], [0, 0]], HAT = [M.METAL, [.09, .09, .095], [0, 0]], NUT = [M.CHROME, [.22, .22, .23], [0, 0]],
   CAP = [M.RUBBER, [.012, .012, .013], [0, 0]], BLACK = [M.METAL, [.025, .025, .027], [0, 0]];
 
