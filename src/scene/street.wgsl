@@ -91,7 +91,8 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   s.r = r;
   if (wet > 0.) { // stone soaks up water and turns dark; water stands only in low spots, and first of all in the joints
     let joint = min(length(n.xy), .6) * .16 * (1. - kA);
-    puddle = sat(sst(.65, .76, nz + gut * .16 + joint + (vnoise(g * 2.3) - .5) * .1) * (1. - kG)) * wet * (1. - .45 * kS); // rounded setts stand out of the water
+    let low = nz + gut * .16 + joint + (vnoise(g * 2.3) - .5) * .1;
+    puddle = sat(sst(.67, .78, low) * (1. - kG)) * wet * (1. - .45 * kS); // rounded setts stand out of the water
     s.a = a * mix(1., .54, w);
     s.r = mix(r, mix(.5, .4, kA), w);
   }

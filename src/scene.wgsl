@@ -344,7 +344,8 @@ fn shade(i: VO, ff: bool) -> FO {
   var ao = s.ao; if (!REFL && mat != 19u) { ao *= textureSampleLevel(tAO, sC, uv, 0.).r; }
   let up = s.n.y * .5 + .5;
   let vis = mix(1., .38, den);
-  var amb = mix(skySoft(vec3f(s.n.x, .25, s.n.z), 7.) * .55, skySoft(vec3f(s.n.x * .4, .9, s.n.z * .4), 7.), up) * vis * mix(.5, 1., up) * F.drift.w;
+  let top = textureSampleLevel(tSky, sR, vec2f(.5, .06), 7.).rgb;
+  var amb = mix(skySoft(vec3f(s.n.x, .25, s.n.z), 7.) * .55, top, up) * vis * mix(.5, 1., up) * F.drift.w;
   amb += F.par.y * vec3f(1., .7, .46) * .11 * exp(-hy * .12) * (1.2 - .5 * up) * (1.3 + .1 * den); // light bounced from lamps
   var gi = vec3f(0.);
   if (REFL) { gi = F.sunCol.rgb * F.sun.w * F.sunCol.a * .035 * vis; } else {
@@ -411,7 +412,9 @@ fn shade(i: VO, ff: bool) -> FO {
     } else { P = textureSampleLevel(tRefl, sC, ru, lod).rgb; }
     env = mix(P, sk, sst(5., 10., abs(dot(F.mirror.xyz, i.w) + F.mirror.w)) * step(dist, 400.));
   }
-  var spec = env * fr * mix(1., ao, .8); if (s.r > .5) { spec *= 1. - (s.r - .5) * 1.3; } if (ground) { spec *= mix(.35, 1., max(puddle, step(15.5, f32(mat)) * (1. - wet * .67))); }
+  var spec = env * fr * mix(1., ao, .8);
+  if (s.r > .5) { spec *= 1. - (s.r - .5) * 1.3; }
+  if (ground) { spec *= mix(.35, 1., max(puddle, step(15.5, f32(mat)) * (1. - wet * .76))); }
   c += spec;
   if (s.coat > 0.) {
     let paint = CAR && mat == 13u;

@@ -45,12 +45,13 @@ fn shadow(w: vec3f, n: vec3f, fp: vec2f) -> f32 {
   if (c == 3) { return 1.; }
   let uv = q.xy * vec2f(.5, -.5) + .5; let a = chance * 6.283; var s = 0.; let r = select(1.6, 2.4, c == 0) / 2048.;
   let rot = vec2f(cos(a), sin(a)) * r;
-  for (var k = 0; k < 8; k++) {
+  let looks = select(5, 8, c == 0); // the coarser maps are blurred enough by themselves; the pictures before and after fill in the rest
+  for (var k = 0; k < looks; k++) {
     let o = DISC[k];
     s += textureSampleCompareLevel(tShadow, sS, uv + vec2f(o.x * rot.x - o.y * rot.y, o.x * rot.y + o.y * rot.x), c, q.z -
       select(.0006 * f32(c + 1), .00013, c == 0) /* 13 cm close by, so that feet stand in their shadow */);
   }
-  return s / 8.;
+  return s / f32(looks);
 }
 fn ggx(n: vec3f, v: vec3f, l: vec3f, r: f32, f0: vec3f) -> vec3f {
   let h = normalize(v + l);
@@ -100,6 +101,7 @@ fn lampLight(c0: vec3f, i: VO, s: Sf, mat: u32, v: vec3f, da: vec3f, f0: vec3f, 
   } // floodlit monument
   let own = CAR && ((mat == 13u && i.e.x > .5) || mat == 15u); // the player's own paint and glass
   let film = select(0., .5, mat == 13u && i.e.y > .28 && i.e.y < .32); // the stripes of a police car throw light back to where it comes from
+  if (F.par.y < .01 && F.carI.x <= 0. && F.carI.y <= 0. && F.focus.w < .5) { return c; } // by day
   if (F.carI.x > .0 && !own) {
     let fw = vec3f(sin(F.car.w), -.035, cos(F.car.w));
     let rt = vec3f(fw.z, 0., -fw.x);
