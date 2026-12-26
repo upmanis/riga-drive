@@ -1,10 +1,10 @@
 import type { EngineKind } from './vehicles';
 /** the kinds as numbers, for EngineCore.kind */
-export const KINDS: Record<EngineKind, number> = { six: 0, four: 1, diesel: 2, flat: 3, electric: 4 };
+export const KINDS: Record<EngineKind, number> = { six: 0, four: 1, diesel: 2, flat: 3, electric: 4, v8: 5 };
 /**
  * Engines, calculated sample by sample. The main one is a straight-six engine like the BMW M50 (2.5 litres, firing order 1-5-3-6-2-4), worked out from its working cycle; no recordings.
  * Each cylinder sends a pressure pulse into one of two exhaust branches (cylinders 1-3 and 4-6). The branches differ slightly in length, join, and pass a pipe and a silencer.
- * The four-cylinder petrol engine, the flat six and the diesel are the same machine with other numbers; the diesel also knocks. The electric motor is a few tones that follow its turning.
+ * The four-cylinder petrol engine, the flat six, the V8 and the diesel are the same machine with other numbers; the diesel also knocks. The electric motor is a few tones that follow its turning.
  * A change of engine, and switching off, first fades out, so nothing clicks; every engine is built at the start, so nothing is allocated later.
  * The class must not refer to anything outside itself: its source text is loaded into the audio thread.
  */
@@ -27,7 +27,13 @@ export class EngineCore {
       { every: 120, tick: 60, order: [0, 5, 1, 3, 2, 4], gain: [1, .93, 1.05, .97, 1.04, .92], side: [0, 0, 0, 1, 1, 1], top: 7500, rest: .22, full: .9, rough: .1, width: 9,
         sway: .035, air: 1.5, rasp: 1.15, valves: 1.3, knock: 0, vol: 1.05, d: lines(.0027, .0033, .0088),
         bq: [bp(105, .9), bp(235, 1.7), bp(610, 1.8), bp(210, 1.6), bp(500, 2), bp(1120, 2.3), bp(2300, .8), bp(6100, .9)] },
-    ]; this.v = this.voices[0]; this.d = this.v.d; this.bq = this.v.bq;
+    ];
+    // V8 with two turbochargers (4 is the electric motor, which has no cylinders). Its crank stands crosswise, so each side of the exhaust gets its pulses unevenly:
+    // that is the burble of a V8. The order of firing is 1-5-4-2-6-3-7-8.
+    this.voices[5] = { every: 90, tick: 45, order: [0, 4, 3, 1, 5, 2, 6, 7], gain: [1, .93, 1.06, .97, 1.05, .92, 1.02, .95], side: [0, 0, 0, 0, 1, 1, 1, 1], top: 7000,
+      rest: .26, full: .9, rough: .1, width: 10, sway: .04, air: .9, rasp: 1.1, valves: .7, knock: 0, vol: 1.05, d: lines(.0046, .0058, .0149),
+      bq: [bp(78, .9), bp(168, 1.6), bp(410, 1.8), bp(160, 1.5), bp(370, 2), bp(840, 2.2), bp(1700, .7), bp(4700, .9)] };
+    this.v = this.voices[0]; this.d = this.v.d; this.bq = this.v.bq;
   }
   /** starts the wanted engine from rest */
   private change() {

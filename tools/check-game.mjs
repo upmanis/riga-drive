@@ -149,7 +149,12 @@ async function drive(vite) {
       }
       return { id: p.id, sprint, fast, stop: dry[p.id], bend };
     });
-    const top = all.find(p => p.id === best);
+    const top = all.find(p => p.id === best),
+      tall = all.find(p => p.id === 'gclass'),
+      sure = all.find(p => p.id === 'superb');
+    // the G 63 is quick straight ahead (factory: 4.4 s, 240 km/h), but no match for the police car in a bend
+    need(Math.abs(tall.sprint - 4.4) < 0.3 && Math.abs(tall.fast - 240) < 6, `The G 63 needs ${tall.sprint.toFixed(2)} s and reaches ${tall.fast.toFixed(0)} km/h`);
+    need(tall.bend < sure.bend, `The G 63 holds ${tall.bend.toFixed(2)} g in a bend, the police car ${sure.bend.toFixed(2)}`);
     for (const p of all) {
       if (p === top) continue;
       need(top.sprint < p.sprint, `${p.id} is at 100 km/h after ${p.sprint.toFixed(2)} s, ${best} after ${top.sprint.toFixed(2)} s`);

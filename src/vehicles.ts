@@ -9,7 +9,7 @@ import { CYCLES, type Pace } from './cycle/profiles';
 export interface Shape { /** half width, half length, and how far the middle of the body lies in front of the middle of the axles */ hw: number; hl: number; zc: number; mass: number; /** resistance to turning */ iz: number }
 /** a part of the body as flat faces: outward direction (up, forwards) and distance */
 export interface Hull { hw: number; faces: number[][] }
-export type EngineKind = 'six' | 'four' | 'flat' | 'diesel' | 'electric';
+export type EngineKind = 'six' | 'four' | 'flat' | 'v8' | 'diesel' | 'electric';
 export interface Profile {
   /** as in SPEC of tools/traffic; 'e36' has a model of its own */ id: string; body: Shape;
   /** from the origin to the front and rear axle, half the track, wheel radius, height of the centre of mass */ a: number; b: number; tr: number; wr: number; cg: number;
@@ -134,6 +134,22 @@ const PORSCHE911: Profile = {
   tops: { bonnet: [1, .86], roof: 1.3, boot: [-1.6, .98] }, door: [N.hw, -.02, .42],
   cam: { near: [6.1, 1.85], far: [9.6, 3], bonnet: [1.1, 1.08] }, engine: 'flat',
 };
+const G = shape(2.285, 2.588, 1.984, 2565);
+/**
+ * Mercedes-AMG G 63: V8 with two turbochargers, 585 hp, nine gears, all wheels, 40 : 60. Very quick straight ahead, but tall and heavy: it leans, dives, takes long to stop
+ * and runs wide in bends. Factory: 0 to 100 km/h in 4.4 s, 240 km/h with the AMG Driver's Package. Power, torque and gears are the real ones; grip, brakes and springs are estimates.
+ */
+const GCLASS: Profile = {
+  id: 'gclass', seatX: .4, body: G, ...on(1.445, 1.65), wr: .397, cg: .84,
+  torque: pull(850, 430, 2400, 7100), idle: 700, limit: 7000, up: 6200, down: 2500, shiftUp: .1, shiftDown: .08, launch: 3000,
+  gears: [5.36, 3.25, 2.26, 1.64, 1.22, 1, .87, .72, .61], final: 3.27, efficiency: .92, front: .4, reverse: [11000, 9], brake: 29500, brakeFront: .7,
+  grip: [.92, .82, .66], rear: 1.16, stiff: [7.6, 11], hand: .74, calm: 9, traction: .97, lock: .56, lockAt: 10, lockLeast: .032, lockRate: 2.3,
+  drag: 1.24, roll: 330, rollGrass: 620,
+  heave: [170, 17], pitching: [105, 12.5], rolling: [88, 11], dive: .0082, lean: .0125,
+  hull: hull(G, [1, 2.28, .05], 1.25, .8, [1.3, .72, .33], 1.95, [1.3, -2.3, .12]),
+  tops: { bonnet: [.75, 1.27], roof: 1.96, boot: [-2.35, 1.95] }, door: [.87, .02, .93],
+  cam: { near: [7, 2.6], far: [10.6, 3.9], bonnet: [1.05, 1.62] }, engine: 'v8',
+};
 /** every vehicle that can be driven, by id */
-export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, VAZ2106, PORSCHE911, ...CYCLES].map(p => [p.id, p]));
+export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, VAZ2106, PORSCHE911, GCLASS, ...CYCLES].map(p => [p.id, p]));
 export const profile = (id: string): Profile => PROFILES[id] ?? E36;
