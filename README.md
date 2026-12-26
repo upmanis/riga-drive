@@ -291,6 +291,7 @@ For `'building'` (follow `radisson`). These get no signs from `tools/signage.mjs
 | Field | Meaning |
 |---|---|
 | `ownFoot` | `true`: the model builds the wall between the pavement and lower ground around the building itself, down to `lo`; otherwise it is plain grey |
+| `ownWalls` | `true`: only the `walls` and `circles` that `build` returns are solid, not the outline from the map. For an outline that holds more than the building, such as the boarding bridges of `airport-terminal` |
 | `build({ mesh, far, put, ground, rings, lo, base })` | Builds into the mesh of the tile. `rings` is the outline from the map, the outer one first; `lo` is the lowest ground around it, usually below 0; `base` is the height of the pavement above sea level; `far` is the mesh for the distance, for a shape that `shells` cannot show (follow `national-library`). The outline becomes a collider by itself. Returns the parts below |
 | `place({ at, put, groundH })` | Instead of `build`, for a model that is only placed, on the ground as it is (follow `apsara`). `at` is the middle of its outline. May return `walls` and `circles` |
 | `meshes()` | Shared models that `place` or `build` puts, by name: `[near, far]` |

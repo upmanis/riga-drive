@@ -35,6 +35,22 @@ const SIGN = hex('#1d2f86');
 const FOOT = 8.6;
 const APRON = 10;
 const DECK = 13.62;
+/** v of the boarding bridges at each long wall of the piers, from data/airport-stands.json: the wall has a door there */
+const GATES = {
+  Bn: [-163.5, -122.9, -82.3],
+  Bs: [-202.0, -159.2],
+  Cn: [-199.8, -159.7, -112.5, -74.1],
+  Cs: [-207.0, -151.3, -103.4],
+};
+/** outline of the terminal on the ground: the one of the map without the boarding bridges, which cars and vans pass under */
+const BODY = [
+  [-65.9, -36.1], [-65.8, -44.1], [-120.4, -43.9], [-120.7, -31.1], [-193.4, -30.6], [-193.2, -36.8], [-240.2, -36.9], [-240.1, -24.4], [-270.9, -24.2],
+  [-271, -237.6], [-240.4, -237.8], [-239.9, -52.2], [-197.4, -52.5], [-197.2, -57.6], [-167.1, -57.2], [-167.2, -52.6], [-69.1, -54.5], [-7.3, -54.6],
+  [-6.2, -56.6], [-.1, -59.5], [16.2, -59.5], [17.3, -83.7], [17.3, -205.7], [34.2, -205.7], [34.4, -62.7], [36.6, -57.9], [51.1, -66], [61, -72],
+  [59.8, -84.6], [60.7, -89.3], [66.6, -98.1], [73.1, -102.1], [80.6, -103.5], [87.7, -102.3], [94.4, -98.4], [99.2, -92.5], [101.8, -83.3],
+  [100.7, -75.5], [94.7, -66.7], [88.8, -62.7], [83.6, -61.5], [83.9, -49.5], [107.9, -51.7], [107.9, -56.7], [162.7, -56.1], [162.1, -6.3], [143.8, -6.1],
+  [122.4, -3], [122.3, -6.4], [113.3, -6.5], [113.3, 0], [0, 0], [0, -3.9], [-11.1, -5.6], [-11, -1.6], [-67.7, 1.9],
+];
 /** columns of the porch at the south end of the arrivals building */
 const PORCH = [[94.6, 16.8], [94.6, 22.9], [88.2, 16.8], [88.2, 22.9]];
 /** the parapet between the raised road and the arrivals building, open at the footbridges */
@@ -359,18 +375,23 @@ function build({ mesh, base = 9.9 }) {
 
   // ---------- pier B, pier C and the connector ----------
   /** a long block of two storeys. skip: sides without walls; open: [from, to] on a side where a road runs through */
-  const pier = (u0, u1, v0, v1, top, skip = '', { step = 3, rim = 1.2 } = {}) => {
+  const pier = (u0, u1, v0, v1, top, skip = '', { step = 3, rim = 1.2, inset = {}, gates = {} } = {}) => {
     const s = F.sides(u0, u1, v0, v1);
     const used = Object.entries(s).filter(([k]) => !skip.includes(k));
-    for (const [, g] of used) {
-      // the outline is the edge of the roof; the walls stand further in
-      const IN = 1.1;
+    for (const [side, g] of used) {
+      // the numbers are the edge of the roof; the walls stand further in
+      const IN = inset[side] ?? 1.1;
+      const LEDGE = Math.min(.95, IN + .1);
       const f = new Face(mesh, [g.P(0, 0, -IN)[0], g.P(0, 0, -IN)[2]], [g.P(g.L, 0, -IN)[0], g.P(g.L, 0, -IN)[2]], -base);
       // where it joins another building the wall runs on
-      const joins = q => !used.some(([, o]) => o !== g && Math.min(Math.hypot(o.P(0, 0, 0)[0] - q[0], o.P(0, 0, 0)[2] - q[2]),
+      const next = q => used.find(([, o]) => o !== g && Math.min(Math.hypot(o.P(0, 0, 0)[0] - q[0], o.P(0, 0, 0)[2] - q[2]),
         Math.hypot(o.P(o.L, 0, 0)[0] - q[0], o.P(o.L, 0, 0)[2] - q[2])) < .1);
-      const l = joins(g.P(0, 0, 0)) ? 0 : IN;
-      const h = f.L - (joins(g.P(g.L, 0, 0)) ? 0 : IN);
+      const back = q => {
+        const o = next(q);
+        return o ? inset[o[0]] ?? 1.1 : 0;
+      };
+      const l = back(g.P(0, 0, 0));
+      const h = f.L - back(g.P(g.L, 0, 0));
       f.wall(l, FOOT, h, APRON + .3, PLINTH, M.PLASTER);
       const n = Math.max(1, Math.round(f.L / 14.4));
       const us = range(l, h, n);
@@ -386,11 +407,20 @@ function build({ mesh, base = 9.9 }) {
         if (i % 4 === 1) f.box(c - 2, APRON, c + 2, APRON + 3.1, .01, .06, STEEL, M.METAL);
         else glazed(f, a + 1.6, b - 1.6, [11.7, 13.2], { step: 2.8, col: FRAME, d: .02, mirror: .5 });
       }
-      // sloping ledge at the floor above
-      f.quad([l, 13.75, .95], [h, 13.75, .95], [h, 14.55, 0], [l, 14.55, 0], null, STEEL, M.ROOF_METAL);
-      f.quad([l, 13.6, .95], [h, 13.6, .95], [h, 13.75, .95], [l, 13.75, .95], null, LIGHT, M.METAL);
-      f.quad([l, 13.6, 0], [h, 13.6, 0], [h, 13.6, .95], [l, 13.6, .95], null, mul(STEEL, .7), M.METAL);
+      // sloping ledge at the floor above, mitred at the corners
+      const l0 = l - (l ? LEDGE : 0);
+      const h0 = h + (h < f.L ? LEDGE : 0);
+      f.quad([l0, 13.75, LEDGE], [h0, 13.75, LEDGE], [h, 14.55, 0], [l, 14.55, 0], null, STEEL, M.ROOF_METAL);
+      f.quad([l0, 13.6, LEDGE], [h0, 13.6, LEDGE], [h0, 13.75, LEDGE], [l0, 13.75, LEDGE], null, LIGHT, M.METAL);
+      f.quad([l, 13.6, 0], [h, 13.6, 0], [h0, 13.6, LEDGE], [l0, 13.6, LEDGE], null, mul(STEEL, .7), M.METAL);
       glazed(f, l, h, [14.5, 16.1, 17.7, top - .75], { step, col: JOINT, mirror: .55, t: .05 });
+      // doors to the boarding bridges: a frame of steel round a dark opening
+      for (const v of gates[side] ?? []) {
+        const c = side === 'n' ? v1 - v : v - v0;
+        const out = IN < 1 ? 1.3 : .75;
+        f.box(c - 1.7, 13.9, c + 1.7, 17.3, 0, out, STEEL, M.METAL, undefined, 'lrtb');
+        f.wall(c - 1.35, 14.15, c + 1.35, 16.9, mul(DARK, .5), M.METAL, undefined, out + .01);
+      }
       // eaves: a rounded edge of sheet on brackets
       g.quad([0, top - .75, -IN], [g.L, top - .75, -IN], [g.L, top - .5, 0], [0, top - .5, 0], null, mul(LIGHT, .7), M.METAL);
       g.quad([0, top - .5, 0], [g.L, top - .5, 0], [g.L, top - .28, -.04], [0, top - .28, -.04], null, LIGHT, M.METAL);
@@ -403,16 +433,16 @@ function build({ mesh, base = 9.9 }) {
     F.rect(u0 + cut('n'), u1 - cut('s'), v0 + cut('w'), v1 - cut('e'), top, ROOF);
   };
   // pier B, from the hall to the west
-  pier(14.6, 37.2, -205.8, -47, 19.78, 'e');
+  pier(14.6, 37.2, -205.8, -47, 19.78, 'e', { inset: { n: 2.7, s: 2.9, w: .3 }, gates: { n: GATES.Bn, s: GATES.Bs } });
   // the hall behind its eaves
-  for (const u of [14.6, 36]) F.face([u, -46.95], [u + 1.2, -46.95]).wall(0, FOOT, 1.2, 19.75, JOINT, M.METAL);
+  for (const u of [14.6, 34.2]) F.face([u, -46.95], [u + 3, -46.95]).wall(0, FOOT, 3, 19.75, JOINT, M.METAL);
   F.block(17, 36, -205, -203.6, 19.7, 20.3, LIGHT);
   unit(22, 24.6, -190, -184, 19.76, 1.6);
   unit(27, 29, -126, -119, 19.76, 1.8);
   unit(21.5, 23.3, -102, -97, 19.76, 1.7);
   for (const [u, v] of [[18, -200], [20, -141], [22, -60], [24, -57]]) vent(u, v, 19.76);
   // pier C
-  pier(-271, -240, -238, -29, 19.68, 'e');
+  pier(-271, -240, -238, -29, 19.68, 'e', { inset: { n: .3, s: .3, w: .3 }, gates: { n: GATES.Cn, s: GATES.Cs } });
   for (let k = 0; k < 11; k++) {
     const v = -185 + k * 11.9;
     F.block(-260.2, -257.8, v - 2.6, v + 2.6, 19.6, 20.45, SHEET);
@@ -603,10 +633,11 @@ function build({ mesh, base = 9.9 }) {
     hull(R(-120.5, -68.4, -54.6, -44), FOOT, 19.2, GLASSY), hull(round, FOOT, 16, GLASSY, SHEET), hull(R(41.2, 76.6, 15.6, 24.5), 13.7, 17.4, GLASSY),
       hull(R(29.4, 96.6, 15.6, 25.1), 8.4, 14.4, WHITE),
   ];
-  // solid: the arrivals building and the posts of the shelter; the outline of the terminal itself is solid anyway
+  // solid: the arrivals building and the posts of the shelter; the terminal itself without its boarding bridges
   const walls = [];
   const around = [[29.7, 15.6], [84, 15.6], [84, 23.4], [29.7, 23.4]];
   around.forEach((p, i) => walls.push([F.at(...p), F.at(...around[(i + 1) % 4]), 1]));
+  BODY.forEach((p, i) => walls.push([F.at(...p), F.at(...BODY[(i + 1) % BODY.length]), 1]));
   for (const [x, y] of PARAPET) walls.push([F.at(x, 11.72), F.at(y, 11.72), 0]);
   const circles = [-10.5, -1].flatMap(u => [12.2, 17, 21.8].map(v => [...F.at(u, v), .15]));
   for (const c of PORCH) circles.push([...F.at(...c), .4]);
@@ -617,5 +648,6 @@ export default {
   parts: [1529650140, 1529650132, 628393739, 1529650136, 8000000020430, 8000000020432, 1255051690, 1131516813],
   replaces: 'building',
   ownFoot: true,
+  ownWalls: true,
   build,
 };
