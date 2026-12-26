@@ -55,6 +55,15 @@ for i,w in W.items():
 print('holds',holds)
 hz=unary_union([LineString([h[1],h[2]]).buffer(3,cap_style=2) for h in holds])
 def cut(ls,g,m=.6):return [x for l in ls for x in shapely.get_parts(LineString(l).difference(g)) if x.length>m]
+# red lines on asphalt look a little yellow too: the picture decides, dot by dot
+def hue(l):
+  q=[l.interpolate(k,normalized=True) for k in np.linspace(.02,.98,max(5,int(l.length*3)))];c=np.array([np.array(o[int((p.y-1740)*4)-1:int((p.y-1740)*4)+2,int((p.x+9200)*4)-1:int((p.x+9200)*4)+2]).reshape(-1,3).astype('f4') for p in q])
+  k=(c[...,0]-c[...,2]).argmax(1);c=c[np.arange(len(c)),k];return np.median(c[:,0]-c[:,1]),np.median(c[:,1]-c[:,2])
+keep=[]
+for l in A['yellow']:
+  h=hue(LineString(l)) if LineString(l).length>4 else (0,9)
+  (A['red'] if h[0]>3 and h[0]>h[1]+3 else A['white'] if h[1]<0 else keep).append(l)
+print('stays yellow',len(keep),'of',len(A['yellow']));A['yellow']=keep
 yel=cut(A['yellow'],unary_union([hz,pan]));cen=cut(A['centre'],unary_union([hz,pan]))
 E=[Point(l.coords[j]) for l in yel for j in(0,-1)];tr=STRtree(yel);tick=[];rest=[]
 for l in yel:

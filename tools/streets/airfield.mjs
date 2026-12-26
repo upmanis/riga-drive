@@ -1,8 +1,10 @@
-// Markings of the airfield and what stands on it: lights, signs, masts, fence and gates. Places and shapes come from data/airfield.json (see tools/strip/trace-airfield.py),
-// the models from tools/airfield-models.mjs. The ground itself: tools/airfield.mjs. Positions along the runway: s metres from its northern end, t metres west of its middle.
+// Markings of the airfield and what stands on it: lights, signs, masts, fence and gates. Places and shapes come from data/airfield.json (see
+// tools/strip/trace-airfield.py),
+// the models from tools/airfield-models.mjs. The ground itself: tools/airfield.mjs. Positions along the runway: s metres from its northern end, t
+// metres west of its middle.
 import { M } from '../geom.mjs';
 import { inside } from '../shared.mjs';
-import { AIRFIELD as A, AIR_EXT, nearAirfield } from '../airfield.mjs';
+import { AIRFIELD as A, AIR_EXT, nearAirfield, onAirfield } from '../airfield.mjs';
 
 const WHITE = [0.95, 0.95, 0.92];
 const YELLOW = [0.95, 0.6, 0.03];
@@ -68,7 +70,8 @@ export function airfield(tile, strip) {
   const close = (p, m) => p[0] > cx - m && p[0] < cx + cw + m && p[1] > cz - m && p[1] < cz + ch + m;
   const from = mesh.v.length;
   const band = (a, b, w, col = YELLOW) => {
-    if (Math.min(a[0], b[0]) < cx + cw && Math.max(a[0], b[0]) > cx && Math.min(a[1], b[1]) < cz + ch && Math.max(a[1], b[1]) > cz) strip(a, b, w, col, M.MARKING);
+    const [x0, x1, z0, z1] = [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+    if (x0 < cx + cw && x1 > cx && z0 < cz + ch && z1 > cz) strip(a, b, w, col, M.MARKING);
   };
   const line = (l, w, col, dash = 0) => {
     let acc = 0;
@@ -78,7 +81,10 @@ export function airfield(tile, strip) {
       const p = s => [a[0] + ((b[0] - a[0]) * s) / L, a[1] + ((b[1] - a[1]) * s) / L];
       if (L < 0.05) continue;
       if (!dash) band(a, b, w, col);
-      else for (let s = -(acc % (2 * dash)); s < L; s += 2 * dash) if (Math.min(L, s + dash) - Math.max(0, s) > 0.1) band(p(Math.max(0, s)), p(Math.min(L, s + dash)), w, col);
+      for (let s = -(acc % (2 * dash)); dash && s < L; s += 2 * dash) {
+        const [s0, s1] = [Math.max(0, s), Math.min(L, s + dash)];
+        if (s1 - s0 > 0.1) band(p(s0), p(s1), w, col);
+      }
       acc += L;
     }
   };
@@ -105,13 +111,14 @@ export function airfield(tile, strip) {
     for (const side of [-1, 1]) {
       for (let k = 0; k < 6; k++) bar(7, 37, side * (2.65 + 3.5 * k), 1.8); // threshold
       bar(332.5, 377.5, side * 13.9, 10); // aiming point
-      for (const [s, n] of [[150, 3], [450, 2], [600, 2], [750, 1]]) for (let k = 0; k < n; k++) bar(s, s + 22.5, side * (9.9 + 3.3 * k), 1.8); // touchdown zone
+      const zone = [[150, 3], [450, 2], [600, 2], [750, 1]]; // touchdown zone
+      for (const [s, n] of zone) for (let k = 0; k < n; k++) bar(s, s + 22.5, side * (9.9 + 3.3 * k), 1.8);
     }
   }
   band(at(R.length - 0.5, -25), at(R.length - 0.5, 25), 1.2, WHITE);
   paint('18', at(49.2, 0), R.u, 9, 0.85, WHITE, 0.62);
   paint('36', at(R.length - 49.2, 0), back, 9, 0.85, WHITE, 0.62);
-  for (const p of A.seen.crosses) for (const a of [0.785, 2.356]) band([p[0] - Math.cos(a) * 5, p[1] - Math.sin(a) * 5], [p[0] + Math.cos(a) * 5, p[1] + Math.sin(a) * 5], 1.1); // closed
+  for (const [x, z] of A.seen.crosses) for (const k of [-3.54, 3.54]) band([x - 3.54, z - k], [x + 3.54, z + k], 1.1); // closed
 
   // ---------- taxiways and aprons ----------
   for (const l of [...A.yellow, ...A.centre]) line(l, 0.2, YELLOW);
@@ -164,7 +171,8 @@ export function airfield(tile, strip) {
   A.seen.socks.forEach(p => thing('afSock', p, 0.9, 0.12));
   A.seen.glide.forEach((p, k) => thing('afGlide', p, k ? SOUTH : SOUTH + Math.PI, 0.45));
   A.seen.huts.forEach(p => thing('afHut', p, SOUTH, 1.5));
-  for (const [x, z, yaw] of A.masts) if (thing('afMast', [x, z], yaw, 0.6)) ownLights.push([x + Math.sin(yaw) * 9, smoothH(x, z) + 11, z + Math.cos(yaw) * 9, 1]);
+  for (const [x, z, yaw] of A.masts)
+    if (thing('afMast', [x, z], yaw, 0.6)) ownLights.push([x + Math.sin(yaw) * 9, smoothH(x, z) + 11, z + Math.cos(yaw) * 9, 1]);
 
   // ---------- signs: a box on two feet, lettered in front; behind it is plain ----------
   /** parts: [text, colour of the letters, colour of the ground]; d: where the reader is going */
@@ -220,9 +228,11 @@ export function airfield(tile, strip) {
   // ---------- fence and gates ----------
   for (const l of A.fences)
     for (let i = 0; i + 1 < l.length; i++) {
-      const [a, b] = [l[i], l[i + 1]];
+      let [a, b] = [l[i], l[i + 1]];
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (L < 0.1) continue;
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (onAirfield([mid[0] - ((b[1] - a[1]) / L) * 3, mid[1] + ((b[0] - a[0]) / L) * 3])) [a, b] = [b, a]; // the barbed wire leans outwards
       const n = Math.max(1, Math.round(L / 3));
       const yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
       for (let k = 0; k < n; k++) {

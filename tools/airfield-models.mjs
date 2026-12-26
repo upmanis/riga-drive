@@ -18,7 +18,9 @@ function edgeLight(colour, back, lod) {
     m.lathe([0, 0, 0], [[0.17, 0], [0.17, 0.025], [0.05, 0.045]], n, DARK, M.METAL);
     m.lathe([0, 0, 0], [[0.024, 0.04], [0.024, 0.2], [0.075, 0.22], [0.085, 0.27]], n, YELLOW, M.METAL);
   } else m.tube([0, 0, 0], [0, 0.25, 0], 0.03, 0.05, 3, YELLOW, M.METAL);
-  if (!back) m.lathe([0, 0, 0], [[0.08, 0.27], [0.078, 0.34], [0.05, 0.4], [0, 0.42]], n, LIGHT[colour], M.LAMP);
+  // from afar the lens is drawn larger than it is: its glare is what one sees of it
+  const lens = lod ? [[0.17, 0.26], [0.17, 0.42], [0, 0.56]] : [[0.08, 0.27], [0.078, 0.34], [0.05, 0.4], [0, 0.42]];
+  if (!back) m.lathe([0, 0, 0], lens, n, LIGHT[colour], M.LAMP);
   else {
     m.box([-0.09, 0.27, 0], [0.18, 0.15, 0.08], LIGHT[colour], M.LAMP, undefined, 'xXYZ');
     m.box([-0.09, 0.27, -0.08], [0.18, 0.15, 0.08], LIGHT[back], M.LAMP, undefined, 'xXYz');
@@ -26,12 +28,13 @@ function edgeLight(colour, back, lod) {
   return m;
 }
 
-/** One of the four boxes of the slope indicator beside a runway. How many show red depends on how high the pilot is; here two are red and two white, as on the right slope. */
+/** One of the four boxes of the slope indicator beside a runway. Two show red and two white, as on the right slope. */
 function papi(colour, lod) {
   const m = new Mesh();
   if (!lod) for (const x of [-0.5, 0.5]) for (const z of [-0.45, 0.45]) m.tube([x, 0, z], [x, 0.42, z], 0.025, 0.025, 5, STEEL, M.METAL);
   m.box([-0.7, 0.42, -0.6], [1.4, 0.34, 1.2], ORANGE, M.METAL);
-  for (const x of lod ? [0] : [-0.4, 0, 0.4]) m.box([x - (lod ? 0.55 : 0.13), 0.5, 0.6], [lod ? 1.1 : 0.26, 0.18, 0.02], LIGHT[colour], M.LAMP, undefined, 'xXYZ');
+  const w = lod ? 1.1 : 0.26;
+  for (const x of lod ? [0] : [-0.4, 0, 0.4]) m.box([x - w / 2, 0.5, 0.6], [w, 0.18, 0.02], LIGHT[colour], M.LAMP, undefined, 'xXYZ');
   return m;
 }
 
@@ -40,7 +43,7 @@ function approachBar(lod) {
   const m = new Mesh();
   m.box([-2.1, 0.3, -0.04], [4.2, 0.07, 0.08], YELLOW, M.METAL);
   for (const x of [-1.6, 0, 1.6]) m.tube([x, 0, 0], [x, 0.32, 0], 0.03, 0.03, lod ? 3 : 6, YELLOW, M.METAL);
-  for (let k = -2; k <= 2; k++) m.box([k - 0.1, 0.37, -0.07], [0.2, 0.16, 0.16], LIGHT.white, M.LAMP, undefined, 'xXYZ');
+  for (let k = -2; k <= 2; k++) m.box([k - 0.1, 0.37, -0.07], [0.2, 0.16, 0.16], LIGHT.white, M.LAMP);
   return m;
 }
 
@@ -58,10 +61,14 @@ function mast(lod) {
     for (let k = 0; k < 4; k++) {
       const x = -1.65 + k * 1.1;
       const a = [x - 0.38, y - 0.18, 0.25], b = [x + 0.38, y - 0.18, 0.25], c = [x + 0.38, y + 0.2, 0.62], d = [x - 0.38, y + 0.2, 0.62];
-      m.quad(b, a, d, c, null, LIGHT.white, M.LAMP); // the glass looks down and outwards
+      m.quad(a, b, c, d, null, LIGHT.white, M.LAMP); // the glass looks down and outwards
       const up = p => [p[0], p[1] + 0.12, p[2] - 0.14];
-      m.quad(up(a), up(b), up(c), up(d), null, DARK, M.METAL);
-      if (!lod) m.quad(a, up(a), up(d), d, null, DARK, M.METAL), m.quad(up(b), b, c, up(c), null, DARK, M.METAL), m.quad(d, up(d), up(c), c, null, DARK, M.METAL);
+      m.quad(up(b), up(a), up(d), up(c), null, DARK, M.METAL);
+      m.quad(b, a, up(a), up(b), null, DARK, M.METAL);
+      if (lod) continue;
+      m.quad(d, up(d), up(a), a, null, DARK, M.METAL);
+      m.quad(up(c), c, b, up(b), null, DARK, M.METAL);
+      m.quad(c, up(c), up(d), d, null, DARK, M.METAL);
     }
   m.lathe([0, H, 0], [[0.1, 0], [0.1, 0.22], [0, 0.3]], lod ? 4 : 8, LIGHT.red, M.LAMP);
   return m;
@@ -90,7 +97,8 @@ function glidePath(lod) {
   for (let k = 0; k < bays; k++) {
     const y = (k * H) / bays, z = ((k + 1) * H) / bays, col = Math.floor(y / 3) % 2 ? WHITE : RED;
     for (const [a, b] of [[-w, -w], [w, -w], [w, w], [-w, w]]) m.tube([a, y, b], [a, z, b], 0.03, 0.03, 3, col, M.METAL);
-    if (!lod) for (const [a, b, c, d] of [[-w, -w, w, -w], [w, -w, w, w], [w, w, -w, w], [-w, w, -w, -w]]) m.tube([a, y, b], [c, z, d], 0.014, 0.014, 3, col, M.METAL);
+    const sides = [[-w, -w, w, -w], [w, -w, w, w], [w, w, -w, w], [-w, w, -w, -w]];
+    for (const [a, b, c, d] of lod ? [] : sides) m.tube([a, y, b], [c, z, d], 0.014, 0.014, 3, col, M.METAL);
   }
   for (const y of [4.6, 9.2, 13.8]) m.box([-1.6, y, w], [3.2, 0.5, 0.45], WHITE, M.METAL);
   m.lathe([0, H, 0], [[0.08, 0], [0.08, 0.2], [0, 0.26]], 6, LIGHT.red, M.LAMP);
@@ -103,7 +111,7 @@ function wires(m, x0, y0, x1, y1, z) {
   m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], null, DARK, M.TGLASS, [MESH, 0]);
   m.quad([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], null, DARK, M.TGLASS, [MESH, 0]);
 }
-/** 3 m of fence along x from 0 to 3: post, wire mesh 2.4 m high, and three strands of barbed wire on an arm that leans outwards (+z). It is stretched to the length needed. */
+/** 3 m of fence along x from 0 to 3, stretched as needed: post, wire mesh 2.4 m high, three strands of barbed wire on an arm that leans outwards (+z). */
 function fence(lod) {
   const m = new Mesh();
   if (!lod) {
@@ -114,7 +122,10 @@ function fence(lod) {
     for (let k = 1; k < 4; k++) {
       const y = 2.43 + 0.148 * k, z = -0.02 + 0.125 * k;
       m.tube([0, y, z], [3, y, z], 0.006, 0.006, 3, DARK, M.METAL);
-      for (let q = 0; q < 10; q++) m.tri(...[[0.15 + q * 0.3, y - 0.03, z], [0.19 + q * 0.3, y + 0.03, z], [0.16 + q * 0.3, y + 0.02, z + 0.02]].map(p => m.vert(p, [0, 0, 1], [0, 0], DARK, M.METAL)));
+      for (let q = 0; q < 10; q++) {
+        const barb = [[0.15, -0.03, 0], [0.19, 0.03, 0], [0.16, 0.02, 0.02]].map(p => [p[0] + q * 0.3, y + p[1], z + p[2]]);
+        m.tri(...barb.map(p => m.vert(p, [0, 0, 1], [0, 0], DARK, M.METAL)));
+      }
     }
   } else m.quad([-0.04, 0, 0], [0.04, 0, 0], [0.04, 2.9, 0], [-0.04, 2.9, 0], null, STEEL, M.METAL);
   wires(m, 0, 0.03, 3, 2.4, 0);
@@ -155,4 +166,5 @@ const KIT = {
 };
 export const AIRFIELD_KINDS = Object.keys(KIT);
 export const airfieldModel = k => KIT[k][0]();
-export const airfieldCfg = k => ({ far: KIT[k][1], max: KIT[k][2] });
+/** mask: the wire mesh is drawn point by point, see fsMask in src/scene/model.wgsl */
+export const airfieldCfg = k => ({ far: KIT[k][1], max: KIT[k][2], ...(k === 'afFence' || k === 'afGate' ? { mask: true } : {}) });

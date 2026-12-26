@@ -98,6 +98,20 @@ Every height in the game is in metres above sea level (LAS-2000.5). The ground c
 
 Ground heights © Latvian Geospatial Information Agency, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://www.lgia.gov.lv/en/atvertie-dati), evened out and filled in. Keep the on-screen credit when publishing.
 
+## The airfield
+
+Everything inside the fence of the airport is ground to drive on: runway 18/36, taxiways, aprons, helipads and the grass between them.
+
+- **Ways in.** Two gates of the map stand open. By car from the city: Dzirnieku iela to its western end, x -8268, z 4228, onto the southern apron. From the road between Jaunmārupe and Skulte: the service road on the western side, x -8967, z 3571. In reality both are shut; the other gates of the fence are shut in the game too.
+- `data/airfield.json` holds the outline, what is asphalt and what is concrete, every painted line, and where things stand. `tools/strip/trace-airfield.py` works it out from the orthophoto and the map; its first lines say what was measured and what is only typical.
+- `tools/airfield.mjs` puts it into the fields of the ground. The whole airfield counts as road, so there are no kerbs or pavements, and nothing of a street is invented there. Its grass counts as grass as well and slows a car. Concrete is kept in the channel of the setts below zero, where the game does not take it for setts. People do not walk there and no cars are parked there.
+- `src/scene/airfield.wgsl` draws the asphalt with grooves and rubber, the slabs with joints and stains, and the mown grass.
+- `tools/streets/airfield.mjs` lays the markings and places lights, signs, windsocks, masts, fence and gates. Their models are in `tools/airfield-models.mjs`. The small lights only glow; the floodlight masts are lamps like those of the streets.
+- `tools/airfield-heaps.mjs` takes off what the scan took for ground and is not: heaps of earth from the building of the southern apron, parts of aircraft and jet bridges.
+- The heights are evened out like those of streets: `BOX=8 node tools/fetch-terrain.mjs`, then `node tools/join-terrain.mjs`, after a change to what is paved.
+
+Lines and surfaces of the airfield were traced on the orthophoto of Latvia, 6th cycle, © Latvian Geospatial Information Agency, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://www.lgia.gov.lv/en/atvertie-dati). Keep the on-screen credit when publishing.
+
 ## Roofs
 
 Height of the roof edge (`eave_m`), height of the roof above it (`roof_m`) and roof type are in the building records. Their `notes` say where they were measured:
