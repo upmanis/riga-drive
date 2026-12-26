@@ -9,6 +9,7 @@ import { lampsAndTrees } from './streets/lamps.mjs';
 import { walls } from './streets/walls.mjs';
 import { furniture } from './streets/furniture.mjs';
 import { fountain, paved } from './streets/fountain.mjs';
+import { apronThings } from './streets/apron-things.mjs';
 import { farTile } from './streets/far.mjs';
 const MON = PL.monument;
 
@@ -92,6 +93,7 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
   furniture(tile, crossP, deckY);
   if (job.tile) highway(tile, strip, levelOf);
   fountain(tile);
+  apronThings(tile);
 
   // ---------- spawn: Brīvības bulvāris / Raiņa bulvāris, facing the monument ----------
   const spawnAt = [];

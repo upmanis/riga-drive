@@ -71,6 +71,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crew.ts` | Those who sit in the cars, whose windows are clear: a driver, or two officers in a police car, and what the second one does when the player pulls the first one out |
 | `src/crowd.ts`, `src/body.ts`, `src/human/`, `src/outfit.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
+| `tools/aircraft/`, `tools/streets/apron-things.mjs`, `data/airport-stands.json` | The parked aircraft at the airport, the boarding bridges and the vehicles round them, see [Aircraft](#aircraft) |
 | `src/birds.ts`, `src/bird-places.ts`, `src/bird-model.ts`, `src/birds.wgsl`, `src/render/birds.ts` | Pigeons and gulls, see below. `?birds=0`: none |
 | `src/trams.ts` | The trams, see below |
 | `src/loose.ts` | Signs on posts, bus stop signs, traffic lights, tall and old-style lamp posts, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down, with their lamps off, until the page is reloaded. Trees, bollards and parked cars stay solid |
@@ -489,6 +490,15 @@ Some sizes are repeated by hand. Change them together:
 | Edges of the front doors | drawn in `src/scene/car.wgsl`, cut along the same lines by `DOORS` in `tools/car.mjs` |
 
 The wheel arches are holes made by `arch()` in the shader; `tools/car.mjs` only adds their edge and liner. Then run `npm run city` for a changed shape, or just reload for a changed shader, and look at it in the game from all sides, by day and at night with the lamps on.
+
+## Aircraft
+
+The aircraft on the aprons are models in code, like the cars. A type is a table of numbers (`tools/aircraft/a220.mjs`, `jets.mjs`, `props.mjs`, `heli.mjs`): lines of the fuselage from the side and from above, sections of the wings, engines, wheels, doors, windows. `airframe.mjs` makes the body from it, `ground.mjs` the vehicles of the apron, `bridge.mjs` the boarding bridges. Length, span, height and fuselage are type data, the lines in between are by eye. The colours are plain, with the name of the airline in our own letters (`BRANDS=0` leaves the names out); no logo and no registration.
+
+- What stands where is in `data/airport-stands.json`: one line per aircraft with the tip of its nose, its direction and what goes on round it (`work`: `bridge`, `steps`, `quiet`, `museum`). `tools/aircraft/stands.mjs` places the vehicles, cones and chocks from that. `source` says what is known: most aircraft are `typical`, a guess, and so are the places of the two at Skulte.
+- Three versions of each model, and one of about 120 triangles in the far version of a tile. The finest one of an airliner comes late, in `monument.pack`.
+- Walls: wheels, low engines, propellers, vehicles, and a fuselage whose belly is lower than 1.5 m. Under a wing a car can drive.
+- `node tools/check-stands.mjs` finds what stands in something else, in a building or too near a taxiway. `node tools/aircraft/draw.mjs a220 out.png` draws a model without the game, `--stands=x,z,turn` a part of the apron; magenta is a surface seen from behind.
 
 ## Time of day
 
