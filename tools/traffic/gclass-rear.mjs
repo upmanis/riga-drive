@@ -119,8 +119,8 @@ const door = ({ m, stack }) => {
 
   /** a flat place whose letters are drawn wider than the font has them, as on the car */
   const broad = (x, k) => { const at = flat([x, H - .013, ZR], [0, 0, -1]); return (u, v, h) => at(u * k, v, h); };
-  letters(m, broad(-.725, 1.25), 'G63', .028, { bold: .25, gap: .2, mat: DARK_CHROME });
-  letters(m, broad(.74, 1.45), 'AMG', .026, { bold: .25, gap: .2, mat: DARK_CHROME });
+  letters(m, broad(-.725, 1.25), 'G63', .028, { bold: .25, gap: .2, mat: MAT.dark });
+  letters(m, broad(.74, 1.45), 'AMG', .026, { bold: .25, gap: .2, mat: MAT.dark });
 };
 
 /** lamps on the corners of the body, right above the bumper */

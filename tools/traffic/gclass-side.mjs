@@ -263,8 +263,8 @@ export function flanks({ m, s, pair, block }) {
   for (const e of [1, -1]) {
     const at = (z, y, d) => flat([e * (skinAt(y) + d), y, z], [e, 0, 0]);
     letters(m, at(.747, GRIP - .007, .0178), 'AMG', .014, { slant: .3, bold: .22 });
-    letters(m, at(.757, .945, .0015), 'V8', .026, { slant: .25, bold: .24, gap: .3, mat: DARK_CHROME });
-    letters(m, at(.757, .915, .0015), 'BITURBO', .0138, { slant: .2, bold: .22, gap: .34, mat: DARK_CHROME });
+    letters(m, at(.757, .945, .0015), 'V8', .026, { slant: .25, bold: .24, gap: .3, mat: MAT.dark });
+    letters(m, at(.757, .915, .0015), 'BITURBO', .0138, { slant: .2, bold: .22, gap: .34, mat: MAT.dark });
   }
 
   // ---- hinges outside, upright and slim, as on every G ----
