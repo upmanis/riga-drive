@@ -3,8 +3,10 @@
 // Heights are metres above sea level; u runs along the west side from north to south, v from it to the east. Plan: OpenStreetMap (w1113317449).
 // From the news (Latvijas Sabiedriskie mediji, 2 July 2025): three storeys of concrete complete, 20 m high; 200 m of viaduct cast in place inside the
 // building; tracks 13 m above the ground; platforms cast.
-// The steel roof that was to follow (25 m) is left out: nothing says that it stands. Guesses: the grid of the columns, the thickness of the slabs, the places
-// of stairs and lifts, railings, hoarding.
+// By eye from an open photograph of October 2024 (data/photo-credits.json): thick columns about 14 m apart, the deep beam along the edge of the upper deck,
+// closed shafts that rise above it at the north end and a lower one at the south end, the dark hoarding.
+// The steel roof that was to follow (25 m) is left out: nothing says that it stands. Guesses: the columns inside, the thickness of the slabs, the exact places
+// of the shafts, railings, and which end the photograph shows (taken for the north, where the piers of the viaduct stand).
 import { M, hex, mul } from '../../../../tools/geom.mjs';
 import { range } from '../central-station/kit.mjs';
 import { Frame } from '../airport-terminal/kit.mjs';
@@ -12,13 +14,15 @@ const CONCRETE = hex('#b6b4ae');
 const SMOOTH = hex('#c3c1bb');
 const SOFFIT = hex('#9b9994');
 const RAIL = hex('#c8a32b');
-const SHEET = hex('#d9dcdc');
+const SHEET = hex('#33373c');
 const POST = hex('#7f8588');
 const FOOT = 8.4;
 const FIRST = 14.7;
 const TRACK = 21.95;
 const TOP = 29.7;
 const L = 212.4;
+/** closed shafts of stairs and lifts: u, u, v, v, top */
+const SHAFTS = [[4, 14, 6.4, 14, TOP], [12, 24, 21.8, 29.4, TOP - .6], [104, 113, 15.4, 20.4, 26], [197, 204, 15.4, 20.4, 25.4]];
 
 function build({ mesh, base = 9.7 }) {
   const F = new Frame(mesh, [-7905.7, 3162.9], [-.05836, .9983], base);
@@ -29,7 +33,7 @@ function build({ mesh, base = 9.7 }) {
   const STEP = [96.4, 156.6];
   const slab = (u0, u1, v0, v1, y, h) => F.block(u0, u1, v0, v1, y - h, y, CONCRETE, C, 'neswtb');
   const plates = [[0, L, .3, WIDE], [...STEP, WIDE, DEEP]];
-  const us = range(1.2, L - 1.2, 25);
+  const us = range(1.2, L - 1.2, 15);
   const rows = [1.2, 9.6, 17.8, 26, 34.2];
   const column = (u, v, y0, y1, a = .36, col = SMOOTH) => F.block(u - a, u + a, v - a, v + a, y0, y1, col, C, 'nesw');
 
@@ -41,8 +45,9 @@ function build({ mesh, base = 9.7 }) {
   F.rect(...STEP, 35.4, 47.4, 9.75, mul(CONCRETE, .75), C);
   for (const u of us) {
     for (const v of rows) {
-      column(u, v, FOOT, FIRST - .45);
-      column(u, v, FIRST, TRACK - 1.3);
+      const thick = v === rows[0] || v === rows[4] ? .6 : .42;
+      column(u, v, FOOT, FIRST - .45, thick);
+      column(u, v, FIRST, TRACK - 1.3, thick);
     }
     // beams across under the tracks
     F.block(u - .4, u + .4, .8, WIDE - .5, TRACK - 1.4, TRACK - .7, SOFFIT, C, 'neswb');
@@ -55,22 +60,21 @@ function build({ mesh, base = 9.7 }) {
   // two troughs for the tracks between three platforms
   for (const [v0, v1] of [[.6, 6], [14.4, 21.4], [29.8, 34.9]]) F.block(3, L - 3, v0, v1, TRACK, TRACK + 1.05, SMOOTH, C);
   for (const v of [6, 14.4, 21.4, 29.8]) F.block(0, L, v - .15, v + .15, TRACK, TRACK + .5, CONCRETE, C);
-  // frames for the roof: columns on the platforms, a beam across and along
-  us.forEach((u, i) => {
-    if (i % 2) return;
-    for (const v of [2.2, 33]) column(u, v, TRACK + 1, TOP - .9, .4);
-    F.block(u - .3, u + .3, 1.6, 33.6, TOP - .9, TOP, SMOOTH, C, 'neswtb');
-  });
-  for (const v of [2.2, 33]) F.block(us[0] - .4, us[24] + .4, v - .3, v + .3, TOP - .7, TOP + .02, SMOOTH, C, 'neswtb');
+  // the deep beam round the upper deck
+  for (const f of Object.values(F.sides(0, L, .3, WIDE))) {
+    const [y0, y1] = [TRACK - 1.6, TRACK + .45];
+    f.box(-.12, y0, f.L + .12, y1, -.3, .12, SMOOTH, C, undefined, 'lrtb');
+    f.quad([f.L, y0, -.3], [0, y0, -.3], [0, y1, -.3], [f.L, y1, -.3], null, SOFFIT, C);
+  }
   // stairs and lifts: closed shafts with openings for doors
-  for (const u of [30, 104, 174]) {
-    const s = F.sides(u, u + 9, 15.4, 20.4);
+  for (const [u0, u1, v0, v1, top] of SHAFTS) {
+    const s = F.sides(u0, u1, v0, v1);
     for (const f of Object.values(s)) {
-      f.wall(0, FOOT, f.L, TOP - 2.4, SMOOTH, C);
+      f.wall(0, FOOT, f.L, top, SMOOTH, C);
       for (const y of [9.8, FIRST, TRACK + 1.05]) f.wall(f.L / 2 - .9, y, f.L / 2 + .9, y + 2.4, mul(SOFFIT, .25), C, undefined, .02);
-      for (const y of [12.4, 17.5, 20.3, 25]) f.wall(0, y, f.L, y + .03, SOFFIT, C, undefined, .01);
+      for (const y of [12.4, 17.5, 20.3, 25, 27.6]) if (y < top) f.wall(0, y, f.L, y + .03, SOFFIT, C, undefined, .01);
     }
-    F.rect(u, u + 9, 15.4, 20.4, TOP - 2.4, CONCRETE, C);
+    F.rect(u0, u1, v0, v1, top, CONCRETE, C);
   }
   // guard rails at the open edges
   const rail = (a, b, y) => {
@@ -105,9 +109,8 @@ function build({ mesh, base = 9.7 }) {
   const DIM = mul(SOFFIT, .55);
   const shells = [
     hull(R(0, L, 0, 35.5), FOOT, 12, SHEET), hull(R(2, L - 2, 1.6, 34), 12, 21.2, DIM), hull(R(0, L, .3, WIDE), 21.2, 23, CONCRETE),
-      hull(R(...STEP, WIDE, 47.6), FOOT, 20.3, DIM),
-    ...[30, 104, 174].map(u => hull(R(u, u + 9, 15.4, 20.4), 23, TOP - 2.4, SMOOTH)),
-      ...[2.2, 33].map(v => hull(R(0, L, v - .3, v + .3), TOP - .8, TOP, SMOOTH)),
+    hull(R(...STEP, WIDE, 47.6), FOOT, 20.3, DIM),
+    ...SHAFTS.map(([u0, u1, v0, v1, top]) => hull(R(u0, u1, v0, v1), 23, top, SMOOTH)),
   ];
   return { lights: [], walls: [], circles: [], shells };
 }
