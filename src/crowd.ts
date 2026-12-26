@@ -317,7 +317,15 @@ export class Crowd {
     const L = a === SHL || a === SHR ? SHL : HIL, i = L * 3, j = (L + 1) * 3, sx = J[i] - J[j], sy = J[i + 1] - J[j + 1], sz = J[i + 2] - J[j + 2], ux = J[SHL * 3] + J[SHR * 3] - J[HIL * 3] - J[HIR * 3], uy = J[SHL * 3 + 1] + J[SHR * 3 + 1] - J[HIL * 3 + 1] - J[HIR * 3 + 1], uz = J[SHL * 3 + 2] + J[SHR * 3 + 2] - J[HIL * 3 + 2] - J[HIR * 3 + 2]; let fx = sy * uz - sz * uy, fy = sz * ux - sx * uz, fz = sx * uy - sy * ux; // the way the trunk faces
     if (dir > 0) { const l = Math.hypot(fx, fy, fz) || 1, A = a * 3, B = b * 3, m = ((J[B] - J[A]) * fx + (J[B + 1] - J[A + 1]) * fy + (J[B + 2] - J[A + 2]) * fz) / l + .09; if (m < 0) { const e = -m * .4 / l; J[B] += fx * e; J[B + 1] += fy * e; J[B + 2] += fz * e; J[A] -= fx * e * .5; J[A + 1] -= fy * e * .5; J[A + 2] -= fz * e * .5; } } // a thigh hardly goes behind the hip
     const A = a * 3, B = b * 3, C = c * 3, dx = J[C] - J[A], dy = J[C + 1] - J[A + 1], dz = J[C + 2] - J[A + 2], q = dx * dx + dy * dy + dz * dz || 1e-6, t = (fx * dx + fy * dy + fz * dz) / q; const tx = fx - dx * t, ty = fy - dy * t, tz = fz - dz * t, tl = Math.hypot(tx, ty, tz), fl = Math.hypot(fx, fy, fz) || 1; if (tl < fl * .35) return; fx = tx / tl * dir; fy = ty / tl * dir; fz = tz / tl * dir;
-    const m = ((J[B] - (J[A] + J[C]) / 2) * fx + (J[B + 1] - (J[A + 1] + J[C + 1]) / 2) * fy + (J[B + 2] - (J[A + 2] + J[C + 2]) / 2) * fz); if (m >= 0) return; const e = -m * .35; J[B] += fx * e; J[B + 1] += fy * e; J[B + 2] += fz * e; for (const o of [A, C]) { J[o] -= fx * e * .5; J[o + 1] -= fy * e * .5; J[o + 2] -= fz * e * .5; }
+    const m = ((J[B] - (J[A] + J[C]) / 2) * fx + (J[B + 1] - (J[A + 1] + J[C + 1]) / 2) * fy + (J[B + 2] - (J[A + 2] + J[C + 2]) / 2) * fz); if (m >= 0) return;
+    // each moves by its weight: a light elbow that snaps round must not throw the trunk along
+    const e = (-m * .525) / (INV[b] + (INV[a] + INV[c]) / 4);
+    for (const [j, way] of [[b, 1], [a, -.5], [c, -.5]]) {
+      const o = j * 3, d = e * way * INV[j];
+      J[o] += fx * d;
+      J[o + 1] += fy * d;
+      J[o + 2] += fz * d;
+    }
   }
   /** wheels rolling over somebody, and the tracks they leave afterwards */
   private wheels() {
