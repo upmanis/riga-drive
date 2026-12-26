@@ -1,12 +1,15 @@
-// The edge of the water: a wall of cut stone where the ground ends high above it, a low kerb of granite where a slope runs down to it, boulders round the ponds of the parks.
+// The edge of the water: a wall of cut stone with a wide coping where the ground ends high above it, a low edge of dark weathered stone where a lawn runs down to it, boulders round the ponds of the parks.
 // tools/tile-ground.mjs cuts the ground off a little way out from the edge and hands over the cut, piece by piece; the shape of the banks is made by tools/banks.mjs.
 import { M, norm } from '../geom.mjs';
 
-const WIDE = 0.16 /* metres of land the kerb covers */,
+const WIDE = 0.09 /* metres of land the low edge covers */,
+  COPING = 0.52 /* and the top of a wall */,
+  SLAB = 1.6 /* length of a stone of the coping */,
   DEEP = 0.5 /* so far it reaches below the water */,
   WALL = 0.55 /* from this height on it is a wall */,
   STONE = [0.29, 0.272, 0.235],
   GRANITE = [0.18, 0.174, 0.16],
+  /* old, damp, with moss on it */ OLD = [0.078, 0.076, 0.06],
   /* what stands in the water is dark, with a film of algae */ WET = [0.06, 0.064, 0.04],
   ROCK = [0.15, 0.143, 0.128];
 /** a number from 0 to 1 that depends only on the place */
@@ -91,16 +94,29 @@ export function shore({ mesh, cut, water, ground, level, pond }) {
         y = level(...p),
         h = ground(...p),
         wall = h - y > WALL,
-        top = Math.max(y + 0.13, h + 0.02);
+        top = Math.max(y + 0.13, h + (wall ? 0.035 : 0.01));
       if (i) u += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]);
       const out = (d, v) => [p[0] - n[0] * d, v, p[1] - n[1] * d];
       return { u, y, wall, top, n: [-n[0], 0, -n[1]], out };
     });
+    // stones are laid level: their top follows the ground only slowly
+    const tops = at.map(q => {
+      let s = 0,
+        n = 0;
+      for (const o of at) {
+        const d = Math.abs(o.u - q.u);
+        if (d > 6 || o.wall !== q.wall) continue;
+        s += o.top * (6.5 - d);
+        n += 6.5 - d;
+      }
+      return Math.max(s / n, q.top - 0.03);
+    });
+    at.forEach((q, i) => (q.top = tops[i]));
     for (let i = 0; i + 1 < at.length; i++) {
       let [a, b] = [at[i], at[i + 1]];
       const d = [b.out(0, 0)[0] - a.out(0, 0)[0], b.out(0, 0)[2] - a.out(0, 0)[2]];
       if (d[1] * -a.n[0] + d[0] * a.n[2] < 0) [a, b] = [b, a]; // so that every face looks out over the water
-      const strip = (d0, y0, d1, y1, n, c0, c1, m, v0 = 0, v1 = 1) => {
+      const strip = (d0, y0, d1, y1, n, c0, c1, m, v0 = 0, v1 = 1, along = 1) => {
         const s = mesh.n;
         for (const [q, d, y, c, v] of [
           [a, d0, y0, c0, v0],
@@ -108,24 +124,28 @@ export function shore({ mesh, cut, water, ground, level, pond }) {
           [b, d1, y1, c1, v1],
           [a, d1, y1, c1, v1],
         ])
-          mesh.vert(q.out(d, y(q)), n(q), [q.u, v(q)], c, m);
+          mesh.vert(q.out(d, y(q)), n(q), [q.u * along, v(q)], c, m);
         mesh.tri(s, s + 1, s + 2);
         mesh.tri(s, s + 2, s + 3);
       };
       const wall = a.wall || b.wall,
+        wide = wall ? COPING : WIDE,
+        stone = wall ? GRANITE : OLD,
         lap = wall ? 0.07 : 0.03,
         thick = wall ? 0.24 : 0.4,
         up = () => [0, 1, 0],
         face = q => q.n,
         k = v => () => v;
-      strip(lap, q => q.top, -WIDE, q => q.top - 0.01, up, GRANITE, GRANITE, M.GRANITE, k(0), k(WIDE + lap));
+      // the joints between the stones of the coping are those of a kerb, see case 23u in src/scene.wgsl
+      if (wall) strip(lap, q => q.top, -wide, q => q.top - 0.005, up, GRANITE, GRANITE, M.KERB, k(0.2), k(0.2 + wide + lap), 1 / SLAB);
+      else strip(lap, q => q.top, -wide, q => q.top - 0.01, up, stone, stone, M.GRANITE, k(0), k(wide + lap));
       if (wall) {
         const damp = q => Math.min(q.top - thick, q.y + 0.34);
-        strip(lap, q => q.top - thick, lap, q => q.top, face, GRANITE, GRANITE, M.GRANITE, k(0), k(thick));
+        strip(lap, q => q.top - thick, lap, q => q.top, face, GRANITE, GRANITE, M.KERB, k(0.2), k(0.2 + thick), 1 / SLAB);
         strip(0, damp, 0, q => q.top - thick, face, STONE, STONE, M.STONE, damp, q => q.top - thick);
         strip(0, q => q.y - DEEP, 0, damp, face, WET, STONE, M.STONE, q => q.y - DEEP, damp);
-      } else strip(lap, q => q.y - DEEP, lap, q => q.top, face, WET, GRANITE, M.GRANITE, k(0), k(DEEP + 0.15));
-      strip(-WIDE, q => q.top - 0.01, -WIDE, q => q.top - 0.35, q => [-q.n[0], 0, -q.n[2]], GRANITE, GRANITE, M.GRANITE, k(0), k(0.35));
+      } else strip(lap, q => q.y - DEEP, lap, q => q.top, face, WET, stone, M.GRANITE, k(0), k(DEEP + 0.15));
+      strip(-wide, q => q.top - 0.005, -wide, q => q.top - 0.35, q => [-q.n[0], 0, -q.n[2]], stone, stone, M.GRANITE, k(0), k(0.35));
     }
   }
   /** Stones laid side by side along a line, some with a gap. */

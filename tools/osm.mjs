@@ -14,6 +14,34 @@ const SPLITS = JSON.parse(readFileSync(new URL('../data/splits.json', import.met
 export function splitOsm(elements) { const out = [], done = new Set(); let n = 9e12; for (const e of elements) { const s = e.type === 'way' && SPLITS[e.id]; if (!s) { out.push(e); continue; } if (!done.has(e.id)) { done.add(e.id); s.nodes = s.into.map(o => { const l = o.outline.map(([x, z]) => { out.push({ type: 'node', id: ++n, lat: PL.lat - z / KZ, lon: PL.lon + x / KX }); return n; }); return [...l, l[0]]; }); s.into.forEach((o, k) => { if (o.id !== e.id) out.push({ type: 'way', id: o.id, nodes: s.nodes[k], tags: o.tags }); }); } out.push({ ...e, nodes: s.nodes[s.into.findIndex(o => o.id === e.id)] }); } return out; }
 /** An element can be listed twice, once with its tags and once without: keep one, in the place of the first. */
 export function mergeOsm(elements) { const seen = new Map(), out = []; for (const e of splitOsm(elements)) { const k = e.type + e.id, o = seen.get(k); if (!o) { const c = { ...e }; seen.set(k, c); out.push(c); } else { const tags = e.tags || o.tags; Object.assign(o, e); if (tags) o.tags = tags; } } for (const e of out) if (OPEN.has(e.tags?.building)) e.tags = { ...e.tags, building: 'roof' }; for (const e of out) if (e.type === 'way' && UNDER.has(e.id) && e.tags?.tunnel) { const { tunnel, layer, ...tags } = e.tags; e.tags = tags; } return out; }
+/** The outline of a canal or a pond without its corners: the map draws a bank from point to point, but nobody dug it that way. */
+function rounded(ring) {
+  let r = ring;
+  for (const most of [3, 1.5]) {
+    const out = [];
+    r.forEach((p, i) => {
+      const a = r[(i + r.length - 1) % r.length],
+        b = r[(i + 1) % r.length],
+        A = Math.hypot(a[0] - p[0], a[1] - p[1]),
+        B = Math.hypot(b[0] - p[0], b[1] - p[1]),
+        turn = A > 0 && B > 0 ? ((p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1])) / A / B : 1;
+      // hardly a bend, or the end of a quay
+      if (turn > 0.998 || turn < 0.5) {
+        out.push(p);
+        return;
+      }
+      for (const [q, L] of [
+        [a, A],
+        [b, B],
+      ]) {
+        const t = Math.min(most, L * 0.3) / L;
+        out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    });
+    r = out;
+  }
+  return r;
+}
 export function readOsm(osm) {
   const N = new Map(), Wy = new Map(), Rel = [];
   for (const e of osm) if (e.type === 'node') N.set(e.id, { id: e.id, tags: e.tags || {}, p: [(e.lon - PL.lon) * KX, -(e.lat - PL.lat) * KZ] }); else if (e.type === 'way') Wy.set(e.id, { id: e.id, tags: e.tags || {}, nodes: e.nodes }); else if (e.type === 'relation') Rel.push(e);
@@ -32,5 +60,6 @@ export function readOsm(osm) {
   for (const w of Wy.values()) if (LINES.has(w.id)) { const l = pts(w), r = LINES.get(w.id) / 2, side = s => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / L * r * s, p[1] + (b[0] - a[0]) / L * r * s]; }); if (l.length > 1) areas.push({ key: 'w' + w.id, id: w.id, tags: { man_made: 'bridge' }, rings: [[...side(1), ...side(-1).reverse()]] }); }
   for (const r of Rel) { const q = relRings(r); q.outer.forEach((o, k) => areas.push({ key: 'r' + r.id + '/' + k, id: r.id, tags: r.tags || {}, rings: [o, ...q.inner.filter(h => inPoly(o, h[0][0], h[0][1]))] })); }
   const roads = [...Wy.values()].filter(w => w.tags.highway && !closed(w) || (w.tags.highway && !['pedestrian', 'footway'].includes(w.tags.highway) && w.tags.area !== 'yes'));
+  for (const a of areas) if (a.tags.natural === 'water' && !/river|basin/.test(a.tags.water ?? '')) a.rings = a.rings.map(rounded);
   return { N, Wy, Rel, areas, roads, pts };
 }
