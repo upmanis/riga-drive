@@ -45,7 +45,7 @@ export class Sound {
   /** Silence while the game is paused or in the background. */
   hush(on: boolean) { this.quiet = on; if (on) this.c?.suspend().catch(() => {}); else this.wake(); }
   private wake() { this.c?.resume().catch(() => {}); } // refused outside a touch or key press; the next one tries again
-  toggle() { this.muted = !this.muted; if (this.c) this.out.gain.setTargetAtTime(this.muted ? 0 : .75, this.c.currentTime, .05); }
+  mute(on: boolean) { this.muted = on; if (this.c) this.out.gain.setTargetAtTime(this.muted ? 0 : .75, this.c.currentTime, .05); }
   /** the fountain in front of the Congress Centre, while it is near enough to be heard */
   private jets?: { play: AudioBufferSourceNode; cut: BiquadFilterNode; gain: GainNode; pan: StereoPannerNode };
   private async pour(sr: number) {
