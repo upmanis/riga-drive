@@ -50,8 +50,8 @@ fn shade(i: VO, ff: bool) -> FO {
     case 1u: {
       t = tx(4, i.uv / 1.4, ux / 1.4, uy / 1.4);
       let age = vnoise(i.uv * .37 + 3.) * .55 + vnoise(i.uv * 1.6 + 9.) * .45;
-      let lime = sst(.56, .84, vnoise(i.uv * vec2f(.45, .8) + 30.)) * .32;
-      s.a = mix(vec3f(dot(s.a, vec3f(.3, .55, .15))), s.a, .8) * t.a * weather(i.uv, hy, wet) * mix(.74, 1.22, age);
+      let lime = sst(.5, .95, vnoise(i.uv * vec2f(.9, .22) + 30.) * .6 + vnoise(i.uv * vec2f(3.1, .9)) * .4) * .16;
+      s.a = mix(vec3f(dot(s.a, vec3f(.3, .55, .15))), s.a, .88) * t.a * weather(i.uv, hy, wet) * mix(.84, 1.14, age);
       s.a = mix(s.a, vec3f(.3, .26, .22) * t.a.g, lime); // lime washed out of the joints
       s.r = .85;
       s.n = normalize(T * t.n.x + B * t.n.y + N * t.n.z);
@@ -342,7 +342,7 @@ fn shade(i: VO, ff: bool) -> FO {
   if (REFL) { gi = F.sunCol.rgb * F.sun.w * F.sunCol.a * .035 * vis; } else {
     gi = textureSampleLevel(tBounce, sC, uv, 0.).rgb;
     if (F.sun.w == 0.) { // no sun: how much of the sky is seen from here
-      amb *= mix(1., select(mix(.22, 1., gi.r) * select(1., .72, mat == 10u), .5, mat ==
+      amb *= mix(1., select(mix(.22, 1., gi.r) * select(1., .72, mat == 10u), .95, mat ==
         19u) /* branches are seen from their shaded side; leaves are too fine for a value of their own */, F.own.y * select(sst(200., 150., dist), 1., mat ==
         19u));
       gi = vec3f(0.);

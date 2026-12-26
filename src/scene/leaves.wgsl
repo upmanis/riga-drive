@@ -16,9 +16,9 @@ fn foliage(s0: Sf, i: VO, N: vec3f, T: vec3f, t: vec4f, wet: f32) -> Sf {
   // the leaves on top are the youngest: lighter and yellower
   let age = mix(vec3f(.88, .94, 1.05), vec3f(1.08, 1.03, .92), sst(.25, .75, t.r));
   s.a = mix(i.c * age * t.r * 2., vec3f(.075, .062, .05), wood) * mix(1., .82, wet);
-  s.r = mix(.8, .5, wet);
+  s.r = mix(.8, .7, wet);
   s.n = normalize(N + (T * (t.g - .5) + vec3f(0., .5 - t.b, 0.)) * 2.1);
-  s.ao = mix(.2, 1., i.e.y);
+  s.ao = mix(mix(.2, .45, F.own.y), 1., i.e.y); // under a grey sky light comes from all sides
   return s;
 }
 /** What the sun adds to leaves besides its light on their upper side: it reaches round the crown, and shines yellow-green through those between it and the eye. */
@@ -106,5 +106,6 @@ fn hedge(s0: Sf, uv: vec2f, ux: vec2f, uy: vec2f, N: vec3f, T: vec3f, B: vec3f, 
 fn lawn(g: vec2f, nz: f32) -> vec3f {
   let wide = vnoise(g * .043 + 3.);
   let young = mix(vec3f(.08, .122, .038), vec3f(.114, .15, .05), nz);
-  return young * mix(.86, 1.14, wide) * mix(.84, 1.14, vnoise(g * 2.9));
+  let soaked = mix(vec3f(1.), vec3f(.8, .74, .86), F.par.x);
+  return young * soaked * mix(.86, 1.14, wide) * mix(.84, 1.14, vnoise(g * 2.9));
 }
