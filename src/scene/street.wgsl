@@ -73,6 +73,11 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
     r = mix(r, .62, kerb);
     n = mix(n, vec3f(fine.n.xy * .4, 1.), kerb);
   }
+  { // dirt and shade at the foot of houses, walls and trees: far from water its channel says how close one is, see tools/streets/foot.mjs
+    let foot = sst(-3.3, -3.9, f.b + (V.y - .5) * .16) * step(i.e.x, .5);
+    a *= mix(vec3f(1.), vec3f(.6, .575, .53), foot * mix(.75, 1., nz));
+    r = mix(r, .95, foot * .6);
+  }
   if (bank && kR < .5) { bankSide(&a, &r, &n, i, N, dpx, dpy, gr.a); }
   if (!REFL && kR > 0. && dist < 80.) {
     let k = roadWear(g, gx, gy, kA, kR, f.r, a, r, n.xy);

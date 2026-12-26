@@ -12,8 +12,15 @@ const LINES = new Map(SPANS.filter(b => b.width).flatMap(b => b.areas.map(a => [
 /** Outlines that hold more than one house, data/splits.json: the way keeps the first `outline`, each other becomes a way of its own with its own `id` and `tags`. Corners are `[x, z]` in metres of the map. */
 const SPLITS = JSON.parse(readFileSync(new URL('../data/splits.json', import.meta.url)));
 export function splitOsm(elements) { const out = [], done = new Set(); let n = 9e12; for (const e of elements) { const s = e.type === 'way' && SPLITS[e.id]; if (!s) { out.push(e); continue; } if (!done.has(e.id)) { done.add(e.id); s.nodes = s.into.map(o => { const l = o.outline.map(([x, z]) => { out.push({ type: 'node', id: ++n, lat: PL.lat - z / KZ, lon: PL.lon + x / KX }); return n; }); return [...l, l[0]]; }); s.into.forEach((o, k) => { if (o.id !== e.id) out.push({ type: 'way', id: o.id, nodes: s.nodes[k], tags: o.tags }); }); } out.push({ ...e, nodes: s.nodes[s.into.findIndex(o => o.id === e.id)] }); } return out; }
+/** Points of the map that lie a little wrong: the wall of the citadel ends before the ramp of the Vanšu bridge, not on top of it, and Kuģu iela goes under the ramp of Akmens tilts at its wall. */
+const MOVED = new Map([[1486487995, [-835.2, -31.6]], [1301026161, [-955.05, 935.0]]]);
+function placed(e) {
+  if (e.type !== 'node' || !MOVED.has(e.id)) return e;
+  const [x, z] = MOVED.get(e.id);
+  return { ...e, lat: PL.lat - z / KZ, lon: PL.lon + x / KX };
+}
 /** An element can be listed twice, once with its tags and once without: keep one, in the place of the first. */
-export function mergeOsm(elements) { const seen = new Map(), out = []; for (const e of splitOsm(elements)) { const k = e.type + e.id, o = seen.get(k); if (!o) { const c = { ...e }; seen.set(k, c); out.push(c); } else { const tags = e.tags || o.tags; Object.assign(o, e); if (tags) o.tags = tags; } } for (const e of out) if (OPEN.has(e.tags?.building)) e.tags = { ...e.tags, building: 'roof' }; for (const e of out) if (e.type === 'way' && UNDER.has(e.id) && e.tags?.tunnel) { const { tunnel, layer, ...tags } = e.tags; e.tags = tags; } return out; }
+export function mergeOsm(elements) { const seen = new Map(), out = []; for (const e of splitOsm(elements).map(placed)) { const k = e.type + e.id, o = seen.get(k); if (!o) { const c = { ...e }; seen.set(k, c); out.push(c); } else { const tags = e.tags || o.tags; Object.assign(o, e); if (tags) o.tags = tags; } } for (const e of out) if (OPEN.has(e.tags?.building)) e.tags = { ...e.tags, building: 'roof' }; for (const e of out) if (e.type === 'way' && UNDER.has(e.id) && e.tags?.tunnel) { const { tunnel, layer, ...tags } = e.tags; e.tags = tags; } return out; }
 /** The outline of a canal or a pond without its corners: the map draws a bank from point to point, but nobody dug it that way. */
 function rounded(ring) {
   let r = ring;

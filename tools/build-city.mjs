@@ -6,6 +6,8 @@ import { collect, layOf, readJob } from './tile-common.mjs';
 import { markings } from './streets/markings.mjs';
 import { lampsAndTrees } from './streets/lamps.mjs';
 import { walls } from './streets/walls.mjs';
+import { retaining } from './streets/retaining.mjs';
+import { footOf } from './streets/foot.mjs';
 import { furniture } from './streets/furniture.mjs';
 import { fountain, paved } from './streets/fountain.mjs';
 import { farTile } from './streets/far.mjs';
@@ -88,6 +90,7 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
   const { zebras, crossP, lit } = markings(tile);
   const { lamps, trees, benches } = lampsAndTrees(tile, lit);
   const { deckY } = walls(tile);
+  retaining(tile);
   furniture(tile, crossP, deckY);
   fountain(tile);
 
@@ -132,6 +135,7 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
         fields[o + 4] = sBld[i] > 0 ? 1 : 0;
       }
   }
+  footOf(tile, trees, fields, sWater);
   /** for the steps that follow: distance to roads, water and buildings in metres, as far as a tile can know it (MARGIN in city.mjs), and the 0.25 m building mask */
   const exact = [sRoad, sWater, sBld].map(f => {
     const [cx, cz, cw, ch] = job.core,
