@@ -11,7 +11,8 @@ const G = 9.81;
 /** metres the body can sink onto its wheels */ const STOP = 0.09;
 /** over the last metres of its way down a wheel gradually stops carrying */ const LAST = 0.04;
 /** the most one axle carries, against its share of the car at rest */ const MOST = 16;
-/** steepest rise that the dampers follow; a wall in the ground is none, m per m */ const STEEP = 0.35;
+/** steepest rise that can throw a car up, m per m: what is steeper is a wall in the height map and only lifts it */ const STEEP = 0.35;
+/** the springs throw it up at most this much faster than the road climbs, m/s */ const KICK = 1;
 /** seconds over which the tyres even out bumps in the height map */ const EVEN = 0.05;
 /** in the air the nose slowly turns to where the car flies, per second twice, and turning dies down, per second */ const NOSE = 1.6;
 const CALM = 0.8;
@@ -38,8 +39,8 @@ export class Springs {
   }
   /** The road under an axle goes up or down this fast. Kerbs do not count: the springs swallow them. */
   private climbs(k: 0 | 1, y: number, v: number, dt: number) {
-    const most = STEEP * v,
-      now = clamp((y - this.was[k]) / dt, -most, most) || 0;
+    const step = (y - this.was[k]) / dt,
+      now = Math.abs(step) <= STEEP * v ? step : 0; // NaN, as after a reset: none
     this.was[k] = y;
     return (this.rise[k] += (now - this.rise[k]) * Math.min(1, dt / EVEN));
   }
@@ -75,6 +76,7 @@ export class Springs {
       this.air = 0;
     } else this.air += dt;
     c.vy += (F + R - G) * dt;
+    if (F + R > G) c.vy = Math.min(c.vy, Math.max(climb, 0) + KICK);
     c.y += c.vy * dt;
     if (c.y < ground - STOP) {
       c.y = ground - STOP;

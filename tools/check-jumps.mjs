@@ -61,6 +61,10 @@ export function jumps({ need, flat, Car, PROFILES }) {
     told.push(fast);
     if (process.env.TELL) console.log(p.id, 'air', fast.longest.toFixed(2), 'high', fast.high.toFixed(2), 'deep', fast.deep.toFixed(3), 'tilt', fast.tilt.toFixed(2), 'slow', slow.longest.toFixed(2), 'kerb', kerb.high.toFixed(2), kerb.longest.toFixed(2), 'hang', hang.toFixed(2));
   }
+  // the height map has walls, as at the edge of a bridge: they lift a car, but do not shoot it up
+  let thrown = 0;
+  over(z => (z < 30 ? 0 : 3), PROFILES.e36, 60, {}, c => (thrown = Math.max(thrown, c.y - 3)));
+  need(thrown < 0.5, `A wall in the height map throws a car ${thrown.toFixed(1)} m up`);
   // off a quay: level until the edge, then down
   const quay = over(z => (z < 30 ? 2 : 0), PROFILES.e36, 60);
   need(quay.longest > 0.4 && quay.deep < 0.12, `Off an edge of 2 m a car falls for ${quay.longest.toFixed(2)} s and sinks in ${quay.deep.toFixed(2)} m`);
