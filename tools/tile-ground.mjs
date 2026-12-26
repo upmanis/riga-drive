@@ -43,6 +43,8 @@ for (const w of roads) { const t = w.tags, l = pts(w), [mRoad, mSett, mFoot] = l
 /** The paving round the poster column by the Laima clock: an outline of OpenStreetMap relation 18689757, which data/osm.json lacks. */
 const plaza = Wy.get(906335265);
 if (plaza) fill(mFoot, [pts(plaza)]);
+/** Beside the clock three paved outlines of the map do not quite meet, and a tuft of grass 3 m wide grew in the gap. */
+if (plaza) stroke(mFoot, [[-85.2, 121.3], [-84.3, 120.2]], 4);
 for (const [x, z, r] of [[0, 0, 17], [6.1, -7.1, 17]]) fill(mFoot, [Array.from({ length: 40 }, (_, k) => [MON[0] + x + Math.cos(k / 40 * 6.283) * r, MON[1] + z + Math.sin(k / 40 * 6.283) * r])]);
 if (decks.length) { const beside = mask(), [ground, top] = layers; for (const [a, b, w] of tails.onward) stroke(top[0], [a, b], w); for (const r of decks) stroke(beside, [...r, r[0]], 7); mLow = mask();
   for (let i = 0; i < GW * GH; i++) { if (!mDeck[i] && !beside[i]) { if (top[0][i]) mRoad[i] = 1; if (top[1][i]) mSett[i] = 1; if (top[2][i]) mFoot[i] = 1; continue; }

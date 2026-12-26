@@ -5,6 +5,7 @@
 //   drive     loads the real city around a place in Node (that of the main checkout, if this worktree has none and does not change it) and lets the car, the other cars and the people move, as main.ts does
 //   accounts  signs a player in and out and saves settings, see tools/check-accounts.mjs
 //   sky       chooses a time and weather and starts again, see tools/check-sky.mjs
+//   clock     the hands of the Laima clock show the time of the game, see tools/check-clock.mjs
 //   admin     tries to get into the admin pages and compares their numbers, see tools/check-admin.mjs
 //   patrol    police officers on foot walk side by side, and everybody breathes but the dead, see tools/check-patrol.mjs;
 //             and those in cars hold the wheel, see tools/check-seats.mjs
@@ -309,5 +310,5 @@ const looks = async () => {
   return bodies({ cast, rig, gaze, wardrobe, fabric, need });
 };
 let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(9)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), part('files', files()), part('gait', gait()), part('pavement', paving()), part('patrol', patrols()), part('bodies', looks()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+await Promise.all([part('types', types()), part('files', files()), part('gait', gait()), part('pavement', paving()), part('patrol', patrols()), part('bodies', looks()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('clock', alone('check-clock.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
 await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);
