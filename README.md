@@ -70,7 +70,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/grass.ts`, `src/grass.wgsl` | Grass blades (to 26 m) and fallen leaves (to 30 m) around the camera. The graphics card makes up each one from its number and the ground map, so nothing is stored or loaded; the TypeScript half picks the square metres in view. Leaves lie under trees and along kerbs. They cast no shadow and are left out of the road mirror |
 | `src/streets.ts`, `tools/streets.mjs` | Lanes and footpaths, cut by tile and joined again in the game |
 | `src/stream.ts`, `src/tile-worker.ts` | Loads and drops tiles around the car; fetching and unpacking happen in two background workers |
-| `src/car.ts`, `src/vehicles.ts` | Tyre physics, suspension, collisions; and how each of the ten models drives, see [Driving other cars](#on-foot-and-driving-other-cars) |
+| `src/car.ts`, `src/springs.ts`, `src/vehicles.ts` | Tyre physics, suspension and [jumps](#jumps), collisions; and how each of the ten models drives, see [Driving other cars](#on-foot-and-driving-other-cars) |
 | `src/player.ts`, `src/walker.ts`, `src/takeover.ts`, `src/parked.ts`, `src/focus.ts` | The player on foot, getting in and out, taking over cars, parked cars that can be taken; see [On foot](#on-foot-and-driving-other-cars) |
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crew.ts` | Those who sit in the cars, whose windows are clear: a driver, or two officers in a police car, and what the second one does when the player pulls the first one out |
@@ -343,6 +343,16 @@ Key `E` (`Y` on a gamepad) gets you out of a car, by a jump if it moves, and int
 - Wet streets take grip away from every model, for braking, bends and pulling away: `WET` in `src/vehicles.ts`; bicycles too, in `src/cycle/ride.ts`. It follows how wet the streets look, so it lasts until they have dried.
 - `src/traffic.ts`: cars without a driver (`left`), six at most besides the E36, and how far their doors are open (`open`).
 - Front doors: `tools/traffic/doors.mjs` cuts them out of the finished body of each car when the city is built. The models with open doorways are drawn only while a door moves. See `docs/traffic-car-format.md`.
+
+### Jumps
+
+A car that comes over the brow of a hill fast enough leaves the road (`src/springs.ts`), the player's as well as the police car that chases them. The springs of each axle push the body up but never pull it down, so nothing starts a jump: it flies on with the speed it had upwards as soon as the road falls away faster than it can. In the air the wheels hang down, the tyres have no grip, neither steering nor brakes do anything, the engine revs up, and the nose turns slowly to where the car flies. It lands with a thud, on the axle that comes down first. An axle that carries little has little grip, also without a jump.
+
+Riga is flat: at 50 km/h the car stays on nearly every road, and from about 90 km/h it takes off mostly at the ramps of the bridges. Heights that rise more steeply than `STEEP` are walls in the height map and throw nobody up. Bicycles do not jump. `tools/check-jumps.mjs`, part of `npm run check`, drives every model over a hill, a kerb, a slope and off a quay.
+
+What is solid has a height (`src/above.ts`). A car on the road runs into all of it. One in the air clears what is lower than its underside, hits what is higher, and comes down on what is under it: a wall, a railing, a parked car, a car in traffic, a tram. There it lies, slides or rolls off, and with the throttle held it works itself free. It hands its momentum to the car below, whose driver stops, and on a roof the tyres hold on to that roof and not to the road. A bench or a bin gives way under it. The police car follows the same rules. Bonnet, roof and boot of a car come from `tops` in `src/vehicles.ts`; trams are boxes. Nobody gets out while the car lies on something; `R` puts it back on the road.
+
+Walls, posts and railings get their height where the city is built: `tall(kind, metres)` in `tools/tall.mjs` packs it with the material, and the tiles carry it as `segH` and `cirH`, one character each, in tenths of a metre. What has no height is as high as a house: houses, trees, lamps, signs, and what belongs to a detailed building. `tools/check-tops.mjs`, part of `npm run check`, throws cars over, onto and into all of this.
 
 ### Bicycles
 

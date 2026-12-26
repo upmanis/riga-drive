@@ -19,6 +19,8 @@ import { couriers } from './check-couriers.mjs';
 import { knockOff } from './check-knocked.mjs';
 import { police } from './check-police.mjs';
 import { hunted } from './check-chase.mjs';
+import { jumps as overHills } from './check-jumps.mjs';
+import { cityTops, tops } from './check-tops.mjs';
 import { wantedByPolice } from './check-wanted.mjs';
 import { onPost } from './check-guards.mjs';
 import { jumpOut } from './check-bailout.mjs';
@@ -80,7 +82,7 @@ async function drive(vite) {
   globalThis.self = { postMessage: m => { const [ok, no] = answers.get(m.id); answers.delete(m.id); if (m.u) ok(m.u); else no(new Error(m.error)); } }; // tile-worker.ts believes it is a worker
   const load = f => vite.ssrLoadModule(`/src/${f}.ts`);
   await planes(load);
-  await load('tile-worker'); const { World } = await load('world'), { Car } = await load('car'), { Traffic } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams'), { Birds } = await load('birds'), { Bikes } = await load('cycle/bikes');
+  await load('tile-worker'); const { World } = await load('world'), { Car } = await load('car'), { Traffic, Vehicle } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams'), { Birds } = await load('birds'), { Bikes } = await load('cycle/bikes');
   steadyRandom();
   const world = await World.load('world/base.pack', () => {}), H = world.head, T = world.T; if (place) { need(H.spawns?.[place], `No start called ${place}: ${Object.keys(H.spawns ?? {}).join(', ')}`); H.spawn = H.spawns[place]; }
   const loose = world.loose = new Loose(world); self.onmessage({ data: { reach: H.names.map(() => [1, 0, 1, 1, false]) } }); // sizes matter only for drawing
@@ -113,7 +115,7 @@ async function drive(vite) {
   // every vehicle needs a longer way to stop on a wet street
   const dry = {}, { PROFILES } = await load('vehicles');
   const map = { ...H, origin: [-5000, -5000], size: [10000, 10000] };
-  const flat = { head: map, groundH: () => 0, field: k => k ? -1 : 5, near() {}, segs: [], circles: [], kinds: {} };
+  const flat = { head: map, groundH: () => 0, land: () => 0, field: k => k ? -1 : 5, near() {}, segs: [], circles: [], kinds: {} };
   for (const p of Object.values(PROFILES)) for (const wet of [0, 1]) {
     const c = new Car(flat);
     c.take(p, null, 0, 0, 0);
@@ -124,6 +126,8 @@ async function drive(vite) {
     if (!wet) dry[p.id] = c.z;
     else need(c.z > dry[p.id] * 1.2 && c.z < dry[p.id] * 1.45, `${p.id} stops from ${kmh} km/h in ${dry[p.id].toFixed(1)} m when dry and ${c.z.toFixed(1)} m when wet`);
   }
+  const hills = overHills({ need, flat, Car, PROFILES });
+  const heights = tops({ need, flat, Car, Traffic, Vehicle, PROFILES });
   // the Porsche 911 is the best car: first at 100 km/h, highest top speed, shortest way to stop, and it goes round a bend fastest
   {
     const best = 'porsche911',
@@ -247,8 +251,9 @@ async function drive(vite) {
   const starts = await tryStarts({ STARTS, world: empty, Car, all, fetchTile, need });
   const { Guards } = await load('guards'),
     { GUARDS, OWN } = await load('people');
+  cityTops({ need, world, crowd, car });
   const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN, GUARD });
-  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${caught}; ${wanted}; ${jumps}; ${seated}; ${thrown}; ${cycled}`;
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${heights}; ${hills}; ${officers}; ${caught}; ${wanted}; ${jumps}; ${seated}; ${thrown}; ${cycled}`;
 }
 
 // ---------- shaders ----------

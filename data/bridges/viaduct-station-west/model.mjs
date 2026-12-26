@@ -27,7 +27,7 @@ export default {
         A.box(m, 0, L, G[0], G[3], s => top(s) - H, s => top(s) - H + .08, GRIME, M.PLASTER, 'b');
         for (const [l, r] of [[G[0], G[1]], [G[2], G[3]]]) for (let k = 0; k < 7; k++) { const s = L * (k + .5) / 7, h = top(9) - H - .08; for (const [a, b] of [[[l, y + .06], [r, h]], [[r, y + .06], [l, h]], [[l, y + .06], [r, y + .06]]]) beam(m, P(s, ...a), P(s, ...b), .1, .1, SOOT, ST, dir(s)); if (k < 6) beam(m, P(s, k % 2 ? l : r, y + .02), P(s + L / 7, k % 2 ? r : l, y + .02), .14, .07, SOOT, ST, side(s)); }
         for (const o of [-1, 1]) { const [a, b] = [o * D[1], o * 5.05].sort((p, q) => p - q), g = o < 0 ? G[0] : G[3]; A.box(m, 0, L, a, b, s => top(s) - .5, s => top(s) + .1, NEW, M.PLASTER, 'tblre'); A.box(m, 0, L, Math.min(g, o * 5.05), Math.max(g, o * 5.05), s => top(s) - .5, s => top(s) - .42, GRIME, M.PLASTER, 'b'); A.box(m, 0, L, g - .04, g + .04, s => top(s) - H, s => top(s) - .48, STEEL, ST, 'lr'); for (let k = 0; k <= 8; k++) plate(m, P(.6 + (L - 1.2) * k / 8, g, top(9) - .5), side(1), dir(1), [[0, 0], [o * 5.4 - g, 0], [o * 5.4 - g, -.12], [o * .1, -.75]], .07, STEEL, ST);
-          railHexagon(m, P(0, o * 5.4, top(0) + .1), P(L, o * 5.4, top(L) + .1)); ctx.solid(X.at(0, o * 5.4), X.at(L, o * 5.4), 1, 1, top(9)); } }
+          railHexagon(m, P(0, o * 5.4, top(0) + .1), P(L, o * 5.4, top(L) + .1)); ctx.solid(X.at(0, o * 5.4), X.at(L, o * 5.4), 1, 1, top(9), 1.1); } }
     }
     { // ---- Emīlijas Benjamiņas iela ----
       const X = ctx.axis(GOGOLA), keep = (s, d, r) => free(X.at(s, d), r), frames = from(.5, 95.1, 3.5);

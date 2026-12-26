@@ -241,6 +241,8 @@ export class Wanted {
         return drop();
       }
     }
+    // the traffic cannot fly, and nobody gets out on a roof: first it comes down
+    if (chase.car.above.aloft) return;
     if (!this.active && !this.over) {
       chase.stop();
       return drop();

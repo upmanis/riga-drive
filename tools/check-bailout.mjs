@@ -15,6 +15,10 @@ export function jumpOut({ need, player, car, crowd, step }) {
     for (let k = 0; k < 60; k++) step();
     car.vx = Math.sin(car.yaw) * v;
     car.vz = Math.cos(car.yaw) * v;
+    car.springs.air = 0.5;
+    player.use();
+    need(player.mode === 'drive', 'The player gets out of a car that flies');
+    car.springs.air = 0;
     player.use();
     need(player.mode === 'busy', `The player does not jump out at ${kmh} km/h`);
     const wagon = player.vehicle;

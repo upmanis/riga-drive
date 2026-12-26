@@ -86,6 +86,28 @@ export function wantedByPolice({ need, player, car, crowd, traffic, world, step,
   need(wanted.state === 'calm', 'The police come although the player has switched them off');
   wanted.turn(true);
 
+  // on the roof of the player's car nobody gets out; it comes down before it joins the traffic again
+  start();
+  wanted.crime(1);
+  need(wait(20, () => wanted.units.length), 'No police car sets off to land on the player');
+  const lands = wanted.units[0];
+  const over = { x: car.x, y: car.y + 2.2, z: car.z, yaw: car.yaw + 0.8, vx: 0, vz: 0, w: 0 };
+  Object.assign(lands.car, over);
+  Object.assign(lands.chase.car, over, { vy: 0 });
+  lands.chase.car.springs.air = 1;
+  const { above } = lands.chase.car;
+  need(wait(1, () => above.perched), 'The police car falls through the car of the player');
+  need(!lands.squad.out, 'Officers get out on the roof of a car');
+  wanted.turn(false);
+  let high = 0;
+  const down = wait(25, () => {
+    if (!wanted.units.length) return true;
+    high = +above.aloft;
+    return false;
+  });
+  need(down && !high, 'The police car does not come down from a roof before it drives on');
+  wanted.turn(true);
+
   // out of sight they give up: the player is far away under nobody's eyes
   start();
   wanted.crime(1);

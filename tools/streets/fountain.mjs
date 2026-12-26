@@ -5,6 +5,7 @@
 // Guessed: how many jets there are on the sides that no photograph shows; they are the same all round here.
 import { readFileSync } from 'node:fs';
 import { M, hex } from '../geom.mjs';
+import { tall } from '../tall.mjs';
 import { groundT } from '../terrain.mjs';
 
 const PLAN = JSON.parse(readFileSync(new URL('../../src/fountain.json', import.meta.url)));
@@ -114,6 +115,6 @@ export function fountain(tile) {
 
   each((k, j) => {
     addSeg(corner(outer, k), corner(outer, j));
-    kind(segs, 0);
+    kind(segs, tall(0, top - groundT(...corner(outer, k))));
   });
 }
