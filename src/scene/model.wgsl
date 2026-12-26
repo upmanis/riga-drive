@@ -96,9 +96,11 @@ struct MO {
 fn ign(p: vec2f) -> f32 { return .06 + .9 * fract(52.9829189 * fract(dot(p + 5.588238 * (F.carI.w % 64.), vec2f(.06711056, .00583715)))); }
 fn arch(mat: u32, l: vec3f, e: f32) -> bool { return mat == 13u && e > .5 && abs(l.x) > .5 && l.y < .8 && length(vec2f(abs(l.z) - 1.35, l.y - .316)) < .364; }
 // leaves of trees; BOOST: how much larger the leaves are drawn, where half of the sprays stand in for all, or below 0 how much smaller, so that shadows are dappled
-override BOOST: f32 = 0.; struct TO { @builtin(position) @invariant pos: vec4f, @location(0) uv: vec2f, @location(1) edge: f32 };
+override BOOST: f32 = 0.; struct Twig { @builtin(position) @invariant pos: vec4f, @location(0) uv: vec2f, @location(1) edge: f32, @location(2) @interpolate(flat) part: vec2f };
+// metres between which this detail of a tree is shown; over the last BLEND metres before each it passes point by point into the next one, see `choose` in render/passes.ts
+override FROM: f32 = -99.; override TO: f32 = 1e5; override BLEND: f32 = 7.;
 override EDGES: bool = false; // leave out the sprays that the camera sees from their edge, where they look like blades
-@vertex fn vsTwig(i: VI) -> TO {
+@vertex fn vsTwig(i: VI) -> Twig {
   let s = placed[i.at]; let p = vec4f(i.p, 1.); let w = sway(vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)), vec3f(s.r0.w, s.r1.w, s.r2.w));
   var edge = 1.;
   if (EDGES) {
@@ -106,9 +108,10 @@ override EDGES: bool = false; // leave out the sprays that the camera sees from 
     let l = vec3f(f.x, sqrt(max(0., 1. - dot(f, f))), f.y);
     edge = sst(.2, .62, abs(dot(normalize(vec3f(dot(s.r0.xyz, l), dot(s.r1.xyz, l), dot(s.r2.xyz, l))), normalize(F.cam.xyz - w))));
   }
-  return TO(V.m * vec4f(w, 1.), i.uv, edge);
+  let far = distance(vec2f(s.r0.w, s.r2.w), F.cam.xz) + BLEND - 1.; // all is done a metre before the lists change
+  return Twig(V.m * vec4f(w, 1.), i.uv, edge, clamp(vec2f(far - FROM, far - TO) / (BLEND - 2.), vec2f(0.), vec2f(1.)));
 }
-@fragment fn fsTwig(i: TO) { let a = textureSample(tTwig, sR, i.uv).a; if (gap(a, fwidth(a), .5 - BOOST * .4 + (1. - i.edge) * .5, i.pos.xy)) { discard; } }
+@fragment fn fsTwig(i: Twig) { let turn = fract(ign(i.pos.yx + 17.) * 7.); if (turn > i.part.x || turn < i.part.y) { discard; } let a = textureSample(tTwig, sR, i.uv).a; if (gap(a, fwidth(a), .5 - BOOST * .4 + (1. - i.edge) * .5, i.pos.xy)) { discard; } }
 @fragment fn fsMask(i: MO) {
   let lens = i.mat == 15u && i.l.z < -1.1 && abs(i.l.x) < .12 && abs(i.l.y - 1.082) < .01; // the brake lamp behind the E36's back window, see carGlass
   if ((i.mat == 34u || i.mat == 15u) && i.e > 0. && ign(i.pos.xy) > i.e && !lens) { discard; } // clear windows: only this share of their points is drawn, and the temporal filter blends them

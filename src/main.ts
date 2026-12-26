@@ -318,7 +318,9 @@ async function start() {
       return;
     }
     const raw = (t - last) / 1000,
-      dt = Math.min(raw, 0.05);
+      beats = Math.round(raw * 120),
+      /* times of pictures tremble a little; without this some would get a step of 1/120 s too many and the next one too few, and the street would jerk */
+      dt = beats && beats < 6 && Math.abs(raw * 120 - beats) < 0.12 ? (beats + 1e-6) / 120 : Math.min(raw, 0.05);
     last = t;
     if (raw <= 0) return;
     hud.tick(t, raw);
