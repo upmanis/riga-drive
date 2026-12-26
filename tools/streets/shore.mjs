@@ -5,10 +5,10 @@ import { M, norm } from '../geom.mjs';
 const WIDE = 0.16 /* metres of land the kerb covers */,
   DEEP = 0.5 /* so far it reaches below the water */,
   WALL = 0.55 /* from this height on it is a wall */,
-  STONE = [0.4, 0.375, 0.33],
-  GRANITE = [0.27, 0.262, 0.245],
-  /* what stands in the water is dark, with a film of algae */ WET = [0.09, 0.095, 0.06],
-  ROCK = [0.2, 0.19, 0.172];
+  STONE = [0.29, 0.272, 0.235],
+  GRANITE = [0.18, 0.174, 0.16],
+  /* what stands in the water is dark, with a film of algae */ WET = [0.06, 0.064, 0.04],
+  ROCK = [0.15, 0.143, 0.128];
 /** a number from 0 to 1 that depends only on the place */
 const chance = (x, z, k = 0) => {
   const v = Math.sin(Math.round(x * 64) * 12.9898 + Math.round(z * 64) * 78.233 + k * 37.719) * 43758.5453;

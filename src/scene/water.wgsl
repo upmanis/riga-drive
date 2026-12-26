@@ -128,6 +128,7 @@ fn bankSide(a: ptr<function, vec3f>, r: ptr<function, f32>, n: ptr<function, vec
   if (i.c.g > .995) { return; }
   let up = i.c.r * 8.;
   let rough = vnoise(i.w.xz * 1.9) * .6 + vnoise(i.w.xz * 6.7) * .4;
+  let shoreline = sst(1.6, .5, i.c.g * 12. + rough * .5); // only right at the edge, however flat the land is
   let steep = sst(.68, .52, N.y);
   if (steep > 0.) { // no grass holds here: a wall of stone
     let side = abs(N.x) > abs(N.z);
@@ -137,9 +138,9 @@ fn bankSide(a: ptr<function, vec3f>, r: ptr<function, f32>, n: ptr<function, vec
     *n = mix(*n, vec3f(0., 0., 1.), steep);
   }
   // bare, wet earth just above the water
-  let bare = sst(.13, .03, up - rough * .1) * (1. - steep);
+  let bare = sst(.13, .03, up - rough * .1) * (1. - steep) * shoreline;
   *a = mix(*a, soil * mix(vec3f(.05, .042, .026), vec3f(.085, .07, .043), rough), bare * .8);
-  let damp = sst(.45, .08, up - rough * .1);
+  let damp = sst(.45, .08, up - rough * .1) * max(shoreline, steep);
   *a *= mix(1., .55, damp);
   *r = mix(*r, .45, damp * .7);
 }
