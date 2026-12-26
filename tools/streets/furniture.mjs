@@ -231,6 +231,10 @@ export function furniture(tile, crossP, deckY) {
   if (clock && own(clock.p)) {
     put('laima', clock.p[0], groundH(...clock.p), clock.p[1], 0.75);
     circles.push(clock.p[0], clock.p[1], 0.65);
+    // beside it, 3.4 m towards the restaurant Kolonāde: no entry into the pedestrian street, seen by whoever turns in from the boulevard
+    const sign = [clock.p[0] + 0.45, clock.p[1] - 3.38];
+    put('sgPedestrians', sign[0], groundH(...sign), sign[1], Math.atan2(-0.757, -0.653));
+    circles.push(...sign, 0.12);
   }
   if (own(MON)) {
     // the monument looks south-west, towards the Old Town; colliders follow its terrace: round behind, square in front (see tools/monument.mjs)

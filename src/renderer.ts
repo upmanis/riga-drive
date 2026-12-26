@@ -38,6 +38,7 @@ export class Renderer extends RenderPasses {
       ...Object.fromEntries(Array.from({ length: 8 }, (_, k) => ['signal' + k, { max: 260 }])),
       planter: { max: 160 },
       sgNoEntry: { max: 200 },
+      sgPedestrians: { max: 200 },
       sgNoStop: { max: 200 },
       sgOneway: { max: 200 },
       sgCross: { max: 200 },
@@ -50,6 +51,7 @@ export class Renderer extends RenderPasses {
       rail: { max: 260 },
       monument: { far: 45, mid: 190 },
       apsara: { far: 75 },
+      kolColumn: { far: 45, max: 260 },
     };
     this.setup(W, cfg, u8);
     this.G.view = d.createBindGroup({
