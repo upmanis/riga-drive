@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Compare a car model with a photograph</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #202326; color: #d8dadd; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  #bar { background: #2b2f33; border-bottom: 1px solid #000; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  #bar label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  #bar input[type=range] { width: 90px; }
+  #bar button, #bar select { background: #3a3f45; color: inherit; border: 1px solid #555; border-radius: 3px; padding: 2px 8px; }
+  #bar button:hover { background: #4a5057; }
+  #help { background: #2b2f33; padding: 4px 10px 8px; color: #aab; border-bottom: 1px solid #000; }
+  #help summary { cursor: pointer; color: #d8dadd; }
+  #help p { margin: 4px 0; max-width: 1100px; }
+  #stage { position: relative; flex: 1; overflow: hidden; background: #111; user-select: none; }
+  #base, #over, #marks { position: absolute; inset: 0; }
+  #base img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #over canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; image-rendering: auto; }
+  #base { z-index: 1; } #over { z-index: 2; } #marks { z-index: 3; pointer-events: none; }
+  .swapped #base { z-index: 2; } .swapped #over { z-index: 1; }
+  .mark { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: auto; cursor: grab; }
+  .mark::before, .mark::after { content: ""; position: absolute; background: currentColor; }
+  .mark::before { left: 10px; top: 0; width: 2px; height: 22px; } .mark::after { top: 10px; left: 0; width: 22px; height: 2px; }
+  .mark b { position: absolute; left: 14px; top: -14px; font-size: 11px; }
+  .mark.p { color: #ffd23f; } .mark.r { color: #4fd1ff; }
+  .mark.hidden { display: none; }
+  #stage.drop::after { content: "drop the image"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; background: #0008; }
+  #msg { position: absolute; left: 10px; bottom: 8px; z-index: 4; color: #aab; pointer-events: none; }
+</style>
+</head>
+<body>
+<details id="help" open>
+  <summary>How to use this page</summary>
+  <p>Load a <b>photograph</b> of the real car and a <b>render</b> of the model (<code>node tools/traffic/preview.mjs &lt;id&gt; out.png front|side|rear</code>),
+  or drop image files on the page: the first goes under the photo, the next under the render. The photo fills the page; the render lies over it.
+  Drag the render with the mouse, scale it with the wheel or the slider, nudge it with the arrow keys (shift: 10 px).
+  Lower the opacity, choose <b>difference</b> or <b>multiply</b> to see edges, tick <b>key out grey</b> to make the render's background transparent.
+  Drop the yellow marks 1 and 2 on the two wheel centres of the photo and the blue ones on the same wheels of the render, then press <b>fit wheels</b>:
+  the render is moved and scaled so that its marks land on the photo's. Flip the render if the photo shows the other side of the car.
+  <b>Wipe</b> shows the render only left of a line; <b>swap</b> puts the photo on top instead.</p>
+</details>
+<div id="bar">
+  <label>photo <input type="file" id="fPhoto" accept="image/*"></label>
+  <label>render <input type="file" id="fRender" accept="image/*"></label>
+  <label>opacity <input type="range" id="opacity" min="0" max="1" step="0.01" value="0.6"></label>
+  <label>scale <input type="range" id="scale" min="0.05" max="4" step="0.005" value="1"></label>
+  <label><input type="checkbox" id="flip"> flip horizontally</label>
+  <label>blend <select id="blend"><option>normal</option><option>difference</option><option>multiply</option></select></label>
+  <label><input type="checkbox" id="key"> key out grey</label>
+  <label>tolerance <input type="range" id="tol" min="0" max="60" step="1" value="12"></label>
+  <label>wipe <input type="range" id="wipe" min="0" max="100" step="0.5" value="100"></label>
+  <button id="swap">swap</button>
+  <button id="fit">fit wheels</button>
+  <button id="reset">reset view</button>
+</div>
+<div id="stage">
+  <div id="base"><img id="photo" alt=""></div>
+  <div id="over"><canvas id="render" width="1" height="1"></canvas></div>
+  <div id="marks">
+    <div class="mark p hidden" data-set="p" data-i="0"><b>1</b></div><div class="mark p hidden" data-set="p" data-i="1"><b>2</b></div>
+    <div class="mark r hidden" data-set="r" data-i="0"><b>1</b></div><div class="mark r hidden" data-set="r" data-i="1"><b>2</b></div>
+  </div>
+  <div id="msg"></div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const stage = $('stage'), base = $('base'), over = $('over'), canvas = $('render'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+const marks = [...document.querySelectorAll('.mark')];
+let bitmap = null; // the render as an ImageBitmap
+const view = { tx: 0, ty: 0, s: 1, flip: false }; // where the render lies on the stage: top-left corner and scale
+const pts = { p: [null, null], r: [null, null] }; // photo marks in stage px, render marks in render px
+const say = t => { $('msg').textContent = t; };
+
+// ---- mapping between the render's pixels and the stage ----
+const toStage = ([x, y]) => [view.tx + view.s * (view.flip ? canvas.width - x : x), view.ty + view.s * y];
+const toRender = ([x, y]) => { const rx = (x - view.tx) / view.s; return [view.flip ? canvas.width - rx : rx, (y - view.ty) / view.s]; };
+function apply() {
+  canvas.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s}) ${view.flip ? `translate(${canvas.width}px, 0) scale(-1, 1)` : ''}`;
+  $('scale').value = view.s;
+  for (const m of marks) {
+    const set = m.dataset.set, p = pts[set][+m.dataset.i];
+    m.classList.toggle('hidden', !p);
+    if (p) { const [x, y] = set === 'p' ? p : toStage(p); m.style.left = x + 'px'; m.style.top = y + 'px'; }
+  }
+}
+function style() {
+  const top = document.body.classList.contains('swapped') ? base : over, under = top === base ? over : base;
+  top.style.opacity = $('opacity').value; top.style.mixBlendMode = $('blend').value;
+  under.style.opacity = 1; under.style.mixBlendMode = 'normal';
+  over.style.clipPath = `inset(0 ${100 - $('wipe').value}% 0 0)`;
+}
+function fitRender() { // the render fits the stage, centred, like the photo
+  if (!bitmap) return;
+  const W = stage.clientWidth, H = stage.clientHeight;
+  view.s = Math.min(W / canvas.width, H / canvas.height);
+  view.tx = (W - canvas.width * view.s) / 2; view.ty = (H - canvas.height * view.s) / 2;
+  apply();
+}
+function zoomAt(k, [mx, my]) { // scale about a stage point
+  const s = Math.min(4, Math.max(0.05, view.s * k)); k = s / view.s;
+  view.tx = mx - (mx - view.tx) * k; view.ty = my - (my - view.ty) * k; view.s = s;
+  apply();
+}
+
+// ---- the render on its canvas, with the grey keyed out if asked ----
+function draw() {
+  if (!bitmap) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0);
+  if (!$('key').checked) return;
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height), d = img.data, tol = +$('tol').value, [r0, g0, b0] = d;
+  for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - r0) <= tol && Math.abs(d[i + 1] - g0) <= tol && Math.abs(d[i + 2] - b0) <= tol) d[i + 3] = 0;
+  ctx.putImageData(img, 0, 0);
+}
+async function loadRender(file) {
+  bitmap = await createImageBitmap(file);
+  canvas.width = bitmap.width; canvas.height = bitmap.height;
+  draw(); fitRender(); say(`render ${bitmap.width} × ${bitmap.height}`);
+}
+function loadPhoto(file) {
+  const img = $('photo'); if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+  img.src = URL.createObjectURL(file); img.dataset.loaded = '1';
+}
+function take(files) {
+  const l = [...files].filter(f => f.type.startsWith('image/'));
+  for (const f of l) { if (!$('photo').dataset.loaded) loadPhoto(f); else loadRender(f); }
+}
+
+// ---- controls ----
+$('fPhoto').onchange = e => e.target.files[0] && loadPhoto(e.target.files[0]);
+$('fRender').onchange = e => e.target.files[0] && loadRender(e.target.files[0]);
+for (const id of ['opacity', 'blend', 'wipe']) $(id).oninput = style;
+$('key').onchange = draw; $('tol').oninput = () => { if ($('key').checked) draw(); };
+$('flip').onchange = () => { view.flip = $('flip').checked; apply(); };
+$('scale').oninput = () => zoomAt(+$('scale').value / view.s, [stage.clientWidth / 2, stage.clientHeight / 2]);
+$('swap').onclick = () => { document.body.classList.toggle('swapped'); style(); };
+$('reset').onclick = fitRender;
+$('fit').onclick = () => {
+  const [a, b] = pts.p, [c, d] = pts.r;
+  if (!a || !b || !c || !d) return say('put both marks on the photo and both on the render first');
+  const dr = Math.hypot(d[0] - c[0], d[1] - c[1]); if (dr < 1) return say('the two render marks lie on the same point');
+  view.s = Math.hypot(b[0] - a[0], b[1] - a[1]) / dr;
+  // mark 1 of the render lands on mark 1 of the photo; then the scale puts mark 2 at the right distance
+  view.tx = a[0] - view.s * (view.flip ? canvas.width - c[0] : c[0]); view.ty = a[1] - view.s * c[1];
+  apply(); say(`scale ${view.s.toFixed(4)}, the render's mark 2 is ${Math.hypot(...toStage(d).map((v, i) => v - b[i])).toFixed(1)} px off the photo's`);
+};
+const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+stage.addEventListener('wheel', e => { e.preventDefault(); if (bitmap) zoomAt(Math.exp(-e.deltaY * 0.0015), local(e)); }, { passive: false });
+let drag = null; // { what: 'render' | mark element, last: [x, y] }
+stage.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const mark = e.target.closest('.mark');
+  drag = { what: mark || 'render', last: local(e) };
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const at = local(e), dx = at[0] - drag.last[0], dy = at[1] - drag.last[1]; drag.last = at;
+  if (drag.what === 'render') { view.tx += dx; view.ty += dy; }
+  else { const set = drag.what.dataset.set, i = +drag.what.dataset.i; pts[set][i] = set === 'p' ? at : toRender(at); }
+  apply();
+});
+stage.addEventListener('pointerup', () => { drag = null; });
+stage.addEventListener('dblclick', e => { // a double click puts the next free mark here: on the photo first, then on the render
+  const at = local(e), i = pts.p.indexOf(null), j = pts.r.indexOf(null);
+  if (i >= 0) pts.p[i] = at; else if (j >= 0) pts.r[j] = toRender(at); else return say('all four marks are placed: drag them');
+  apply();
+});
+document.addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  const step = e.shiftKey ? 10 : 1, k = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (!k) return;
+  e.preventDefault(); view.tx += k[0]; view.ty += k[1]; apply();
+});
+// drag and drop of image files onto the page
+for (const ev of ['dragenter', 'dragover']) document.addEventListener(ev, e => { e.preventDefault(); stage.classList.add('drop'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) stage.classList.remove('drop'); });
+document.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('drop'); take(e.dataTransfer.files); });
+window.addEventListener('resize', apply);
+style(); apply();
+</script>
+</body>
+</html>
