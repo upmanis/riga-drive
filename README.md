@@ -251,7 +251,7 @@ The map has few trees there, so they come from the laser scan of 2016 (Latvian G
 
 - `tools/strip/find-trees.py` finds the crowns, `tools/strip/tree-kinds.py` tells conifers from broadleaved trees, `tools/strip/write-trees.mjs` leaves out what cannot stand there today (roads, paths, tracks, buildings, car parks, building sites, the airfield) and thins the inside of woods. How to run them is at the top of each file. Run `write-trees.mjs` again after a change of the map.
 - `tools/strip-trees.mjs` gives a tile its trees. A single tree of the map stays where it is and takes the measured size; where the scan shows none, it becomes a young tree. A row of trees is only a line on the map, so the trees of the scan replace it where there are any.
-- `tools/strip-tree-models.mjs` has the shapes: pine, spruce, birch, another broadleaved tree, and two kinds of bush, each in three versions, and the bodies that stand for them in the distance.
+- `tools/strip-tree-models.mjs` has the shapes, each in three versions, and the bodies that stand for them in the distance. Birches and other broadleaved trees are the city's own bare trees, scaled to the measured size. Pine, spruce and the evergreen bush are in `tools/strip-conifers.mjs`: cards with needles, which `src/render/needles.ts` paints beside the bare twigs.
 - What is a guess: conifer or not is right for about three trees of four where no orthophoto was at hand (all but the airport); pine or spruce goes by the shape of the crown; birch or not is chance, unless the map says it. Trees felled or planted since 2016 are only known where the map shows what was built instead.
 
 ## Roads to the airport
