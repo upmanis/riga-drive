@@ -11,7 +11,9 @@ import { groundT, lowT } from '../terrain.mjs';
 const SHEER = 0.6,
   BANK = 1.2;
 /** no path goes up more than this within a metre: where the map draws one over it, the wall stays */ const PATH = 1.5;
-/** somebody this much higher than the foot of the wall is not stopped any more: less than the middle of a car whose front wheels are over the edge */ const FOOT = 0.45;
+/** somebody this much higher than the foot of the wall is not stopped any more:
+ * less than the middle of a car whose front wheels are over the edge */
+const FOOT = 0.45;
 
 /** metres before a wall where the ground is looked at */ const NEAR = 4;
 
@@ -57,7 +59,8 @@ export function drops(tile) {
       for (let k = 0; k + 1 < cut.length; k += 2) {
         const [a, b] = [cut[k], cut[k + 1]],
           m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05 || (step < PATH && ways.some(w => Math.hypot(w.x - m[0], w.z - m[1]) < w.r && Math.abs(w.y - mid) < 1))) continue;
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) continue;
+        if (step < PATH && ways.some(w => Math.hypot(w.x - m[0], w.z - m[1]) < w.r && Math.abs(w.y - mid) < 1)) continue;
         addSeg(a, b);
         kind(segs, 0);
         segL.push([segs.length / 4 - 1, 2, +(reach + UNDER).toFixed(2)]);

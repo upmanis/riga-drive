@@ -15,7 +15,8 @@ const LIST = JSON.parse(readFileSync(new URL('../data/ground-repairs.json', impo
 const BANK = 0.35,
   MOST = 1.4;
 
-/** T: heights in metres, one per metre, W x D of them from X, Z; low: what lies under bridges, NONE elsewhere. T is changed, `low` stays. Returns how many heights changed. */
+/** T: heights in metres, one per metre, W x D of them from X, Z; low: what lies under bridges, NONE elsewhere.
+ * T is changed, `low` stays. Returns how many heights changed. */
 export function mend({ T, X, Z, W, D }) {
   const was = T.slice();
   for (const r of LIST) (r.what === 'pit' ? pit : road)(r);

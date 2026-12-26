@@ -38,7 +38,8 @@ export async function groundSteps({ need, world, all, fetchTile, Car }) {
       car.step(DT, { throttle: 0.3, brake: 0, steer: 0, hand: false });
       most = Math.max(most, car.y - was);
     }
-    if (process.env.TELL) console.log(name, 'most', most.toFixed(3), 'ends', (car.y - y).toFixed(2), 'm higher after', Math.hypot(car.x - x, car.z - z).toFixed(1));
+    if (process.env.TELL)
+      console.log(name, 'most', most.toFixed(3), 'ends', (car.y - y).toFixed(2), 'm higher after', Math.hypot(car.x - x, car.z - z).toFixed(1));
     need(car.y - y < 1, `At ${name} (${x}, ${z}) a car from below is lifted ${(car.y - y).toFixed(1)} m`);
     leave();
   }
@@ -58,7 +59,10 @@ export async function groundSteps({ need, world, all, fetchTile, Car }) {
       const [p, q] = [line[i - 1], line[i]],
         L = Math.hypot(q[0] - p[0], q[1] - p[1]),
         at = s => world.land(p[0] + ((q[0] - p[0]) * s) / L, p[1] + ((q[1] - p[1]) * s) / L);
-      for (let s = 0; s + 1 <= L; s += 0.5) need(Math.abs(at(s + 1) - at(s)) < 0.2, `The road ${name} has a step of ${Math.abs(at(s + 1) - at(s)).toFixed(1)} m`);
+      for (let s = 0; s + 1 <= L; s += 0.5) {
+        const step = Math.abs(at(s + 1) - at(s));
+        need(step < 0.2, `The road ${name} has a step of ${step.toFixed(1)} m`);
+      }
     }
     leave();
   }
