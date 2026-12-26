@@ -1,5 +1,6 @@
 import { clamp, mix, type V3 } from './math';
 import { GUARD, LOOKS, VARIANTS } from './human/cast';
+import { lifted } from './human/breath';
 import { curve, ease } from './human/curve';
 import { LOOSE, move, strideOf } from './human/motion';
 import { AXES, HAND, PHONE, PLACE, RIG, UMBRELLA, draw, type Rig } from './human/rig';
@@ -29,8 +30,9 @@ export interface Build {
   wish: Float32Array;
   /** how far telephone and umbrella are raised, 0 to 1; not a number: as far as they will be */ raised: [number, number];
   /** how far the hands are closed, rad */ fists: number;
+  /** how much they have breathed in, see breath.ts */ air?: number;
 }
-const FISTS: [number, number] = [0, 0], MADE = { scale: 1, girth: 1, turn: 0, grip: FISTS };
+const FISTS: [number, number] = [0, 0], MADE = { scale: 1, girth: 1, turn: 0, grip: FISTS, air: 0 };
 /** how fast wrists, back and head follow the pose, 1/s */ const FOLLOW = 40;
 const upOf = (g: Build, k: 0 | 1) => (Number.isNaN(g.raised[k]) ? +(k ? g.umbrella : g.phone && !g.umbrella) : g.raised[k]);
 /** Raises or lowers what they hold in dt seconds. */
@@ -60,7 +62,9 @@ export function bones(g: Build, J: Float32Array, out: Float32Array, at: number, 
   MADE.turn = g.turn;
   FISTS[0] = Math.max(g.fists, rifle ? 0 : shade * 1.05);
   FISTS[1] = Math.max(g.fists, phone * 0.3);
-  draw(RIGS[g.variant], MADE, J, foot, D, out, at);
+  MADE.air = g.air ?? 0;
+  // who lies on the ground has no shoulders to raise
+  draw(RIGS[g.variant], MADE, foot && MADE.air ? lifted(J, MADE.air * g.scale) : J, foot, D, out, at);
   out.fill(0, at + UMBRELLA * 12, at + RIG * 12);
   if (g.umbrella && rifle) thing(out, at + UMBRELLA * 12, [J[UMB * 3], J[UMB * 3 + 1], J[UMB * 3 + 2]], stick(J), g.scale, true);
   else if (shade > 0.02) thing(out, at + UMBRELLA * 12, palm(0, g.scale, 0.085, 0.028), stick(J), g.scale * Math.min(1, shade * 1.3), true);

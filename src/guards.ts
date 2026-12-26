@@ -3,7 +3,7 @@ import { GUARDS, OWN } from './people';
 import type { World } from './world';
 
 /** The honour guard at the Freedom Monument: two soldiers of the Staff Battalion, on rubber mats before the corners of its base, looking at the Old Town.
- *  Places and dress follow open photographs, see data/photo-credits.json. They never move; the terrace is closed to cars and people (tools/streets/furniture.mjs). */
+ *  Places and dress follow open photographs, see data/photo-credits.json. They only breathe; the terrace is closed to cars and people (tools/streets/furniture.mjs). */
 
 /** how the monument is turned, as in tools/streets/furniture.mjs */ const YAW = -0.711;
 /** height of the terrace above the street, as in tools/monument.mjs */ const TERRACE = 0.45;
