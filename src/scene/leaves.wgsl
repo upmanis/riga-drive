@@ -74,16 +74,19 @@ fn bark(s0: Sf, uv: vec2f, N: vec3f, T: vec3f, px: f32, wet: f32) -> Sf {
   s.n = normalize(N + (T * p.y + vec3f(0., p.z * .25, 0.)) * (.25 + furrow * .9) * near);
   return s;
 }
-/** A clipped hedge: five layers of tufts over the dark inside. uv: metres */
+/** A clipped hedge: seven layers of tufts over the dark inside. uv: metres */
 fn hedge(s0: Sf, uv: vec2f, ux: vec2f, uy: vec2f, N: vec3f, T: vec3f, B: vec3f, wet: f32) -> Sf {
   var s = s0;
-  var a = s0.a * .3;
+  // the shoots behind, in shade: never a bare dark patch
+  let under = textureSampleGrad(tTwig, sR, uv * mat2x2f(.8, .6, -.6, .8) * 1.3, ux * 1.3, uy * 1.3);
+  var a = s0.a * mix(.26, .85 * under.r * 1.3, sst(.2, .6, under.a));
   var n = vec2f(0.);
   var deep = .5;
-  for (var k = 0; k < 5; k++) {
+  for (var k = 0; k < 7; k++) {
     let f = f32(k);
-    let size = .62 - f * .05;
-    let p = uv / size + vec2f(.37, .59) * f;
+    let size = .6 - f * .05;
+    var p = uv / size + vec2f(.37, .59) * f;
+    p.y += fract(floor(p.x) * .618 + f * .27); // each column at its own height, or the gaps make dark rows
     let c = floor(p);
     let h = h22(c + f * 17.);
     let turn = (h.x - .5) * 2.4 + f * 1.7;
@@ -92,9 +95,9 @@ fn hedge(s0: Sf, uv: vec2f, ux: vec2f, uy: vec2f, N: vec3f, T: vec3f, B: vec3f, 
     if (any(q < vec2f(.02)) || any(q > vec2f(.98))) { continue; }
     let t = textureSampleGrad(tTwig, sR, (q + vec2f(f32(k & 1), 0.)) * .5, r * ux / size * .5, r * uy / size * .5);
     let on = sst(.35, .65, t.a);
-    a = mix(a, s0.a * t.r * 2. * mix(.55, 1.15, f / 4.) * mix(.85, 1.15, h.y), on);
+    a = mix(a, s0.a * t.r * 2. * mix(.55, 1.15, f / 6.) * mix(.85, 1.15, h.y), on);
     n = mix(n, t.gb - .5, on);
-    deep = mix(deep, mix(.6, 1., f / 4.), on);
+    deep = mix(deep, mix(.6, 1., f / 6.), on);
   }
   s.a = a * mix(.85, 1.15, vnoise(uv * 1.3)) * mix(1., .72, wet);
   s.r = .75;

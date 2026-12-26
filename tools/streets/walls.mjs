@@ -38,10 +38,29 @@ export function walls(tile) {
     }
     return out;
   };
+  const same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.01;
+  /** where the side of a wall of half thickness 1 meets that of the next piece at point i of its line; null where it ends */
+  function corner(l, i) {
+    const n = l.length,
+      ring = n > 3 && same(l[0], l[n - 1]),
+      p = i ? l[i - 1] : ring ? l[n - 2] : null,
+      q = i + 1 < n ? l[i + 1] : ring ? l[1] : null;
+    if (!p || !q) return null;
+    const side = (a, b) => {
+        const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        return [(a[1] - b[1]) / d, (b[0] - a[0]) / d];
+      },
+      s = side(p, l[i]),
+      t = side(l[i], q),
+      k = 1 + s[0] * t[0] + s[1] * t[1];
+    return k < 0.35 ? null : [(s[0] + t[0]) / k, (s[1] + t[1]) / k];
+  }
   for (const w of Wy.values())
     if (isBarrier(w)) {
       const l = pts(w);
+      let way = 0;
       for (let i = 0; i + 1 < l.length; i++) {
+        if (i) way += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]);
         if (!own(midOf(l[i], l[i + 1])) || !inside(l[i]) || !inside(l[i + 1]) || spans(...midOf(l[i], l[i + 1])) /* a bridge has its own railing */) continue;
         for (const [a, b] of beside(l[i], l[i + 1])) {
           const Lw = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -49,12 +68,15 @@ export function walls(tile) {
           addSeg(a, b);
           kind(segs, w.tags.barrier === 'fence' ? 1 : w.tags.barrier === 'hedge' ? 3 : 0);
           if (samp(sWater, ...a) > -2.4 && samp(sWater, ...b) > -2.4 && Lw > 6) continue;
-          const nsub = Math.ceil(Lw / 2.5);
+          const nsub = Math.ceil(Lw / (w.tags.barrier === 'hedge' ? 1.2 : 2.5)),
+            ends = [same(a, l[i]) ? corner(l, i) : null, same(b, l[i + 1]) ? corner(l, i + 1) : null];
           for (let q = 0; q < nsub; q++)
             wallPiece(
               w,
               [a[0] + ((b[0] - a[0]) * q) / nsub, a[1] + ((b[1] - a[1]) * q) / nsub],
               [a[0] + ((b[0] - a[0]) * (q + 1)) / nsub, a[1] + ((b[1] - a[1]) * (q + 1)) / nsub],
+              [q ? undefined : ends[0], q + 1 < nsub ? undefined : ends[1]],
+              way + (Lw * q) / nsub,
             );
         }
       }
@@ -65,63 +87,48 @@ export function walls(tile) {
     for (let a = -1.6; a < 2; a += 0.8) for (let b = -1.6; b < 2; b += 0.8) h = Math.max(h, groundT(x + a, z + b));
     return h + KERB;
   }
-  function wallPiece(w, a, b) {
+  /** from: metres along the line, for the pattern; ends: the sides at a and at b from corner(), null for an end that shows, undefined inside a straight piece */
+  function wallPiece(w, a, b, ends, from = 0) {
     {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const hedge = w.tags.barrier === 'hedge',
         fence = w.tags.barrier === 'fence';
-      const th = hedge ? 0.35 : 0.12,
+      const th = hedge ? 0.38 : 0.12,
         H = num(w.tags.height) || (lowWall(a) ?? (hedge ? 1 : fence ? 1.1 : 2)),
-        u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L],
-        v = [-u[1] * th, u[0] * th];
+        u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+      const sides = [a, b].map((p, i) => (!fence && ends?.[i]) || [-u[1], u[0]]),
+        /** clipped by hand: its top is not quite level */
+        rough = p => (hedge ? 0.035 * Math.sin(p[0] * 2.3 + p[1] * 1.1) + 0.03 * Math.sin(p[0] * 0.9 - p[1] * 3.1) : 0),
+        [ya, yb] = [a, b].map(p => (samp(sWater, ...p) > -5 ? deckY(...p) : groundH(...p))),
+        foot = p => Math.min(...[-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => groundT(p[0] + i, p[1] + j)))) - 0.3;
+      /** a point of the outline: at the end p, s half thicknesses to the side, y above the ground */
+      const at = (p, s, y) => {
+        const v = sides[+(p === b)];
+        return [p[0] + v[0] * s, y < 0 ? foot(p) : (p === a ? ya : yb) + y + (y > H - 0.2 ? rough(p) : 0), p[1] + v[1] * s];
+      };
       const wallQ = (y0, y1, m, c, tt) => {
-        const vv = [-u[1] * tt, u[0] * tt],
-          [ya, yb] = [a, b].map(p => (samp(sWater, ...p) > -5 ? deckY(...p) : groundH(...p))),
-          foot = p => Math.min(...[-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => groundT(p[0] + i, p[1] + j)))) - 0.3,
-          low = p => (p === a ? foot(a) : foot(b)),
-          P4 = (p, s, y, g) => [p[0] + vv[0] * s, y < 0 ? low(p) : g + y, p[1] + vv[1] * s];
-        mesh.quad(
-          P4(a, 1, y0, ya),
-          P4(b, 1, y0, yb),
-          P4(b, 1, y1, yb),
-          P4(a, 1, y1, ya),
-          [
-            [0, y0],
-            [L, y0],
-            [L, y1],
-            [0, y1],
-          ],
-          c,
-          m,
-        );
-        mesh.quad(
-          P4(b, -1, y0, yb),
-          P4(a, -1, y0, ya),
-          P4(a, -1, y1, ya),
-          P4(b, -1, y1, yb),
-          [
-            [0, y0],
-            [L, y0],
-            [L, y1],
-            [0, y1],
-          ],
-          c,
-          m,
-        );
-        mesh.quad(
-          P4(a, 1, y1, ya),
-          P4(b, 1, y1, yb),
-          P4(b, -1, y1, yb),
-          P4(a, -1, y1, ya),
-          [
-            [0, 0],
-            [L, 0],
-            [L, tt],
-            [0, tt],
-          ],
-          c,
-          m,
-        );
+        // the outline from one foot over the top to the other; a hedge has rounded shoulders and leans in a little
+        const line = hedge
+            ? [[tt, y0], [tt, y1 * 0.45], [tt * 0.93, y1 - 0.12], [tt * 0.66, y1], [-tt * 0.66, y1], [-tt * 0.93, y1 - 0.12], [-tt, y1 * 0.45], [-tt, y0]]
+            : [[tt, y0], [tt, y1], [-tt, y1], [-tt, y0]],
+          n = line.length;
+        let run = y0;
+        for (let k = 0; k + 1 < n; k++) {
+          const [p, q] = [line[k], line[k + 1]],
+            to = run + Math.hypot(q[0] - p[0], q[1] - p[1]);
+          mesh.quad(at(a, ...p), at(b, ...p), at(b, ...q), at(a, ...q), [[from, run], [from + L, run], [from + L, to], [from, to]], c, m);
+          run = to;
+        }
+        if (fence) return;
+        for (const [e, i] of [[a, 1], [b, 0]])
+          if (ends?.[1 - i] === null)
+            for (let k = 0; k < n / 2 - 1; k++) {
+              const [p, q] = [line[k], line[k + 1]],
+                r = [at(e, -p[0], p[1]), at(e, ...p), at(e, ...q), at(e, -q[0], q[1])],
+                uv = [[-p[0], p[1]], p, q, [-q[0], q[1]]];
+              if (i) mesh.quad(...r, uv, c, m);
+              else mesh.quad(r[1], r[0], r[3], r[2], [uv[1], uv[0], uv[3], uv[2]], c, m);
+            }
       };
       if (fence) {
         wallQ(H - 0.06, H, M.METAL, [0.04, 0.045, 0.045], 0.025);
