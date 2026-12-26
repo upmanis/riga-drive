@@ -9,6 +9,7 @@ import { type Mood, type Kind, type Part, type Cell, type Draw, FU, FARS } from 
 
 export class RenderBase {
   /** people and blood, see people.ts */ people!: PeopleDraw;
+  /** where the pictures of people are; the admin page has them elsewhere */ folder = 'people/';
   /** pigeons and gulls, see birds.ts */ birds!: BirdsDraw;
   /** drawn pixels and finished pixels per page pixel; when fewer are drawn, the rest is collected from earlier frames */ scale = 1;
   out = 1;

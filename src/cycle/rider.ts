@@ -177,6 +177,7 @@ export function between(a: Row, b: Row, t: number): Row {
 // ---------- on it ----------
 /** trunk forwards, and how much of that the head makes up for */
 const SITS: Record<string, [number, number]> = { bikeTown: [0.36, 0.5], bikeSport: [0.86, 1.0], bikeCourier: [0.56, 0.7] };
+/** the ankle is that much behind the pedal, rad */ const ANKLE = 0.45;
 /** ankle above a shoe that stands on `p` with its ball, toes up by a */
 const ankle = (p: V3, a: number, k = 1): V3 => {
   const s = Math.sin(a);
@@ -199,8 +200,8 @@ export function seated(c: Cycle, r: Rider, G: Ground, W: World, acc = 0): Row {
   const trunk = lean + push * 0.07 + nose * 0.8 - 0.1 * e - clamp(acc * 0.02, -0.12, 0.08);
   const v = [...hips, trunk, tilt * 0.75 - beat * 0.04 * push, beat * 0.03 * push] as Row;
   for (const d of [1, -1]) {
-    // toes a little down, more while the pedal comes up behind
-    const toe = -0.16 + 0.24 * d * beat;
+    // the heel sinks while he pushes down, the toes point down while the pedal comes up behind
+    const toe = -0.17 + 0.27 * d * Math.sin(c.crank - ANKLE);
     const on = P(ankle(c.pedal(d), toe));
     const q = d === r.side ? e : 0;
     if (!q) {

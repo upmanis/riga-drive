@@ -1,17 +1,21 @@
 // Makes the people of the game out of avatars of Microsoft Rocketbox: public/people/people.bin with their bodies in three levels of detail, and one or
 // more pictures for each. Who there is: src/human/cast.ts. How a vertex is stored: `Body` in src/people.ts.
+// Needs Node 22.18 or later, because it reads TypeScript.
 // Usage: node tools/people/avatars.mjs <folder of Microsoft-Rocketbox> [pictures: only those whose names begin with one of these, or `mesh`: none]; after
 // skeleton.mjs and motion.mjs
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { MeshoptSimplifier } from 'meshoptimizer';
 import { createServer } from 'vite';
+import * as carried from './carried.mjs';
 import { load } from './fbx.mjs';
 import { eyes, hollows, rims } from './finish.mjs';
+import { simpler } from './levels.mjs';
 import { dot, mul, point, unit, way } from './matrix.mjs';
 import { layersOf, picture, written } from './pictures.mjs';
+import { linings, rounded, tucked } from './round.mjs';
+import { draped, fitted, rounded as trimmed } from './player.mjs';
 import { bare, turban } from './turban.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -23,15 +27,21 @@ const vite = await createServer({ root, configFile: false, server: { middlewareM
 const cast = await vite.ssrLoadModule('/src/human/cast.ts');
 const rig = await vite.ssrLoadModule('/src/human/rig.ts');
 const figure = await vite.ssrLoadModule('/tools/people/guard/figure.ts');
-const { LOOKS, CIVIL, COURIER, GUARD, ME, POLICEMAN, POLICEWOMAN, UPPER, EXTRA, FACE, TOP, LEGS, HANDS, FEET, CARD, GEAR } = cast;
+const { LOOKS, CIVIL, COURIER, GUARD, ME, POLICEMAN, POLICEWOMAN, UPPER, EXTRA, SCREEN, FACE, TOP, LEGS, HANDS, FEET, CARD, GEAR } = cast;
+const worn = await vite.ssrLoadModule('/src/human/extras.ts');
+const { duty, CLINGS } = await vite.ssrLoadModule('/tools/people/duty.ts');
+const { boots, footOf } = await vite.ssrLoadModule('/tools/people/boots.ts');
 const { PELVIS, SPINE, SPINE1, CHEST, NECK, SKULL, ARM, FOREARM, HAND, THIGH, CALF, FOOT, TOE, CLAVICLE, WRIST, FINGERS, TIPS, THUMB, UMBRELLA, PHONE, RIG } = rig;
 const rigs = JSON.parse(readFileSync(join(root, 'src/human/rigs.json'), 'utf8'));
-await MeshoptSimplifier.ready;
 
-/** triangles for each level of detail */
-const LEVELS = [Infinity, 2400, 750];
+/** triangles for each level of detail, without what people carry */
+const LEVELS = [Infinity, 3900, 1430];
+/** how many of them are for the head, so that eyes, nose and mouth stay what they are */
+const HEADS = [Infinity, 1400, 520];
 /** and for the two guards, whose coat is made of many pieces */
 const GUARD_LEVELS = [Infinity, 5000, 2600];
+/** and for police officers, who have much on their belts */
+const POLICE_LEVELS = [Infinity, 4400, 1650];
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -146,6 +156,9 @@ function avatar(path, woman) {
     if (mirrored) v.reverse();
     tris.push({ v, picture: mat.replace(/^[a-z]+\d+_/i, ''), piece: top(m.uv.i[c]), slot: 0, layer: 0 });
   }
+  // the inside of the mouth: pieces that lie wholly in the lower left corner of the picture of the head
+  const outside = new Set(tris.filter(t => t.v.some(q => q.uv[0] > 0.21 || q.uv[1] < 0.6)).map(t => t.piece));
+  for (const t of tris) t.mouth = t.picture === 'head' && !outside.has(t.piece);
   return tris;
 }
 /** how much of a triangle moves with one of these bones */
@@ -193,10 +206,14 @@ function sort(tris, look, body) {
     const b = mean[0] + mean[1] + mean[2];
     return Math.hypot(c[0] / a - mean[0] / b, c[1] / a - mean[1] / b) < 0.035 && a > b * 0.55;
   };
-  for (const t of tris) {
+  const found = tris.filter(t => {
     const part = t.slot === TOP ? 'upper' : t.slot === LEGS ? 'lower' : '';
-    if (part && !look.plain?.includes(part) && skin(at(t))) t.slot = HANDS;
-  }
+    return part && !look.plain?.includes(part) && skin(at(t));
+  });
+  // skin is more than a spot: a piece of a sleeve in the light may have its colour, too
+  const key = p => p.map(q => Math.round(q * 2e4)).join();
+  const alone = rims(found, key);
+  for (const t of found) if (![0, 1, 2].every(k => alone(t.v[k], t.v[(k + 1) % 3]))) t.slot = HANDS;
 }
 
 /** Every triangle becomes four, and the new points are lifted onto the curve that the normals tell of; where the net ends it keeps its line. */
@@ -272,16 +289,38 @@ function comb(tris) {
   }
 }
 
-/** Points, triangles and levels of detail. Triangles with holes come last. */
-function build(tris, woman, wanted = LEVELS) {
+/** whether a triangle belongs to an arm, from the shoulder down */
+const ofArm = t => {
+  const arm = j => (j >= ARM && j < THIGH) || (j >= WRIST && j < UMBRELLA);
+  return t.v.reduce((q, v) => q + v.j.reduce((s, j, i) => s + (arm(j) ? v.w[i] : 0), 0), 0) > 1.5;
+};
+/** For what is painted on the trunk or on the sleeves: sleeves are marked by a place further out, see `arm` in people.wgsl. */
+const APART = 0.2;
+function sleeves(tris, slot, woman) {
+  const M = STILL[+woman];
+  for (const t of tris)
+    if (t.slot === slot && ofArm(t))
+      t.v = t.v.map(v => {
+        const l = v.l ?? moved(M, v.p, v.j, v.w);
+        return { ...v, l: [l[0] + Math.sign(l[0]) * APART, l[1], l[2]] };
+      });
+}
+
+/** Points, triangles and levels of detail. Triangles with holes come last. `gear`: what they carry, made for each level by itself */
+function build(tris, woman, wanted = LEVELS, gear = () => []) {
   const M = STILL[+woman];
   const index = new Map();
   const V = [];
-  const parts = [[], []];
-  for (const t of tris)
+  /** the body, the head, and what has holes; each is made simpler by itself */
+  const parts = [[], [], []];
+  /** the inside of jackets: from afar it is left out, or it would come through the cloth, which is coarser there */
+  const inside = [];
+  const held = wanted.map(() => []);
+  const all = [tris, ...wanted.map((_, level) => gear(level))].flatMap((list, n) => list.map(t => [t, held[n - 1]]));
+  for (const [t, own] of all)
     for (const v of t.v) {
       const l = v.l ?? moved(M, v.p, v.j, v.w);
-      const row = { p: v.p, n: v.n, uv: v.uv, j: v.j, w: v.w, l, t: v.t ?? 1, code: t.slot * 256 + t.layer };
+      const row = { p: v.p, n: v.n, uv: v.uv, j: v.j, w: v.w, l, t: v.t ?? 1, dark: v.dark ?? 0, mouth: t.mouth, fix: v.fix, code: t.slot * 256 + t.layer, till: v.till || 9 };
       const key = [row.code, ...v.p.map(q => Math.round(q * 2e4)), ...v.n.map(q => Math.round(q * 60)), ...v.uv.map(q => Math.round(q * 8192)), v.j.join('.'), Math.round((v.t ?? 1) * 64)].join();
       let k = index.get(key);
       if (k === undefined) {
@@ -289,21 +328,29 @@ function build(tris, woman, wanted = LEVELS) {
         index.set(key, k);
         V.push(row);
       }
-      parts[+(t.slot === CARD)].push(k);
+      (own ?? (t.inner ? inside : parts[t.slot === CARD ? 2 : +(t.slot === FACE)])).push(k);
     }
   const P = Float32Array.from(V.flatMap(v => v.p));
-  const attributes = Float32Array.from(V.flatMap(v => [...v.n, ...v.uv.map(q => q * 2)]));
-  const total = (parts[0].length + parts[1].length) / 3;
-  const levels = wanted.map(most =>
-    parts.map((I, part) => {
-      let i = Uint32Array.from(I);
-      if (most < total && i.length) {
-        const want = Math.max(part ? 90 : 300, Math.floor((most * I.length) / 3 / total)) * 3;
-        [i] = MeshoptSimplifier.simplifyWithAttributes(i, P, 3, attributes, 5, [0.5, 0.5, 0.5, 0.6, 0.6], null, Math.min(want, i.length), 0.08);
-      }
-      return i;
-    }),
-  );
+  const attributes = Float32Array.from(V.flatMap(v => [...v.n, ...v.uv.map(q => q * 2), +ofArm({ v: [v, v, v] })]));
+  const total = (parts.reduce((q, l) => q + l.length, 0) + inside.length) / 3;
+  // where the head meets the clothes nothing may move, or a gap would open
+  const seam = new Uint8Array(V.length);
+  const places = parts.slice(0, 2).map(l => new Set(l.map(k => V[k].p.map(q => Math.round(q * 2e3)).join())));
+  V.forEach((v, k) => {
+    const p = v.p.map(q => Math.round(q * 2e3)).join();
+    seam[k] = +(v.fix || (places[0].has(p) && places[1].has(p)));
+  });
+  const heads = wanted !== GUARD_LEVELS ? HEADS : wanted.map(most => (most * parts[1].length) / 3 / total);
+  // small things are left out where nobody sees them, before they become splinters; and teeth
+  const keep = (level, I) => I.filter((_, n) => {
+    const t = [0, 1, 2].map(r => V[I[n - (n % 3) + r]]);
+    return t.every(v => v.till > level) && !(level && t.every(v => v.mouth));
+  });
+  const levels = simpler({ V, P, attributes, parts, seam, wanted, heads, keep });
+  levels[0][0] = Uint32Array.from([...levels[0][0], ...inside]);
+  levels.forEach((l, level) => {
+    l[0] = Uint32Array.from([...l[0], ...held[level]]);
+  });
   const buf = Buffer.alloc(V.length * 32);
   const s16 = q => Math.max(-32767, Math.min(32767, Math.round((q / 2) * 32767)));
   const s8 = q => Math.max(-127, Math.min(127, Math.round(q * 127)));
@@ -319,6 +366,7 @@ function build(tris, woman, wanted = LEVELS) {
     v.j.forEach((q, r) => buf.writeUInt8(q, o + 16 + r));
     w.forEach((q, r) => buf.writeUInt8(q, o + 20 + r));
     v.l.forEach((q, r) => buf.writeInt16LE(s16(q), o + 24 + r * 2));
+    buf.writeInt16LE(Math.round(v.dark * 127) * 258, o + 30);
   });
   return { buf, n: V.length, levels };
 }
@@ -342,8 +390,13 @@ function made(m, place) {
   return tris;
 }
 const rigid = bone => (p, n) => ({ p, n, j: [bone, 0, 0, 0], w: [1, 0, 0, 0] });
-/** what people carry; it is only drawn where its bone has a size */
-const things = lod => [...made(figure.umbrella(lod), rigid(UMBRELLA)), ...made(figure.telephone(), rigid(PHONE))];
+/** what people carry; it is only drawn where its bone has a size, and bags, hats and scarves where their colour says so. `k`: number of the build */
+const things = (k, tris) => level => {
+  const out = [...carried.umbrella(level, EXTRA, UMBRELLA, worn), ...carried.telephone(level, EXTRA, SCREEN, PHONE, worn)];
+  const wants = worn.EXTRAS[k];
+  if (wants) out.push(...carried.extras(level, tris, { slots: { ...cast, ...worn }, bones: rig, layers: worn, wants, woman: !!LOOKS[k].woman, arm: ofArm }));
+  return out;
+};
 
 /** The greatcoat is made with the arms down; here it is laid round the spread arms of the avatars, bone by bone. */
 function coat() {
@@ -417,6 +470,38 @@ function coat() {
   });
 }
 
+/** bones and shares of the point that lies nearest to p */
+function nearest(points, p) {
+  const far = v => (v.p[0] - p[0]) ** 2 + (v.p[1] - p[1]) ** 2 + (v.p[2] - p[2]) ** 2;
+  const { j, w } = points.reduce((a, b) => (far(b) < far(a) ? b : a));
+  return { j, w };
+}
+/** How far these triangles reach from the middle of the body, at an angle (0 in front, to their left) and a height. */
+function outside(tris) {
+  return (a, y) => {
+    const d = [Math.sin(a), Math.cos(a)];
+    let best = 0.05;
+    for (const t of tris) {
+      // seen along the ray a triangle is flat: beside it, and up
+      const [A, B, C] = t.v.map(v => [v.p[0] * d[1] - v.p[2] * d[0], v.p[1] - y, v.p[0] * d[0] + v.p[2] * d[1]]);
+      const f = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
+      if (!f) continue;
+      const u = (B[0] * C[1] - B[1] * C[0]) / f;
+      const v = (C[0] * A[1] - C[1] * A[0]) / f;
+      if (u >= 0 && v >= 0 && u + v <= 1) best = Math.max(best, A[2] * u + B[2] * v + C[2] * (1 - u - v));
+    }
+    return best;
+  };
+}
+/** Laced boots in place of the shoes of an avatar, which they bend with: each point does as the nearest one of the shoe did. */
+function shod(shoes, lugs) {
+  const old = shoes.flatMap(t => t.v);
+  const feet = [1, -1].map(s => footOf(old.filter(v => v.p[0] * s > 0).map(v => v.p), s > 0));
+  const tris = made(boots(feet, lugs), (p, n, e) => ({ p, n, ...nearest(old, p), till: e[2] }));
+  for (const t of tris) for (const v of t.v) delete v.l;
+  return tris;
+}
+
 // ---- everybody
 const files = [];
 const pictures = new Map();
@@ -453,6 +538,7 @@ LOOKS.forEach((look, k) => {
   const name = look.avatar.split('/')[1].toLowerCase().replaceAll('_', '-');
   let tris = avatar(look.avatar, woman);
   let shade;
+  /** boots made from code */ let on = [];
   tris = tris.filter(t => ['body', 'head', look.neat ? 'head' : 'opacity', 'hat'].includes(t.picture));
   sort(tris, look, picture(files0('body', 'color')));
   comb(tris);
@@ -462,10 +548,15 @@ LOOKS.forEach((look, k) => {
     const files1 = folderOf(LEGS_OF);
     sort(other, { plain: ['lower'] }, picture(files1('body', 'color')));
     tris = [...tris.filter(t => t.slot !== LEGS && t.slot !== FEET && !(t.slot === HANDS && held(t, THIGH, CALF) + held(t, FOOT, TOE) > 0.5)), ...other.filter(t => t.picture === 'body' && (t.slot === LEGS || t.slot === FEET))];
+    fitted(tris, picture(files0('body', 'color')));
     tris = rounder(finer(tris));
+    trimmed(tris);
+    draped(tris);
+    tris = [...tris.filter(t => t.slot !== LEGS), ...finer(tris.filter(t => t.slot === LEGS))];
     shade = layersOf.player(tris, { files: files0, legs: files1, layer });
   } else {
     if (k === GUARD) {
+      on = shod(tris.filter(t => t.slot === FEET), false);
       tris = tris.filter(t => t.slot === FACE || (t.slot === HANDS && t.v.some(v => v.j.some((j, i) => v.w[i] > 0.02 && (j === HAND || j === HAND + 1 || j >= FINGERS)))));
       tris.push(...longer(tris.filter(t => t.slot === FACE)));
       const gear = coat();
@@ -473,6 +564,7 @@ LOOKS.forEach((look, k) => {
       tris.push(...gear);
     }
     if (k === COURIER) tris = tris.filter(t => t.slot !== FACE);
+    if (k === POLICEMAN || k === POLICEWOMAN) on = shod(tris.filter(t => t.slot === FEET), true);
     shade = layersOf.usual(tris, { look, name, files: files0, layer, police: k === POLICEMAN || k === POLICEWOMAN });
     if (k === COURIER) {
       const face = bare(avatar(look.head, false).filter(t => t.picture === 'head'));
@@ -482,15 +574,66 @@ LOOKS.forEach((look, k) => {
     }
   }
   if (k !== ME) tris = rounder(tris);
+  if (k < CIVIL) linings(tris, LEGS, TOP);
+  if (look.hem) tucked(tris, t => t.slot === LEGS, look.hem);
+  if (k < CIVIL) tris = rounded(tris, t => t.slot === TOP || t.slot === LEGS, 0.075);
+  // his cap is on the picture of his head
+  const capped = v => v.uv[0] > 0.3 && v.uv[1] > 0.66 && v.p[1] > 1.6;
+  if (k === POLICEMAN) for (const t of tris) if (t.slot === FACE && t.v.every(capped)) t.slot = GEAR;
+  if (k === POLICEMAN || k === POLICEWOMAN) tris = under(tris);
   hollows(tris, t => t.slot >= TOP && t.slot !== CARD);
+  hollows(tris.filter(t => t.slot !== CARD), t => t.slot === FACE, 0.07, (v, sees) => (v.dark = 1 - sees)); // eyes under their lids, ears, nostrils, the throat
   if (k === COURIER) tris.push(...turban(tris.filter(t => t.slot === FACE), SKULL, EXTRA));
-  if (k < CIVIL || k === ME) tris.push(...things(k === ME ? 0 : 1));
-  const m = build(tris, woman, k === GUARD ? GUARD_LEVELS : LEVELS);
+  if (k === POLICEMAN || k === POLICEWOMAN) {
+    sleeves(tris, TOP, woman);
+    const cloth = tris.filter(t => (t.slot === TOP || t.slot === LEGS) && !ofArm(t)).flatMap(t => t.v);
+    const around = (a, y) => {
+      const near = cloth.filter(v => Math.abs(v.p[1] - y) < 0.035 && Math.cos(Math.atan2(v.p[0], v.p[2]) - a) > 0.96);
+      return Math.max(0.05, ...near.map(v => Math.hypot(v.p[0], v.p[2])));
+    };
+    const close = outside(tris.filter(t => (t.slot === TOP || t.slot === LEGS) && !ofArm(t)));
+    const carried = made(duty(around, close, woman ? 0.985 : 0.975), (p, n, e) => ({
+      ...(e[0] === CLINGS ? { p, n, ...nearest(cloth, p) } : rigid(PELVIS)(p, n)),
+      till: e[2],
+    }));
+    tris.push(...carried);
+  }
+  if (k === GUARD) sleeves(tris, UPPER, woman);
+  if (k === COURIER) sleeves(tris, TOP, woman);
+  // of the shoes only the shafts stay, inside the trousers
+  if (on.length) tris = [...tris.filter(t => t.slot !== FEET || t.v.every(v => v.p[1] > 0.085)), ...on];
+  const m = build(tris, woman, k === GUARD ? GUARD_LEVELS : k === POLICEMAN || k === POLICEWOMAN ? POLICE_LEVELS : LEVELS, k < CIVIL || k === ME ? things(k, tris) : undefined);
   const first = at / 32;
   store(m.buf);
   people.push({ v0: first, n: m.n, lods: m.levels, shade });
   console.log(k, look.name, m.n, 'points', m.levels.map(([a, b]) => `${a.length / 3}+${b.length / 3}`).join(' '));
 });
+/** A head without what its cap hides: skin and hair would look through the cap where both are made of fewer triangles. */
+function under(tris) {
+  const cap = tris.filter(t => t.slot === GEAR).map(t => t.v.map(v => v.p));
+  const less = (a, b) => a.map((q, r) => q - b[r]);
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  /** whether there is cap in this direction */
+  const meets = (o, d) =>
+    cap.some(([a, b, c]) => {
+      const [e, f, s] = [less(b, a), less(c, a), less(o, a)];
+      const [h, q] = [cross(d, f), cross(s, e)];
+      const det = dot(e, h);
+      const [u, v, far] = [dot(s, h) / det, dot(d, q) / det, dot(f, q) / det];
+      return u >= 0 && v >= 0 && u + v <= 1 && far > -0.004 && far < 0.16;
+    });
+  const known = new Map();
+  const hidden = v => {
+    const key = v.p.map(q => q.toFixed(5)).join();
+    if (!known.has(key)) {
+      const [x, , z] = unit([v.p[0] + 1e-5, 0, v.p[2] - 0.02]);
+      // up, to the side, and down past the peak, below which the brow is seen
+      known.set(key, [[0, 1, 0], [x, 0.3, z], [x, -0.45, z]].every(d => meets(v.p, unit(d))));
+    }
+    return known.get(key);
+  };
+  return tris.filter(t => t.slot !== FACE || !t.v.every(hidden));
+}
 /** The neck goes on down into the collar: it ends where the shirt of the avatar began. */
 function longer(face) {
   const rim = rims(face, p => p.map(q => Math.round(q * 2e4)).join());

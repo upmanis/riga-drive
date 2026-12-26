@@ -21,9 +21,17 @@ export function skins(d: GPUDevice, names: string[], folder: string) {
       });
     await Promise.all(kinds);
     const get = async (n: string) => {
-        const r = await fetch(`${folder}${n}.avif`);
-        if (!r.ok) throw new Error(`Could not load ${n} (${r.status})`);
-        return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+        // a connection that drops for a moment must not leave somebody invisible for the rest of the game
+        for (let tries = 3; ; tries--) {
+          try {
+            const r = await fetch(`${folder}${n}.avif`);
+            if (!r.ok) throw new Error(`Could not load ${n} (${r.status})`);
+            return await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+          } catch (e) {
+            if (tries === 1) throw e;
+            await new Promise(ok => setTimeout(ok, (4 - tries) * 1500));
+          }
+        }
       },
       up = [0, 1].map(() => tex(N, 1, 'rgba8unorm', 1, 0x16)),
       work = [0, 1].map(() => tex(N, 10, 'rgba8unorm', 1, 0x1d)),
@@ -35,7 +43,9 @@ export function skins(d: GPUDevice, names: string[], folder: string) {
       for (let n = 0; n < order.length; n++) {
         for (let k = n; k < Math.min(n + 4, order.length); k++) if (!coming[k]) (coming[k] = both(order[k])).catch(() => {});
         const l = order[n];
-        (await coming[n]).forEach((source, k) => {
+        const sources = await coming[n].catch(e => console.warn('people: ' + (e as Error).message));
+        if (!sources) continue; // whoever needs this picture stays away, all others come
+        sources.forEach((source, k) => {
           d.queue.copyExternalImageToTexture({ source }, { texture: up[k] }, [N, N]);
           source.close();
         });

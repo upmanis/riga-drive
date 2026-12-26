@@ -6,11 +6,15 @@
 //   accounts  signs a player in and out and saves settings, see tools/check-accounts.mjs
 //   sky       chooses a time and weather and starts again, see tools/check-sky.mjs
 //   admin     tries to get into the admin pages and compares their numbers, see tools/check-admin.mjs
+//   patrol    police officers on foot walk side by side, and everybody breathes but the dead, see tools/check-patrol.mjs;
+//             and those in cars hold the wheel, see tools/check-seats.mjs
 //   shaders   prepares every program of the graphics card in a Chrome without a window; only if code for the graphics card differs from origin/main, or with --all
 // Options: --place alberta (a start of the city, see tools/places.mjs), --all, --no-shaders. CHROME=path names another browser.
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { gaits } from './check-gait.mjs'; import { bodies } from './check-bodies.mjs'; import { bicycles } from './check-bicycles.mjs';
+import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { gaits } from './check-gait.mjs'; import { afoot } from './check-afoot.mjs'; import { pavement } from './check-pavement.mjs'; import { bodies } from './check-bodies.mjs'; import { bicycles } from './check-bicycles.mjs';
+import { patrol } from './check-patrol.mjs';
+import { seats } from './check-seats.mjs';
 import { couriers } from './check-couriers.mjs';
 import { knockOff } from './check-knocked.mjs';
 import { police } from './check-police.mjs';
@@ -150,7 +154,12 @@ async function drive(vite) {
       }
       return { id: p.id, sprint, fast, stop: dry[p.id], bend };
     });
-    const top = all.find(p => p.id === best);
+    const top = all.find(p => p.id === best),
+      tall = all.find(p => p.id === 'gclass'),
+      sure = all.find(p => p.id === 'superb');
+    // the G 63 is quick straight ahead (factory: 4.4 s, 240 km/h), but no match for the police car in a bend
+    need(Math.abs(tall.sprint - 4.4) < 0.3 && Math.abs(tall.fast - 240) < 6, `The G 63 needs ${tall.sprint.toFixed(2)} s and reaches ${tall.fast.toFixed(0)} km/h`);
+    need(tall.bend < sure.bend, `The G 63 holds ${tall.bend.toFixed(2)} g in a bend, the police car ${sure.bend.toFixed(2)}`);
     for (const p of all) {
       if (p === top) continue;
       need(top.sprint < p.sprint, `${p.id} is at 100 km/h after ${p.sprint.toFixed(2)} s, ${best} after ${top.sprint.toFixed(2)} s`);
@@ -273,13 +282,27 @@ const vite = await createServer({ root, logLevel: 'error', appType: 'custom', op
 if (draws) await vite.listen();
 /** needs no city */
 const gait = async () => {
-  const [body, { Person }] = await Promise.all(['body', 'crowd'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)));
-  return gaits({ body, Person, need });
+  const [body, { Person }, { mannerOf }] = await Promise.all(['body', 'crowd', 'human/manner'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)));
+  const { film } = await vite.ssrLoadModule('/tools/film.ts');
+  return `${gaits({ body, Person, mannerOf, need })}; the player ${afoot({ film, need })}`;
+};
+const paving = async () => {
+  const [body, { Crowd }, { Car }] = await Promise.all(['body', 'crowd', 'car'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)));
+  return pavement({ body, Crowd, Car, need });
+};
+const patrols = async () => {
+  const [body, { Crowd }, { Car }, { OWN }] = await Promise.all(['body', 'crowd', 'car', 'people'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)));
+  const [wheel, board, { rowOf }, { profile }, { Person }] = await Promise.all(
+    ['atwheel', 'boarding', 'cycle/rider', 'vehicles', 'crowd'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)),
+  );
+  const sit = seats({ body, wheel, board, rowOf, profile, Person, need });
+  return `${patrol({ body, Crowd, Car, OWN, need })}; ${sit}`;
 };
 const looks = async () => {
-  const [cast, rig, gaze] = await Promise.all(['cast', 'rig', 'gaze'].map(f => vite.ssrLoadModule(`/src/human/${f}.ts`)));
-  return bodies({ cast, rig, gaze, need });
+  const [cast, rig, gaze, fabric] = await Promise.all(['cast', 'rig', 'gaze', 'fabric'].map(f => vite.ssrLoadModule(`/src/human/${f}.ts`)));
+  const wardrobe = await vite.ssrLoadModule('/src/wardrobe.ts');
+  return bodies({ cast, rig, gaze, wardrobe, fabric, need });
 };
 let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(9)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), part('files', files()), part('gait', gait()), part('bodies', looks()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+await Promise.all([part('types', types()), part('files', files()), part('gait', gait()), part('pavement', paving()), part('patrol', patrols()), part('bodies', looks()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
 await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);

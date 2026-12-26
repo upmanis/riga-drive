@@ -14,7 +14,7 @@ import { assets } from './cloudflare-assets.mjs';
 const WIDTH = 960, // times 4 a multiple of 256, as WebGPU wants it
   HEIGHT = 540,
   LOOK = { turn: 0.6, tilt: 0.2, zoom: 1.1 },
-  /** cars that need another zoom: an aerial moves the middle of the picture up */ ZOOM = { vaz2106: { zoom: 0.95 }, sprinter: { zoom: 1 } },
+  /** cars that need another zoom: an aerial moves the middle of the picture up */ ZOOM = { vaz2106: { zoom: 0.95 }, gclass: { zoom: 1.03 }, sprinter: { zoom: 1 } },
   LIMIT = 280; /* seconds for one picture: about 75 without a graphics card */
 const root = fileURLToPath(new URL('../', import.meta.url)),
   to = join(root, 'src/cars'),

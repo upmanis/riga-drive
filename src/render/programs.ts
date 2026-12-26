@@ -375,6 +375,7 @@ export class RenderPrograms extends RenderBase {
     this.T.land = this.tex(LAND, LAND, 'rg8unorm', 1, 1, 6);
     this.T.dense = this.tex(FIELD / 4, FIELD / 4, 'r8unorm', 1, 1, 6); // all are filled tile by tile
     this.people = new PeopleDraw(d, scene, this.L.scene, this.L.depth, this.vb);
+    this.people.folder = this.folder;
     this.grass = new GrassDraw(d, scene, this.L.scene, this.L.depth, this.vb, this.T.field, this.T.land, this.S.r);
     this.birds = new BirdsDraw(d, scene, this.L.scene, this.L.depth, buffers, this.vb);
     await Promise.all([programs, ...[this.people.init(), this.grass.init(), this.birds.init()].map(step)]);
