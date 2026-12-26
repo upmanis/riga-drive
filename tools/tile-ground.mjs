@@ -115,7 +115,10 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
       if (ring.length === 4) poly(c, k, own); else ring.forEach((p, i) => tri([x + S / 2, z + S / 2], ring[(i + 1) % ring.length], p, k, own)); continue; } // smaller squares next door: take in their corners, so that no gap opens
     const A = [], B = [], cut = []; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; (s[i] ? A : B).push(c[i]); if (s[i] !== s[j]) { const t = f[i] / (f[i] - f[j]), p = [c[i][0] + (c[j][0] - c[i][0]) * t, c[i][1] + (c[j][1] - c[i][1]) * t]; A.push(p); B.push(p); cut.push([p, s[i]]); } }
     if (S !== 1 || !twoAt(x, z)) { poly(A, 0, own); poly(B, KERB, own); }
-    if (own && cut.length === 2) { let [a, b] = [cut[0][0], cut[1][0]]; if (!cut[0][1]) [a, b] = [b, a]; const h = p => smoothH(...p), n = norm([samp(sRoad, x + 1, z) - samp(sRoad, x, z), 0, samp(sRoad, x, z + 1) - samp(sRoad, x, z)]); // face looks towards the road
+    if (own && cut.length === 2) { let [a, b] = [cut[0][0], cut[1][0]]; if (!cut[0][1]) [a, b] = [b, a]; const h = p => smoothH(...p), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, ex = b[1] - a[1], ez = a[0] - b[0], el = Math.hypot(ex, ez);
+      if (el < 1e-3) continue;
+      // the face looks towards the road, straight across the cut, also where a strip of pavement is narrow
+      const to = samp(sRoad, mx + ex / el * .3, mz + ez / el * .3) > samp(sRoad, mx - ex / el * .3, mz - ez / el * .3) ? 1 : -1, n = [ex / el * to, 0, ez / el * to];
       const q0 = [a[0], h(a), a[1]], q1 = [b[0], h(b), b[1]], up = p => [p[0], p[1] + KERB, p[2]], w = laid((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), u = Math.abs(n[0] * w[0] + n[2] * w[1]) < .7 ? w : [-w[1], w[0]] /* along the kerb: its stones are cut every metre */, m = p => (p[0] - X0) * u[0] + (p[2] - Z0) * u[1], cut2 = (p, q) => [[m(p), 0], [m(q), 0], [m(q), KERB], [m(p), KERB]]; const cr = (q1[2] - q0[2]) * -n[0] + (q1[0] - q0[0]) * n[2]; cr > 0 ? mesh.quad(q0, q1, up(q1), up(q0), cut2(q0, q1), C, M.KERB, undefined, n) : mesh.quad(q1, q0, up(q0), up(q1), cut2(q1, q0), C, M.KERB, undefined, n); }
   }
   for (const a of areas) if (a.tags.natural === 'water') { // water sheet, clipped by the bank itself

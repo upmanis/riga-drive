@@ -27,7 +27,7 @@ fn shade(i: VO, ff: bool) -> FO {
     case 23u: {
       t = tx(9, i.uv / .9, ux / .9, uy / .9);
       let worn = vnoise(i.w.xz * 1.1) * .6 + vnoise(i.w.xz * 5.) * .4;
-      s.a = kerbStone(i.uv.x, abs(ux.x) + abs(uy.x) + .002) * t.a * mix(1., .55, wet) * mix(.42, 1., sst(.0, .085, i.uv.y + (worn - .5) * .05));
+      s.a = kerbStone(i.uv.x, abs(ux.x) + abs(uy.x) + .002) * t.a * mix(1., .55, wet) * mix(.6, 1., sst(.0, .06, i.uv.y + (worn - .5) * .05));
       s.r = mix(.7, .4, wet);
       s.n = normalize(T * t.n.x * .4 + B * t.n.y * .4 + N + vec3f(0., rounded(.12 - i.uv.y, .02), 0.));
     } // the stones of the kerb, dirty at the foot
@@ -212,7 +212,7 @@ fn shade(i: VO, ff: bool) -> FO {
     case 17u: {
       t = tx(0, i.w.xz / 4., gx / 4., gy / 4.);
       let q = i.w.xz;
-      var wear = sst(.3, .62, vnoise(q * 5.) * .5 + t.a.x * .42 - sst(.45, .8, vnoise(q * .31 + 8.)) * .2);
+      var wear = sst(.3, .62, vnoise(q * 9.) * .3 + vnoise(q * 31.) * .2 + t.a.x * .42 - sst(.45, .8, vnoise(q * .31 + 8.)) * .2);
       if (!REFL && dist < 60.) { wear *= 1. - sat(dot(cracks(q, gx, gy), vec2f(1.))) * .9; }
       s.a = mix(vec3f(.09), i.c * .75, wear * .85) * mix(1., .72, wet);
       s.r = mix(.7, .2, wet);
@@ -382,11 +382,15 @@ fn shade(i: VO, ff: bool) -> FO {
     let t = gap / max(dot(R, N), .02);
     let hit = i.w + R * t;
     let hh = hy + R.y * t;
-    let top = 19. + 2.5 * step(.5, fract(floor((hit.x + hit.z) / 24.) * .37));
+    let house = h22(vec2f(floor((hit.x * T.x + hit.z * T.z) / 21.), 3.)); // each house opposite has its own colour and height
+    let top = 16.5 + 6. * house.x;
+    var paint = mix(vec3f(.52, .46, .37), vec3f(.47, .45, .42), sst(.35, .4, house.y));
+    paint = mix(paint, vec3f(.5, .4, .22), sst(.68, .72, house.y));
+    paint = mix(paint, vec3f(.33, .2, .15), sst(.86, .9, house.y));
     let f = fract(vec2f((hit.x * T.x + hit.z * T.z) / 2.7, hh / 3.9));
     let pane = sst(.24, .36, f.x) * sst(.76, .64, f.x) * sst(.2, .3, f.y) * sst(.85, .75, f.y);
     let sn = sat(dot(-N, F.sun.xyz));
-    let wall = vec3f(.5, .44, .36) * (F.sunCol.rgb * F.sun.w * F.sunCol.a * sn * sst(2., 9., hh) * .8 + sky(vec3f(-N.x, .5, -N.z), 7.) * .42 + gi * .5) *
+    let wall = paint * (F.sunCol.rgb * F.sun.w * F.sunCol.a * sn * sst(2., 9., hh) * .8 + sky(vec3f(-N.x, .5, -N.z), 7.) * .42 + gi * .5) *
       mix(1., .5, pane * sat(2. - t * .02));
     let gl = mix(wall, vec3f(.2) * (F.horizon.rgb * .35 + F.sunCol.rgb * F.sunCol.a * F.sun.w * .3), sst(1., -1., hh));
     env = mix(sk, gl, sst(top + .6, top - .6, hh) * sst(.15, .5, dn));

@@ -52,14 +52,12 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
     let t = tx(0, g / 4., gx / 4., gy / 4.);
     // the same picture once more, larger and turned, so that its repeats are not seen from a car
     let q = vec2f(g.x * .8 - g.y * .6, g.x * .6 + g.y * .8) / 11.;
-    let qx = vec2f(gx.x * .8 - gx.y * .6, gx.x * .6 + gx.y * .8) / 11.;
-    let qy = vec2f(gy.x * .8 - gy.y * .6, gy.x * .6 + gy.y * .8) / 11.;
-    let wide = textureSampleGrad(tA, sR, q, 0, qx, qy).g * 2.;
+    let wide = textureSampleLevel(tA, sR, q, 0, max(5.5, log2(px * 190.))).g * 2.; // only its larger spots
     let wheel = sst(.55, .0, abs(f.r - .95)) + sst(.55, .0, abs(f.r - 2.5)); // tyres polish two tracks beside the kerb
     let tone = mix(vec3f(.074, .0745, .076), vec3f(.099, .098, .096), patchy);
-    a = mix(a, t.a * mix(1., wide, .55) * tone * mix(1., .87, wheel * sst(.3, .6, vnoise(g * .07 + 11.))), kA);
+    a = mix(a, mix(vec3f(1.), t.a, .62) * mix(1., wide, .6) * tone * mix(1., .87, wheel * sst(.3, .6, vnoise(g * .07 + 11.))), kA);
     r = mix(r, t.r - .05 * wheel, kA);
-    n = mix(n, t.n, kA);
+    n = mix(n, vec3f(t.n.xy * .7, t.n.z), kA);
   }
   if (kerb > 0.) {
     let w = kerbWay(g, u);

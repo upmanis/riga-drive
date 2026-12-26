@@ -13,6 +13,9 @@ fn pavers(g: vec2f, u: vec2f, gx: vec2f, gy: vec2f, dirt: f32) -> Laid {
   var p = vec2f(dot(o, u), dot(o, v));
   let px = vec2f(along(u, gx, gy), along(v, gx, gy));
   let wide = max(px.x, px.y);
+  let big = vnoise(o * .13 + 3.) * .6 + vnoise(o * .7) * .4;
+  let plain = vec3f(.18, .156, .136) * mix(.84, 1.12, big) * (1. - dirt * .3);
+  if (px.x > .2 && px.y > .1 || wide > .6) { return Laid(plain, .78, vec2f(0.)); }
   let near = seen(.05, wide);
   let wavy = step(.62, h21(floor(u * 256. + .5) + floor(o / 512.)));
   if (wavy > 0.) { p.y += (abs(fract(p.x / .1) - .5) - .25) * .05 * seen(.03, wide); }
@@ -21,14 +24,14 @@ fn pavers(g: vec2f, u: vec2f, gx: vec2f, gy: vec2f, dirt: f32) -> Laid {
   let f = vec2f(fract(p.x / .2 + .5 * (row % 2.)), fract(p.y / .1));
   let d = min(f, 1. - f) * vec2f(.2, .1);
   let k = h22(cell);
-  let tone = seen(.09, wide);
-  let stone = mix(1., mix(.84, 1.13, k.x), tone);
+  let tone = seen(.2, px.x) * seen(.1, px.y);
+  let stone = mix(1., mix(.82, 1.14, k.x), tone);
   let warm = mix(vec3f(1.), mix(vec3f(.98, 1., 1.03), vec3f(1.05, .985, .95), k.y), tone);
   let grain = tx(9, g / 1.1, gx / 1.1, gy / 1.1);
-  let big = vnoise(o * .13 + 3.) * .6 + vnoise(o * .7) * .4;
   var a = vec3f(.192, .167, .146) * grain.a * stone * warm * mix(.84, 1.12, big);
   // joints, filled with sand here and with dirt or moss there
-  let j = mix(.1, max(line(d.x, .007, px.x), line(d.y, .007, px.y)), seen(.13, wide));
+  // the joints along the street are seen much farther along it than those across, so each way fades by itself
+  let j = max(mix(.04, line(d.x, .008, px.x), seen(.26, px.x)), mix(.08, line(d.y, .008, px.y), seen(.13, px.y)));
   let sand = vnoise(o * 1.3 + 40.);
   let fill = mix(mix(vec3f(.05, .044, .036), vec3f(.052, .062, .026), sst(.55, .8, vnoise(o * .37 + 8.) + dirt * .3)), vec3f(.115, .1, .082), sst(.45, .75, sand));
   a = mix(a, fill, j * .85);
@@ -48,6 +51,8 @@ fn setts(g: vec2f, u: vec2f, gx: vec2f, gy: vec2f, dirt: f32) -> Laid {
   let o = g - F.world.xy;
   let px = vec2f(along(u, gx, gy), along(v, gx, gy));
   let wide = max(px.x, px.y);
+  let big = vnoise(o * .11 + 40.) * .6 + vnoise(o * .53 + 3.) * .4;
+  if (wide > .15) { return Laid(vec3f(.119, .112, .104) * mix(.82, 1.14, big) * (1. - dirt * .3), .7, vec2f(0.)); }
   let near = seen(.05, wide);
   var p = vec2f(dot(o, u), dot(o, v));
   // rows are never quite straight, and no stone is quite square
@@ -69,7 +74,6 @@ fn setts(g: vec2f, u: vec2f, gx: vec2f, gy: vec2f, dirt: f32) -> Laid {
   c = mix(c, vec3f(.146, .117, .103), sst(.45, .75, k.x) * tone);
   c = mix(c, vec3f(.119, .121, .108), sst(.8, .84, k.x) * tone);
   c = mix(c, vec3f(.083, .08, .08), sst(.9, .93, k.x) * tone);
-  let big = vnoise(o * .11 + 40.) * .6 + vnoise(o * .53 + 3.) * .4;
   var a = c * grain.a * mix(1., mix(.8, 1.22, k.y), tone) * mix(.82, 1.14, big) * mix(1., mix(.66, 1.05, sst(.0, .036, min(d.x, d.y))), near);
   let corner = length(max(vec2f(.034) - d, vec2f(0.)));
   let j = mix(.2, 1. - sat((min(d.x, d.y) - .009 - corner * corner * 7.) / max(wide, .008) + .5), seen(.17, wide)); // far away only their share is left
