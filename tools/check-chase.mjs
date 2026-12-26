@@ -46,7 +46,15 @@ export function hunted({ need, player, car, traffic, world, step, Chase }) {
   chase.stop();
   const switched = on => wait(20, () => (chase.keep(on), chase.on === on));
   need(switched(true) && !dark(), 'No police car comes although the player wants the chase');
+  // it lies on the roof of a player who stands: it gets off, and only then gives up
+  const { on } = car;
+  car.on = true;
+  Object.assign(chase.car, { x: car.x, y: car.y + 2.2, z: car.z, yaw: car.yaw + 0.8, vx: 0, vy: 0, vz: 0, w: 0 });
+  Object.assign(chase.unit, { x: car.x, y: car.y + 2.2, z: car.z, yaw: car.yaw + 0.8, vx: 0, vz: 0, w: 0 });
+  chase.car.springs.air = 1;
+  need(wait(1, () => chase.car.above.perched), 'The police car falls through the car of the player');
   need(switched(false) && dark(), 'The police car goes on although the player has switched the chase off');
+  car.on = on;
   traffic.left = traffic.left.filter(c => c.spec.id !== 'superb');
   player.vehicle = null;
   car.reset(true);

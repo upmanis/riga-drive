@@ -125,6 +125,7 @@ export class Chase {
     private eager = EAGER,
   ) {
     this.car = new Car(W);
+    this.car.above.others = () => traffic.roofs(this.car);
     this.pilot = new Pilot(this.car, W, () => this.movers(), DARES);
     this.kind = { ...profile('superb'), torque: rpm => profile('superb').torque(rpm) * this.power };
   }
@@ -139,13 +140,14 @@ export class Chase {
     this.wait = this.since = this.tried = this.idle = this.age = 0;
     this.board(c);
     c.pilot = { step: dt => this.drive(dt) };
+    c.flies = this.car;
     return true;
   }
   /** With every step: while it is wanted, a police car comes as soon as there is one, and another one if the player takes it. */
   keep(wanted: boolean) {
     if (this.on === wanted) return;
     if (wanted) this.start();
-    else this.stop();
+    else if (!this.car.above.aloft) this.stop(); // the traffic cannot fly: it lands first
   }
   /** Is somebody after the player? Not any more once the player has taken the car. */
   get on() {
@@ -161,7 +163,7 @@ export class Chase {
     if (!c) return;
     this.unit = null;
     this.way = 'none';
-    c.pilot = null;
+    c.pilot = c.flies = null;
     c.loose = 0.1; // it stops, and finds the nearest lane
   }
   /** metres to the player */
@@ -203,7 +205,9 @@ export class Chase {
     const v = Math.hypot(p.vx, p.vz),
       most = this.way === 'sight' ? Math.max(0, v + Math.min(15, (this.far - 7) * 0.8)) : this.way === 'none' || c.held ? 0 : 60,
       i = pilot.step(dt, most);
-    car.step(dt, i);
+    // on a wall or a roof there is nothing to wait for: it gets off
+    const off = car.above.perched && Math.hypot(car.vx, car.vz) < 3;
+    car.step(dt, off ? { throttle: 1, brake: 0, steer: 0, hand: false } : i);
     car.hits.length = 0;
     const v0 = c.v;
     Object.assign(c, { x: car.x, y: car.y, z: car.z, yaw: car.yaw, pitch: car.pitch, roll: car.roll, leans: unleant(car) });

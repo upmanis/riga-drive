@@ -346,6 +346,10 @@ A car that comes over the brow of a hill fast enough leaves the road (`src/sprin
 
 Riga is flat: at 50 km/h the car stays on nearly every road, and from about 90 km/h it takes off mostly at the ramps of the bridges. Heights that rise more steeply than `STEEP` are walls in the height map and throw nobody up. Bicycles do not jump. `tools/check-jumps.mjs`, part of `npm run check`, drives every model over a hill, a kerb, a slope and off a quay.
 
+What is solid has a height (`src/above.ts`). A car on the road runs into all of it. One in the air clears what is lower than its underside, hits what is higher, and comes down on what is under it: a wall, a railing, a parked car, a car in traffic, a tram. There it lies, slides or rolls off, and with the throttle held it works itself free. It hands its momentum to the car below, whose driver stops, and on a roof the tyres hold on to that roof and not to the road. A bench or a bin gives way under it. The police car follows the same rules. Bonnet, roof and boot of a car come from `tops` in `src/vehicles.ts`; trams are boxes. Nobody gets out while the car lies on something; `R` puts it back on the road.
+
+Walls, posts and railings get their height where the city is built: `tall(kind, metres)` in `tools/tall.mjs` packs it with the material, and the tiles carry it as `segH` and `cirH`, one character each, in tenths of a metre. What has no height is as high as a house: houses, trees, lamps, signs, and what belongs to a detailed building. `tools/check-tops.mjs`, part of `npm run check`, throws cars over, onto and into all of this.
+
 ### Bicycles
 
 `E` also takes a bicycle: one in a rack, one that lies on the ground, one you left, or one with a courier on it, who is pushed off, gets up and runs. W pedals, S brakes, A and D steer and lean, `E` gets off and leaves it on its stand. Hit something hard, or get hit, and you fall off; the bicycle stays where it falls, and you can pick it up again.

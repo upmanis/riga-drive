@@ -4,6 +4,7 @@ import { isBarrier } from '../osm.mjs';
 import { KERB, inside } from '../shared.mjs';
 import { roadW } from '../roads-width.mjs';
 import { forCars } from '../traffic/open.mjs';
+import { tall } from '../tall.mjs';
 import { groundT, spans } from '../terrain.mjs';
 
 /** tile: what the parts of a tile share, see buildTile in ../build-city.mjs */
@@ -22,6 +23,7 @@ export function walls(tile) {
           return Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]) < r;
         }),
       );
+  const highOf = (w, a) => num(w.tags.height) || (lowWall(a) ?? { hedge: 1, fence: 1.1 }[w.tags.barrier] ?? 2);
   /** what is left of a wall from a to b beside the streets */
   const beside = (a, b) => {
     const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2)),
@@ -47,7 +49,7 @@ export function walls(tile) {
           const Lw = Math.hypot(b[0] - a[0], b[1] - a[1]);
           if (Lw < 0.2) continue;
           addSeg(a, b);
-          kind(segs, w.tags.barrier === 'fence' ? 1 : w.tags.barrier === 'hedge' ? 3 : 0);
+          kind(segs, tall(w.tags.barrier === 'fence' ? 1 : w.tags.barrier === 'hedge' ? 3 : 0, highOf(w, a)));
           if (samp(sWater, ...a) > -2.4 && samp(sWater, ...b) > -2.4 && Lw > 6) continue;
           const nsub = Math.ceil(Lw / 2.5);
           for (let q = 0; q < nsub; q++)
@@ -71,7 +73,7 @@ export function walls(tile) {
       const hedge = w.tags.barrier === 'hedge',
         fence = w.tags.barrier === 'fence';
       const th = hedge ? 0.35 : 0.12,
-        H = num(w.tags.height) || (lowWall(a) ?? (hedge ? 1 : fence ? 1.1 : 2)),
+        H = highOf(w, a),
         u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L],
         v = [-u[1] * th, u[0] * th];
       const wallQ = (y0, y1, m, c, tt) => {

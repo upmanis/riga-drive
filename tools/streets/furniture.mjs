@@ -4,6 +4,7 @@ import * as U from '../furniture.mjs';
 import { Face } from '../face.mjs';
 import { CAR } from '../osm.mjs';
 import { inside } from '../shared.mjs';
+import { tall } from '../tall.mjs';
 import { groundT } from '../terrain.mjs';
 import { bridgeOf } from '../bridges.mjs';
 import { PLACE as PL } from '../places.mjs';
@@ -92,6 +93,7 @@ export function furniture(tile, crossP, deckY) {
               const yaw = Math.atan2(q[0] - p[0], q[1] - p[1]) + Math.PI / 2;
               put('rail', x, deckY(x, z), z, yaw);
               circles.push(x, z, 0.5);
+              kind(circles, tall(1, 1));
             }
           }
         }
@@ -163,7 +165,7 @@ export function furniture(tile, crossP, deckY) {
       if (own(p) && samp(sRoad, ...p) < -1) {
         put('planter', p[0], groundH(...p), p[1], k, [1, 1, 1]);
         circles.push(p[0], p[1], 0.68);
-        kind(circles, 0);
+        kind(circles, tall(0, 0.8));
       }
     }
     const seg = (a, b, y, r = 0.013) =>
