@@ -18,6 +18,6 @@ export function landAt(x, z) {
   if (!besideStrip(x, z)) return 1;
   return CELLS[clamp((z - Z) / size, h) * w + clamp((x - X) / size, w)];
 }
-const COLOURS = [[0.078, 0.078, 0.026], [0.09, 0.088, 0.045], [0.042, 0.046, 0.018]];
+const COLOURS = [[0.066, 0.09, 0.028], [0.078, 0.088, 0.042], [0.036, 0.052, 0.018]];
 /** the colour of the land beyond the end of the map: towns beside the strip have gardens, beside the old city everything is paved */
 export const landColour = (x, z) => (besideStrip(x, z) ? COLOURS[landAt(x, z)] : [0.12, 0.12, 0.12]);

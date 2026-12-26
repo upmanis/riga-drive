@@ -29,10 +29,12 @@ function toLine(p, a, b) {
 
 /** The scan still holds the parapets beside the ramps of the bridges, as bumps in the pavement up to a metre high:
  *  whatever stands up there and is narrower than BUMP goes. Slopes and broad ground stay as they are. */
-function level(T, { X, Z, W, D, decks, keep }) {
+function level(T, { X, Z, W, D, low, NONE, decks, keep }) {
   const r = BUMP >> 1;
   let n = 0;
   for (const l of decks) {
+    const size = Math.abs(l.reduce((s, p, i) => s + p[0] * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * p[1], 0)) / 2;
+    if (size < 900) continue; // a footbridge has narrow banks, not ramps
     const xs = l.map(p => p[0]),
       zs = l.map(p => p[1]),
       x0 = Math.max(r, Math.floor(Math.min(...xs) - X - RAMPS)),
@@ -41,6 +43,7 @@ function level(T, { X, Z, W, D, decks, keep }) {
       z1 = Math.min(D - 1 - r, Math.ceil(Math.max(...zs) - Z + RAMPS)),
       w = x1 - x0 + 1,
       d = z1 - z0 + 1;
+    if (w < 1 || d < 1) continue; // on another sheet of heights
     /** the least or the most of the BUMP values around each, along one line of the box and then across */
     const over = (from, pick) => {
       const line = (a, step, stop, k, at) => {
@@ -57,7 +60,7 @@ function level(T, { X, Z, W, D, decks, keep }) {
       const x = x0 + (k % w),
         z = z0 + Math.floor(k / w),
         p = [x + X, z + Z];
-      if (keep?.has(z * W + x)) return;
+      if (keep?.has(z * W + x) || low[z * W + x] !== NONE) return; // the edge of a deck stays as it is
       if (h - open[k] < 0.2 || h < 0.6 || inPoly(l, p[0], p[1])) return;
       if (!l.some((a, i) => toLine(p, a, l[(i + 1) % l.length])[1] < RAMPS)) return;
       T[z * W + x] = open[k];
@@ -75,7 +78,7 @@ function level(T, { X, Z, W, D, decks, keep }) {
 export function retain({ T, low, NONE, X, Z, W, D, osm: { areas, roads, Wy, pts }, two }) {
   const cell = (x, z) => Math.min(D - 1, Math.max(0, Math.round(z - Z))) * W + Math.min(W - 1, Math.max(0, Math.round(x - X))),
     decks = areas.filter(a => two.has(a.key)).map(a => a.rings[0]),
-    bumps = level(T, { X, Z, W, D, decks }),
+    bumps = level(T, { X, Z, W, D, low, NONE, decks }),
     was = Float64Array.from(T),
     nearDeck = (p, r) => decks.some(l => l.some((a, i) => toLine(p, a, l[(i + 1) % l.length])[1] < r)),
     ways = [...Wy.values()]
@@ -244,7 +247,7 @@ export function retain({ T, low, NONE, X, Z, W, D, osm: { areas, roads, Wy, pts 
       }
   }
   // Where two walls meet, one can leave a ridge in the pavement of the other. It goes too, and the walls come down to the ground they hold.
-  level(T, { X, Z, W, D, decks, keep: taken });
+  level(T, { X, Z, W, D, low, NONE, decks, keep: taken });
   for (const w of walls) {
     const top = w.p.map((p, i) => {
       const a = w.p[Math.max(0, i - 1)],
