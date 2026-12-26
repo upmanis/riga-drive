@@ -4,7 +4,7 @@ import { M, MAT, box, cr, curve, mix, norm, plate, smooth, tube } from './kit.mj
 import { PAINT, BLACK, DARK, ALLOY, PLASTIC, SCREEN, FOOT, HEAD, ROUND, xy, zy, soft, rect, wide, front } from './gclass-lines.mjs';
 import { SHOWN, emblem, flat, letters } from './badges.mjs';
 
-const GLOSS = [MAT.lens[0], [.012, .013, .015], [0, 0]], SMOKE = [MAT.lens[0], [.09, .094, .1], [0, 0]], NIGHT = [M.CHROME, [.14, .142, .15], [0, 0]];
+const GLOSS = [MAT.lens[0], [.012, .013, .015], [0, 0]], SMOKE = [MAT.lens[0], [.03, .036, .042], [0, 0]], NIGHT = [M.CHROME, [.14, .142, .15], [0, 0]];
 const HOOP = [M.CHROME, [.05, .051, .055], [0, 0]];
 const AMBER = [MAT.amber[0], [.2, .07, .015], MAT.amber[2]], LENS = [MAT.head[0], [.13, .14, .16], MAT.head[2]];
 const PANE = soft(wide(.768, .7, 1.37, 1.842), .06, 4);

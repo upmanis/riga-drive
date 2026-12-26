@@ -8,6 +8,7 @@ import type { M4 } from '../math';
 import { type Mood, type Kind, type Part, type Cell, type Draw, FU, FARS } from './types';
 
 export class RenderBase {
+  /** where bodies and pictures of people are, seen from the page */ folder = 'people/';
   /** people and blood, see people.ts */ people!: PeopleDraw;
   /** pigeons and gulls, see birds.ts */ birds!: BirdsDraw;
   /** drawn pixels and finished pixels per page pixel; when fewer are drawn, the rest is collected from earlier frames */ scale = 1;
