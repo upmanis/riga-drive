@@ -11,6 +11,18 @@ export class Atlas {
   private goal: Place | null = null;
   /** the big map was asked for before it had loaded */ private early = false;
 
+  private available = new EventTarget();
+  private failed = false;
+
+  onReady(draw: () => void) {
+    this.available.addEventListener('ready', draw);
+  }
+
+  preview(canvas: HTMLCanvasElement, room: [number, number]) {
+    this.map?.atlas(canvas, this.on.pose(), EDGE, room, null, this.on.waiting());
+    return this.map ? 'ready' : this.failed ? 'Map unavailable' : 'Loading map…';
+  }
+
   constructor(
     private world: World,
     private on: {
@@ -47,10 +59,15 @@ export class Atlas {
     Minimap.load('world/map/overview.json', $<HTMLCanvasElement>('map'), $('street'), world).then(
       m => {
         this.map = m;
+        this.available.dispatchEvent(new Event('ready'));
         $('gps').hidden = false;
         if (this.early) this.open(true);
       },
-      e => console.warn(e),
+      e => {
+        this.failed = true;
+        this.available.dispatchEvent(new Event('ready'));
+        console.warn(e);
+      },
     ); // the game runs without it
   }
   get shown() {

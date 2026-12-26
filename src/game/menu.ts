@@ -3,6 +3,7 @@
 import { language, onLanguage, t, type Text } from '../language';
 import { FLEET, type Spec } from '../traffic';
 import { PROFILES, type Profile } from '../vehicles';
+import type { Atlas } from './atlas';
 import { $ } from './page';
 
 /** Full names, and what is special about a car. One that is not here appears under the name in its SPEC. */
@@ -40,9 +41,12 @@ const models = (specs: Spec[]) =>
 export class Menu {
   private box = $<HTMLDialogElement>('menu');
 
+  private select!: (index: number) => void;
+
   /** changed: the menu was opened or closed */
   constructor(
     specs: Spec[],
+    atlas: Atlas,
     private changed: (on: boolean) => void,
   ) {
     const { box } = this,
@@ -70,18 +74,79 @@ export class Menu {
         }),
       );
     });
-    $('menubutton').hidden = false; // on touch screens, which have no Escape
+    const tabs = [...box.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    const room = $('maproom'), canvas = $<HTMLCanvasElement>('citysheet');
+    let zoom = 1;
+    const draw = () => {
+      if (!box.open || $('panel2').hidden || !room.clientWidth) return;
+      const w = room.clientWidth, h = room.clientHeight;
+      const factor = Math.min(zoom, 4096 / (Math.max(w, h) * Math.min(devicePixelRatio || 1, 2)));
+      const status = atlas.preview(canvas, [w * factor, h * factor]);
+      canvas.hidden = status !== 'ready';
+      $('mapstatus').hidden = !canvas.hidden;
+      if (status !== 'ready') $('mapstatus').textContent = t(status);
+      else {
+        canvas.style.width = parseFloat(canvas.style.width) * zoom / factor + 'px';
+        canvas.style.height = parseFloat(canvas.style.height) * zoom / factor + 'px';
+      }
+      $('fitmap').textContent = zoom * 100 + '%';
+      $<HTMLButtonElement>('outward').disabled = zoom === 1;
+      $<HTMLButtonElement>('inward').disabled = zoom === 4;
+    };
+    const scale = (next: number) => {
+      const x = (room.scrollLeft + room.clientWidth / 2) / room.scrollWidth;
+      const y = (room.scrollTop + room.clientHeight / 2) / room.scrollHeight;
+      zoom = Math.max(1, Math.min(4, next));
+      draw();
+      room.scrollLeft = x * room.scrollWidth - room.clientWidth / 2;
+      room.scrollTop = y * room.scrollHeight - room.clientHeight / 2;
+    };
+    $('inward').onclick = () => scale(zoom + .5);
+    $('outward').onclick = () => scale(zoom - .5);
+    $('fitmap').onclick = () => scale(1);
+    atlas.onReady(draw);
+    new ResizeObserver(draw).observe(room);
+    this.select = index => {
+      tabs.forEach((tab, i) => {
+        tab.tabIndex = i === index ? 0 : -1;
+        tab.setAttribute('aria-selected', String(i === index));
+        $('panel' + i).hidden = i !== index;
+      });
+      draw();
+    };
+    tabs.forEach((tab, i) => {
+      tab.onclick = () => this.select(i);
+      tab.onkeydown = e => {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        const next = (i + step + tabs.length) % tabs.length;
+        this.select(next);
+        tabs[next].focus();
+      };
+    });
+    box.addEventListener('close', () => {
+      zoom = 1;
+      canvas.width = canvas.height = 0;
+      if (!$('accountmenu').hidden) $('accountbutton').click();
+    });
+    $('menubutton').hidden = false;
     $('menubutton').addEventListener('click', () => this.open());
     $('menuclose').addEventListener('click', () => box.close());
     box.addEventListener('click', e => {
-      if (e.target === box) box.close(); // beside the menu
+      const r = box.getBoundingClientRect();
+      if (e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) box.close(); // beside the menu
     });
     box.addEventListener('close', () => changed(false));
+    box.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.code === 'Escape' && e.repeat) e.preventDefault();
+    });
     // nothing drives while the menu is open; its own keys, such as Escape and Tab, still work
     addEventListener(
       'keydown',
       e => {
-        if (!box.open) return;
+        if (!box.open || (e.target instanceof Node && box.contains(e.target))) return;
         e.stopImmediatePropagation();
         if (e.code === 'Escape' && e.repeat) e.preventDefault(); // the press that opened it is still held
       },
@@ -95,6 +160,7 @@ export class Menu {
   open(e?: KeyboardEvent) {
     e?.preventDefault();
     if (this.box.open) return;
+    this.select(0);
     this.box.showModal();
     $('cars').scrollTop = 0;
     this.changed(true);
