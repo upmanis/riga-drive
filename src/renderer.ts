@@ -380,7 +380,7 @@ export class Renderer extends RenderPasses {
         timestampWrites: this.time('mirror'),
       });
       if (this.P.refl) {
-        this.bundle(r, rvp, v.eye, 'refl', 1, this.seenWater?.wide ? 900 : 260, 260);
+        this.bundle(r, rvp, v.eye, 'refl', 1, this.seenWater?.wide ? 700 : 260, 260);
         r.setPipeline(this.P.skyR);
         r.draw(3);
       }

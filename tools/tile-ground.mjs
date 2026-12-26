@@ -69,10 +69,10 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
   const G = M.GROUND, C = [1, 1, 1], seen = new Map(), [cx, cz, cw, ch] = job.core, lowSeen = new Map(), inDeck = new Map(), deckAt = (x, z) => { const k = x * 65536 + z; let v = inDeck.get(k); if (v === undefined) inDeck.set(k, v = deckIn(x, z)); return v; }, gap = (x, z) => { const l = lowT(x, z); return l === undefined ? 0 : groundT(x, z) - l; }, twoAt = decks.length ? (x, z) => gap(x, z) > .05 || gap(x + 1, z) > .05 || gap(x, z + 1) > .05 || gap(x + 1, z + 1) > .05 : () => false, V = (x, z, k) => { const key = Math.round((x - X0) * 512) * 1e7 + Math.round((z - Z0) * 512) * 2 + (k ? 1 : 0); let i = seen.get(key); if (i === undefined) seen.set(key, i = mesh.vert([x, smoothH(x, z) + k, z], hillN(x, z), [x, z], bank(x, z, smoothH(x, z)), G)); return i; };
   const boxes = waters.map(a => ({ y: waterLevel(a.key), r: a.rings[0], pond: !/canal|river|moat|basin/.test(a.tags.water ?? ''), b: [0, 1].flatMap(k => [Math.min(...a.rings[0].map(p => p[k])), Math.max(...a.rings[0].map(p => p[k]))]) }));
   /** the water that this place lies in or closest to */
-  const nearest = (x, z) => {
+  const nearest = (x, z, top = 1e9) => {
     let best, d = -30;
     for (const w of boxes) {
-      if (x < w.b[0] - 20 || x > w.b[1] + 20 || z < w.b[2] - 20 || z > w.b[3] + 20) continue;
+      if (w.y > top || x < w.b[0] - 20 || x > w.b[1] + 20 || z < w.b[2] - 20 || z > w.b[3] + 20) continue;
       const q = inRing(w.r, x, z);
       if (q > d) { d = q; best = w; }
     }
@@ -80,10 +80,9 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
   };
   /** The ground tells the game with its colour how it lies to the water, see `bankSide` in src/scene/water.wgsl: metres above it / 8, metres from its edge / 12. White: no water near. */
   const bank = (x, z, y) => {
-    const d = -samp(sWet, x, z);
-    if (d > 12) return C;
-    const w = nearest(x, z);
-    return w ? [Math.min(1, Math.max(0, (y - w.y) / 8)), Math.min(1, Math.max(0, d / 12)), 1] : C;
+    if (samp(sWet, x, z) < -12) return C;
+    const w = nearest(x, z, y + .3) /* a pond higher up the hill does not wet the ground below it */, d = w ? -inRing(w.r, x, z) : 99;
+    return d < 12 ? [Math.min(1, Math.max(0, (y - w.y) / 8)), Math.min(1, Math.max(0, d / 12)), 1] : C;
   };
   /** the ground ends a little way out from the edge of the water */ const out = p => samp(sWet, ...p) - .3, edge = [];
   function hillN(x, z) { const e = .8, a = smoothH(x + e, z) - smoothH(x - e, z), b = smoothH(x, z + e) - smoothH(x, z - e); return norm([-a / (2 * e), 1, -b / (2 * e)]); }

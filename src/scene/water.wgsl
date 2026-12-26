@@ -18,15 +18,15 @@ fn noiseSlope(p: vec2f) -> vec2f {
 /// the waves at p. gx, gy: how far it is to the next pixel; open: see e.x
 fn ripples(p: vec2f, gx: vec2f, gy: vec2f, open: f32) -> Ripple {
   // waves a metre long and more, and how steep each size is on the river and on the canal
-  const SIZE = array<f32, 6>(11., 4.6, 2.1, .95, .43, .2);
-  const RIVER = array<f32, 6>(.012, .026, .040, .050, .052, .045);
+  const SIZE = array<f32, 6>(9., 3.9, 1.7, .76, .34, .15);
+  const RIVER = array<f32, 6>(.008, .017, .030, .046, .060, .062);
   const CALM = array<f32, 6>(0., .0008, .0018, .0030, .0034, .0028);
   let t = F.cam.w;
   let across = vec2f(-WIND.y, WIND.x);
   let far = vec2f(dot(p, WIND), dot(p, across));
   // gusts: patches of rough and of smooth water, drawn out along the wind
   let gust = vnoise(far * vec2f(.009, .026) - vec2f(t * .03, 0.)) * .62 + vnoise(far * vec2f(.035, .08) - vec2f(t * .1, 3.)) * .38;
-  let blow = mix(.35, 1.5, sst(.28, .7, gust));
+  let blow = mix(.22, 1.35, sst(.28, .7, gust));
   var o = Ripple(vec2f(0.), 0.);
   for (var k = 0; k < 6; k++) {
     let steep = mix(CALM[k], RIVER[k], open) * blow;

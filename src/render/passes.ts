@@ -144,6 +144,7 @@ export class RenderPasses extends RenderTiles {
     let on: GPUBuffer | undefined;
     for (const { mesh: t, hidden, part: p } of this.cells) {
       if (!t || (hidden && !sh) || near(t, 2) > reach || !vis(t)) continue;
+      if (refl && models < reach && near(t, 2) > models && t[6] + this.plane[3] < near(t, 2) * 0.03) continue; // from afar only what stands tall shows in water
       if (on !== p.v) {
         r.setVertexBuffer(0, (on = p.v));
         r.setIndexBuffer(p.i, 'uint32');

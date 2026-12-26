@@ -2,13 +2,13 @@
 // tools/tile-ground.mjs cuts the ground off a little way out from the edge and hands over the cut, piece by piece; the shape of the banks is made by tools/banks.mjs.
 import { M, norm } from '../geom.mjs';
 
-const WIDE = 0.4 /* metres of land the kerb covers */,
+const WIDE = 0.16 /* metres of land the kerb covers */,
   DEEP = 0.5 /* so far it reaches below the water */,
   WALL = 0.55 /* from this height on it is a wall */,
-  STONE = [0.6, 0.57, 0.52],
-  GRANITE = [0.62, 0.6, 0.57],
-  /* what stands in the water is dark, with a film of algae */ WET = [0.17, 0.175, 0.12],
-  ROCK = [0.5, 0.48, 0.45];
+  STONE = [0.4, 0.375, 0.33],
+  GRANITE = [0.27, 0.262, 0.245],
+  /* what stands in the water is dark, with a film of algae */ WET = [0.09, 0.095, 0.06],
+  ROCK = [0.2, 0.19, 0.172];
 /** a number from 0 to 1 that depends only on the place */
 const chance = (x, z, k = 0) => {
   const v = Math.sin(Math.round(x * 64) * 12.9898 + Math.round(z * 64) * 78.233 + k * 37.719) * 43758.5453;
@@ -69,18 +69,29 @@ export function shore({ mesh, cut, water, ground, level, pond }) {
     };
   for (const whole of chains(cut)) {
     const first = whole[Math.floor(whole.length / 2)];
-    if (pond(...first)) {
-      boulders(whole);
+    if (!pond(...first)) {
+      masonry(whole);
       continue;
     }
-    const P = thin(whole);
+    // where the hill ends high above a pond, it needs a wall there too
+    const high = p => ground(...p) - level(...p) > 0.35;
+    for (let from = 0, to = 1; to < whole.length; to++) {
+      const up = high(whole[to - 1]) || high(whole[to]);
+      if (to + 1 < whole.length && (high(whole[to]) || high(whole[to + 1])) === up) continue;
+      (up ? masonry : boulders)(whole.slice(from, to + 1));
+      from = to;
+    }
+  }
+  /** a wall or a kerb along a line */
+  function masonry(l) {
+    const P = thin(l);
     let u = 0;
     const at = P.map((p, i) => {
       const n = inland(p),
         y = level(...p),
         h = ground(...p),
         wall = h - y > WALL,
-        top = Math.max(y + 0.15, h + 0.04);
+        top = Math.max(y + 0.13, h + 0.02);
       if (i) u += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]);
       const out = (d, v) => [p[0] - n[0] * d, v, p[1] - n[1] * d];
       return { u, y, wall, top, n: [-n[0], 0, -n[1]], out };
@@ -127,7 +138,7 @@ export function shore({ mesh, cut, water, ground, level, pond }) {
       for (; s < L; ) {
         const p = [a[0] + ((b[0] - a[0]) * s) / L, a[1] + ((b[1] - a[1]) * s) / L],
           r = 0.2 + 0.32 * chance(...p) ** 1.5;
-        if (chance(...p, 1) > 0.12) rock(p, r);
+        if (chance(...p, 1) > 0.34) rock(p, r);
         s += r * (1.45 + 0.7 * chance(...p, 2));
       }
       left = s - L;
@@ -142,7 +153,7 @@ export function shore({ mesh, cut, water, ground, level, pond }) {
       tall = r * (0.45 + 0.45 * chance(...p, 3)),
       turn = chance(...p, 4) * 6.28,
       grey = 0.75 + 0.5 * chance(...p, 5),
-      warm = chance(...p, 6) * 0.08,
+      warm = chance(...p, 6) * 0.03,
       c = [ROCK[0] * grey + warm, ROCK[1] * grey + warm * 0.4, ROCK[2] * grey],
       N = 6,
       ring = (k, w, h) =>
