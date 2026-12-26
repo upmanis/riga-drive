@@ -66,10 +66,11 @@ function cover(m, r, clumps, o, lod) {
     for (const d0 of ball(n, r() * 6)) {
       const d = norm(add(d0, [(r() - 0.5) * 0.4, (r() - 0.5) * 0.4, (r() - 0.5) * 0.4])),
         stray = !hang && r() < 0.12 ? 0.08 : 0,
-        t = [0.95, 0.82, 0.7][lod] - (hang ? 0.15 : 0) - r() * 0.3 - s0 * 0.04 + stray * (1 + r()),
+        t = [0.95, 0.82, 0.7][lod] - (hang ? 0.15 : 0) - r() * 0.3 - s0 * 0.04 + stray * r(),
         p = [q.c[0] + d[0] * a * t, q.c[1] + d[1] * b * t, q.c[2] + d[2] * c * t],
         keen = r(),
-        tone = 0.86 + r() * 0.28,
+        tone = 0.78 + r() * 0.44,
+        /** every spray takes the light a little differently */ own = [(r() - 0.5) * 0.7, (r() - 0.5) * 0.7, (r() - 0.5) * 0.7],
         young = r() * 0.22;
       if (clumps.some(k => k !== q && inside(p, k) < 0.74)) continue;
       const out = norm([d[0] / a, d[1] / b, d[2] / c]),
@@ -78,7 +79,7 @@ function cover(m, r, clumps, o, lod) {
         look = e => {
           const near = norm([(e[0] - q.c[0]) / (a * a), (e[1] - q.c[1]) / (b * b), (e[2] - q.c[2]) / (c * c)]),
             whole = norm(sub(e, middle)),
-            n = norm(add(add(mul(near, 0.62), mul(whole, 0.62)), [0, 0.18, 0]));
+            n = norm(add(add(add(mul(near, 0.42), mul(whole, 0.72)), own), [0, 0.18, 0]));
           let open = 0.5 + 0.5 * sat(n[1] * 0.7 + 0.55);
           for (const k of clumps) if (k !== q) open *= 0.45 + 0.55 * sat((inside(e, k) - 0.7) / 0.5);
           return [n, sat(open * (0.72 + 0.28 * sat(inside(e, q) * 1.6 - 0.6)))];
@@ -88,12 +89,12 @@ function cover(m, r, clumps, o, lod) {
   }
 }
 
-/** Parks and wide streets: four crowns, of a lime, a maple, an old oak and an ash. */
+/** Parks and wide streets: four crowns, of a lime, a dense maple, an old oak and an ash, which is the last to come into leaf. full: how much of it is leaves */
 const BROAD = [
-  { h: 14.2, w: 4.7, low: 3.4, n: 20, lump: 1.8, leaf: [0.094, 0.178, 0.034] },
-  { h: 15.8, w: 4.1, low: 3.4, n: 20, lump: 1.65, leaf: [0.082, 0.164, 0.036] },
-  { h: 13.4, w: 5.6, low: 3.5, n: 22, lump: 1.95, leaf: [0.1, 0.17, 0.034] },
-  { h: 15.2, w: 4.9, low: 3.8, n: 18, lump: 1.75, leaf: [0.086, 0.162, 0.038] },
+  { h: 14.2, w: 4.7, low: 3.4, n: 25, lump: 1.6, full: 0.72, leaf: [0.096, 0.168, 0.046] },
+  { h: 16.4, w: 4.1, low: 3.4, n: 25, lump: 1.5, full: 0.8, leaf: [0.074, 0.138, 0.044] },
+  { h: 13, w: 5.7, low: 3.3, n: 29, lump: 1.6, full: 0.6, leaf: [0.124, 0.162, 0.048] },
+  { h: 15.6, w: 4.7, low: 4.2, n: 23, lump: 1.4, full: 0.52, leaf: [0.1, 0.156, 0.056] },
 ];
 export function broadTree(k, lod) {
   const r = rng(k * 977 + 5),
@@ -105,10 +106,10 @@ export function broadTree(k, lod) {
     top = [fork[0] + (r() - 0.5) * 0.8, B.h - B.lump * 1.4, fork[2] + (r() - 0.5) * 0.8],
     clumps = [];
   for (const d of ball(B.n, r() * 6)) {
-    const s = B.lump * (0.66 + r() * 0.62),
+    const s = B.lump * (0.55 + r() * 0.8),
       wide = d[1] < 0 ? 1 : 1 - d[1] * 0.12; // widest a little below the middle
     clumps.push({
-      c: [d[0] * (B.w - s * 0.85) * wide * (0.74 + r() * 0.36), mid - 0.2 + d[1] * (half - s * 0.7) + (r() - 0.5) * 0.9, d[2] * (B.w - s * 0.85) * wide * (0.74 + r() * 0.36)],
+      c: [d[0] * (B.w - s * 0.85) * wide * (0.64 + r() * 0.5), mid - 0.2 + d[1] * (half - s * 0.7) + (r() - 0.5) * 0.9, d[2] * (B.w - s * 0.85) * wide * (0.64 + r() * 0.5)],
       r: [s * 1.12, s * 0.86, s * 1.12],
     });
   }
@@ -116,12 +117,13 @@ export function broadTree(k, lod) {
   const n = [9, 5, 3][lod];
   if (!lod) m.lathe([0, 0, 0], [[0.42, -0.25], [0.29, 0.12], [0.245, 0.5]], n, BARK, M.BARK);
   m.tube([0, lod ? -0.2 : 0.48, 0], fork, 0.245, 0.2, n, BARK, M.BARK, [0, 0, 0, 0], 0.5);
+  if (lod === 2) m.tube(fork, top, 0.2, 0.05, 3, BARK, M.BARK);
   if (lod < 2) {
     limb(m, fork, top, 0.18, 0.05, lod ? 3 : 6, lod ? 2 : 4, 0);
     clumps.slice(0, -1).forEach((q, j) => {
       const t = sat((q.c[1] - B.low) / (B.h - B.low) - 0.3) * 0.75,
         from = mix(fork, top, t);
-      limb(m, from, q.c, 0.12 - 0.05 * t, 0.035, lod ? 3 : 5, lod ? 1 : 3, -0.35);
+      limb(m, from, q.c, 0.12 - 0.05 * t, 0.035, lod ? 3 : 5, lod ? 1 : 2, -0.35);
       if (!lod)
         for (let i = 0; i < 2; i++) {
           const a = r() * 6.28,
@@ -130,7 +132,7 @@ export function broadTree(k, lod) {
         }
     });
   }
-  cover(m, r, clumps, { colour: B.leaf, kinds: [0, 0, 1], size: 1.5, share: 0.8 }, lod);
+  cover(m, r, clumps, { colour: B.leaf, kinds: [0, 0, 1], size: 1.25, share: B.full }, lod);
   return m;
 }
 
@@ -147,7 +149,7 @@ export function limeTree(k, lod) {
     mid = (h + low) / 2,
     half = (h - low) / 2,
     n = [10, 5, 3][lod],
-    LIME = [0.092, 0.174, 0.034];
+    LIME = [0.09, 0.16, 0.045];
   if (!lod) m.lathe([0, 0, 0], [[0.38, -0.25], [0.27, 0.1], [0.23, 0.45]], n, BARK, M.BARK);
   m.tube([0, lod ? -0.2 : 0.43, 0], [0.03, low + 0.25, 0.02], 0.23, 0.19, n, BARK, M.BARK, [0, 0, 0, 0], 0.5);
   if (lod < 2)
@@ -214,7 +216,7 @@ export function birchTree(k, lod) {
     p = q;
   }
   if (lod < 2) for (const q of clumps) limb(m, [Math.sin(q.c[1] * 0.2) * 0.2, q.c[1] - 1.5, 0], add(q.c, [0, 0.5, 0]), 0.045, 0.015, 3, lod ? 1 : 3, 0.25, [0.1, 0.08, 0.07]);
-  cover(m, r, clumps, { colour: [0.094, 0.182, 0.036], kinds: [2], size: 1.7, share: 1.05, lean: 0.45, hang: 1 }, lod);
+  cover(m, r, clumps, { colour: [0.112, 0.18, 0.05], kinds: [2], size: 1.45, share: 0.6, lean: 0.45, hang: 1 }, lod);
   return m;
 }
 

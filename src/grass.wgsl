@@ -23,7 +23,7 @@ fn blade(v: u32, inst: u32) -> Bit {
   let off = side * s * wide + (lean + vec2f(gust)) * t * t;
   o.w += vec3f(off.x, 0., off.y);
   o.n = normalize(vec3f(-side.y * .35 + side.x * s * .3, 1., side.x * .35 + side.y * s * .3)); // mostly the light of the lawn itself, so that blades and ground melt into each other
-  o.c = lawn(g, nz) * mix(.6, mix(1.32, 1.12, sat(d / 12.)), t) * mix(.82, 1.18, h2.w) * mix(vec3f(1.), vec3f(1.18, 1.04, .8), h2.z);
+  o.c = lawn(g, nz) * mix(.72, mix(1.3, 1.12, sat(d / 12.)), t) * mix(.82, 1.18, h2.w) * mix(vec3f(1.), vec3f(1.18, 1.04, .8), h2.z);
   o.on = true;
   return o;
 }
