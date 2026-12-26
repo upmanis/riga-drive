@@ -578,6 +578,9 @@ function stepWalls(ctx, path, low) {
 
 function roofs(ctx, south, ring) {
   flatRoof(ctx, ring, EAVE.store);
+  // the end of the store above the roof of the cream house, up to the cornice
+  const end = face(ctx, NORTH_END, INNER_NORTH[0]);
+  end.wall(0, 18, end.L, CORNICE[0][1], COL.render, M.PLASTER);
   stepWalls(ctx, INNER_NORTH, EAVE.north);
   stepWalls(ctx, INNER_LINK, EAVE.link);
   const deck = EAVE.store - DROP;
