@@ -96,12 +96,18 @@ export function paintSprays() {
       if (k && i) for (const q of [-1, 1]) if (r() < 0.9) branch(x, y, a + q * (0.55 + r() * 0.45), long * (0.56 - (0.3 * i) / n) * (0.8 + r() * 0.4), w * 0.5, k - 1, bend, at);
     }
   };
-  /** paints leaves from the lowest layer to the highest, which is the lightest */
-  const lay = (l: Leaf[]) => {
-    l.forEach((q, k) => {
-      const up = k / l.length;
-      q.shade *= 0.34 + 0.86 * up;
-      leaf(q);
+  /** Paints tufts of leaves one over the other, each dark at its bottom and light on top, so that they stand apart also where a single leaf is too small to be seen. n: how many tufts */
+  const lay = (l: Leaf[], n: number) => {
+    const tufts = Array.from({ length: n }, () => l[Math.floor(r() * l.length)]).map(q => ({ x: q.x, y: q.y, l: [] as Leaf[] }));
+    for (const q of l) tufts.reduce((m, t) => (Math.hypot(t.x - q.x, t.y - q.y) < Math.hypot(m.x - q.x, m.y - q.y) ? t : m)).l.push(q);
+    tufts.forEach((t, j) => {
+      const high = 0.62 + (0.5 * j) / n + spread(0.1);
+      // the outer leaves of a tuft lie lowest
+      t.l.sort((p, q) => Math.hypot(q.x - t.x, q.y - t.y) - Math.hypot(p.x - t.x, p.y - t.y) + spread(24));
+      t.l.forEach((q, k) => {
+        q.shade *= high * (0.3 + (0.95 * k) / t.l.length) + 0.06;
+        leaf(q);
+      });
     });
   };
   const tilt = () => spread(0.26),
@@ -117,7 +123,7 @@ export function paintSprays() {
         l.push({ x: x + Math.cos(b) * s * 0.6, y: y + Math.sin(b) * s * 0.6, a: b + spread(0.5), long: s, wide: s * (0.62 + r() * 0.24), heart: 1, shade: 0.43 + r() * 0.17, tx: tilt(), ty: tilt() });
       }
     });
-    lay(shuffle(round(l), r));
+    lay(round(l), 17);
   }
   // 1: a thick tuft, as on clipped limes
   ox = T;
@@ -132,7 +138,7 @@ export function paintSprays() {
         l.push({ x: x + Math.cos(b) * s * 0.5, y: y + Math.sin(b) * s * 0.5, a: b, long: s, wide: s * (0.68 + r() * 0.24), heart: 1, shade: 0.42 + r() * 0.18, tx: tilt(), ty: tilt() });
       });
     }
-    lay(shuffle(round(l), r));
+    lay(round(l), 19);
   }
   // 2: birch: small leaves on thin shoots that hang; up in the picture is down on the tree
   ox = 0;
@@ -149,7 +155,7 @@ export function paintSprays() {
         }
       });
     }
-    lay(shuffle(round(l), r));
+    lay(round(l), 26);
   }
   // 3: spruce: a flat branch with needles all along it
   ox = T;
@@ -186,17 +192,10 @@ export function paintSprays() {
         fur(x, y, a, long);
         if (long > 110) for (const p of [0.35, 0.62]) fur(x + Math.cos(a) * long * p, y + Math.sin(a) * long * p, a - q * 0.55, long * 0.36);
       }
-    lay(shuffle(l, r));
+    lay(l, 24);
   }
   const sizes = smaller(C);
   return { sizes, outlines: [0, 1, 2, 3].map(q => outline(sizes[0], q)) };
-}
-function shuffle<X>(l: X[], r: () => number) {
-  for (let i = l.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [l[i], l[j]] = [l[j], l[i]];
-  }
-  return l;
 }
 /** Makes the smaller sizes. A plain average makes trees thinner the further away they are, so the alpha of each picture is stretched until as much of it is leaf as in the largest size. */
 function smaller(big: Float32Array) {

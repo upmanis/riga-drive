@@ -1,5 +1,6 @@
 // The shared models of the city: one buffer for all, their levels of detail, and those that come later.
 import type { World } from '../world';
+import { norm } from '../math';
 import { undo, type Lod, type Kind, INST, FARS, MODELS } from './types';
 import { RenderPrograms } from './programs';
 
@@ -43,7 +44,11 @@ export class RenderModels extends RenderPrograms {
     const leaves: number[][] = [[], []];
     let base = keep.length;
     cards.forEach((c, n) => {
-      const cut = shape(c);
+      const cut = shape(c),
+        side = (k: number) => [0, 1, 2].map(j => from[(c + k) * 8 + j] - from[c * 8 + j]),
+        [a, b] = [side(1), side(3)],
+        flat = norm([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]),
+        /** which way the flat picture faces, for vsTwig: its x and z, y is the rest */ [fx, fz] = flat[1] < 0 ? [-flat[0], -flat[2]] : [flat[0], flat[2]];
       cut.forEach(([x, y], k) => {
         const o = (base + k) * 8,
           mix = (a: ArrayLike<number>, step: number, j: number) => {
@@ -54,6 +59,8 @@ export class RenderModels extends RenderPrograms {
         for (const j of [0, 1, 2, 4, 5]) V[o + j] = mix(from, 8, j);
         for (const j of [12, 13, 14]) N[o * 4 + j] = Math.round(mix(small, 32, j));
         O[o * 4 + 29] = Math.round(mix(v, 32, 29));
+        O[o * 4 + 30] = Math.round((fx * 0.5 + 0.5) * 255);
+        O[o * 4 + 31] = Math.round((fz * 0.5 + 0.5) * 255);
       });
       for (let k = 2; k < cut.length; k++) leaves[n & 1].push(base, base + k - 1, base + k);
       base += cut.length;

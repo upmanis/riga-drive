@@ -143,7 +143,7 @@ export class RenderPrograms extends RenderBase {
             ? {
                 module: scene,
                 entryPoint: mask === 'Mask' ? 'fsMask' : 'fsTwig',
-                constants: mask === 'Mask' ? {} : { BOOST: mask === 'Half' ? 0.4 : 0 },
+                constants: mask === 'Mask' ? {} : { BOOST: mask === 'Half' ? 0.4 : 0, EDGES: sh ? 0 : 1 },
                 targets: [],
               }
             : undefined,

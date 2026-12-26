@@ -318,7 +318,7 @@ fn shade(i: VO, ff: bool) -> FO {
       if (mat == 15u && k > .5) { glass = false; s.em = vec3f(0.); }
     }
   }
-  let nv = sat(dot(s.n, v));
+  let nv = select(sat(dot(s.n, v)), .8, mat == 19u) /* the light of a crown is that of a ball, but no single leaf lies along the view */;
   let f0 = mix(vec3f(.04), s.a, s.m);
   let da = s.a * (1. - s.m);
   let R0 = reflect(-v, s.n);

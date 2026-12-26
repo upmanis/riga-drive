@@ -14,7 +14,7 @@ fn foliage(s0: Sf, i: VO, N: vec3f, T: vec3f, t: vec4f, wet: f32) -> Sf {
   var s = s0;
   let wood = sst(.125, .07, t.r);
   s.a = mix(i.c * t.r * 2., vec3f(.045, .037, .03), wood) * mix(1., .72, wet);
-  s.r = mix(.62, .45, wet);
+  s.r = mix(.8, .5, wet);
   s.n = normalize(N + (T * (t.g - .5) + vec3f(0., .5 - t.b, 0.)) * 1.5);
   s.ao = mix(.2, 1., i.e.y);
   return s;
