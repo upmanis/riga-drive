@@ -405,7 +405,7 @@ There are two separate systems. Do not mix them up:
 | Helpers | its own copies of `cr`, `curve`, `Soup` in that file, on `tools/geom.mjs` | `tools/traffic/kit.mjs`, plus cutting tools inside each file |
 | Lamps | drawn by position in `src/scene/car.wgsl`, with the panel gaps | geometry, with a lamp material from `MAT`; no panel gaps, on purpose |
 | Paint | black, set in the same shader block | `MAT.paint(hex(...))` in the file, other colours in `FLEET` |
-| Triangles now, body / wheel | 53,286 / 13,028 | 23,700 to 29,000 / 2,400 to 4,900 (limits 30,000 / 5,000; the Porsche has 36,000 in the body) |
+| Triangles now, body / wheel | 53,286 / 13,028 | 23,700 to 29,000 / 2,400 to 4,900 (limits 30,000 / 5,000; the Porsche has 36,000 in the body and the G 63 has 32,000) |
 | Names in `base.pack` | `carBody`, `wheel` | `tr_<id>`, `trw_<id>`, parked `pk_<id>` |
 | Check without the game | none | `node tools/traffic/preview.mjs <id> out.png` |
 | Into the game | `npm run city` | `npm run cars` |

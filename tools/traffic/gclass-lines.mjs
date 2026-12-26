@@ -1,5 +1,6 @@
-// Shared lines and tools of the Mercedes-AMG G 63 (gclass.mjs), type W465 (2024 on). Mercedes: 4873 long with the spare wheel, 1984 wide, 2187 with mirrors, 1976 high, wheelbase 2890.
-// Overhangs, track and everything smaller are judged by eye. Tyres 295/40 R22.
+// Shared lines and tools of the Mercedes-AMG G 63 (gclass.mjs), type W465 (2024 on).
+// Mercedes: 4873 long with the spare wheel, 1984 wide, 2187 with mirrors, 1976 high, wheelbase 2890.
+// Shapes and heights are measured from photos, to about 2 cm. Tyres 295/40 R22.
 // The body is made of upright shells: `loop` is half an outline from above with round corners, from the rear centre to the front centre, and `shell` stacks
 // loops. Windows, grille and arches are cut into the shells with `fill`; flares, bumpers, strips, lamps and the spare wheel are parts of their own.
 // The star and the names are trademarks of Mercedes-Benz, in our own drawing; `BRANDS=0` leaves them off.
