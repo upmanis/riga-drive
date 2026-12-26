@@ -371,6 +371,7 @@ async function start() {
         camera.override = v;
       },
       setAuto: (a: boolean) => (quality.auto = a),
+      get cameraKind() { return camera.kind; },
       cam: (c: number) => (camera.kind = c),
       sim: (sec: number, i: Partial<Input>) => {
         for (let k = 0; k < sec * 120; k++) move({ throttle: 0, brake: 0, steer: 0, hand: false, ...i });

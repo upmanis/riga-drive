@@ -284,7 +284,8 @@ try {
 async function shaders(vite, answer) {
   const app = chrome(); if (!app) throw new Error('Chrome was not found: name it with CHROME=path, or leave this part out with --no-shaders');
   const dir = mkdtempSync(join(tmpdir(), 'riga-check-')), port = vite.httpServer.address().port;
-  const p = spawn(app, ['--headless=new', '--enable-unsafe-webgpu', '--no-first-run', '--no-default-browser-check', '--mute-audio', `--user-data-dir=${dir}`, `http://127.0.0.1:${port}${PAGE}`], { stdio: 'ignore' }), gone = new Promise(ok => p.once('exit', ok)); let timer;
+  const gpu = process.platform === 'linux' ? ['--use-webgpu-adapter=swiftshader'] : [];
+  const p = spawn(app, ['--headless=new', '--enable-unsafe-webgpu', ...gpu, '--no-first-run', '--no-default-browser-check', '--mute-audio', `--user-data-dir=${dir}`, `http://127.0.0.1:${port}${PAGE}`], { stdio: 'ignore' }), gone = new Promise(ok => p.once('exit', ok)); let timer;
   try {
     const r = await Promise.race([answer, new Promise((_, no) => { p.once('error', no); p.once('exit', () => no(new Error('Chrome ended without an answer'))); timer = setTimeout(() => no(new Error(`No answer from Chrome in ${WAIT / 60000} minutes`)), WAIT); })]);
     need(!r.error, r.error); return 'all programs prepared';
