@@ -224,7 +224,7 @@ export class SkyDraw {
       f = this.f,
       closed = m.closed;
     const strong = Math.min(this.gain, FULL * 1.5) / Math.PI;
-    const soft = (c: V3): V3 => blend(c, scale([1, 0.97, 0.96], lum(c)), 0.3 * clamp(1.4 - y * 4, 0, 1)); // less gaudy than nature at sunset
+    const soft = (c: V3): V3 => blend(c, scale([1, 0.97, 0.96], lum(c)), 0.55 * clamp(1.4 - y * 4, 0, 1)); // less gaudy than nature at sunset
     const direct = scale(soft(sunlight(y, 1.6)), strong * 1.08);
     const dull = scale(m.horizon, 1.25);
     const night = m.lamps * 0.75;

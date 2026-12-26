@@ -192,7 +192,7 @@ function pack(r: number, g: number, b: number) {
   return (((e + 15) << 27) | (q(b) << 18) | (q(g) << 9) | q(r)) >>> 0;
 }
 /** colour of the blue hour, for a brightness of 1 */
-const DUSK: V3 = [0.5, 1.02, 2.3];
+const DUSK: V3 = [0.43, 1.05, 2.18];
 /** and of haze by day */
 const WHITE: V3 = [0.93, 1, 1.21];
 const lightness = (r: number, g: number, b: number) => r * 0.2126 + g * 0.7152 + b * 0.0722 + 1e-12;

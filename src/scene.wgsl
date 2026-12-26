@@ -330,7 +330,7 @@ fn shade(i: VO, ff: bool) -> FO {
   let up = s.n.y * .5 + .5;
   let vis = mix(1., .38, den);
   var amb = mix(skySoft(vec3f(s.n.x, .25, s.n.z), 7.) * .55, skySoft(vec3f(s.n.x * .4, .9, s.n.z * .4), 7.), up) * vis * mix(.5, 1., up);
-  amb += F.par.y * vec3f(1., .68, .42) * .034 * exp(-hy * .12) * (1.2 - .5 * up) * (.3 + den); // light bounced from lamps
+  amb += F.par.y * vec3f(1., .68, .42) * .05 * exp(-hy * .12) * (1.2 - .5 * up) * (.3 + den); // light bounced from lamps
   var gi = vec3f(0.);
   if (REFL) { gi = F.sunCol.rgb * F.sun.w * F.sunCol.a * .035 * vis; } else {
     gi = textureSampleLevel(tBounce, sC, uv, 0.).rgb;
