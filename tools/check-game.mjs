@@ -34,6 +34,7 @@ import { lay, pieces } from './planes.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
 const place = has('--place') ? args[args.indexOf('--place') + 1] : undefined;
 const need = (ok, what) => { if (!ok) throw new Error(what); };
+/** ms, after which something hangs, however busy the computer is */ const WAIT = 600000;
 const PAGE = '/check-shaders.html', ANSWER = '/check-shaders-result';
 
 /** Files that differ from origin/main, saved or committed. */
@@ -45,7 +46,13 @@ const types = () => new Promise((ok, no) => execFile(process.execPath, [join(roo
 
 // ---------- accounts, admin ----------
 // The limit runs in the test itself: here it would be noticed late, because drive() keeps this program busy, and then what the test said would be lost
-const LIMIT = `data:text/javascript,setTimeout(()=>{console.error('Takes more than 60 s');process.exit(1)},60000).unref()`;
+// It counts the work of the processor, for on a busy computer a test may wait for minutes; whoever waits for something that never comes is stopped, too
+const LIMIT = `data:text/javascript,${encodeURIComponent(`const t = Date.now(), stop = why => { console.error(why); process.exit(1); };
+setInterval(() => {
+  const { user, system } = process.cpuUsage();
+  if (user + system > 60e6) stop('Works for more than 60 s');
+  if (Date.now() - t > ${WAIT}) stop('Is not ready after ${WAIT / 60000} minutes');
+}, 1000).unref();`)}`;
 const alone = file => new Promise((ok, no) => execFile(process.execPath, ['--no-warnings', '--import', LIMIT, join(root, 'tools', file)], { cwd: root }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok(out.trim()))); // on its own, because drive() replaces fetch
 
 // ---------- files ----------
@@ -277,7 +284,7 @@ async function shaders(vite, answer) {
   const dir = mkdtempSync(join(tmpdir(), 'riga-check-')), port = vite.httpServer.address().port;
   const p = spawn(app, ['--headless=new', '--enable-unsafe-webgpu', '--no-first-run', '--no-default-browser-check', '--mute-audio', `--user-data-dir=${dir}`, `http://127.0.0.1:${port}${PAGE}`], { stdio: 'ignore' }), gone = new Promise(ok => p.once('exit', ok)); let timer;
   try {
-    const r = await Promise.race([answer, new Promise((_, no) => { p.once('error', no); p.once('exit', () => no(new Error('Chrome ended without an answer'))); timer = setTimeout(() => no(new Error('No answer from Chrome in 60 s')), 60000); })]);
+    const r = await Promise.race([answer, new Promise((_, no) => { p.once('error', no); p.once('exit', () => no(new Error('Chrome ended without an answer'))); timer = setTimeout(() => no(new Error(`No answer from Chrome in ${WAIT / 60000} minutes`)), WAIT); })]);
     need(!r.error, r.error); return 'all programs prepared';
   } finally { clearTimeout(timer); p.kill(); await Promise.race([gone, new Promise(f => setTimeout(f, 3000))]); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
