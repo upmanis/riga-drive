@@ -1,0 +1,38 @@
+name: Game checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: game-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CHROME: /usr/bin/google-chrome
+      NODE_OPTIONS: --max-old-space-size=8192
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: .cache/tiles
+          key: tiles-v1-${{ runner.os }}-${{ hashFiles('data/**', 'tools/**', 'src/**/*.json', 'package-lock.json') }}
+          restore-keys: tiles-v1-${{ runner.os }}-
+      - run: npm run cities
+      - run: npm run check -- --all
+      - run: npm run build
+      - run: npm run check:browser
