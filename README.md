@@ -71,6 +71,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/traffic.ts`, `tools/traffic/` | The other cars, see below |
 | `src/crew.ts` | Those who sit in the cars, whose windows are clear: a driver, or two officers in a police car, and what the second one does when the player pulls the first one out |
 | `src/crowd.ts`, `src/body.ts`, `src/human/`, `src/outfit.ts`, `src/people.ts`, `src/people.wgsl`, `src/blood.ts` | People on the pavements: walking, being hit, blood; see below. `?people=0` empties the streets, `?people=256` is the most |
+| `tools/aircraft/`, `tools/streets/apron-things.mjs`, `data/airport-stands.json` | The parked aircraft at the airport, the boarding bridges and the vehicles round them, see [Aircraft](#aircraft) |
 | `src/birds.ts`, `src/bird-places.ts`, `src/bird-model.ts`, `src/birds.wgsl`, `src/render/birds.ts` | Pigeons and gulls, see below. `?birds=0`: none |
 | `src/trams.ts` | The trams, see below |
 | `src/loose.ts` | Signs on posts, bus stop signs, traffic lights, tall and old-style lamp posts, benches, bins and bicycles: solid until a car drives into them, then they fall, slide and can be pushed about. They stay down, with their lamps off, until the page is reloaded. Trees, bollards and parked cars stay solid |
@@ -123,7 +124,7 @@ The roof edge is the median height of the model's roof along the outline, 0.8 m 
 
 ### Roofs in their measured shape
 
-Houses in `data/roofs/*.json` do not get one of the roof types but the real shape from the city's LOD2 model: ridges, mansards, turrets, large dormers. So far that is a trial on Elizabetes iela, 43 houses.
+Houses in `data/roofs/*.json` do not get one of the roof types but the real shape from the city's LOD2 model: ridges, mansards, turrets, large dormers. So far these are 43 houses on Elizabetes iela and 768 along the strip to the airport (`strip.json`, made by the scripts in `tools/strip/`).
 
 - `node tools/fetch-roofs.mjs elizabetes "Elizabetes iela"` makes the file again; another name and other words from the labels add another street of the neighbourhood Centrs. It downloads 100 MB once. It lists the houses that it leaves out and why: flat roofs, records with `parts` or a detailed folder, outlines that differ from the model, edges of two heights.
 - The file holds the part of the model above the roof edge, with heights counted from there. The edge itself stays where `eave_m` of the record puts it, and so do the colour and material of the roof. `shape` and `roof_m` are not used then.
@@ -217,6 +218,28 @@ The 768 m east of x = 1064 (`avoti` north of the railway, `latgale` south of it)
 - Buildings newer than both sources have a guessed height.
 
 Credit for the roof heights: see [Roofs](#roofs).
+
+### Houses along the strip to the airport
+
+About 4,170 buildings, in the districts `vienibas`, `ulmana-bierini`, `ulmana-pleskodale`, `ulmana-west` and `airport` (split by x in `tools/list-buildings.mjs`). They were made in the same way as the eastern districts, by scripts in `tools/strip/`:
+
+1. `outlines.mjs` lists the buildings with their tags and the roads and aprons around them.
+2. `measure-buildings.py` measures them in the LOD2 models (twelve neighbourhoods, for Riga only) and in the laser scan of 2016. It splits buildings into parts of different height and takes the shape of roofs that fit no simple type.
+3. `write-buildings.mjs` writes the records and `data/roofs/strip.json`. What is known by name is in `known-buildings.mjs`. Run it again instead of editing its records by hand, or the next run undoes the edit.
+4. `draw-houses.mjs` draws a house among its neighbours, from above or from the height of a driver's eye, without a city build.
+
+- Heights measured in the city's model: 2,704 buildings; in the scan: 734; neither: 730, among them many sheds. 250 have parts of different height. On 2,440 buildings in both sources the roof edges are typically 0.11 m apart, and within 1.5 m on 97 of 100.
+- The look is a guess everywhere, also the colours of the shopping centres, showrooms and hangars: no photo with an open licence was found. The records say `typical`.
+- Houses newer than both sources have a height worked out from the floors on the map or guessed from use and size; `confidence` is 0.15 instead of 0.3, and `notes` says so.
+- Halls, hangars and greenhouses are built by `tools/kit-halls.mjs`, not by the building kit.
+
+## Roads to the airport
+
+Kārļa Ulmaņa gatve, Vienības gatve and the road to the airport lie in the strip west of the city. The map has few lane counts there, so they are kept apart from it:
+
+- `data/strip-roads.json`: lanes, widths, turning lanes and speed limits by number of the original way of OpenStreetMap. `null` takes a tag away; `"source:width": "typical"` marks a width that is a guess. The others were measured in the laser scan of 2016. `tools/strip/roads.mjs` puts them on the streets whenever the map is read, so `data/osm.json` itself is not changed.
+- `data/strip-highway.json`: guard rails that the laser scan shows, and beams with direction signs. The signs say what the map gives as destinations; how the boards share a beam is a guess. `tools/streets/highway.mjs` draws them, and also guard rails from the map, lines at the edges, turning arrows and speed limits.
+- `data/bridges/highway-kit.mjs`: the parts of the concrete bridges there. `heights` in `data/bridges.json` gives the measured height along a footbridge whose ramps are folded.
 
 ## Building models
 
@@ -481,6 +504,15 @@ Some sizes are repeated by hand. Change them together:
 | Edges of the front doors | drawn in `src/scene/car.wgsl`, cut along the same lines by `DOORS` in `tools/car.mjs` |
 
 The wheel arches are holes made by `arch()` in the shader; `tools/car.mjs` only adds their edge and liner. Then run `npm run city` for a changed shape, or just reload for a changed shader, and look at it in the game from all sides, by day and at night with the lamps on.
+
+## Aircraft
+
+The aircraft on the aprons are models in code, like the cars. A type is a table of numbers (`tools/aircraft/a220.mjs`, `jets.mjs`, `props.mjs`, `heli.mjs`): lines of the fuselage from the side and from above, sections of the wings, engines, wheels, doors, windows. `airframe.mjs` makes the body from it, `ground.mjs` the vehicles of the apron, `bridge.mjs` the boarding bridges. Length, span, height and fuselage are type data, the lines in between are by eye. The colours are plain, with the name of the airline in our own letters (`BRANDS=0` leaves the names out); no logo and no registration.
+
+- What stands where is in `data/airport-stands.json`: one line per aircraft with the tip of its nose, its direction and what goes on round it (`work`: `bridge`, `steps`, `quiet`, `museum`). `tools/aircraft/stands.mjs` places the vehicles, cones and chocks from that. `source` says what is known: most aircraft are `typical`, a guess, and so are the places of the two at Skulte.
+- Three versions of each model, and one of about 120 triangles in the far version of a tile. The finest one of an airliner comes late, in `monument.pack`.
+- Walls: wheels, low engines, propellers, vehicles, and a fuselage whose belly is lower than 1.5 m. Under a wing a car can drive.
+- `node tools/check-stands.mjs` finds what stands in something else, in a building or too near a taxiway. `node tools/aircraft/draw.mjs a220 out.png` draws a model without the game, `--stands=x,z,turn` a part of the apron; magenta is a surface seen from behind.
 
 ## Time of day
 

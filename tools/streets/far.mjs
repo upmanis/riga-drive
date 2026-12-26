@@ -47,7 +47,7 @@ export function farTile(tile, trees) {
         far.tri(a, c, b);
         far.tri(a, d, c);
       }
-    for (const { r, y0, y1, top, wall, roof, point } of houses.rest.shells) {
+    for (const { r, y0, y1, top, wall, roof, point, plain } of houses.rest.shells) {
       const n = r.length,
         c = r.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]),
         bulge = r.every((p, i) => {
@@ -76,7 +76,7 @@ export function farTile(tile, trees) {
             [u + L, y1 - y0],
           ],
           wall,
-          M.FARWALL,
+          plain ? M.FAR : M.FARWALL, // plain: a hall without rows of windows
         );
         u += L;
         if (up) {
