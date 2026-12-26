@@ -1,15 +1,13 @@
-// Passenger terminal of Riga airport: the hall of 1974 with the raised road in front, the north block, the south block, piers B and C with their connector,
-// the round satellite, the low boxes
+// Passenger terminal of Riga airport: hall of 1974 with its raised road, link, north block, south block, piers B and C, round satellite, low boxes
 // on the apron side and the arrivals building below the raised road. Heights are metres above sea level; u runs along the front of the hall from north to
 // south, v from it towards the road.
 // Plan: OpenStreetMap. Measured in the laser scan of 2016: every roof with its slopes, the turned-up eaves of the hall, the folds of the satellite, plant on
-// the roofs, the raised road.
-// Colours and materials of the roofs: open aerial photographs of the state (LĢIA). By eye from open photographs of 2016 and 2019 (data/photo-credits.json):
-// the front of the hall with its stone band,
-// uprights, white entrances and letters, the link, the flush glass of the north block, the arrivals building with its barrel of glass, fins and white band.
-// one more photograph shows the satellite, the south side of pier B and the dark glass of the hall with RĪGA above it, all from the apron. Guesses: the south
-// block, pier C and the connector
-// (made like pier B), the low boxes, the west side of the north block. The gangways and bridges to the planes are not part of this model.
+// the roofs, the raised road. Colours and materials of the roofs: open aerial photographs of the state (LĢIA).
+// By eye from open photographs (data/photo-credits.json). Of 2016 and 2019: the front of the hall with its stone band, uprights, white entrances and
+// letters, the link, the flush glass of the north block, the arrivals building with its barrel of glass, fins and white band. An older one: the south end of
+// the arrivals building with its porch. One from the apron: the satellite, the south side of pier B, the dark glass of the hall with RĪGA above it.
+// Guesses: the south block, pier C and the connector (made like pier B), the low boxes, the west side of the north block. Whether the letters on the roof
+// have changed since 2019 is not known. The gangways and bridges to the planes are not part of this model.
 import { M, hex, mul } from '../../../../tools/geom.mjs';
 import { Face } from '../../../../tools/face.mjs';
 import { S } from '../../../../tools/drawn.mjs';
@@ -29,6 +27,7 @@ const STONE = hex('#c6c6c1');
 const STEEL = hex('#8b9196');
 const UPRIGHT = hex('#6d747c');
 const BOARD = hex('#d3d7d8');
+const FIN = hex('#7d7a74');
 const JOINT = hex('#26303a');
 const TEAL = hex('#2b3d42');
 const SIGN = hex('#1d2f86');
@@ -36,6 +35,8 @@ const SIGN = hex('#1d2f86');
 const FOOT = 8.6;
 const APRON = 10;
 const DECK = 13.62;
+/** columns of the porch at the south end of the arrivals building */
+const PORCH = [[94.6, 16.8], [94.6, 22.9], [88.2, 16.8], [88.2, 22.9]];
 /** the parapet between the raised road and the arrivals building, open at the footbridges */
 const PARAPET = [[0, 40.4], [45.4, 70.2], [75.2, 112]];
 const BRANDS = process.env.BRANDS !== '0';
@@ -504,15 +505,21 @@ function build({ mesh, base = 9.9 }) {
     const G = 9.9;
     const [back, front, edge] = [15.6, 23.4, 25.1];
     const [a, b, p, q] = [29.7, 96.3, 41.3, 76.6];
-    const s = F.sides(a, b, back, front);
+    // the south end is an open porch on square columns
+    const shop = 84;
+    const s = F.sides(a, shop, back, front);
     // shops behind glass under a long white band
     s.e.wall(0, 8.4, s.e.L, G + .1, PLINTH, M.GRANITE);
     glazed(s.e, 0, s.e.L, [G + .1, 12.2, 12.85], { step: 1.97, col: FRAME, big: 3, deep: .12, mirror: .25, kind: i => i % 6 === 5 ? 0 : 2 });
     F.under(a - .3, b + .3, front, edge, 12.85, WHITE, M.METAL);
+    F.under(shop, b + .3, back, front, 12.85, WHITE, M.METAL);
+    for (const [u, v] of PORCH) F.block(u - .3, u + .3, v - .3, v + .3, 8.4, 12.86, CONCRETE, M.PLASTER, 'nesw');
     const band = F.sides(a - .3, b + .3, back, edge);
     for (const f of [band.e, band.n, band.s]) panels(f, 0, f.L, 12.85, 14.55, WHITE, { step: 4.7 });
     s.w.wall(0, 8.4, s.w.L, 13.7, CONCRETE, M.PLASTER);
+    F.face([shop, back], [b + .3, back]).wall(0, 12.85, b + .3 - shop, 14.55, WHITE, M.METAL);
     for (const f of [s.n, s.s]) f.wall(0, 8.4, f.L, 12.9, CONCRETE, M.PLASTER);
+    glazed(s.s, s.s.L - 4.6, s.s.L - .4, [G + .1, 12.3], { step: 1.4, col: FRAME, mirror: .3, d: .02, kind: () => 2 });
     F.rect(a - .3, b + .3, back, edge, 13.75, ROOF);
     for (const f of [band.e, band.n, band.s]) f.quad([f.L, 13.7, -.25], [0, 13.7, -.25], [0, 14.55, -.25], [f.L, 14.55, -.25], null, mul(WHITE, .8), M.METAL);
     for (const f of [band.e, band.n, band.s]) f.quad([0, 14.55, 0], [f.L, 14.55, 0], [f.L, 14.55, -.25], [0, 14.55, -.25], null, WHITE, M.METAL);
@@ -532,19 +539,25 @@ function build({ mesh, base = 9.9 }) {
     // broad fins at both ends, falling from the back to the band in front
     for (const u of [p - .25, q - .1]) {
       const prof = [[back - .3, 19.3], [21, 14.95], [21, 13.7], [back - .3, 13.7]];
-      for (const d of [0, .35]) F.plate(prof.map(([v, y]) => [u + d, v, y]), [d ? 1 : -1, 0, 0], DARK, M.METAL);
+      for (const d of [0, .35]) F.plate(prof.map(([v, y]) => [u + d, v, y]), [d ? 1 : -1, 0, 0], FIN, M.ROOF_METAL);
       F.plate([[u, back - .3, 19.3], [u + .35, back - .3, 19.3], [u + .35, 21, 14.95], [u, 21, 14.95]], [0, 4.35, 6.3], WHITE, M.METAL);
       F.plate([[u, back - .3, 13.7], [u + .35, back - .3, 13.7], [u + .35, back - .3, 19.3], [u, back - .3, 19.3]], [0, -1, 0], WHITE, M.METAL);
       // the wall behind them that closes the barrel
       for (const [d, x] of [[-1, u + .02], [1, u + .33]]) {
         F.plate([[x, back, 13.7], [x, 21, 13.7], [x, 21, 17.65], [x, back, 17.25]], [d, 0, 0], WHITE, M.METAL);
-        for (let k = 0; k + 1 < curve.length; k++) F.plate([[x, 21, 13.7], [x, ...curve[k + 1]], [x, ...curve[k]], [x, 21, 13.75]], [d, 0, 0], WHITE, M.METAL);
+        // the end is glass under the curve, with bars
+        for (let k = 0; k + 1 < curve.length; k++) {
+          F.glass([[x, 21, 13.7], [x, ...curve[k + 1]], [x, ...curve[k]], [x, 21, 13.75]], [d, 0, 0], { mirror: .5, seed: .3 });
+        }
+        const e = x + d * .03;
+        for (const [v, y] of [[21, 17.6], [22.9, 17.4]]) mesh.tube(F.P(e, v, 13.7), F.P(e, v, y), .06, .06, 5, STEEL, M.METAL);
+        mesh.tube(F.P(e, 21, 15.8), F.P(e, 24.6, 15.8), .05, .05, 5, STEEL, M.METAL);
       }
     }
     // a long board in front of the glass; what it advertised in the photograph is left out
     band.e.box(b + .3 - 74.5, 14.75, b + .3 - 43.5, 16.55, .05, .2, mul(WHITE, .9), M.METAL, undefined, 'lrtb');
     for (const u of [35, 52, 66, 86]) lamp(F.P(u, 24.4, 12.6), .7);
-    for (const u of [12, 36, 58]) {
+    for (const u of [3, 20, 36]) {
       s.e.box(u - 2, G + .05, u + 2, 12.5, .1, .25, STEEL, M.METAL);
       for (const d of [-1, 1]) pane(s.e, u + d * .93 - .88, G + .1, u + d * .93 + .88, 12.4, .26, 2, .12);
     }
@@ -592,10 +605,11 @@ function build({ mesh, base = 9.9 }) {
   ];
   // solid: the arrivals building and the posts of the shelter; the outline of the terminal itself is solid anyway
   const walls = [];
-  const around = [[29.7, 15.6], [96.3, 15.6], [96.3, 23.4], [29.7, 23.4]];
+  const around = [[29.7, 15.6], [84, 15.6], [84, 23.4], [29.7, 23.4]];
   around.forEach((p, i) => walls.push([F.at(...p), F.at(...around[(i + 1) % 4]), 1]));
   for (const [x, y] of PARAPET) walls.push([F.at(x, 11.72), F.at(y, 11.72), 0]);
   const circles = [-10.5, -1].flatMap(u => [12.2, 17, 21.8].map(v => [...F.at(u, v), .15]));
+  for (const c of PORCH) circles.push([...F.at(...c), .4]);
   return { lights, walls, circles, shells };
 }
 export default {
