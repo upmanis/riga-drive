@@ -150,6 +150,23 @@ const GCLASS: Profile = {
   tops: { bonnet: [.75, 1.27], roof: 1.96, boot: [-2.35, 1.95] }, door: [.87, .02, .93],
   cam: { near: [7, 2.6], far: [10.6, 3.9], bonnet: [1.05, 1.62] }, engine: 'v8',
 };
+const F = shape(2.355, 2.13, 1.976, 1600);
+/**
+ * Ferrari Testarossa: flat twelve in the middle, 390 hp, five gears, rear drive, wide rear tyres. Quick and fast for its day, but a heavy nose-light
+ * car without any electronics: it needs room to stop and the tail comes round under power. Factory: 0 to 100 km/h in 5.8 s, 290 km/h. Torque, power
+ * and gears are the real ones; grip, brakes and springs are estimates.
+ */
+const TESTAROSSA: Profile = {
+  id: 'testarossa', seatX: .36, body: F, ...on(1.275, 1.518), wr: .316, back: { track: 1.66, wheelR: .331 }, cg: .44,
+  torque: pull(490, 287, 4500, 7000), idle: 950, limit: 6900, up: 6400, down: 2900, shiftUp: .3, shiftDown: .2, launch: 2500,
+  gears: [3.139, 2.104, 1.526, 1.167, .914], final: 3.21, efficiency: .88, front: 0, reverse: [6000, 9], brake: 19000, brakeFront: .64,
+  grip: [1.08, .93, .55], rear: 1.14, stiff: [10.6, 13.8], hand: .62, calm: 7, lock: .58, lockAt: 11, lockLeast: .034, lockRate: 2.8,
+  drag: .45, roll: 190, rollGrass: 620,
+  heave: [280, 26], pitching: [190, 19], rolling: [200, 20], dive: .0045, lean: .005,
+  hull: hull(F, [.62, 2.3, .1], .8, .76, [.8, .9, .5], 1.13, [1.1, -.62, 1]),
+  tops: { bonnet: [1, .76], roof: 1.13, boot: [-1.2, .87] }, door: [.92, -.08, .26],
+  cam: { near: [6.2, 1.9], far: [9.7, 3.05], bonnet: [1.1, 1] }, engine: 'flat',
+};
 /** every vehicle that can be driven, by id */
-export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, VAZ2106, PORSCHE911, GCLASS, ...CYCLES].map(p => [p.id, p]));
+export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, VAZ2106, PORSCHE911, GCLASS, TESTAROSSA, ...CYCLES].map(p => [p.id, p]));
 export const profile = (id: string): Profile => PROFILES[id] ?? E36;
