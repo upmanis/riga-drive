@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { bridges, frame, things } from './aircraft/stands.mjs';
 import { mergeOsm, readOsm } from './osm.mjs';
+import { groundT } from './terrain.mjs';
 import { solids } from './streets/apron-things.mjs';
 
 const osm = JSON.parse(readFileSync(new URL('../data/osm.json', import.meta.url))),
@@ -99,6 +100,14 @@ for (const b of boxes) {
   const near = Math.min(...ways.flatMap(l => l.slice(1).flatMap((q, i) => b.parts.flat().map(p => far(p, l[i], q)))));
   const lead = b.bridge || b.small ? 6 : /^heli/.test(b.name) ? 8 : 16; // a helicopter hovers to its pad
   if (near < lead) said.push(`${b.name} is ${near.toFixed(1)} m from the middle of a taxiway`);
+}
+// the heights still have mounds and old bodies of aircraft in them: nothing may stand on one
+const homeOf = Object.fromEntries(craft.map(t => [t.by, t.at]));
+for (const t of all) {
+  const y = groundT(...(homeOf[t.by] ?? t.at));
+  const feet = t.craft ? (t.S.gear ?? []).flatMap(g => [1, -1].map(k => frame(t.craft).at(g.s, (g.x ?? 0) * k))) : [t.at];
+  const off = Math.max(...feet.map(p => Math.abs(groundT(...p) - y)), 0);
+  if (off > 0.4) said.push(`${t.kind} at ${t.by} stands ${off.toFixed(2)} m off the ground of its place`);
 }
 if (process.argv.includes('--list'))
   for (const t of craft) console.log(t.by, t.kind, t.at.map(v => v.toFixed(1)).join(' '), ((t.yaw * 180) / Math.PI).toFixed(0));
