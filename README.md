@@ -45,6 +45,8 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `…/detailed/kongresu-nams`, `kongresu-pyramid` | The Riga Congress Centre in Kronvalda parks: rounded blocks of pink dolomite with strips of windows, entrance steps, flower bed with flagpoles; and the glass pyramid in front of it. Towards the canal and at the south-eastern end it is a green glass front over columns. The narrow ends of the front are partly a guess, and walls no open photograph shows are plain |
 | `…/detailed/dailes-theatre` | The Dailes Theatre: glass foyer on columns, the hall with its folded concrete relief (`relief.mjs`, a sheet of flat facets that checks itself for gaps), chamber hall, stage tower. The rear is a guess and the posters are invented; `BRANDS=0 npm run cities` builds it without the names |
 | `…/detailed/` Lāčplēša iela | `lacplesa-43` (plate 43/45; `plates.mjs` has the plates and dormers all three use), `lacplesa-47` and the corner house `caka-39`, with their signs of April 2025. The side of `caka-39` on Aleksandra Čaka iela is partly a guess. The names MILU, URiS, CENTRS, LABI, tev.lv and KEBAB HUT are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without |
+| `…/detailed/kempinski` | The Grand Hotel Kempinski at Aspazijas bulvāris 22: rusticated base, granite portico on Teātra iela, giant pilasters on the boulevard, attic and parapet; `kit.mjs` has what the sides share. Most of the ground floor on Vaļņu iela, the far half of the boulevard front and the yards are a guess. The name is a trademark of its owner, shown only because it is on the real building; `BRANDS=0 npm run cities` builds it without |
+| `…/detailed/galerija-centrs` | Galerija Centrs, with its wing Audēju iela 14: the department store of 1938 (`store`), the cream house with the arcade and the glass entrance beside it (`north`), the steel and glass wing (`glass`) and the grey west wing (`passage`, as in 2018). The walls to Riharda Vāgnera iela are plain: no open photograph shows them. The names Galerija Centrs, H&M, Douglas, myfitness, Drogas and Pandora are trademarks of their owners, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without |
 | `…/detailed/` left bank | `national-library`, `saules-akmens` (Swedbank), `radisson-daugava`, `lu-nature-house`, `lu-science-house`, `lu-letters-house` (almost all a guess: no open photograph), `tv-centre`, `railway-museum`. The names Swedbank and Radisson Blu are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without |
 | `data/splits.json` | Outlines of the map that hold more than one house, and how they are cut |
 | `data/bridges.json`, `data/bridges/`, `tools/bridges.mjs` | The bridges, see [Bridges](#bridges) |
@@ -372,7 +374,7 @@ Twenty cars of today drive around, ten models in different colours: a police car
 
 ### Police chase
 
-A trial, not yet part of the game: `?chase=1` sends the police car of the traffic after you, as soon as there is one on the streets. In the browser's console `game.chase.start()` and `game.chase.stop()` do the same at any time. There are no wanted levels, it makes no arrest, and its siren is silent.
+The police car of the traffic comes after you, as soon as there is one on the streets. "Police chase" in the menu (key Escape) switches it off and on; it is on at first, and the choice is kept in the account. `?chase=0` and `?chase=1` go before that choice. There are no wanted levels, it makes no arrest, and its siren is silent.
 
 - `src/game/chase.ts`: which way it takes. Near you, with nothing in between, it drives straight at you; otherwise along the way you took; without that, the shortest way through the streets, past red lights. If it loses touch or cannot get free, it goes on from a street you do not see. `EAGER` is the strength of its engine against the real one, `CATCH` what is added when it is far behind.
 - `src/game/pilot.ts`: the officer at the wheel. It presses the pedals and turns the wheel of a `Car` as the player does, slows down for bends, steers around cars, people and walls, and backs up when it is stuck.
@@ -537,7 +539,7 @@ Grey pigeons and white gulls walk and peck on the pavements and in the gutters, 
 
 ## Menu
 
-Key `Escape` opens the menu, and the game waits while it is open; Escape again, Continue or a click beside it goes on. While the big map is open, Escape closes that instead. The menu lists every car of the game with its power: your own and each model in `FLEET` (`src/traffic.ts`). A new car appears by itself, under the name in its `SPEC`; its full name goes into `NAMES` in `src/game/menu.ts`.
+Key `Escape` opens the menu, and the game waits while it is open; Escape again, Continue or a click beside it goes on. While the big map is open, Escape closes that instead. Touch screens have a button for it at the top. The menu has the police chase, the sound, the performance details and the picture quality, and lists every car of the game with its power: your own and each model in `FLEET` (`src/traffic.ts`). A new car appears by itself, under the name in its `SPEC`; its full name goes into `NAMES` in `src/game/menu.ts`.
 
 The pictures of the cars are in `src/cars/`, one `<id>.webp` of 960 x 540 for each model, all from the same angle and in the same light. `npm run car-pictures` takes them from the built city with the studio of the admin pages (`tools/car-pictures.mjs`); run it after `npm run cars` when a car is new or looks different, `npm run car-pictures -- xc60` for one of them. A car without a picture is listed without one.
 
@@ -567,7 +569,7 @@ Asphalt, slabs, setts, plaster, brick, grass, sheet metal, ashlar, roof tiles an
 
 ## Picture quality
 
-Press `Q` in the game to switch. The choice is remembered in the browser.
+Press `Q` in the game to switch. The choice is kept in the account.
 
 | Setting | Finished picture | Drawn each frame |
 |---|---|---|
@@ -664,7 +666,7 @@ Players sign in with Google before the game starts, and have their settings on e
 - Whoever saves or deletes says for which player, in the header `X-Player`. A tab that was open before somebody else signed in is refused, and then shows who is playing.
 - Of what Better Auth offers, `worker/index.ts` lets through only what the game uses.
 - Staging and production have a database each (Cloudflare D1, kept in the EU): `riga-drive-test` and `riga-drive`. The tables are in `migrations/`.
-- `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. The time and weather that the player has set by hand are one setting, `light`; an address with `?time=`, `?weather=`, `?mood=` or `?live=` goes before what is saved. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The picture quality stays with the computer.
+- `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. The time and weather that the player has set by hand are one setting, `light`; an address with `?time=`, `?weather=`, `?mood=` or `?live=` goes before what is saved. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The other choices are `chase`, `quality`, `sound`, `camera` and `stats`: numbers, kept with `kept` in `src/game/settings.ts`. Whatever follows the player to a phone needs a place in the menu or a button there, because a phone has no keys. The headlights are not kept: they follow the light at each start.
 - From Google only the full name, the address and the account number are kept. The name is renewed at each sign-in; who has not signed in since names are kept has an empty name in the database, and the account menu then shows the address alone. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a picture or key from Google is kept.
 
 ### Switching it on

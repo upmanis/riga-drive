@@ -42,9 +42,6 @@ export class Camera {
       this.idle = 0;
     });
   }
-  turn() {
-    this.kind = (this.kind + 1) % 3;
-  }
   /** the picture is what the player on foot sees with their own eyes */
   get eyes() {
     return this.player.mode === 'foot' && this.kind === 2 && this.glide === 1;
