@@ -109,7 +109,7 @@ The roof edge is the median height of the model's roof along the outline, 0.8 m 
 
 ### Roofs in their measured shape
 
-Houses in `data/roofs/*.json` do not get one of the roof types but the real shape from the city's LOD2 model: ridges, mansards, turrets, large dormers. So far that is a trial on Elizabetes iela, 43 houses.
+Houses in `data/roofs/*.json` do not get one of the roof types but the real shape from the city's LOD2 model: ridges, mansards, turrets, large dormers. So far these are 43 houses on Elizabetes iela and 768 along the strip to the airport (`strip.json`, made by the scripts in `tools/strip/`).
 
 - `node tools/fetch-roofs.mjs elizabetes "Elizabetes iela"` makes the file again; another name and other words from the labels add another street of the neighbourhood Centrs. It downloads 100 MB once. It lists the houses that it leaves out and why: flat roofs, records with `parts` or a detailed folder, outlines that differ from the model, edges of two heights.
 - The file holds the part of the model above the roof edge, with heights counted from there. The edge itself stays where `eave_m` of the record puts it, and so do the colour and material of the roof. `shape` and `roof_m` are not used then.
@@ -203,6 +203,20 @@ The 768 m east of x = 1064 (`avoti` north of the railway, `latgale` south of it)
 - Buildings newer than both sources have a guessed height.
 
 Credit for the roof heights: see [Roofs](#roofs).
+
+### Houses along the strip to the airport
+
+About 4,170 buildings, in the districts `vienibas`, `ulmana-bierini`, `ulmana-pleskodale`, `ulmana-west` and `airport` (split by x in `tools/list-buildings.mjs`). They were made in the same way as the eastern districts, by scripts in `tools/strip/`:
+
+1. `outlines.mjs` lists the buildings with their tags and the roads and aprons around them.
+2. `measure-buildings.py` measures them in the LOD2 models (twelve neighbourhoods, for Riga only) and in the laser scan of 2016. It splits buildings into parts of different height and takes the shape of roofs that fit no simple type.
+3. `write-buildings.mjs` writes the records and `data/roofs/strip.json`. What is known by name is in `known-buildings.mjs`. Run it again instead of editing its records by hand, or the next run undoes the edit.
+4. `draw-houses.mjs` draws a house among its neighbours, from above or from the height of a driver's eye, without a city build.
+
+- Heights measured in the city's model: 2,704 buildings; in the scan: 734; neither: 730, among them many sheds. 250 have parts of different height. On 2,440 buildings in both sources the roof edges are typically 0.11 m apart, and within 1.5 m on 97 of 100.
+- The look is a guess everywhere, also the colours of the shopping centres, showrooms and hangars: no photo with an open licence was found. The records say `typical`.
+- Houses newer than both sources have a height worked out from the floors on the map or guessed from use and size; `confidence` is 0.15 instead of 0.3, and `notes` says so.
+- Halls, hangars and greenhouses are built by `tools/kit-halls.mjs`, not by the building kit.
 
 ## Building models
 

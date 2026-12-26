@@ -1,4 +1,5 @@
-// Draws buildings of the strip from their records together with their neighbours, without a city build: simple light, no textures but the ribs and panels of sheet metal.
+// Draws buildings of the strip from their records together with their neighbours, without a city build: simple light, no textures but the ribs and
+// panels of sheet metal.
 // Usage: node tools/strip/draw-houses.mjs OUTLINES.json OUT.png ID [far|road] [turn in degrees] [reach in metres]
 //   far: from above; road: from the height of a driver's eye. turn: where the viewer stands, in degrees from +x towards +z; else in front of the main side.
 // OUTLINES.json is from outlines.mjs. Prints size, triangles (with those of the shared models, near version) and the height of the house.
@@ -28,8 +29,23 @@ const streets = (x, z, nx, nz) => {
   return !!b?.sides.some(s => Math.abs(((s.deg - deg + 540) % 360) - 180) < 8 && Math.min(...s.d) < 9);
 };
 const size = half * 2 + 200;
-const kit = new Kit({ mesh, put, addSeg, ground: groundT, raise, built, walls: [], anchors: [], box: [C[0] - size / 2, C[1] - size / 2, size, size], isStreet: streets });
-kit.city(list.map(b => ({ ...b, key: 'w' + b.id })), [], { DETAIL, HERO: {}, KERB, clean });
+const kit = new Kit({
+  mesh,
+  put,
+  addSeg,
+  ground: groundT,
+  raise,
+  built,
+  walls: [],
+  anchors: [],
+  box: [C[0] - size / 2, C[1] - size / 2, size, size],
+  isStreet: streets,
+});
+kit.city(
+  list.map(b => ({ ...b, key: 'w' + b.id })),
+  [],
+  { DETAIL, HERO: {}, KERB, clean },
+);
 const tris = mesh.i.length / 3;
 let more = 0;
 const V = [...mesh.v];
@@ -54,9 +70,14 @@ for (const k in insts) {
 }
 const base = it.base;
 const top = (DETAIL[it.id]?.eave_m ?? 5) + (DETAIL[it.id]?.roof_m ?? 0);
-const turn = ((turnArg && turnArg !== '-' ? +turnArg : (DETAIL[it.id]?.front ?? [...it.sides].sort((a, b) => Math.min(...a.d) - Math.min(...b.d))[0].deg)) * Math.PI) / 180;
-const reach = +reachArg || (mode === 'road' ? half + 22 : half * 2.1 + 14);
-const eye = [C[0] + Math.cos(turn + 0.5) * reach, base + (mode === 'road' ? 1.3 : reach * 0.55 + 4), C[1] + Math.sin(turn + 0.5) * reach];
+const turn =
+  ((turnArg && turnArg !== '-' ? +turnArg : (DETAIL[it.id]?.front ?? [...it.sides].sort((a, b) => Math.min(...a.d) - Math.min(...b.d))[0]?.deg ?? 0)) *
+    Math.PI) /
+  180;
+let reach = +reachArg || (mode === 'road' ? half + 22 : half * 2.1 + 14);
+const stand = () => [C[0] + Math.cos(turn + 0.5) * reach, C[1] + Math.sin(turn + 0.5) * reach];
+if (mode === 'road') for (let i = 0; i < 20 && all.some(b => inPoly(b.rings[0], ...stand())); i++) reach += 4; // not inside the house next door
+const eye = [stand()[0], base + (mode === 'road' ? 1.3 : reach * 0.55 + 4), stand()[1]];
 const aim = [C[0], base + top * 0.4, C[1]];
 const [WW, HH] = [1100, 620];
 const sub = (a, b) => a.map((v, i) => v - b[i]);
@@ -66,7 +87,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const F = unit(sub(aim, eye));
 const Rt = unit(cross(F, [0, 1, 0]));
 const U = cross(Rt, F);
-const f = (WW / 2) / Math.tan((mode === 'road' ? 35 : 25) * (Math.PI / 180));
+const f = WW / 2 / Math.tan((mode === 'road' ? 35 : 25) * (Math.PI / 180));
 const img = new Uint8Array(WW * HH * 3);
 const zb = new Float32Array(WW * HH);
 const sun = unit([Math.cos(turn - 0.5), 0.9, Math.sin(turn - 0.5)]);
@@ -123,10 +144,10 @@ for (let t = 0; t < I.length; t += 3) {
         let c = [at(8), at(9), at(10)];
         const near = z > 1 / 90;
         if (mat === M.GLASS || mat === M.WINDOW || mat === M.TGLASS) [c, l] = [[0.07, 0.1, 0.13], 1 + n[1]];
-        else if (near && mat === M.ROOF_METAL) l *= (((at(6) / 2.4) * 4) % 1 + 1) % 1 < 0.16 ? 0.7 : 1;
-        else if (near && mat === M.RUST) l *= ((at(7) / 0.38) % 1 + 1) % 1 < 0.05 ? 0.6 : 1;
-        else if (near && mat === M.BRICK) l *= ((at(7) * 6) % 1 + 1) % 1 < 0.2 ? 0.85 : 1;
-        else if (mat === M.MODERN) l *= (at(6) / 1.6 % 1 + 1) % 1 > 0.3 && (at(7) / 3.55 % 1 + 1) % 1 > 0.4 ? 0.3 : 1;
+        else if (near && mat === M.ROOF_METAL) l *= ((((at(6) / 2.4) * 4) % 1) + 1) % 1 < 0.16 ? 0.7 : 1;
+        else if (near && mat === M.RUST) l *= (((at(7) / 0.38) % 1) + 1) % 1 < 0.05 ? 0.6 : 1;
+        else if (near && mat === M.BRICK) l *= (((at(7) * 6) % 1) + 1) % 1 < 0.2 ? 0.85 : 1;
+        else if (mat === M.MODERN) l *= (((at(6) / 1.6) % 1) + 1) % 1 > 0.3 && (((at(7) / 3.55) % 1) + 1) % 1 > 0.4 ? 0.3 : 1;
         for (let i = 0; i < 3; i++) img[o * 3 + i] = tone(c[i] * l * 1.25);
       }
   }
@@ -135,4 +156,18 @@ for (let o = 0; o < img.length; o += 3) if (img[o] === 255 && !img[o + 1] && img
 writeFileSync(out, png({ w: WW, h: HH, img }));
 const nan = V.filter(v => !Number.isFinite(v)).length;
 const r = DETAIL[it.id];
-console.log(JSON.stringify({ id: it.id, label: r?.label, style: r?.style, eave: r?.eave_m, roof: r?.roof_m, parts: r?.parts?.length, houses: list.length, triangles: tris, in_models: more, broken_numbers: nan, seen_from_behind: back }));
+console.log(
+  JSON.stringify({
+    id: it.id,
+    label: r?.label,
+    style: r?.style,
+    eave: r?.eave_m,
+    roof: r?.roof_m,
+    parts: r?.parts?.length,
+    houses: list.length,
+    triangles: tris,
+    in_models: more,
+    broken_numbers: nan,
+    seen_from_behind: back,
+  }),
+);

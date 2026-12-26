@@ -1,13 +1,16 @@
 """Measures the buildings of the strip to the airport: height of the roof edge and of the ridge, kind of roof, and parts of different height.
 
-Two sources. The city's 3D model: Riga City Council, "Rīgas apkaimju LOD2 modeļi", scan of 2022, CC BY 4.0, https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli.
+Two sources. The city's 3D model: Riga City Council, "Rīgas apkaimju LOD2 modeļi", scan of 2022, CC BY 4.0,
+https://data.gov.lv/dati/eng/dataset/rigas-apkaimju-lod2-modeli.
 The laser scan of Latvia by LĢIA, flown here in 2016, CC BY 4.0: points of class 6 (buildings) and, where these are missing, all points above the ground.
-Both become points with a height inside an outline of the map, so that one and the same fit measures them. The model comes first where it covers 85 % of an outline.
+Both become points with a height inside an outline of the map, so that one and the same fit measures them. The model comes first where it
+covers 85 % of an outline.
 
 Usage: node tools/strip/outlines.mjs > outlines.json
        python tools/strip/measure-buildings.py outlines.json FOLDER_LOD2 FOLDER_LAS measured.json roofs.json   (needs numpy, shapely 2, laspy, pyproj)
 FOLDER_LOD2 holds the CityGML files of the neighbourhoods, as they are or packed with gzip (*.gml, *.gz); FOLDER_LAS the tiles of the scan (*.las).
 """
+
 import gzip, json, math, re, sys
 from pathlib import Path
 
@@ -42,7 +45,7 @@ def bodies(folder, box):
                 if line.startswith('<gen:GenericCityObject'):
                     body += 1
                 elif line.startswith('<gml:posList'):
-                    v = np.array(line[line.index('>') + 1:line.index('</')].split(), float).reshape(-1, 3)
+                    v = np.array(line[line.index('>') + 1 : line.index('</')].split(), float).reshape(-1, 3)
                     rings.append(v[:-1])
                     names.append(body)
                 elif line.startswith('<gml:interior'):
@@ -59,11 +62,11 @@ def bodies(folder, box):
         for a, b in zip(lo, hi):
             if a == b:
                 continue
-            p = v[at[a]:at[b]]
+            p = v[at[a] : at[b]]
             x0, z0, x1, z1 = p[:, 0].min(), p[:, 2].min(), p[:, 0].max(), p[:, 2].max()
             if x1 < box[0] or x0 > box[2] or z1 < box[1] or z0 > box[3]:
                 continue
-            out.append(([v[at[k]:at[k + 1]] for k in range(a, b)], (x0, z0, x1, z1)))
+            out.append(([v[at[k] : at[k + 1]] for k in range(a, b)], (x0, z0, x1, z1)))
         print(f.name, 'bodies near the strip so far:', len(out), file=sys.stderr)
     return out
 
@@ -71,7 +74,13 @@ def bodies(folder, box):
 def plane(p):
     """Newell's normal of a face [x, height, z], and its size."""
     q = np.roll(p, -1, 0)
-    n = np.array([((p[:, 1] - q[:, 1]) * (p[:, 2] + q[:, 2])).sum(), ((p[:, 2] - q[:, 2]) * (p[:, 0] + q[:, 0])).sum(), ((p[:, 0] - q[:, 0]) * (p[:, 1] + q[:, 1])).sum()])
+    n = np.array(
+        [
+            ((p[:, 1] - q[:, 1]) * (p[:, 2] + q[:, 2])).sum(),
+            ((p[:, 2] - q[:, 2]) * (p[:, 0] + q[:, 0])).sum(),
+            ((p[:, 0] - q[:, 0]) * (p[:, 1] + q[:, 1])).sum(),
+        ]
+    )
     size = np.linalg.norm(n)
     return (n / size if size > 1e-9 else n), size / 2
 
@@ -113,7 +122,7 @@ def scan(folder, polys, box):
     mask = np.zeros((h, w), bool)
     for p in polys:
         x0, z0, x1, z1 = p.bounds
-        mask[int(z0 - box[1]):int(z1 - box[1]) + 2, int(x0 - box[0]):int(x1 - box[0]) + 2] = True
+        mask[int(z0 - box[1]) : int(z1 - box[1]) + 2, int(x0 - box[0]) : int(x1 - box[0]) + 2] = True
     out = []
     for f in sorted(folder.glob('*.las')):
         with laspy.open(f) as r:
@@ -136,7 +145,7 @@ def inside_of(poly, pts, cell, box):
     x0, z0, x1, z1 = poly.bounds
     rows = range(int(z0 - box[1]) // 8, int(z1 - box[1]) // 8 + 1)
     a, b = int(x0 - box[0]) // 8, int(x1 - box[0]) // 8
-    got = [pts[np.searchsorted(cell, r * 4096 + a):np.searchsorted(cell, r * 4096 + b, 'right')] for r in rows]
+    got = [pts[np.searchsorted(cell, r * 4096 + a) : np.searchsorted(cell, r * 4096 + b, 'right')] for r in rows]
     p = np.concatenate(got)
     return p[shapely.contains_xy(poly, p[:, 0], p[:, 1])]
 
@@ -146,7 +155,7 @@ def frame(poly):
     """The middle and the two directions of a building: the long one first."""
     q = np.array(poly.minimum_rotated_rectangle.exterior.coords)[:4]
     e = q[1] - q[0], q[2] - q[1]
-    a, b = (e if np.linalg.norm(e[0]) >= np.linalg.norm(e[1]) else (e[1], e[0]))
+    a, b = e if np.linalg.norm(e[0]) >= np.linalg.norm(e[1]) else (e[1], e[0])
     u = a / np.linalg.norm(a)
     return q.mean(0), u, np.array([-u[1], u[0]])
 
@@ -187,7 +196,15 @@ def fit(poly, p):
         run = k[1] * s[:, 0] + k[2] * s[:, 1]
         if g > 0.03 and square:
             down = -(k[1] * u + k[2] * v)
-            best.append((float(np.sqrt((np.minimum(d, 3) ** 2).mean())), 'skillion', float(k[0] + run.min()), float(run.max() - run.min()), round(math.degrees(math.atan2(down[1], down[0])) % 360)))
+            best.append(
+                (
+                    float(np.sqrt((np.minimum(d, 3) ** 2).mean())),
+                    'skillion',
+                    float(k[0] + run.min()),
+                    float(run.max() - run.min()),
+                    round(math.degrees(math.atan2(down[1], down[0])) % 360),
+                )
+            )
         for ax in (1, 0):
             a, b, miss = line(half[ax] - np.abs(q[:, ax] - mid[ax]), y)
             if b > 0.05 and square:
@@ -213,7 +230,7 @@ def split(poly, p, depth, full):
     if depth == 0 or whole[0] < 0.75 or poly.area < 60 or len(p) < 40:
         return [(poly, p, whole)]
     c, u, v = frame(full)
-    ring = (np.array(poly.exterior.coords)[:-1] - c)
+    ring = np.array(poly.exterior.coords)[:-1] - c
     tries = []
     for ax in (u, v):
         t = (p[:, :2] - c) @ ax
@@ -382,14 +399,28 @@ def main():
                 continue
             f = split(poly, p, 3 if poly.area < 3000 else 4, poly)
             whole = fit(poly, p)
-            tell = lambda o: {'kind': o[1], 'eave': round(o[2] - base, 2), 'roof': round(o[3], 2), 'miss': round(o[0], 2), **({'slope': o[4]} if o[4] is not None else {})}
+            tell = lambda o: {
+                'kind': o[1],
+                'eave': round(o[2] - base, 2),
+                'roof': round(o[3], 2),
+                'miss': round(o[0], 2),
+                **({'slope': o[4]} if o[4] is not None else {}),
+            }
             r = {**tell(whole), 'top': round(float(np.quantile(p[:, 2], 0.98)) - base, 2), 'n': len(p)}
             if len(f) > 1:
-                r['parts'] = [{**tell(o), 'area': round(q.area), 'outline': [[round(x, 2), round(z, 2)] for x, z in q.exterior.coords[:-1]], 'holes': [[[round(x, 2), round(z, 2)] for x, z in h.coords[:-1]] for h in q.interiors]} for q, _, o in f]
+                r['parts'] = [
+                    {
+                        **tell(o),
+                        'area': round(q.area),
+                        'outline': [[round(x, 2), round(z, 2)] for x, z in q.exterior.coords[:-1]],
+                        'holes': [[[round(x, 2), round(z, 2)] for x, z in h.coords[:-1]] for h in q.interiors],
+                    }
+                    for q, _, o in f
+                ]
             rec[name] = r
         # its measured shape, where one body of the model is this house and no simple roof is close
         m = rec.get('model')
-        if near and m and near[0][0] >= 0.85 and 'parts' not in m and m['kind'] != 'flat' and poly.area > 40:
+        if near and m and near[0][0] >= 0.85 and 'parts' not in m and (m['kind'] != 'flat' or 0.55 < m['miss'] and poly.area < 450) and poly.area > 40:
             body = ready[near[0][1]]
             ring = poly.exterior
             t = np.arange(0.25, ring.length, 0.5)
@@ -402,7 +433,8 @@ def main():
                 edge = h[len(h) // 4]
                 low = float((near[0][2] < edge - 1.5).mean())
                 rec['edge'] = round(edge - base, 2)
-                if h[len(h) // 2] <= edge + 3 and low <= 0.2 and body['area'] <= poly.area * 1.25:
+                church = b['tags']['building'] in ('church', 'chapel')  # its tower and its low side rooms belong to the shape
+                if church or h[len(h) // 2] <= edge + 3 and low <= 0.2 and body['area'] <= poly.area * 1.25:
                     q = shape(body, edge)
                     if q['t']:
                         shapes[b['id']] = q

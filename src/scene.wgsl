@@ -45,7 +45,7 @@ fn shade(i: VO, ff: bool) -> FO {
       s.a *= t.a;
       if (mat == 22u) { s.a = mix(s.a, vec3f(.25, .42, .35), .5) * t.a; }
       s.r = mix(t.r, .3, wet * .6);
-      s.m = select(.5, .15, mat == 22u);
+      s.m = select(.5, .15, mat == 22u || i.e.y > .5); // e.y = 1: painted sheet on a wall
       s.n = normalize(T * t.n.x * .8 + B * t.n.y * .8 + N * t.n.z);
     }
     case 4u: { t = tx(8, i.uv / 2., ux / 2., uy / 2.); s.a *= t.a; s.r = mix(.8, .45, wet); s.n = normalize(T * t.n.x + B * t.n.y + N * t.n.z); }
