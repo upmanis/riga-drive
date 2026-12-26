@@ -200,6 +200,7 @@ fn shade(i: VO, ff: bool) -> FO {
       let q = i.w.xz;
       var wear = sst(.3, .62, vnoise(q * 5.) * .5 + t.a.x * .42 - sst(.45, .8, vnoise(q * .31 + 8.)) * .2);
       if (!REFL && dist < 60.) { wear *= 1. - sat(dot(cracks(q, gx, gy), vec2f(1.))) * .9; }
+      if (i.e.x > .1) { wear = max(wear, .7); } // markings of the airfield are less worn than those of streets
       s.a = mix(vec3f(.09), i.c * .75, wear * .85) * mix(1., .72, wet);
       s.r = mix(.7, .2, wet);
       ground = true;

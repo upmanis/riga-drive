@@ -5,6 +5,7 @@ import { RES, TILE, X0, Z0, heights, packWorld } from './shared.mjs';
 import { collect, layOf, readJob } from './tile-common.mjs';
 import { markings } from './streets/markings.mjs';
 import { lampsAndTrees } from './streets/lamps.mjs';
+import { airfield } from './streets/airfield.mjs';
 import { walls } from './streets/walls.mjs';
 import { furniture } from './streets/furniture.mjs';
 import { fountain, paved } from './streets/fountain.mjs';
@@ -85,7 +86,8 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
     bridges,
     houses,
   };
-  const { zebras, crossP, lit } = markings(tile);
+  const { zebras, crossP, lit, strip } = markings(tile);
+  airfield(tile, strip);
   const { lamps, trees, benches } = lampsAndTrees(tile, lit);
   const { deckY } = walls(tile);
   furniture(tile, crossP, deckY);

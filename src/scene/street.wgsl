@@ -5,6 +5,7 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   var f = textureSampleLevel(tField, sR, (i.w.xz - F.world.xy) / 1536., 0.) * 4.;
   if (i.e.x > .5) { f = vec4f(i.e.y * 8. - 4., -4., -4., -4.); }
   /* the street under a bridge brings its own distance to the kerb */
+  let air = i.e.x > .125 && i.e.x < .5; // on the airfield, see airfield.wgsl
   let px = max(length(dpx.xz), length(dpy.xz)) * .7 + .004;
   let g = i.w.xz;
   let patchy = vnoise(g * .11 + 40.);
@@ -37,7 +38,12 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   let course = abs(fract(i.w.y / .42) - .5);
   a = mix(a, mix(vec3f(.075, .07, .05) * gr.a, vec3f(.25, .24, .225) * (.75 + .35 * nz) * mix(1., .55, sst(.44, .5, course)) *
     mix(.55, 1., sst(.45, 1.1, i.w.y)), quay) /* the river has walls of stone, darker where it is wet */, ew * (1. - kR)); // bank
-  if (!REFL && kR > 0. && dist < 110.) {
+  if (air) {
+    let k = airGround(f, g, gx, gy, px, dist);
+    a = k.a;
+    r = k.r;
+    n = k.n;
+  } else if (!REFL && kR > 0. && dist < 110.) {
     let k = roadWear(g, gx, gy, kA, kR, f.r, a, r, n.xy);
     let far = sst(110., 80., dist);
     a = mix(a, k.a, far);
@@ -45,7 +51,7 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
     s.m = k.m * far;
     n = vec3f(mix(n.xy, k.n, far), n.z);
   } // see road.wgsl
-  let gut = kR * sst(.55, .0, f.r);
+  let gut = select(kR * sst(.55, .0, f.r), 0., air);
   a *= 1. - gut * .35;
   puddle = sat(sst(.56, .72, nz + gut * .22 + (vnoise(g * 2.3) - .5) * .12) * (1. - kG) * (1. - ew)) * wet;
   let w = wet * (1. - kG * .75);

@@ -23,7 +23,7 @@ export class GrassDraw {
   /** how thick leaves lie at a point: under trees, thinning out to 7 m from the trunk */
   private litter(x: number, z: number) { let s = 0; const a = Math.floor(x / 8), b = Math.floor(z / 8); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const l = this.trees.get(i * 8192 + j); if (l) for (let k = 0; k < l.length; k += 2) { const t = 1 - Math.hypot(l[k] - x, l[k + 1] - z) / 7; if (t > 0) s += t * t * (3 - 2 * t); } } return Math.round(Math.min(1, s * .75) * 255); }
   private look(x: number, z: number): [number, number] {
-    const W = this.W; if (!W.here(x, z) || W.field(2, x + .5, z + .5) > .3) return [0, 0]; const green = W.field(1, x + .5, z + .5) > -.9 && W.field(0, x + .5, z + .5) < .9 ? 1 : 0;
+    const W = this.W; if (!W.here(x, z) || W.field(2, x + .5, z + .5) > .3) return [0, 0]; const green = W.field(1, x + .5, z + .5) > -.9 && (W.field(0, x + .5, z + .5) < .9 || W.field(1, x + .5, z + .5) > .1) ? 1 : 0;
     return [green, this.litter(x, z) + this.litter(x + 1, z) * 256 + this.litter(x, z + 1) * 65536 + this.litter(x + 1, z + 1) * 16777216]; }
   /** Chooses the square metres in view and draws them; the main step draws what the depth step chose. */
   draw(r: GPURenderPassEncoder, P: number[][], [ex, ey, ez]: V3, main: boolean, count: (tris: number) => void) {

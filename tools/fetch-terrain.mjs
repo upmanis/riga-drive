@@ -4,7 +4,7 @@
 // One box of tools/places.mjs at a time: BOX=0 is the city, and writes data/terrain.bin afresh with that box alone; BOX=1, 2, … write node_modules/.cache/terrain/N, which
 // tools/join-terrain.mjs adds to it. Reads twenty files for the city, 3.2 GB, and four to twenty for another box. Downloads each once, to node_modules/.cache/lidar or the folder in LIDAR. HOLD=file.json leaves out every tenth point and keeps some of them there, for tools/check-terrain.mjs.
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'; import { Readable } from 'node:stream'; import { pipeline } from 'node:stream/promises'; import { fileURLToPath } from 'node:url'; import { deflateRawSync } from 'node:zlib';
-import { PLACE as PL } from './places.mjs'; import { CAR, mergeOsm, readOsm } from './osm.mjs'; import { roadW } from './roads-width.mjs'; import { closeAbutments, closeRoads } from './abutments.mjs';
+import { nearAirfield, paintAirfield } from './airfield.mjs'; import { PLACE as PL } from './places.mjs'; import { CAR, mergeOsm, readOsm } from './osm.mjs'; import { roadW } from './roads-width.mjs'; import { closeAbutments, closeRoads } from './abutments.mjs';
 const BOX = +(process.env.BOX ?? 0), [BX, BZ, BW, BH] = PL.boxes[BOX], WEB = 'https://s3.storage.pub.lvdc.gov.lv/lgia-opendata/las/', DIR = process.env.LIDAR || fileURLToPath(new URL('../node_modules/.cache/lidar', import.meta.url)), UNIT = 256, KERB = .12;
 
 // ---------- national grid -> metres of the map ----------
@@ -36,6 +36,7 @@ const SPANS = Object.values(JSON.parse(readFileSync(new URL('../data/bridges.jso
 const span = mask(), rail = mask(), under = mask(), road = mask(), deck = mask(), water = mask(), wet = areas.filter(a => a.tags.natural === 'water'); wet.forEach((a, k) => fill(water, a.rings, k + 1));
 for (const a of areas) if (RAIL.has(a.key)) fill(rail, a.rings); else if (a.tags.man_made === 'bridge') { fill(deck, a.rings); if (TWO.has(a.key)) fill(span, a.rings); } else if (a.tags.building && a.tags.building !== 'no') fill(water, a.rings, 0);
 for (const w of roads) { const t = w.tags, l = pts(w); if (l.length < 2 || t.tunnel) continue; const car = CAR.has(t.highway); if (car && t.highway !== 'living_street' && !(t.highway === 'service' && /sett|cobble/.test(t.surface || ''))) { stroke(road, l, roadW(t)); if (!t.bridge) stroke(under, l, roadW(t)); } if (t.bridge) stroke(deck, l, car ? roadW(t) + 6 : (+t.width || (t.highway === 'pedestrian' ? 5 : 2.6)) + 1, false); }
+/** the airfield has no kerbs, and its pavement is evened out like the streets, see airfield.mjs */ const airfield = [mask(), mask(), mask()]; if (nearAirfield(X, Z, W, D)) paintAirfield(fill, ...airfield);
 const wetAll = water.slice(); { let any = 0; for (let i = 0; i < deck.length; i++) { if (deck[i] || road[i]) { if (deck[i] && water[i]) any++; water[i] = 0; } } if (!any && !BOX) throw new Error('no bridge over water'); }
 
 // ---------- read the scan ----------
@@ -46,7 +47,7 @@ for (const f of FILES) {
   for (let k = 0, o = from; k < n; k++, o += size) { const c = b[o + 15] & 31; if (c !== 2 && c !== 3 && c !== 9 && c !== 11) continue; const h = v.getInt32(o + 8, true) * sz + oz; if (h < -1 || h > 25) continue; const [x, z] = back(v.getInt32(o, true) * sx + ox, v.getInt32(o + 4, true) * sy + oy);
     if (c === 2) { const i = Math.round((x - F.x) / step), j = Math.round((z - F.z) / step); if (i >= 0 && j >= 0 && i < F.w && j < F.h) { fs[j * F.w + i] += h; fc[j * F.w + i]++; } }
     const u = x - X, w = z - Z; if (u < 0 || w < 0 || u > W - 1 || w > D - 1) continue; if (inMask(rail, x, z) && c !== 2) { const q = Math.round(w) * W + Math.round(u); rails.has(q) ? rails.get(q).push(h, c) : rails.set(q, [h, c]); continue; } if (inMask(deck, x, z)) { const q = Math.round(w) * W + Math.round(u); decks.has(q) ? decks.get(q).push(h, c) : decks.set(q, [h, c]); continue; } const p = inMask(water, x, z); if (p) { low[p - 1].push(h); continue; }
-    if (c !== 2) continue; used++; const g = h - (inMask(road, x, z) ? 0 : KERB); if (process.env.HOLD && used % 10 === 0) { if (used % 70 === 0) hold.push([+x.toFixed(2), +z.toFixed(2), +h.toFixed(2)]); continue; }
+    if (c !== 2) continue; used++; const g = h - (inMask(road, x, z) || inMask(airfield[0], x, z) ? 0 : KERB); if (process.env.HOLD && used % 10 === 0) { if (used % 70 === 0) hold.push([+x.toFixed(2), +z.toFixed(2), +h.toFixed(2)]); continue; }
     for (let j = Math.max(0, Math.ceil(w - 1.5)); j <= Math.min(D - 1, w + 1.5); j++) for (let i = Math.max(0, Math.ceil(u - 1.5)); i <= Math.min(W - 1, u + 1.5); i++) { const e = Math.exp(-((i - u) ** 2 + (j - w) ** 2) / .72), q = j * W + i; S[q] += g * e; C[q] += e; } }
   console.log(f, n, 'points');
 }
@@ -58,7 +59,7 @@ function close(T, ok, w, h) {
   const lv = [{ T, ok, w, h }]; while (lv.at(-1).w > 2 && lv.at(-1).h > 2) { const a = lv.at(-1), W = Math.ceil(a.w / 2), H = Math.ceil(a.h / 2), t = new Float64Array(W * H), o = new Uint8Array(W * H), c = new Uint8Array(W * H); for (let j = 0; j < a.h; j++) for (let i = 0; i < a.w; i++) if (a.ok[j * a.w + i]) { const q = (j >> 1) * W + (i >> 1); t[q] += a.T[j * a.w + i]; c[q]++; } for (let q = 0; q < t.length; q++) if (c[q]) { t[q] /= c[q]; o[q] = 1; } lv.push({ T: t, ok: o, w: W, h: H }); }
   for (let k = lv.length - 2; k >= 0; k--) { const a = lv[k], b = lv[k + 1], open = []; for (let j = 0; j < a.h; j++) for (let i = 0; i < a.w; i++) if (!a.ok[j * a.w + i]) { a.T[j * a.w + i] = b.T[(j >> 1) * b.w + (i >> 1)]; open.push(j * a.w + i); } for (let n = 0; n < 60; n++) for (const q of open) { const i = q % a.w, j = (q - i) / a.w; let s = 0, c = 0; if (i) { s += a.T[q - 1]; c++; } if (i < a.w - 1) { s += a.T[q + 1]; c++; } if (j) { s += a.T[q - a.w]; c++; } if (j < a.h - 1) { s += a.T[q + a.w]; c++; } a.T[q] = s / c; } }
 }
-const T = new Float64Array(W * D), ok = new Uint8Array(W * D), M = m => { const o = new Uint8Array(W * D); for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) o[j * W + i] = inMask(m, X + i, Z + j); return o; }, isDeck = M(deck), isWet = M(water), isRoad = M(road);
+const T = new Float64Array(W * D), ok = new Uint8Array(W * D), M = m => { const o = new Uint8Array(W * D); for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) o[j * W + i] = inMask(m, X + i, Z + j); return o; }, isDeck = M(deck), isWet = M(water), isRoad = M(road), paved = M(airfield[1]); paved.forEach((v, q) => { if (v) isRoad[q] = 1; });
 const level = wet.map((a, k) => low[k].length > 20 && !(+a.tags.layer < 0) /* covered: the scan sees what lies on top */ ? +mid(low[k], .3).toFixed(2) : null), canal = (BOX ? null : level[wet.findIndex(a => a.tags.water === 'canal')]) ?? -99; // only the city has the canal
 for (let q = 0; q < T.length; q++) if (!isDeck[q] && !isWet[q] && C[q] > .25) { T[q] = S[q] / C[q]; ok[q] = 1; }
 { // decks on their own first, so that they span the water and do not sag into it
