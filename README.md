@@ -29,6 +29,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `tools/furniture.mjs` | Clipped limes, traffic lights, road signs, bus stop signs, planters |
 | `tools/street-models.mjs` | Bins, bollards, bicycle stands and bicycles, and the parked cars: the cars in traffic without what cannot be seen from outside, in three levels of detail. Those take some seconds to work out and are kept in `node_modules/.cache/parked` |
 | `tools/street-objects.mjs` | Where those stand, all from the map: mapped bins, bicycle parkings and bollards, and cars in mapped parking places and along streets marked for parking. Everything keeps clear of walls, posts, trees, tram tracks, crossings, junctions and the lanes other cars drive on |
+| `tools/poster-column.mjs` | The cast-iron poster column beside the Laima clock, by eye from photographs; the other poster columns are plain and made in `tools/signage.mjs` |
 | `tools/monument.mjs` | The Freedom Monument: puts stone, letters and sculptures together at measured sizes, three levels of detail |
 | `tools/monument/` | Its sculptures, made in code after photographs: body parts, faces and cloth (`kit`), the four corner groups, the figures, the reliefs, and the thinning of their surfaces |
 | `…/detailed/meierovica-18` | The house at Meierovica bulvāris 18 with McDonald's. The names and arches are trademarks of McDonald's Corporation, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without them |
