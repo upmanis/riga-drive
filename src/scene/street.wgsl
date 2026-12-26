@@ -13,7 +13,8 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   let kR = band(f.r, px);
   let kG = band(f.g + (nz - .5) * .3, px + .08);
   let kS = band(f.a, px);
-  let kerb = band(f.r + .17, px) * (1. - kR) * step(f.b, -2.);
+  let strip = !air && i.e.x < .5 && inStrip(g); // see strip.wgsl
+  let kerb = band(f.r + .17, px) * (1. - kR) * step(f.b, -2.) * select(1., step(f.g, -3.2), strip);
   let ew = band(f.b + 2.9, .3);
   var asph: Tx; var slab: Tx; var sett: Tx; var gr: Tx; let kA = kR * (1. - kS); // read only the surfaces that show here
   if (kA > 0. || kerb > 0.) { asph = tx(0, g / 4., gx / 4., gy / 4.); }
@@ -34,6 +35,14 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   r = mix(r, asph.r, kR * (1. - kS));
   n = mix(n, asph.n, kR * (1. - kS));
   a = mix(a, vec3f(.3, .285, .27) * asph.a, kerb);
+  var firm = 1.;
+  if (strip) {
+    let k = stripGround(f, g, gx, gy, px, nz, N.y < .5, kR, kS, a, r, n);
+    a = mix(k.a, a, kerb);
+    r = k.r;
+    n = k.n;
+    firm = k.firm;
+  }
   let quay = step(.5, i.e.y) * step(i.e.x, .5);
   let course = abs(fract(i.w.y / .42) - .5);
   a = mix(a, mix(vec3f(.075, .07, .05) * gr.a, vec3f(.25, .24, .225) * (.75 + .35 * nz) * mix(1., .55, sst(.44, .5, course)) *
@@ -44,7 +53,7 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
     r = k.r;
     n = k.n;
   } else if (!REFL && kR > 0. && dist < 110.) {
-    let k = roadWear(g, gx, gy, kA, kR, f.r, a, r, n.xy);
+    let k = roadWear(g, gx, gy, kA * firm, kR * firm, f.r, a, r, n.xy);
     let far = sst(110., 80., dist);
     a = mix(a, k.a, far);
     r = mix(r, k.r, far);

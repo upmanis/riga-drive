@@ -100,6 +100,17 @@ Every height in the game is in metres above sea level (LAS-2000.5). The ground c
 
 Ground heights © Latvian Geospatial Information Agency, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://www.lgia.gov.lv/en/atvertie-dati), evened out and filled in. Keep the on-screen credit when publishing.
 
+## The ground of the strip
+
+Between the old city and the airport the map says little about the land that is neither street nor building. In the strip (every box of `tools/places.mjs` but the first) it is therefore measured. In the old city, unmapped land is paving, as it always was.
+
+- `data/strip-ground.bin` has one number for every square metre: grass, asphalt yard, narrow paving, soil, gravel yard or wood. `tools/strip/classify-ground.py` works it out from the infrared and the colour orthophoto, the laser scan and the map; its first lines say how, and what is a guess. The pictures themselves are not kept.
+- `tools/cover.mjs` puts it into the fields of the ground. Yards count as road: they lie level with the streets, with no kerb between. Pavements, paths and grass lie a kerb higher. Soil, slabs and the floor of woods are kept in the channels of the grass and the setts below zero, where the numbers mean nothing else.
+- `src/scene/strip.wgsl` draws it: verges with an edge of soil instead of a kerb stone, meadows with dry patches, leaves under trees, gravel, and pavements of old asphalt.
+- `data/strip-around.json` says where the land beyond the edge of the strip is open, town or wood, in squares of 32 m (`tools/strip/ground/around.py`, from the buildings and woods of Overture Maps, which are mostly OpenStreetMap). `tools/open-land.mjs` puts invented houses only where there is a town.
+
+The classes come from the orthophoto of Latvia, 6th cycle, © Latvian Geospatial Information Agency, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://www.lgia.gov.lv/en/atvertie-dati). It is some years older than the map, so ground that has changed since may be wrong.
+
 ## The airfield
 
 Everything inside the fence of the airport is ground to drive on: runway 18/36, taxiways, aprons, helipads and the grass between them.

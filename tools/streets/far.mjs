@@ -1,5 +1,6 @@
 // The tile as seen from more than half a kilometre away.
 import { nearAirfield } from '../airfield.mjs';
+import { inStrip } from '../cover.mjs';
 import { M, inPoly, norm } from '../geom.mjs';
 import { lowT, spans, waterLevel } from '../terrain.mjs';
 import { PLACE as PL } from '../places.mjs';
@@ -22,8 +23,10 @@ export function farTile(tile, trees) {
         [0.07, 0.095, 0.11],
         [0.25, 0.235, 0.21],
         [0.27, 0.26, 0.24],
+        [0.2, 0.165, 0.115], // gravel and soil in the strip
       ],
-      at = (x, z) => (samp(sWet, x, z) > 0 ? 2 : samp(sGrass, x, z) > 0 ? 1 : samp(sRoad, x, z) > 0 ? (nearAirfield(x, z, 0, 0) && samp(sSett, x, z) > -2 ? 3 : 0) /* concrete there */ : samp(sSett, x, z) > 0 ? 3 : 4),
+      bare = (x, z) => samp(sGrass, x, z) > -1.6 && inStrip(job.tile) && !nearAirfield(x, z, 0, 0),
+      at = (x, z) => (samp(sWet, x, z) > 0 ? 2 : samp(sGrass, x, z) > 0 ? 1 : bare(x, z) ? 5 : samp(sRoad, x, z) > 0 ? (nearAirfield(x, z, 0, 0) && samp(sSett, x, z) > -2 ? 3 : 0) /* concrete there */ : samp(sSett, x, z) > 0 ? 3 : inStrip(job.tile) && samp(sSett, x, z) < -2 ? 0 : 4),
       nx = Math.ceil(cw / S),
       nz = Math.ceil(ch / S);
     for (let j = 0; j <= nz; j++)
