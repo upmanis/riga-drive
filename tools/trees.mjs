@@ -118,6 +118,13 @@ function boughs(m, r, from, to, clumps, thick, lod) {
   nodes.forEach((n, k) => {
     if (k && n.load > (nodes[next.get(n.up)]?.load ?? 0)) next.set(n.up, k);
   });
+  // wood bends, it has no elbows
+  for (let turn = 0; turn < 3; turn++)
+    for (const [q, k] of next) {
+      const before = nodes[nodes[q].up];
+      if (!q || !before) continue;
+      nodes[q].p = mix(nodes[q].p, mix(before.p, nodes[k].p, 0.5), 0.5);
+    }
   for (let k = 0; k < nodes.length; k++) {
     if (k && next.get(nodes[k].up) === k) continue; // part of the limb below
     const line = k ? [nodes[k].up, k] : [0];
@@ -135,7 +142,7 @@ function boughs(m, r, from, to, clumps, thick, lod) {
 }
 /** clumps: { c: centre, r: half sizes }. Sprays over the outside of all of them together, darker where clumps meet and underneath. */
 function cover(m, r, clumps, o, lod) {
-  const { colour, kinds, size, share, lean = 0.75, hang = 0 } = o,
+  const { colour, kinds, size, share, lean = 0.75, hang = 0, low = 0 } = o,
     s0 = size * [1, 1.85, 2.7][lod],
     loose = lod ? lean : lean * 1.5 /* close by, sprays that all lie flat on their clump would show as scales */,
     middle = mul(
@@ -169,15 +176,18 @@ function cover(m, r, clumps, o, lod) {
           for (const k of clumps) if (k !== q) open *= 0.45 + 0.55 * sat((inside(e, k) - 0.7) / 0.5);
           return [n, sat(open * (0.72 + 0.28 * sat(inside(e, q) * 1.6 - 0.6)))];
         };
-      sprays.push([p, grow, face, s0 * (0.86 + keen * 0.3), kinds[(keen * 7.3 * kinds.length) % kinds.length | 0], [colour[0] * (tone + young), colour[1] * (tone + young * 0.5), colour[2] * tone], look]);
+      sprays.push(Object.assign([p, grow, face, s0 * (0.86 + keen * 0.3), kinds[(keen * 7.3 * kinds.length) % kinds.length | 0], [colour[0] * (tone + young), colour[1] * (tone + young * 0.5), colour[2] * tone], look], { of: q }));
     }
   }
-  // a spray that hangs in the air with no others around it is left out
-  const near = s0 * 1.25;
+  // a spray that hangs in the air with no others around it is left out, and so are the last few of a clump that lies inside its neighbours
+  const near = s0 * 1.5,
+    left = new Map();
+  for (const it of sprays) left.set(it.of, (left.get(it.of) ?? 0) + 1);
   for (const it of sprays) {
+    if (!lod && (left.get(it.of) < 7 || it[0][1] < low + 0.5)) continue;
     let n = 0;
-    for (const o of sprays) if (o !== it && Math.hypot(...sub(o[0], it[0])) < near && ++n > 2) break;
-    if (n > 2 || lod === 2) spray(m, ...it);
+    for (const o of sprays) if (o !== it && Math.hypot(...sub(o[0], it[0])) < near && ++n > 7) break;
+    if (n > 7 || lod) spray(m, ...it);
   }
 }
 
@@ -220,7 +230,7 @@ export function broadTree(k, lod) {
   else stem(m, [[[0, -0.25, 0], 0.46], [[0, 0.05, 0], 0.35], [[0, 0.3, 0], 0.285], [[0, 0.8, 0], 0.25], [mix([0, 0, 0], fork, 0.65), 0.225], [fork, 0.215]], n);
   if (lod === 2) stem(m, [[fork, 0.2], [top, 0.05]], 3);
   else boughs(m, rng(k * 131 + 3), fork, top, clumps.slice(0, -1), 0.215, lod);
-  cover(m, r, clumps, { colour: B.leaf, kinds: [0, 0, 1], size: lod ? 1.25 : 0.84, share: B.full * (lod ? 1.1 : 0.92) }, lod);
+  cover(m, r, clumps, { low: B.low, colour: B.leaf, kinds: [0, 0, 1], size: lod ? 1.25 : 0.84, share: B.full * (lod ? 1.1 : 0.92) }, lod);
   return m;
 }
 

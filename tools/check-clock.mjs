@@ -18,7 +18,7 @@ const sum = (what, re) => {
 };
 const right = new Function('x', 'y', 'a', `return ${sum('the way across', /right \* \((x \*.*?) - x\) \+/)}`),
   up = new Function('x', 'y', 'a', `return ${sum('the way up', /vec3f\(0\., (y \*.*?) - y, 0\.\)/)}`);
-const slow = +sum('the hours', /F\.drift\.w \/ (\d+)\./);
+const slow = +sum('the hours', /F\.clock\.x \/ (\d+)\./);
 
 let seen = 0;
 for (const lod of [0, 1]) {
@@ -49,5 +49,6 @@ for (const lod of [0, 1]) {
     }
   }
 }
+need(/BEACONS \* 4\] = this\.hour;/.test(read('renderer.ts')), 'The time does not reach the shaders');
 need(/R\.hour = sky\.hour;/.test(read('main.ts')), 'The clocks are not told the time of the game');
 console.log(`both hands of the Laima clock point the right way, ${seen} times looked`);
