@@ -13,6 +13,10 @@ export interface Mood {
   haze: number;
   glow: V3;
   stars: number;
+  /** direction to the moon, and its brightness */ moon: V3;
+  moonI: number;
+  /** brightness of a clear sky above the horizon */ level: number;
+  /** how far the clouds have closed: 0 heaps in the sun, 1 a grey cover */ closed: number;
   wet: number;
   /** how hard it rains, 0 to 1 */ rain: number;
   lamps: number;

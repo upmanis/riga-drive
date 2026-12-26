@@ -8,7 +8,7 @@ import lettersSrc from '../scene/letters.wgsl?raw';
 import carSrc from '../scene/car.wgsl?raw';
 import streetSrc from '../scene/street.wgsl?raw';
 import sceneSrc from '../scene.wgsl?raw';
-import skySrc from '../sky.wgsl?raw';
+import { SkyDraw } from './sky';
 import texSrc from '../texgen.wgsl?raw';
 import postSrc from '../post.wgsl?raw';
 import bounceSrc from '../bounce.wgsl?raw';
@@ -37,9 +37,9 @@ export class RenderPrograms extends RenderBase {
   /** Everything that does not depend on the city, so that it can go on while the city is still on its way: textures, and above all the programs of the graphics card, which take seconds on a first visit. Call before init(). */
   async prepare(progress: (f: number) => void) {
     let done = 0;
-    /** counts the slow steps: 9 shader modules, 30 pipelines, people, grass and birds */ const step = <T>(p: Promise<T>) =>
+    /** counts the slow steps: 8 shader modules, 27 pipelines, the sky, people, grass and birds */ const step = <T>(p: Promise<T>) =>
       p.then(v => {
-        progress(++done / 39);
+        progress(++done / 36);
         return v;
       });
     const d = this.d;
@@ -116,7 +116,6 @@ export class RenderPrograms extends RenderBase {
           birdSrc,
         ].join('\n'),
       }),
-      skyM = d.createShaderModule({ code: common + skySrc }),
       texM = d.createShaderModule({ code: common + texSrc }),
       bounceM = d.createShaderModule({ code: common + bounceSrc }),
       flareM = d.createShaderModule({ code: common + postSrc + flareSrc }),
@@ -165,18 +164,6 @@ export class RenderPrograms extends RenderBase {
         primitive: { cullMode: cull },
         depthStencil: { format: D, depthWriteEnabled: refl, depthCompare: refl ? 'greater' : 'equal' },
       });
-    const sp = (refl: boolean) =>
-      d.createRenderPipelineAsync({
-        layout: lay(this.L.scene),
-        vertex: { module: scene, entryPoint: 'vsSky' },
-        fragment: {
-          module: scene,
-          entryPoint: 'fsSky',
-          constants: { REFL: refl ? 1 : 0 },
-          targets: [{ format: HDR }, { format: 'rg16float', writeMask: refl ? 0 : 15 }],
-        },
-        depthStencil: { format: D, depthWriteEnabled: false, depthCompare: 'equal' },
-      });
     const later = (name: string, how: GPURenderPipelineDescriptor) =>
       step(d.createRenderPipelineAsync(how)).then(p => {
         this.P[name] = p;
@@ -191,8 +178,6 @@ export class RenderPrograms extends RenderBase {
           dp('Mask', true),
           mp('back', false),
           mp('none', false),
-          sp(false),
-          sp(true),
           mp('back', false, 'Car'),
           mp('none', false, 'Car'),
           mp('back', false, 'Carved'),
@@ -208,8 +193,6 @@ export class RenderPrograms extends RenderBase {
           this.P.shM,
           this.P.main,
           this.P.mainM,
-          this.P.sky,
-          this.P.skyR,
           this.P.mainCar,
           this.P.mainMCar,
           this.P.mainCarved,
@@ -232,7 +215,6 @@ export class RenderPrograms extends RenderBase {
       ).then(p => {
         this.P.box = p;
       }),
-      later('skygen', { layout: 'auto', vertex: { module: skyM, entryPoint: 'vs' }, fragment: { module: skyM, entryPoint: 'fs', targets: [{ format: HDR }] } }),
       ...['fs', 'soft'].map(k =>
         later('bounce' + k, {
           layout: 'auto',
@@ -312,7 +294,7 @@ export class RenderPrograms extends RenderBase {
       Object.assign(this.P, { refl, reflM, reflCar, reflMCar, reflCarved });
       this.mirrorOld = true;
     };
-    for (const m of [this.postMod, scene, skyM, texM, bounceM, flareM, beaconM, rainM, jetM])
+    for (const m of [this.postMod, scene, texM, bounceM, flareM, beaconM, rainM, jetM])
       for (const g of (await step(m.getCompilationInfo())).messages)
         if (g.type === 'error') throw new Error(`Shader line ${g.lineNum}:${g.linePos} ${g.message}`);
     this.T.dummyD = this.tex(1, 1, D);
@@ -361,7 +343,8 @@ export class RenderPrograms extends RenderBase {
     };
     ads.onerror = e => console.warn('advertisements on trams: ' + e.message); // trams have plain sides until these are painted
     this.twigs();
-    this.T.sky = this.tex(2048, 1024, HDR, 10);
+    this.sky = new SkyDraw(d, this.ub, common);
+    this.T.sky = this.sky.all;
     this.T.shadow = this.tex(SH, SH, D, 1, 3);
     this.G.depth = d.createBindGroup({
       layout: this.L.depth,
@@ -377,7 +360,7 @@ export class RenderPrograms extends RenderBase {
     this.people = new PeopleDraw(d, scene, this.L.scene, this.L.depth, this.vb);
     this.grass = new GrassDraw(d, scene, this.L.scene, this.L.depth, this.vb, this.T.field, this.T.land, this.S.r);
     this.birds = new BirdsDraw(d, scene, this.L.scene, this.L.depth, buffers, this.vb);
-    await Promise.all([programs, ...[this.people.init(), this.grass.init(), this.birds.init()].map(step)]);
+    await Promise.all([programs, ...[this.people.init(), this.grass.init(), this.birds.init(), this.sky.init(this.L.view)].map(step)]);
   }
   protected twigs() {
     // fine winter branches, drawn once to a texture; the shader dithers its alpha and the temporal filter resolves it to thin twigs

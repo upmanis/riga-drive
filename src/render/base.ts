@@ -1,5 +1,6 @@
 // What every part of the renderer uses: its state, and small tools for buffers, textures and full-screen steps.
 // The renderer is one class in layers, each file adding to the one before: base, programs, models, tiles, passes, and ../renderer.ts, which draws a picture.
+import type { SkyDraw } from './sky';
 import { PeopleDraw } from '../people';
 import { GrassDraw } from '../grass';
 import type { BirdsDraw } from './birds';
@@ -50,6 +51,7 @@ export class RenderBase {
   protected prevDyn: M4[] = [];
   protected mood!: Mood;
   protected skyDirty = true;
+  protected sky!: SkyDraw;
   protected P: Record<string, GPURenderPipeline> = {};
   protected L: Record<string, GPUBindGroupLayout> = {};
   protected T: Record<string, GPUTexture> = {};

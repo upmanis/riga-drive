@@ -102,6 +102,7 @@ export class Renderer extends RenderPasses {
   setMood(m: Mood, smooth = false) {
     const sunlit = (q?: Mood) => !!q && q.sunI > 0 && q.shadow > 0;
     if (!smooth || sunlit(this.mood) !== sunlit(m)) this.frame = 0;
+    if (!smooth) this.sky?.cut();
     this.mood = m;
     this.skyDirty = true;
   }
@@ -320,16 +321,8 @@ export class Renderer extends RenderPasses {
     const e = d.createCommandEncoder(),
       V = (t: GPUTexture, m = 0) => t.createView({ baseMipLevel: m, mipLevelCount: 1 }),
       ts = this.ts && !this.ts.busy ? this.ts : undefined;
-    if (this.skyDirty) {
-      this.quad(
-        e,
-        this.P.skygen,
-        d.createBindGroup({ layout: this.P.skygen.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.ub } }] }),
-        [V(this.T.sky)],
-      );
-      this.mips(this.T.sky, 1, e);
-      this.skyDirty = false;
-    }
+    if (this.sky.step(e, M, car.time, this.skyDirty)) this.mips(this.T.sky, 1, e);
+    this.skyDirty = false;
     this.names = [];
     this.tq = ts?.q;
     if (M.shadow > 0)
@@ -379,8 +372,7 @@ export class Renderer extends RenderPasses {
       });
       if (this.P.refl) {
         this.bundle(r, rvp, v.eye, 'refl', 1, 260);
-        r.setPipeline(this.P.skyR);
-        r.draw(3);
+        this.sky.behind(r, true);
       }
       r.end();
       this.mips(this.T.refl, 1, e);
@@ -395,8 +387,7 @@ export class Renderer extends RenderPasses {
         timestampWrites: this.time('main'),
       });
       this.bundle(r, vp, v.eye, 'main', 0);
-      r.setPipeline(this.P.sky);
-      r.draw(3);
+      this.sky.behind(r);
       r.end();
     }
     const n = this.flip;

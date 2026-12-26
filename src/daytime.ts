@@ -1,6 +1,8 @@
 import type { Mood } from './renderer'; import { clamp, mix, type V3 } from './math';
-// The sun over Riga on a dry day in late April, on summer time: up at about 6, highest at about 13:20, down at about 20:40.
-const RAD = Math.PI / 180, LAT = 56.95 * RAD, LON = 24.11, DECL = 12 * RAD, NOON = 13.35;
+// The sun over Riga on a dry day in mid-May, on summer time: up at about 5, highest at about 13:20, down at about 21:35.
+const RAD = Math.PI / 180, LAT = 56.95 * RAD, LON = 24.11, DECL = 19 * RAD, NOON = 13.35;
+/** The moon of that day, some days before it is full: it is highest at 21:40, low in the south, and sets before the sun is up. */
+const MOON = { decl: -9 * RAD, high: 21.7 };
 /** Direction to the sun from its declination and hour angle; x is east, y up, z south. */
 const direction = (decl: number, h: number): V3 => { const c = Math.cos(decl) * Math.cos(h); return [-Math.cos(decl) * Math.sin(h), Math.sin(LAT) * Math.sin(decl) + Math.cos(LAT) * c, Math.sin(LAT) * c - Math.cos(LAT) * Math.sin(decl)]; };
 export const sunAt = (hour: number) => direction(DECL, (hour - NOON) * Math.PI / 12);
@@ -28,5 +30,6 @@ export function readClock(s: string | null): number | null { const q = /^(\d{1,2
 export function daylight(hour: number, sun = sunAt(hour)): Mood {
   const y = clamp(sun[1], KEYS[0].y, KEYS[KEYS.length - 1].y); let k = 0; while (k < KEYS.length - 2 && y > KEYS[k + 1].y) k++;
   const a = KEYS[k], b = KEYS[k + 1], t = (y - a.y) / (b.y - a.y), n = (p: number, q: number) => mix(p, q, t), g = (p: number, q: number) => p * (q / p) ** t, c = (p: V3, q: V3): V3 => [g(p[0], q[0]), g(p[1], q[1]), g(p[2], q[2])]; // brightness changes by equal factors, as the eye sees it
-  return { name: 'Clear', sun, sunI: n(a.sunI, b.sunI), sunCol: c(a.sunCol, b.sunCol), shadow: 1, zenith: c(a.zenith, b.zenith), cloud: .4, horizon: c(a.horizon, b.horizon), haze: n(a.haze, b.haze), glow: c(a.glow, b.glow), stars: 0, wet: 0, rain: 0, lamps: n(a.lamps, b.lamps), lit: n(a.lit, b.lit), dome: 0, exposure: g(a.exposure, b.exposure), contrast: n(a.contrast, b.contrast), colour: n(a.colour ?? 1, b.colour ?? 1) };
+  const horizon = c(a.horizon, b.horizon);
+  return { name: 'Clear', sun, sunI: n(a.sunI, b.sunI), sunCol: c(a.sunCol, b.sunCol), shadow: 1, zenith: c(a.zenith, b.zenith), cloud: .4, horizon, haze: n(a.haze, b.haze), glow: c(a.glow, b.glow), stars: clamp((-.1 - sun[1]) / .12, 0, 1), moon: direction(MOON.decl, (hour - MOON.high) * Math.PI / 12.4), moonI: mix(2.2, .7, clamp((sun[1] + .1) * 5, 0, 1)), level: horizon[0] * .2126 + horizon[1] * .7152 + horizon[2] * .0722, closed: 0, wet: 0, rain: 0, lamps: n(a.lamps, b.lamps), lit: n(a.lit, b.lit), dome: 0, exposure: g(a.exposure, b.exposure), contrast: n(a.contrast, b.contrast), colour: n(a.colour ?? 1, b.colour ?? 1) };
 }

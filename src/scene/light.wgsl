@@ -1,4 +1,4 @@
-// Light: sky, shadows, shine, lamps, fog, and the sky itself.
+// Light: sky, shadows, shine, lamps and fog. The sky itself is in ../sky.wgsl.
 // quick direction lookup for blurred light, accurate to a small part of a texel at the sizes read here
 fn skySoft(d: vec3f, lod: f32) -> vec3f {
   let ax = abs(d.x);
@@ -174,18 +174,4 @@ fn fog(c: vec3f, w: vec3f, d: vec3f, dist: f32) -> vec3f {
   if (k < .0015) { return c; }
   let fc = skySoft(normalize(vec3f(d.x, max(d.y, .04), d.z)), 5.) * .92;
   return mix(c, fc, sat(k));
-}
-struct SO { @builtin(position) p: vec4f, @location(0) uv: vec2f };
-@vertex fn vsSky(@builtin(vertex_index) i: u32) -> SO { let q = vec2f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1.); return SO(vec4f(q, 0., 1.), q); }
-@fragment fn fsSky(i: SO) -> FO {
-  let a = F.ivp * vec4f(i.uv, .5, 1.);
-  var d = normalize(a.xyz / a.w - F.cam.xyz);
-  let far = F.cam.xyz + d * 5000.;
-  let c = F.vpNJ * vec4f(far, 1.);
-  let p = F.prevVP * vec4f(far, 1.);
-  if (REFL) { d = reflect(d, F.mirror.xyz); d = normalize(vec3f(d.x, abs(d.y), d.z)); }
-  var o: FO;
-  o.c = vec4f(sky(d, 0.), 1.);
-  o.v = (c.xy / c.w - p.xy / p.w) * vec2f(.5, -.5);
-  return o;
 }
