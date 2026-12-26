@@ -40,13 +40,25 @@ struct VO {
     @location(8) prev: vec3f, @location(9) l: vec3f, @location(10) @interpolate(flat) xn: vec2f, @location(11) @interpolate(flat) scl: vec2f,
     @location(12) @interpolate(flat) mine: u32 /* 1 on the player's own car */
 };
+const HAND = 40u;
+/** A corner of a model where it stands now: the hands of a clock (tools/laima.mjs) turn with the time of the game, everything else stays.
+ *  They are modelled pointing at twelve; uv.x: height of their axis, e.x: 0 the hour hand, 1 the minute hand. */
+fn turned(i: VI) -> vec3f {
+  if (u32(i.c.a * 255. + .5) != HAND) { return i.p; }
+  let a = 2. * PI * fract(select(F.drift.w / 12., F.drift.w, i.e.x > .5));
+  let right = cross(vec3f(0., 1., 0.), normalize(i.n.xyz)); // of somebody who looks at the dial
+  let x = dot(i.p, right);
+  let y = i.p.y - i.uv.x;
+  return i.p + right * (x * cos(a) + y * sin(a) - x) + vec3f(0., y * cos(a) - x * sin(a) - y, 0.);
+}
 @vertex fn vs(i: VI) -> VO {
-  var o: VO; let s = placed[i.at]; let p = vec4f(i.p, 1.); let w = vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)); o.pos = V.m * vec4f(w, 1.); o.w = w;
+  var o: VO; let s = placed[i.at]; let p = vec4f(turned(i), 1.); let w = vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)); o.pos = V.m * vec4f(w, 1.); o.w = w;
   let q2 = s.r0.xyz * s.r0.xyz + s.r1.xyz * s.r1.xyz + s.r2.xyz * s.r2.xyz;
   let ln = i.n.xyz / q2;
   o.n = normalize(vec3f(dot(s.r0.xyz, ln), dot(s.r1.xyz, ln), dot(s.r2.xyz, ln))); // dividing by the squared scale keeps normals right on stretched models
   o.uv = i.uv;
   o.mat = u32(i.c.a * 255. + .5);
+  if (o.mat == HAND) { o.mat = 6u; } // metal
   o.c = mix(i.c.rgb, i.c.rgb * unpack4x8unorm(s.tint).rgb, select(i.e.x, 0., o.mat == 31u || o.mat == 32u));
   /* glass keeps its size in the colour, and a painted sign how it is drawn */
   if (o.mat == 13u && i.e.y < .5 /* paint that a tram's film leaves free, see tram.mjs */ && (s.moving > 6.5 || s.moving == 0.) && s.tint !=
@@ -69,7 +81,7 @@ struct VO {
   return o;
 }
 // depth and shadow passes need far less per corner
-fn place(i: VI) -> vec4f { let s = placed[i.at]; let p = vec4f(i.p, 1.); let w = vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)); return V.m * vec4f(w, 1.); }
+fn place(i: VI) -> vec4f { let s = placed[i.at]; let p = vec4f(turned(i), 1.); let w = vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)); return V.m * vec4f(w, 1.); }
 // box around one square of the city, to ask whether anything of it can be seen
 @vertex fn vsBox(@builtin(vertex_index) k: u32, @location(0) a: vec3f, @location(1) b: vec3f) -> @builtin(position) vec4f {
   return V.m * vec4f(select(a, b, ((vec3u(0x287au, 0x02afu, 0x31e3u) >> vec3u(k)) & vec3u(1u)) == vec3u(1u)), 1.);

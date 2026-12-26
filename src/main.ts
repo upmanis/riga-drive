@@ -307,6 +307,7 @@ async function start() {
       };
     else own = { ...own, ...left, lights: 0, brake: 0, reverse: 0, time, focus: [x, y, z], own: false };
     world.parked?.show(R);
+    R.hour = sky.hour;
     R.render(v, own, others);
   };
   const loop = (t: number) => {
