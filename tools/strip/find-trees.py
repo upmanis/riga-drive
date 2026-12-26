@@ -1,6 +1,9 @@
-"""Finds the single trees in the laser scan of 2016: makes a map of heights above the ground from the points of vegetation, takes its peaks and gives each the crown around it.
-Usage: python find-trees.py LASDIR WORKDIR, with numpy, scipy, laspy and pyproj. Writes WORKDIR/crowns.csv: x, z in metres of tools/places.mjs, height, width of the crown,
-brightness of its echoes, how full the crown is (mean height over the greatest), share of its cells with an echo. Then comes tree-kinds.py, and write-trees.mjs makes data/strip-trees.bin.
+"""Finds the single trees in the laser scan of 2016: makes a map of heights above the ground from the points of vegetation, takes its peaks and gives each
+the crown around it.
+Usage: python find-trees.py LASDIR WORKDIR, with numpy, scipy, laspy and pyproj. Writes WORKDIR/crowns.csv: x, z in metres of tools/places.mjs, height,
+width of the crown,
+brightness of its echoes, how full the crown is (mean height over the greatest), share of its cells with an echo. Then comes tree-kinds.py, and
+write-trees.mjs makes data/strip-trees.bin.
 Scan: Latvian Geospatial Information Agency, open data; LAS files of 1 km, EPSG:3059, heights LAS-2000.5."""
 import glob
 import json

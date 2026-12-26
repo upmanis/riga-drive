@@ -1,8 +1,10 @@
-// The trees and bushes along the road to the airport, as the laser scan of 2016 has them: where each stands, how high it is and how wide. The old city keeps the trees of the map.
+// The trees and bushes along the road to the airport, as the laser scan of 2016 has them: where each stands, how high it is and how wide. The old city
+// keeps the trees of the map.
 // data/strip-trees.bin comes from tools/strip/find-trees.py and tools/strip/write-trees.mjs: the number of trees, then packed column by column
 // x and z in steps of 0.2 m from the corner of the map (x as the difference to the tree before), height in 1/6 m, width of the crown in 1/12 m,
 // and the kind, plus 16 for a tree inside a wood and 32 for one that the map has as well.
-// The size and the place are measured. The kind is worked out from how the crown looks to the laser: conifer or not is right most of the time, birch or another
+// The size and the place are measured. The kind is worked out from how the crown looks to the laser: conifer or not is right most of the time, birch or
+// another
 // broadleaved tree is a guess unless the map says it.
 import { readFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
@@ -46,7 +48,8 @@ function* within(x0, z0, x1, z1) {
 }
 
 /** Single trees of the map in the strip. */
-export const mappedTrees = map => [...map.N.values()].filter(n => n.tags.natural === 'tree' && inStrip(...n.p)).map(n => ({ x: n.p[0], z: n.p[1], id: n.id }));
+export const mappedTrees = map =>
+  [...map.N.values()].filter(n => n.tags.natural === 'tree' && inStrip(...n.p)).map(n => ({ x: n.p[0], z: n.p[1], id: n.id }));
 
 /** The trees of one tile. trees: those of the map, from lampsAndTrees in streets/lamps.mjs; a tile outside the strip gets them back as they are.
  *  In the strip those that the scan knows take its size. The others were planted since, or it did not see them: they become young trees, which is a guess. */

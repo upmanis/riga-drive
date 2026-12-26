@@ -1,4 +1,5 @@
-// Makes data/strip-trees.bin of the crowns that find-trees.py found in the laser scan of 2016 and tree-kinds.py told apart: the trees and bushes along the road to the airport.
+// Makes data/strip-trees.bin of the crowns that find-trees.py found in the laser scan of 2016 and tree-kinds.py told apart: the trees and bushes along the
+// road to the airport.
 // Left out is what cannot stand there now: on or beside roads, paths, tracks, buildings, car parks and the airfield, all as the map has them today.
 // Usage: node tools/strip/write-trees.mjs WORKDIR --boxes    writes the area for find-trees.py
 //        node tools/strip/write-trees.mjs WORKDIR            reads WORKDIR/crowns-kinds.csv and writes data/strip-trees.bin
@@ -18,10 +19,13 @@ if (process.argv.includes('--boxes')) {
   writeFileSync(work + '/boxes.json', JSON.stringify(PLACE.boxes.slice(1)));
   process.exit();
 }
-const crowns = readFileSync(work + '/crowns-kinds.csv', 'utf8').trim().split('\n').map(l => {
-  const [x, z, h, w, light, full, , needle] = l.split(',').map(Number);
-  return { x, z, h, w, light, full, needle: needle > 0 };
-});
+const crowns = readFileSync(work + '/crowns-kinds.csv', 'utf8')
+  .trim()
+  .split('\n')
+  .map(l => {
+    const [x, z, h, w, light, full, , needle] = l.split(',').map(Number);
+    return { x, z, h, w, light, full, needle: needle > 0 };
+  });
 const map = readOsm(mergeOsm(JSON.parse(readFileSync(new URL('../../data/osm.json', import.meta.url))).elements));
 
 /** things in squares of 32 m, to find those near a point */
@@ -74,7 +78,11 @@ for (const w of map.Wy.values()) {
 const what = t =>
   isBuilding({ tags: t }) || t.building
     ? 'building'
-    : /^(apron|helipad)$/.test(t.aeroway ?? '') || t.natural === 'water' || t.leisure === 'pitch' || t.leisure === 'swimming_pool' || t.landuse === 'construction'
+    : /^(apron|helipad)$/.test(t.aeroway ?? '') ||
+        t.natural === 'water' ||
+        t.leisure === 'pitch' ||
+        t.leisure === 'swimming_pool' ||
+        t.landuse === 'construction'
       ? 'no'
       : t.amenity === 'parking' || t.amenity === 'parking_space' || t.amenity === 'fuel'
         ? 'parking'
@@ -98,7 +106,8 @@ const left = {},
 const every = new Near();
 for (const c of crowns) every.put(c, [c.x - 15, c.z - 15, c.x + 15, c.z + 15]);
 const lamps = new Near();
-for (const n of map.N.values()) if (/^(street_lamp|traffic_signals)$/.test(n.tags.highway ?? '') || n.tags.power || n.tags.man_made === 'mast') lamps.put(n.p, boxOf([n.p], 2));
+for (const n of map.N.values())
+  if (/^(street_lamp|traffic_signals)$/.test(n.tags.highway ?? '') || n.tags.power || n.tags.man_made === 'mast') lamps.put(n.p, boxOf([n.p], 2));
 
 let list = crowns.filter(c => {
   const { x, z, h } = c,
@@ -106,7 +115,8 @@ let list = crowns.filter(c => {
   if (!inStrip(x, z)) return out('old city');
   if (h > 4 && c.w < 1.3) return out('thin: a mast or a wire');
   // tall, narrow and alone: a floodlight mast or a crane. On the orthophoto of the airport nearly all such are
-  if (h > 10 && c.w < h / 4 && every.at(x, z).filter(o => o !== c && o.h > 5 && Math.hypot(o.x - x, o.z - z) < 15).length < 2) return out('alone and narrow: a mast or a crane');
+  if (h > 10 && c.w < h / 4 && every.at(x, z).filter(o => o !== c && o.h > 5 && Math.hypot(o.x - x, o.z - z) < 15).length < 2)
+    return out('alone and narrow: a mast or a crane');
   if (onAirfield([x, z])) return out('airfield');
   if (spans(x, z)) return out('bridge');
   for (const { s, r } of lines.at(x, z)) if ((r > 0 || bush) && toLine(s, x, z) < Math.abs(r)) return out('road, path or track');
@@ -125,21 +135,38 @@ let list = crowns.filter(c => {
       c.room = Math.min(c.room, d);
     }
     // cars look like bushes in the scan; a thicket in a car park was cut for it, a few trees on its islands were not
-    if (k === 'parking' && inside && (bush || (toRing(r[0], x, z) > 2 && every.at(x, z).filter(o => o.h > 3 && Math.hypot(o.x - x, o.z - z) < 10).length > 5))) return out('car park');
+    if (
+      k === 'parking' &&
+      inside &&
+      (bush || (toRing(r[0], x, z) > 2 && every.at(x, z).filter(o => o.h > 3 && Math.hypot(o.x - x, o.z - z) < 10).length > 5))
+    )
+      return out('car park');
   }
   if (bush && c.w < 1.2) return out('too small');
   return true;
 });
 
 // ---------- what kind of tree ----------
-// Conifer or not comes from tree-kinds.py. Pine or spruce goes by the shape of the crown, birch or another broadleaved tree by chance where the echoes are dark enough for a birch.
+// Conifer or not comes from tree-kinds.py. Pine or spruce goes by the shape of the crown, birch or another broadleaved tree by chance where the crown is
+// narrow and its echoes dark enough for a birch.
 const grid = new Near();
 for (const c of list) grid.put(c, [c.x - 9, c.z - 9, c.x + 9, c.z + 9]);
 const around = (c, r) => grid.at(c.x, c.z).filter(o => o !== c && !o.gone && Math.hypot(o.x - c.x, o.z - c.z) < r);
 for (const [n, c] of list.entries()) {
   const R = rng(1 + ((n * 7919) % 2147483629)),
     needle = c.leaf === 'needleleaved' || (c.leaf !== 'broadleaved' && c.needle);
-  c.kind = c.h < 3 ? (needle ? 'green' : 'bush') : needle ? (c.h < 7 || c.full < 0.67 || R() < 0.1 ? 'spruce' : 'pine') : c.h > 6 && c.light < 30 && R() < 0.5 ? 'birch' : 'leaf';
+  c.kind =
+    c.h < 3
+      ? needle
+        ? 'green'
+        : 'bush'
+      : needle
+        ? c.h < 7 || c.full < 0.67 || R() < 0.1
+          ? 'spruce'
+          : 'pine'
+        : c.h > 6 && c.w < c.h * 0.42 && c.light < 30 && R() < 0.6
+          ? 'birch'
+          : 'leaf';
 }
 
 // ---------- trees of the map: they stay where they are and take the measured size ----------
@@ -153,7 +180,18 @@ for (const m of known) {
   if (!c) continue;
   c.gone = true;
   const t = map.N.get(m.id).tags,
-    kind = t.leaf_type === 'needleleaved' ? (c.kind === 'spruce' ? 'spruce' : 'pine') : t.genus === 'Betula' ? 'birch' : t.leaf_type || t.genus ? 'leaf' : c.kind === 'bush' ? 'leaf' : c.kind;
+    kind =
+      t.leaf_type === 'needleleaved'
+        ? c.kind === 'spruce'
+          ? 'spruce'
+          : 'pine'
+        : t.genus === 'Betula'
+          ? 'birch'
+          : t.leaf_type || t.genus
+            ? 'leaf'
+            : c.kind === 'bush'
+              ? 'leaf'
+              : c.kind;
   sized.push({ ...c, x: m.x, z: m.z, kind, room: 9, mapped: true });
 }
 // rows are only a line on the map: the trees of the scan are where the trees are, and strip-trees.mjs fills the gaps between them
@@ -205,4 +243,5 @@ const file = Buffer.concat([count, deflateRawSync(Buffer.concat(C.map(bytes)), {
 writeFileSync(new URL('../../data/strip-trees.bin', import.meta.url), file);
 console.log(crowns.length, 'crowns, left out', JSON.stringify(left), 'thinned', thinned, 'on the map', known.length, 'measured', sized.length);
 console.log(n, 'written', JSON.stringify(stats), 'inner', list.filter(c => c.inner).length, file.length, 'bytes');
-if (process.argv.includes('--csv')) writeFileSync(work + '/kept.csv', list.map(c => [c.x, c.z, c.h, c.w, KINDS.indexOf(c.kind), +!!c.inner].join()).join('\n'));
+if (process.argv.includes('--csv'))
+  writeFileSync(work + '/kept.csv', list.map(c => [c.x, c.z, c.h, c.w, KINDS.indexOf(c.kind), +!!c.inner].join()).join('\n'));

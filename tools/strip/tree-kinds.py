@@ -1,6 +1,8 @@
-"""Tells conifers from broadleaved trees among the crowns of find-trees.py. Where there is an orthophoto it goes by colour: conifers are grey-blue, broadleaved trees yellow-green.
+"""Tells conifers from broadleaved trees among the crowns of find-trees.py. Where there is an orthophoto it goes by colour: conifers are grey-blue,
+broadleaved trees yellow-green.
 From those trees it learns what the two look like to the laser, and judges the others by that.
-Usage: python tree-kinds.py WORKDIR ORTHODIR, with numpy, scipy, pillow and pyproj. Reads crowns.csv, writes crowns-kinds.csv: the same with one more column, 1 for a conifer.
+Usage: python tree-kinds.py WORKDIR ORTHODIR, with numpy, scipy, pillow and pyproj. Reads crowns.csv, writes crowns-kinds.csv: the same with one more
+column, 1 for a conifer.
 Orthophoto: Latvian Geospatial Information Agency, 6th cycle, 25 cm, open data; the sheets 4222-*.tif with their .tfw, which show the airport."""
 import glob
 import math
