@@ -5,7 +5,7 @@ import { isWood, woodCfg, woodModel } from '../strip-tree-models.mjs';
 /** names: every kind of thing that is placed somewhere; detailed: [folder, hash] of the buildings that bring models or carvings of their own; cars: the results of tools/steps/cars.mjs, by job */
 export async function run({ names, detailed, cars }, get) {
   /** the models of one job, packed already */
-  const made = job => Object.fromEntries(get(cars[job]).models), mine = made('mine');
+  const made = job => Object.fromEntries(get(cars[job])), mine = made('mine');
   const own = {}; for (const [n] of detailed) Object.assign(own, (await load(n)).meshes?.());
   const base = new Pack(), late = new Pack(), fine = new Pack(), head = { cfg: {}, meshes: {}, /** only their sizes and places; the shapes are in doors.pack */ late: { meshes: {} }, /** the finest version of a model, in monument.pack; the others are in base.pack */ fine: { meshes: {} }, traffic: { cars: MOVING.map(c => c.SPEC), doors: hung([['e36', e36], ...MOVING.map(c => [c.SPEC.id, c])]), tram: tramInfo() } };
   const rail = new Mesh(); { const D = [.05, .055, .055]; rail.box([-.5, .95, -.04], [1, .07, .08], D, M.METAL); rail.box([-.5, .12, -.03], [1, .05, .06], D, M.METAL); for (let k = 0; k < 6; k++) rail.box([-.46 + k / 6, .12, -.012], [.025, .85, .025], D, M.METAL); }
