@@ -34,7 +34,7 @@ fn airGround(f: vec4f, g: vec2f, gx: vec2f, gy: vec2f, px: f32, dist: f32) -> Ai
   if (kC > 0.) {
     // concrete slabs, 5 m square and in line with the runway, each a little different; joints filled with dark sealant
     let c = vec2f(s, t) / 5.; let id = floor(c); let e = (.5 - abs(fract(c) - .5)) * 5.; let h = h21(id + 31.); let old = sst(1990., 2140., s) * sst(420., 120., -t) * .7 + sst(60., 90., t);
-    var b = mix(vec3f(.4, .4, .385), vec3f(.33, .315, .28), sat(old)) * (.9 + .16 * h) * mix(.9, 1.08, big) * mix(vec3f(1.), asph.a, .35) * mix(.93, 1.05, small);
+    var b = mix(vec3f(.315, .313, .3), vec3f(.27, .258, .232), sat(old)) * (.9 + .16 * h) * mix(.9, 1.08, big) * mix(vec3f(1.), asph.a, .35) * mix(.93, 1.05, small);
     b *= 1. - .16 * sst(.5, .0, min(e.x, e.y)) * vnoise(g * .7 + 40.); // dirt gathers along the joints
     // broken and mended corners of old slabs
     let bad = step(.82, h21(id + 77.)) * sat(old); b = mix(b, vec3f(.13, .13, .13), bad * step(e.x + e.y, 1.1 + small * .8) * .7);
