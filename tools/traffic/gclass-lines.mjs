@@ -84,7 +84,7 @@ export const LAST = [[-1.225, 1.275], [-1.225, 1.8], [-2.07, 1.8], [-2.105, 1.27
 export const DOOR = [[.64, .485], [-.3, .485], [-.3, 1.845], [.45, 1.845], [.612, 1.243], [.64, 1.225]];
 /** the opening round a wheel, from behind to in front, seen from its axle: flat above, as on every G */
 export const ARCH = (() => {
-  const l = [[-.52, .36], [-.475, .6], [-.3, .885], [.3, .885], [.475, .6], [.52, .36]], o = [l[0]];
+  const l = [[-.48, .36], [-.445, .6], [-.3, .885], [.3, .885], [.445, .6], [.48, .36]], o = [l[0]];
   for (let i = 1; i + 1 < l.length; i++) o.push(...soft([l[i - 1], l[i], l[i + 1]], .13, 4).slice(5, 10));
   return [...o, l.at(-1)];
 })();
