@@ -10,7 +10,9 @@
 //   patrol    police officers on foot walk side by side, and everybody breathes but the dead, see tools/check-patrol.mjs;
 //             and those in cars hold the wheel, see tools/check-seats.mjs
 //   shaders   prepares every program of the graphics card in a Chrome without a window; only if code for the graphics card differs from origin/main, or with --all
+// The long parts run in processes of their own, a few at a time: in one process they kept each other, and the browser, waiting until something gave up.
 // Options: --place alberta (a start of the city, see tools/places.mjs), --all, --no-shaders. CHROME=path names another browser.
+//          --part pavement: only this one of drive, gait, pavement, patrol, bodies; --seed 7: with other numbers of chance, which are the same every time
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { gaits } from './check-gait.mjs'; import { afoot } from './check-afoot.mjs'; import { pavement } from './check-pavement.mjs'; import { bodies } from './check-bodies.mjs'; import { bicycles } from './check-bicycles.mjs';
@@ -32,6 +34,7 @@ import { lay, pieces } from './planes.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2), has = a => args.includes(a), t0 = Date.now();
 const place = has('--place') ? args[args.indexOf('--place') + 1] : undefined;
 const need = (ok, what) => { if (!ok) throw new Error(what); };
+/** ms, after which something hangs, however busy the computer is */ const WAIT = 600000;
 const PAGE = '/check-shaders.html', ANSWER = '/check-shaders-result';
 
 /** Files that differ from origin/main, saved or committed. */
@@ -43,7 +46,13 @@ const types = () => new Promise((ok, no) => execFile(process.execPath, [join(roo
 
 // ---------- accounts, admin ----------
 // The limit runs in the test itself: here it would be noticed late, because drive() keeps this program busy, and then what the test said would be lost
-const LIMIT = `data:text/javascript,setTimeout(()=>{console.error('Takes more than 60 s');process.exit(1)},60000).unref()`;
+// It counts the work of the processor, for on a busy computer a test may wait for minutes; whoever waits for something that never comes is stopped, too
+const LIMIT = `data:text/javascript,${encodeURIComponent(`const t = Date.now(), stop = why => { console.error(why); process.exit(1); };
+setInterval(() => {
+  const { user, system } = process.cpuUsage();
+  if (user + system > 60e6) stop('Works for more than 60 s');
+  if (Date.now() - t > ${WAIT}) stop('Is not ready after ${WAIT / 60000} minutes');
+}, 1000).unref();`)}`;
 const alone = file => new Promise((ok, no) => execFile(process.execPath, ['--no-warnings', '--import', LIMIT, join(root, 'tools', file)], { cwd: root }, (e, out, err) => e ? no(new Error((out + err).trim() || e.message)) : ok(out.trim()))); // on its own, because drive() replaces fetch
 
 // ---------- files ----------
@@ -74,7 +83,7 @@ async function planes(load) {
   need(!Buffer.compare(was, now), 'The corners of meshes come out of a city file differently');
 }
 /** The same numbers every time, so that a failure can be repeated. */
-function steadyRandom() { let s = 12345; Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function steadyRandom() { let s = +(has('--seed') ? args[args.indexOf('--seed') + 1] : 12345); Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 async function drive(vite) {
   const own = join(root, 'public/world'), lent = join(SHARED, '../public/world'), city = existsSync(join(own, 'base.pack')) ? own : lent; need(existsSync(join(city, 'base.pack')), 'No city here and none in the main checkout: run npm run city once');
   if (city !== own) { need(!changed().some(f => CITY.test(f)), 'This branch changes the city, so it needs its own: run npm run city'); console.log('note    drive   no city in this worktree: driving through the one of the main checkout'); }
@@ -275,13 +284,13 @@ async function shaders(vite, answer) {
   const dir = mkdtempSync(join(tmpdir(), 'riga-check-')), port = vite.httpServer.address().port;
   const p = spawn(app, ['--headless=new', '--enable-unsafe-webgpu', '--no-first-run', '--no-default-browser-check', '--mute-audio', `--user-data-dir=${dir}`, `http://127.0.0.1:${port}${PAGE}`], { stdio: 'ignore' }), gone = new Promise(ok => p.once('exit', ok)); let timer;
   try {
-    const r = await Promise.race([answer, new Promise((_, no) => { p.once('error', no); p.once('exit', () => no(new Error('Chrome ended without an answer'))); timer = setTimeout(() => no(new Error('No answer from Chrome in 60 s')), 60000); })]);
+    const r = await Promise.race([answer, new Promise((_, no) => { p.once('error', no); p.once('exit', () => no(new Error('Chrome ended without an answer'))); timer = setTimeout(() => no(new Error(`No answer from Chrome in ${WAIT / 60000} minutes`)), WAIT); })]);
     need(!r.error, r.error); return 'all programs prepared';
   } finally { clearTimeout(timer); p.kill(); await Promise.race([gone, new Promise(f => setTimeout(f, 3000))]); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 
 // ---------- all at once ----------
-const draws = !has('--no-shaders') && (has('--all') || changed().some(f => DRAWN.test(f))); let answered; const answer = new Promise(ok => { answered = ok; });
+const draws = !has('--no-shaders') && !has('--part') && (has('--all') || changed().some(f => DRAWN.test(f))); let answered; const answer = new Promise(ok => { answered = ok; });
 const vite = await createServer({ root, logLevel: 'error', appType: 'custom', optimizeDeps: { noDiscovery: true }, server: { host: '127.0.0.1', port: 0, hmr: false, ws: false, watch: null }, plugins: [{ name: 'check', configureServer(s) { s.middlewares.use((q, r, next) => {
   if (q.url === PAGE) { r.setHeader('Content-Type', 'text/html'); r.end(page); } else if (q.url === ANSWER) { let b = ''; q.on('data', c => { b += c; }).on('end', () => { r.end(); answered(JSON.parse(b)); }); } else next();
 }); } }] });
@@ -294,7 +303,8 @@ const gait = async () => {
 };
 const paving = async () => {
   const [body, { Crowd }, { Car }] = await Promise.all(['body', 'crowd', 'car'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)));
-  return pavement({ body, Crowd, Car, need });
+  const { clips } = await vite.ssrLoadModule('/src/human/idle.ts');
+  return pavement({ body, Crowd, Car, clips, need });
 };
 const patrols = async () => {
   const [body, { Crowd }, { Car }, { OWN }] = await Promise.all(['body', 'crowd', 'car', 'people'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)));
@@ -309,6 +319,58 @@ const looks = async () => {
   const wardrobe = await vite.ssrLoadModule('/src/wardrobe.ts');
   return bodies({ cast, rig, gaze, wardrobe, fabric, need });
 };
-let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(9)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), part('files', files()), part('gait', gait()), part('pavement', paving()), part('patrol', patrols()), part('bodies', looks()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('clock', alone('check-clock.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
-await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);
+/** What takes long, the longest first. Each works with the same numbers of chance every time, so that a failure can be repeated. */
+const LONG = { drive: () => drive(vite), pavement: paving, patrol: patrols, gait, bodies: looks };
+if (has('--part')) {
+  const name = args[args.indexOf('--part') + 1];
+  need(LONG[name], `No part called ${name}: ${Object.keys(LONG).join(', ')}`);
+  globalThis.self ??= { postMessage() {} }; // tile-worker.ts believes it is a worker
+  steadyRandom();
+  try {
+    console.log(await LONG[name]());
+  } catch (e) {
+    // what a test says begins with a capital letter and is one line; anything else is a fault of the program
+    console.error(/^[A-Z][^\n]*$/.test(e.message) ? e.message : e.stack);
+    process.exit(1);
+  }
+  process.exit(0);
+}
+/** How many of them run at the same time: other sessions work on this computer, too. */
+const AT_ONCE = 3;
+const own = name => new Promise((ok, no) => {
+  const more = ['--place', '--seed'].filter(has).flatMap(o => [o, args[args.indexOf(o) + 1]]);
+  execFile(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url), '--part', name, ...more], { cwd: root }, (e, out, err) => {
+    if (e) no(new Error((err + out).trim() || e.message));
+    else {
+      // the last line is the result, those before it are notes
+      const lines = out.trim().split('\n');
+      lines.slice(0, -1).forEach(l => console.log(l));
+      ok(lines.at(-1));
+    }
+  });
+});
+let failed = false;
+const part = async (name, work) => {
+  const t = Date.now();
+  try {
+    console.log(`ok      ${name.padEnd(9)}${await work()} (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  } catch (e) {
+    failed = true;
+    console.error(`FAILED  ${name.padEnd(8)} ${e.message}`);
+  }
+};
+const waiting = Object.keys(LONG);
+const queue = async () => {
+  for (let name = waiting.shift(); name; name = waiting.shift()) await part(name, () => own(name));
+};
+if (!draws) console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`);
+await Promise.all([
+  part('types', types),
+  part('files', files),
+  ...['versions', 'accounts', 'sky', 'clock', 'admin'].map(name => part(name, () => alone(`check-${name}.mjs`))),
+  ...(draws ? [part('shaders', () => shaders(vite, answer))] : []),
+  ...Array.from({ length: AT_ONCE }, queue),
+]);
+await vite.close();
+console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+process.exit(failed ? 1 : 0);
