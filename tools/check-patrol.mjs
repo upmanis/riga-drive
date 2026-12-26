@@ -34,6 +34,7 @@ export function patrol({ body, Crowd, Car, OWN, need }) {
     groundH: () => 0,
     field: () => -1,
     here: () => true,
+    spans: () => false,
     solid: (x, z) => [x, z],
     ray: () => 50,
   };
@@ -41,6 +42,13 @@ export function patrol({ body, Crowd, Car, OWN, need }) {
     crowd = new Crowd(flat, car, true),
     folk = crowd.folk;
   crowd.focus = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0 };
+  const count = bridge => {
+    const test = new Crowd({ ...flat, spans: () => bridge }, car);
+    test.focus = crowd.focus;
+    for (let i = 0; i < 10; i++) test.frame(DT, [0, 2, 0], [0, 2, 9], 14, 0);
+    return test.folk.slice(OWN).filter(p => p.here).length;
+  };
+  need(count(false) === 150 && count(true) === 45, 'Bridge paths should have 30% of the daytime street crowd');
   const frame = () => {
     crowd.step();
     crowd.step();
