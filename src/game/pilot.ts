@@ -47,7 +47,13 @@ export function even(line: Point[], gap = 2): Point[] {
   return out;
 }
 
+/** pointing this far away from its way, rad, it turns round; with the handbrake at these speeds, m/s */
+const ROUND = 1.9,
+  WHIRLS = [7, 13];
 export class Pilot {
+  /** the side to which it is turning round with the handbrake, and for how many seconds */
+  private spin = 0;
+  private spun = 0;
   /** how often it had to go back because it stood against something */
   jams = 0;
   /** seconds it has not come forward although it wanted to */
@@ -120,7 +126,8 @@ export class Pilot {
     const held = Math.sqrt(this.grip / Math.max(Math.abs(bend), 1e-4));
     let want = Math.min(most, held, this.bends(v), Math.sqrt(pace * pace + 2 * BRAKE * Math.max(0, free - 1)));
     if (most > 30) want = Math.min(want, 3 + Math.sqrt(2 * BRAKE * Math.max(0, this.left - 4))); // nobody knows what comes after the line
-    if (Math.abs(alpha) > 0.9) want = Math.min(want, 5);
+    if (this.whirl(alpha, v)) return;
+    if (Math.abs(alpha) > 0.9) want = Math.min(want, Math.abs(alpha) > ROUND && this.room(Math.sign(alpha)) ? WHIRLS[0] + 1.5 : 5);
     // something stands right before it: after a moment it goes back to get round it, or pushes on if it cannot
     this.shut = want < 0.4 && v < 0.6 ? this.shut + 1 / RATE : 0;
     if (this.shut > 0.6) want = 2;
@@ -150,9 +157,36 @@ export class Pilot {
       hand: false,
     };
   }
+  /** Turns round with the handbrake, if it goes fast enough and there is room. */
+  private whirl(alpha: number, v: number) {
+    if (this.spin) {
+      this.spun += 1 / RATE;
+      if (Math.abs(alpha) < 0.7 || v < 1 || this.spun > 2.6) this.spin = 0;
+    } else if (Math.abs(alpha) > ROUND && v > WHIRLS[0] && v < WHIRLS[1] && this.back <= 0 && this.room(Math.sign(alpha))) {
+      this.spin = Math.sign(alpha);
+      this.spun = 0;
+    }
+    if (!this.spin) return false;
+    this.stuck = this.shut = 0;
+    this.input = { throttle: 0.6, brake: 0, steer: this.spin, hand: true };
+    return true;
+  }
+  /** Is there room to turn round to this side? */
+  private room(side: number) {
+    const { car } = this,
+      s = Math.sin(car.yaw),
+      c = Math.cos(car.yaw),
+      near = this.movers().filter(o => Math.hypot(o.x - car.x, o.z - car.z) < 16 && Math.abs((o.y ?? car.y) - car.y) < 2.5);
+    for (const [a, f] of [[0, 5], [0, 8], [2.5, 6], [5, 5], [5, 1], [2.5, 2]]) {
+      const x = car.x + c * a * side + s * f,
+        z = car.z - s * a * side + c * f;
+      if (this.wall(x, z) || this.met(near, x, z, 0.4) !== null) return false;
+    }
+    return true;
+  }
   private stand() {
     const v = this.car.speed;
-    this.stuck = this.back = 0;
+    this.stuck = this.back = this.spin = 0;
     this.input = { throttle: 0, brake: v > 0.8 ? 1 : 0, steer: 0, hand: Math.abs(v) <= 0.8 };
   }
   /** a place d metres ahead on the line, and `side` metres to the side of it */

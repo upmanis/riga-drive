@@ -25,6 +25,7 @@ const GRASP: Record<Act, number> = { sit: .9, open: .8, reach: .6, pull: 1, pull
 /** how far the body reaches behind the middle of the axles */ const REAR_OF = (b: { hl: number; zc: number }) => b.hl - b.zc;
 
 export class Person implements Gait {
+  /** an officer who runs after the player, see game/squad.ts: moved by the game, but a car can hit him */ hunts = false;
   /** moved by the game itself (walker.ts, takeover.ts) and not by the crowd */ mine = false; /** what they are doing instead of walking; t runs from 0 to 1 */ act: { kind: Act; t: number; /** height of the hips on the seat */ seat?: number; /** the handle of the door they hold */ grab?: V3; /** the pose of 'free' */ row?: number[]; /** falling over with a bicycle */ tilt?: Tilt } | null = null;
   /** on a bicycle: not somebody on foot, whom drivers let across */ aboard = false;
   /** a bicycle courier, on his bicycle or without it: see cycle/couriers.ts and cycle/afoot.ts */ guise: Vehicle | null = null;
@@ -197,14 +198,16 @@ export class Crowd {
 
   // ---------- 120 times a second ----------
   step() {
-    const c = this.car, awake = Math.max(14, (REAR_OF(c.body) + 1.39) ** 2) /* a longer car reaches further */, BODY = c.body, s = Math.sin(c.yaw), k = Math.cos(c.yaw); for (const p of this.folk) { if (!p.here) continue; p.bump -= STEP; const dx = p.x - c.x, dz = p.z - c.z, d2 = dx * dx + dz * dz + (Math.abs(p.y - c.y) > 2.5 ? 1e4 : 0) /* on the bridge above */; if (p.state === DOWN) { if (c.on && p.asleep && d2 < awake && Math.abs(c.speed) > .3) { p.asleep = false; p.calm = 0; p.O.set(p.J); } if (!p.asleep) this.fall(p); continue; } if (!c.on || p.mine || d2 > Math.max(16, (REAR_OF(BODY) + 1.7) ** 2)) continue;
+    const c = this.car, awake = Math.max(14, (REAR_OF(c.body) + 1.39) ** 2) /* a longer car reaches further */, BODY = c.body, s = Math.sin(c.yaw), k = Math.cos(c.yaw); for (const p of this.folk) { if (!p.here) continue; p.bump -= STEP; const dx = p.x - c.x, dz = p.z - c.z, d2 = dx * dx + dz * dz + (Math.abs(p.y - c.y) > 2.5 ? 1e4 : 0) /* on the bridge above */; if (p.state === DOWN) { if (c.on && p.asleep && d2 < awake && Math.abs(c.speed) > .3) { p.asleep = false; p.calm = 0; p.O.set(p.J); } if (!p.asleep) this.fall(p); continue; } if (!c.on || p.mine && !p.hunts || d2 > Math.max(16, (REAR_OF(BODY) + 1.7) ** 2)) continue;
       const lx = dx * k - dz * s, lz = dx * s + dz * k - BODY.zc, qx = clamp(lx, -BODY.hw, BODY.hw), qz = clamp(lz, -BODY.hl, BODY.hl), ex = lx - qx, ez = lz - qz, e = Math.hypot(ex, ez), R = .25; if (p.leaving) { if (e > R + .05) p.leaving = false; continue; } if (e >= R) continue;
       let nx = 0, nz = 0, pen = 0; if (e > 1e-4) { nx = ex / e; nz = ez / e; pen = R - e; } else { const a = BODY.hw - Math.abs(lx), b = BODY.hl - Math.abs(lz); if (a < b) { nx = Math.sign(lx) || 1; pen = a + R; } else { nz = Math.sign(lz) || 1; pen = b + R; } } const wx = nx * k + nz * s, wz = -nx * s + nz * k, vx = c.vx + c.w * dz, vz = c.vz - c.w * dx, v = vx * wx + vz * wz;
       if (v > 1.7) this.knock(p); else { p.x += wx * pen; p.z += wz * pen; } }
     this.wheels();
   }
   /** From walking to falling: the joints keep their places and the speed of the walk. */
-  private knock(p: Person) { if (p.state === DOWN) return; p.phone = false; const vx = Math.sin(p.yaw) * p.v * STEP, vz = Math.cos(p.yaw) * p.v * STEP; if (p.state === RISE) p.limp = 1; p.soft = false; p.state = DOWN; p.since = 0; p.asleep = false; p.calm = 0; for (let j = 0; j < JOINTS; j++) { const o = j * 3; p.O[o] = p.J[o] - vx; p.O[o + 1] = p.J[o + 1]; p.O[o + 2] = p.J[o + 2] - vz; } this.hits++; const f = Math.hypot(this.car.vx, this.car.vz); this.scare = [p.x, p.z, f > 5 ? 12 : 6]; }
+  private knock(p: Person) { if (p.state === DOWN) return;
+    if (p.hunts) Object.assign(p, { hunts: false, mine: false, act: null, doing: '' });
+    p.phone = false; const vx = Math.sin(p.yaw) * p.v * STEP, vz = Math.cos(p.yaw) * p.v * STEP; if (p.state === RISE) p.limp = 1; p.soft = false; p.state = DOWN; p.since = 0; p.asleep = false; p.calm = 0; for (let j = 0; j < JOINTS; j++) { const o = j * 3; p.O[o] = p.J[o] - vx; p.O[o + 1] = p.J[o + 1]; p.O[o + 2] = p.J[o + 2] - vz; } this.hits++; const f = Math.hypot(this.car.vx, this.car.vz); this.scare = [p.x, p.z, f > 5 ? 12 : 6]; }
   private fall(p: Person) {
     const { body: BODY, profile: { hull: HULL, tops: { roof: ROOF } } } = this.car, FRONT = BODY.hl + BODY.zc, REAR = BODY.hl - BODY.zc, TALL = Math.max(1.36, ROOF - .02);
     const J = p.J, O = p.O, W = this.wld, c = this.car, sc = p.scale, LN = LENGTHS[p.variant], hx = (J[HIL * 3] + J[SHR * 3]) / 2, hz = (J[HIL * 3 + 2] + J[SHR * 3 + 2]) / 2, last = this.spare; last.set(J);

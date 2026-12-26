@@ -90,12 +90,20 @@ export class Sound {
   siren(on: boolean, inside: boolean) {
     this.go('siren', on, inside ? 0.1 : 0.16, inside ? 1100 : 5000, 0.08);
   }
+  /** The sirens of the police cars after the player: metres to each, NaN: silent. */
+  hunted(far: number[], inside: boolean) {
+    for (let k = 0; k < 3; k++) {
+      const d = far[k] ?? NaN,
+        near = 1 / (1 + (d / 28) ** 1.6);
+      this.go(`hunt${k}`, d < 400, near * (inside ? 0.09 : 0.14), (inside ? 900 : 700) + near * (inside ? 700 : 4300), 0.12, 'siren');
+    }
+  }
   /** The horn of the car the player drives. */
   beep(on: boolean, inside: boolean) {
     this.go('beep', on, inside ? 0.13 : 0.2, inside ? 1800 : 7000, 0.012);
   }
   /** `cut`: the highest pitch let through; `soft`: seconds to swell and to fade */
-  private go(name: string, on: boolean, gain: number, cut: number, soft: number) {
+  private go(name: string, on: boolean, gain: number, cut: number, soft: number, sound = name) {
     const c = this.c;
     if (!c || c.state !== 'running') return;
     let h = this.going.get(name);
@@ -111,7 +119,7 @@ export class Sound {
     if (!h) {
       h = { play: c.createBufferSource(), cut: c.createBiquadFilter(), gain: c.createGain() };
       this.going.set(name, h);
-      h.play.buffer = this.bank.get(name)!;
+      h.play.buffer = this.bank.get(sound)!;
       h.play.loop = true;
       h.gain.gain.value = 0;
       h.cut.frequency.value = cut;

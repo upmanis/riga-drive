@@ -10,6 +10,7 @@ const LV = {
   'Map data ©': 'Kartes dati ©', 'Ground heights ©': 'Zemes augstums ©', 'roof heights ©': 'jumtu augstums ©', 'OpenStreetMap contributors': 'OpenStreetMap līdzautori', 'You can drive inside this line': 'Braukt var šīs līnijas iekšpusē', 'Close (M)': 'Aizvērt (M)', 'Click on the map to teleport': 'Noklikšķiniet kartē, lai teleportētos', 'Teleport?': 'Teleportēties?', 'Teleport': 'Teleportēties', 'Cancel': 'Atcelt', 'N': 'Z',
   'Driving view of central Riga': 'Brauciena skats Rīgas centrā', 'Map of the streets around you. Click for the big map.': 'Apkārtējo ielu karte. Noklikšķiniet, lai atvērtu lielo karti.', 'Open the big map (M)': 'Atvērt lielo karti (M)', 'Map of the whole area': 'Visas teritorijas karte', 'Language (G)': 'Valoda (G)',
   'Menu': 'Izvēlne', 'Continue': 'Turpināt', 'Cars in the game': 'Auto spēlē', 'Your car': 'Tavs auto', 'Police': 'Policija', 'Taxi': 'Taksometrs', 'Bolt taxi': 'Bolt taksometrs', 'hp': 'ZS', 'Esc': 'Esc',
+  'Wanted': 'Policija dzenas pakaļ', 'Escaping': 'Policija tevi neredz', 'You got away': 'Tu aizbēgi', 'Caught': 'Tevi noķēra', 'Stopped by the police': 'Policija tevi aiztur',
   'What is new': 'Jaunumi', 'Close': 'Aizvērt',
   'fps': 'kadri/s', 'n/a': 'nav datu', 'M triangles': ' milj. trijstūru', 'draws': 'zīmēšanas izsaukumi',
   'Starting…': 'Notiek palaišana…', 'Loading the city…': 'Ielādē pilsētu…', 'Preparing surfaces and light…': 'Sagatavo virsmas un gaismu…',

@@ -371,12 +371,22 @@ Twenty cars of today drive around, nine models in different colours: a police ca
 
 ### Police chase
 
-A trial, not yet part of the game: `?chase=1` sends the police car of the traffic after you, as soon as there is one on the streets. In the browser's console `game.chase.start()` and `game.chase.stop()` do the same at any time. There are no wanted levels, it makes no arrest, and its siren is silent.
+The police come after you when you hit a person, drive into a police car, take a car while officers see it or during a chase, or steal a police car. `?chase=1` starts wanted, `?police=0` turns it all off; in the browser's console `game.wanted.crime(1)` does what a crime does.
 
-- `src/game/chase.ts`: which way it takes. Near you, with nothing in between, it drives straight at you; otherwise along the way you took; without that, the shortest way through the streets, past red lights. If it loses touch or cannot get free, it goes on from a street you do not see. `EAGER` is the strength of its engine against the real one, `CATCH` what is added when it is far behind.
-- `src/game/pilot.ts`: the officer at the wheel. It presses the pedals and turns the wheel of a `Car` as the player does, slows down for bends, steers around cars, people and walls, and backs up when it is stuck.
+- **How it ends**: held for 3 seconds in a car that stands, or grabbed on foot, you are caught, and go on from the nearest street in your own car. Out of sight for about 20 seconds, you have got away: 3 in which they still know where you are, 16 in which they look around where they lost you.
+- **How many**: one police car at first, two and three after more crimes or a long chase. The second one tries to get in front of you. They take the places of ordinary cars that you do not see, so that there are never more cars than the renderer has room for.
+- **On foot**: if you stand or walk, both officers get out and run after you, for the first seconds a little faster than you. Meanwhile their car is empty, and you can take it.
+- A jump on the big map ends the chase. Key R does not bring you home while you are wanted.
+
+The files, all in `src/game/`:
+
+- `wanted.ts`: the rules, with all their numbers at the top. `police-sign.ts` shows them on the page.
+- `chase.ts`: which way a police car takes. Near you, with nothing in between, it drives straight at you; otherwise along the way you took, or a shorter one through the streets, past red lights and if need be against a one-way street. If it falls far behind out of your sight, another one takes over from a street nearby. `EAGER` is the strength of its engine against the real one, `CATCH` what is added when it is far behind.
+- `pilot.ts`: the officer at the wheel. It presses the pedals and turns the wheel of a `Car` as the player does, slows down for bends, steers around cars, people and walls, turns round with the handbrake, and backs up when it is stuck.
+- `squad.ts`: the officers on foot. `backup.ts`: more police cars, and back to ordinary ones.
 - `src/traffic.ts` moves a car that has a `pilot` with that instead of its own driving, and still works out the collisions.
-- `tools/check-chase.mjs`, part of `npm run check`: it comes, flashes its lamps, stops beside you and goes back to ordinary driving. `node tools/check-chase-far.mjs` lets it hunt a fast car through the city and measures how it does; that takes minutes.
+
+`tools/check-chase.mjs` and `tools/check-wanted.mjs` are part of `npm run check`. `node tools/check-chase-far.mjs` lets a police car hunt a fast car through the city and measures how it does; with `--wanted 1` it plays whole chases and says how they end. That takes minutes.
 
 ## Trams
 
