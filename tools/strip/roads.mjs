@@ -1,0 +1,41 @@
+// Lanes, widths, turning lanes and speed limits of the larger streets in the strip to the airport (data/strip-roads.json), put on the streets of data/osm.json.
+// The file is by number of the original way of OpenStreetMap; null takes a tag away, "source:width": "typical" marks a width that is a guess and not measured.
+// The strip came from Overture Maps, which joins ways: data/strip-pieces.json says which original ways each one holds and at which point each ends
+// (tools/strip/match-pieces.py). A street is cut where its lanes change; the first part keeps its number.
+import { readFileSync } from 'node:fs';
+
+const read = n => JSON.parse(readFileSync(new URL('../../data/' + n, import.meta.url)));
+const ROADS = read('strip-roads.json');
+const PIECES = read('strip-pieces.json');
+
+/** The elements of the map with the tags above. Changes nothing outside the strip. */
+export function stripRoads(elements) {
+  const out = [];
+  let next = 7e12;
+  for (const e of elements) {
+    const pieces = e.type === 'way' && e.strip && e.tags && PIECES[e.id];
+    if (!pieces) {
+      out.push(e);
+      continue;
+    }
+    const parts = [];
+    let from = 0;
+    for (const [id, end] of pieces) {
+      const to = e.nodes.indexOf(end, from + 1);
+      if (to < 0) continue; // the street was drawn anew since
+      const tags = { ...e.tags, ...ROADS[id] };
+      for (const k in tags) if (tags[k] === null) delete tags[k];
+      const last = parts.at(-1);
+      if (last && JSON.stringify(last.tags) === JSON.stringify(tags)) last.to = to;
+      else parts.push({ from, to, tags });
+      from = to;
+    }
+    if (!parts.length) {
+      out.push(e);
+      continue;
+    }
+    parts.at(-1).to = e.nodes.length - 1;
+    parts.forEach((p, i) => out.push({ ...e, id: i ? ++next : e.id, nodes: e.nodes.slice(p.from, p.to + 1), tags: p.tags }));
+  }
+  return out;
+}
