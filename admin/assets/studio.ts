@@ -233,7 +233,7 @@ export class Studio extends RenderModels {
       i = raw.steps ? undo(raw.i) : new Uint32Array(raw.i.slice().buffer),
       wood = 0;
     if (tree) {
-      const t = this.treeLod(v, i);
+      const t = this.treeLod(v, i, lod ? 0 : 0.2);
       v = new Uint8Array(t.v.buffer);
       i = t.i;
       wood = t.wood;

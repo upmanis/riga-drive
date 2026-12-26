@@ -3,7 +3,7 @@
 // All levels of detail share the clumps and differ in how many sprays cover them and how large those are: 0 near, 1 from some 40 m, 2 in the distance.
 import { Mesh, M, add, cross, mul, norm, rng, sub } from './geom.mjs';
 
-const BARK = [0.052, 0.044, 0.036],
+const BARK = [0.112, 0.098, 0.082],
   UP = [0, 1, 0],
   mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t),
   sat = v => Math.max(0, Math.min(1, v)),
@@ -50,9 +50,81 @@ function limb(m, from, to, r0, r1, sides, parts, sag, c = BARK) {
     m.tube(at(a), at(b), r0 + (r1 - r0) * a, r0 + (r1 - r0) * b, sides, c, M.BARK, [0, 0, 0, 0], a * 3);
   }
 }
+/** One round stem through `points`, each [place, radius], with bark that runs on without a seam. */
+function stem(m, points, sides, c = BARK, v = 0) {
+  const base = m.n,
+    round = points[0][1] * 6.283;
+  points.forEach(([p, r], k) => {
+    const before = points[Math.max(0, k - 1)],
+      after = points[Math.min(points.length - 1, k + 1)],
+      d = norm(sub(after[0], before[0])),
+      u = norm(cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])),
+      w = cross(u, d),
+      steep = (before[1] - after[1]) / Math.max(0.01, Math.hypot(...sub(after[0], before[0])));
+    if (k) v += Math.hypot(...sub(p, before[0]));
+    for (let j = 0; j <= sides; j++) {
+      const a = (j / sides) * 6.2832,
+        n = add(mul(u, Math.cos(a)), mul(w, Math.sin(a)));
+      m.vert(add(p, mul(n, r)), norm(add(n, mul(d, steep))), [(j / sides) * round, v], c, M.BARK, [0, 0, 0, 0]);
+    }
+  });
+  for (let k = 0; k + 1 < points.length; k++)
+    for (let j = 0; j < sides; j++) {
+      const a = base + k * (sides + 1) + j,
+        b = a + sides + 1;
+      m.i.push(a, b + 1, a + 1, a, b, b + 1);
+    }
+}
+/** The wood of a tree as it grows: every clump of leaves hangs on the closest part of what is there already, so that boughs part into branches and these into twigs. A bough is as thick as all it carries. from, to: the middle stem */
+function boughs(m, r, from, to, clumps, thick, lod) {
+  const nodes = Array.from({ length: 6 }, (_, k) => {
+    const p = mix(from, to, k / 5);
+    if (k && k < 5) for (const j of [0, 2]) p[j] += (r() - 0.5) * 0.5;
+    return { p, up: k - 1, load: 0 };
+  });
+  const far = q => Math.hypot(q.c[0] - from[0], (q.c[1] - from[1]) * 0.6, q.c[2] - from[2]);
+  for (const q of [...clumps].sort((a, b) => far(a) - far(b))) {
+    let at = 0,
+      least = Infinity;
+    nodes.forEach(({ p }, k) => {
+      const d = sub(q.c, p),
+        l = Math.hypot(...d),
+        // a branch rises, or at least does not fall steeply
+        cost = l * (1.5 - (0.9 * d[1]) / (l + 0.01));
+      if (cost < least && l > 0.3) [least, at] = [cost, k];
+    });
+    const a = nodes[at].p,
+      l = Math.hypot(...sub(q.c, a)),
+      parts = Math.max(1, Math.min(4, Math.round(l / 0.9)));
+    for (let k = 1; k <= parts; k++) {
+      const t = k / parts,
+        p = mix(a, q.c, t);
+      p[1] -= Math.sin(t * Math.PI) * l * 0.1;
+      if (k < parts) for (const j of [0, 1, 2]) p[j] += (r() - 0.5) * 0.28;
+      nodes.push({ p, up: k === 1 ? at : nodes.length - 1, load: k === parts ? 1 : 0 });
+    }
+    if (!lod)
+      for (let i = 0; i < 3; i++) {
+        const a = r() * 6.28,
+          e = add(q.c, [Math.cos(a) * q.r[0] * 0.8, (r() - 0.15) * q.r[1] * 0.9, Math.sin(a) * q.r[2] * 0.8]);
+        nodes.push({ p: e, up: nodes.length - 1 - i, load: 0.2 });
+      }
+  }
+  for (let k = nodes.length - 1; k > 0; k--) nodes[nodes[k].up].load += nodes[k].load;
+  const all = nodes[0].load,
+    radius = n => Math.max(0.007, thick * Math.pow(n.load / all, 0.46));
+  for (let k = 1; k < nodes.length; k++) {
+    const n = nodes[k],
+      o = nodes[n.up],
+      R = radius(n);
+    if (lod && R < 0.022) continue;
+    // a side branch starts as thin as it is, inside the thicker one
+    stem(m, [[o.p, n.up === k - 1 ? Math.min(radius(o), R * 1.35) : R * 1.15], [n.p, R]], lod ? 3 : R > 0.07 ? 7 : R > 0.025 ? 5 : 3, BARK, k * 0.7);
+  }
+}
 /** clumps: { c: centre, r: half sizes }. Sprays over the outside of all of them together, darker where clumps meet and underneath. */
 function cover(m, r, clumps, o, lod) {
-  const { colour, kinds, size, share, lean = 0.5, hang = 0 } = o,
+  const { colour, kinds, size, share, lean = 0.75, hang = 0 } = o,
     s0 = size * [1, 1.85, 2.7][lod],
     middle = mul(
       clumps.reduce((s, q) => add(s, q.c), [0, 0, 0]),
@@ -66,7 +138,7 @@ function cover(m, r, clumps, o, lod) {
     for (const d0 of ball(n, r() * 6)) {
       const d = norm(add(d0, [(r() - 0.5) * 0.4, (r() - 0.5) * 0.4, (r() - 0.5) * 0.4])),
         stray = !hang && r() < 0.12 ? 0.08 : 0,
-        t = [0.95, 0.82, 0.7][lod] - (hang ? 0.15 : 0) - r() * 0.3 - s0 * 0.04 + stray * r(),
+        t = [1.08, 0.88, 0.74][lod] - (hang ? 0.15 : 0) - r() * [0.55, 0.4, 0.3][lod] - s0 * 0.04 + stray * r(),
         p = [q.c[0] + d[0] * a * t, q.c[1] + d[1] * b * t, q.c[2] + d[2] * c * t],
         keen = r(),
         tone = 0.78 + r() * 0.44,
@@ -91,10 +163,10 @@ function cover(m, r, clumps, o, lod) {
 
 /** Parks and wide streets: four crowns, of a lime, a dense maple, an old oak and an ash, which is the last to come into leaf. full: how much of it is leaves */
 const BROAD = [
-  { h: 14.2, w: 4.7, low: 3.4, n: 25, lump: 1.6, full: 0.72, leaf: [0.096, 0.168, 0.046] },
-  { h: 16.4, w: 4.1, low: 3.4, n: 25, lump: 1.5, full: 0.8, leaf: [0.074, 0.138, 0.044] },
-  { h: 13, w: 5.7, low: 3.3, n: 29, lump: 1.6, full: 0.6, leaf: [0.124, 0.162, 0.048] },
-  { h: 15.6, w: 4.7, low: 4.2, n: 23, lump: 1.4, full: 0.52, leaf: [0.1, 0.156, 0.056] },
+  { h: 14.2, w: 4.7, low: 3.4, n: 25, lump: 1.6, full: 0.72, leaf: [0.1, 0.146, 0.044] },
+  { h: 16.4, w: 4.1, low: 3.4, n: 25, lump: 1.5, full: 0.8, leaf: [0.076, 0.12, 0.038] },
+  { h: 13, w: 5.7, low: 3.3, n: 29, lump: 1.6, full: 0.6, leaf: [0.112, 0.143, 0.046] },
+  { h: 15.6, w: 4.7, low: 4.2, n: 23, lump: 1.4, full: 0.52, leaf: [0.096, 0.136, 0.048] },
 ];
 export function broadTree(k, lod) {
   const r = rng(k * 977 + 5),
@@ -114,25 +186,12 @@ export function broadTree(k, lod) {
     });
   }
   clumps.push({ c: [0, mid, 0], r: [B.w * 0.42, half * 0.5, B.w * 0.42] });
-  const n = [9, 5, 3][lod];
-  if (!lod) m.lathe([0, 0, 0], [[0.42, -0.25], [0.29, 0.12], [0.245, 0.5]], n, BARK, M.BARK);
-  m.tube([0, lod ? -0.2 : 0.48, 0], fork, 0.245, 0.2, n, BARK, M.BARK, [0, 0, 0, 0], 0.5);
-  if (lod === 2) m.tube(fork, top, 0.2, 0.05, 3, BARK, M.BARK);
-  if (lod < 2) {
-    limb(m, fork, top, 0.18, 0.05, lod ? 3 : 6, lod ? 2 : 4, 0);
-    clumps.slice(0, -1).forEach((q, j) => {
-      const t = sat((q.c[1] - B.low) / (B.h - B.low) - 0.3) * 0.75,
-        from = mix(fork, top, t);
-      limb(m, from, q.c, 0.12 - 0.05 * t, 0.035, lod ? 3 : 5, lod ? 1 : 2, -0.35);
-      if (!lod)
-        for (let i = 0; i < 2; i++) {
-          const a = r() * 6.28,
-            e = add(q.c, [Math.cos(a) * q.r[0] * 0.7, (r() - 0.2) * q.r[1] * 0.8, Math.sin(a) * q.r[2] * 0.7]);
-          limb(m, mix(from, q.c, 0.55 + r() * 0.4), e, 0.035, 0.012, 3, 1, 0);
-        }
-    });
-  }
-  cover(m, r, clumps, { colour: B.leaf, kinds: [0, 0, 1], size: 1.25, share: B.full }, lod);
+  const n = [11, 5, 3][lod];
+  if (lod) stem(m, [[[0, -0.2, 0], 0.27], [fork, 0.2]], n);
+  else stem(m, [[[0, -0.25, 0], 0.46], [[0, 0.05, 0], 0.35], [[0, 0.3, 0], 0.285], [[0, 0.8, 0], 0.25], [mix([0, 0, 0], fork, 0.65), 0.225], [fork, 0.215]], n);
+  if (lod === 2) stem(m, [[fork, 0.2], [top, 0.05]], 3);
+  else boughs(m, rng(k * 131 + 3), fork, top, clumps.slice(0, -1), 0.215, lod);
+  cover(m, r, clumps, { colour: B.leaf, kinds: [0, 0, 1], size: lod ? 1.25 : 1, share: B.full * (lod ? 1.1 : 0.9) }, lod);
   return m;
 }
 
@@ -149,9 +208,9 @@ export function limeTree(k, lod) {
     mid = (h + low) / 2,
     half = (h - low) / 2,
     n = [10, 5, 3][lod],
-    LIME = [0.09, 0.16, 0.045];
-  if (!lod) m.lathe([0, 0, 0], [[0.38, -0.25], [0.27, 0.1], [0.23, 0.45]], n, BARK, M.BARK);
-  m.tube([0, lod ? -0.2 : 0.43, 0], [0.03, low + 0.25, 0.02], 0.23, 0.19, n, BARK, M.BARK, [0, 0, 0, 0], 0.5);
+    LIME = [0.092, 0.138, 0.042];
+  if (lod) stem(m, [[[0, -0.2, 0], 0.25], [[0.03, low + 0.25, 0.02], 0.19]], n);
+  else stem(m, [[[0, -0.25, 0], 0.4], [[0, 0.05, 0], 0.31], [[0, 0.3, 0], 0.25], [[0, 0.9, 0], 0.222], [[0.03, low + 0.25, 0.02], 0.2]], n);
   if (lod < 2)
     for (let j = 0, L = lod ? 5 : 8; j < L; j++) {
       const a = (j / L) * 6.283 + r() * 0.4,
@@ -160,9 +219,9 @@ export function limeTree(k, lod) {
       limb(m, [0, low - 0.1 + r() * 0.3, 0], elbow, 0.11, 0.08, lod ? 3 : 5, lod ? 1 : 2, -0.12);
       limb(m, elbow, [Math.cos(a) * R, h - 1.2, Math.sin(a) * R], 0.075, 0.02, 3, lod ? 1 : 3, 0);
     }
-  const s0 = 1.42 * [1, 1.8, 2.5][lod],
+  const s0 = 1.42 * [0.8, 1.8, 2.5][lod],
     area = 4 * (2 * w) * (2 * half) + 2 * (2 * w) ** 2,
-    count = Math.round((area * 1.35) / (s0 * s0 * 0.5)),
+    count = Math.round((area * 1.5) / (s0 * s0 * 0.5)),
     p6 = (x, y, z) => Math.pow(Math.pow(Math.abs(x), e) + Math.pow(Math.abs(y), e) + Math.pow(Math.abs(z), e), 1 / e);
   for (const d0 of ball(count, r() * 6)) {
     const d = norm(add(d0, [(r() - 0.5) * 0.24, (r() - 0.5) * 0.24, (r() - 0.5) * 0.24])),
@@ -216,7 +275,7 @@ export function birchTree(k, lod) {
     p = q;
   }
   if (lod < 2) for (const q of clumps) limb(m, [Math.sin(q.c[1] * 0.2) * 0.2, q.c[1] - 1.5, 0], add(q.c, [0, 0.5, 0]), 0.045, 0.015, 3, lod ? 1 : 3, 0.25, [0.1, 0.08, 0.07]);
-  cover(m, r, clumps, { colour: [0.112, 0.18, 0.05], kinds: [2], size: 1.45, share: 0.6, lean: 0.45, hang: 1 }, lod);
+  cover(m, r, clumps, { colour: [0.108, 0.155, 0.048], kinds: [2], size: 1.45, share: 0.6, lean: 0.45, hang: 1 }, lod);
   return m;
 }
 

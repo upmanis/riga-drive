@@ -14,8 +14,8 @@ export class RenderModels extends RenderPrograms {
     for (let i = 27; i < a.length; i += 32) s.add(a[i]);
     return s.has(13) || s.has(15) ? 'Car' : s.size === 1 && s.has(33) ? 'Carved' : '';
   }
-  /** Sorts a tree into solid wood, then every second spray of leaves, then the others. The sprays are squares, of which the shader would test and drop every empty pixel, so they are cut to the outline of the leaves. */
-  protected treeLod(v: Uint8Array, idx: Uint32Array) {
+  /** Sorts a tree into solid wood, then every second spray of leaves, then the others. The sprays are squares, of which the shader would test and drop every empty pixel, so they are cut to the outline of the leaves. Near ones are also raised in the middle like a shallow bowl upside down, so that no side of them is only a line. */
+  protected treeLod(v: Uint8Array, idx: Uint32Array, bowl: number) {
     const from = new Float32Array(v.slice().buffer),
       bytes = new Uint32Array(from.buffer),
       small = new Int8Array(from.buffer),
@@ -36,7 +36,7 @@ export class RenderModels extends RenderPrograms {
         }
       else if (idx[k + 1] === idx[k] + 1) cards.push(idx[k]); // each square is corners 0 1 2, 0 2 3: lower left, lower right, upper right, upper left
     /** which of the four pictures a square shows */ const shape = (c: number) => this.sprays[(from[c * 8 + 4] >= 0.5 ? 1 : 0) + (from[(c + 2) * 8 + 5] >= 0.5 ? 2 : 0)],
-      V = new Float32Array((keep.length + cards.reduce((s, c) => s + shape(c).length, 0)) * 8),
+      V = new Float32Array((keep.length + cards.reduce((s, c) => s + shape(c).length + (bowl ? 1 : 0), 0)) * 8),
       U = new Uint32Array(V.buffer),
       N = new Int8Array(V.buffer),
       O = new Uint8Array(V.buffer);
@@ -44,11 +44,16 @@ export class RenderModels extends RenderPrograms {
     const leaves: number[][] = [[], []];
     let base = keep.length;
     cards.forEach((c, n) => {
-      const cut = shape(c),
+      const rim = shape(c),
+        middle = [0, 1].map(j => rim.reduce((s, q) => s + q[j], 0) / rim.length),
+        cut = bowl ? [...rim, middle] : rim,
         side = (k: number) => [0, 1, 2].map(j => from[(c + k) * 8 + j] - from[c * 8 + j]),
         [a, b] = [side(1), side(3)],
         flat = norm([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]),
-        /** which way the flat picture faces, for vsTwig: its x and z, y is the rest */ [fx, fz] = flat[1] < 0 ? [-flat[0], -flat[2]] : [flat[0], flat[2]];
+        right = norm([a[0], a[1], a[2]]),
+        up = norm([b[0], b[1], b[2]]),
+        long = Math.hypot(b[0], b[1], b[2]),
+        outward = Math.sign([12, 13, 14].reduce((s, j, i) => s + small[c * 32 + j] * flat[i], 0)) || 1;
       cut.forEach(([x, y], k) => {
         const o = (base + k) * 8,
           mix = (a: ArrayLike<number>, step: number, j: number) => {
@@ -59,10 +64,15 @@ export class RenderModels extends RenderPrograms {
         for (const j of [0, 1, 2, 4, 5]) V[o + j] = mix(from, 8, j);
         for (const j of [12, 13, 14]) N[o * 4 + j] = Math.round(mix(small, 32, j));
         O[o * 4 + 29] = Math.round(mix(v, 32, 29));
+        if (k === rim.length) for (const j of [0, 1, 2]) V[o + j] += flat[j] * outward * long * bowl;
+        /** which way this corner of the picture faces, for vsTwig: its x and z, y is the rest */ const tip = bowl && k < rim.length ? 1.1 : 0,
+          f = norm(flat.map((v, j) => v * outward + (right[j] * (x - middle[0]) + up[j] * (middle[1] - y)) * tip) as [number, number, number]),
+          [fx, fz] = f[1] < 0 ? [-f[0], -f[2]] : [f[0], f[2]];
         O[o * 4 + 30] = Math.round((fx * 0.5 + 0.5) * 255);
         O[o * 4 + 31] = Math.round((fz * 0.5 + 0.5) * 255);
       });
-      for (let k = 2; k < cut.length; k++) leaves[n & 1].push(base, base + k - 1, base + k);
+      if (bowl) for (let k = 0; k < rim.length; k++) leaves[n & 1].push(base + rim.length, base + k, base + ((k + 1) % rim.length));
+      else for (let k = 2; k < cut.length; k++) leaves[n & 1].push(base, base + k - 1, base + k);
       base += cut.length;
     });
     const i = new Uint32Array([...solid, ...leaves[0], ...leaves[1]]);
@@ -77,13 +87,13 @@ export class RenderModels extends RenderPrograms {
       is: Uint32Array[] = [];
     let v0 = 0,
       i0 = 0;
-    const lod = (q: { v: number; nv: number; i: number; ni: number; d?: number }, tree: boolean): Lod => {
+    const lod = (q: { v: number; nv: number; i: number; ni: number; d?: number }, tree: boolean, level: number): Lod => {
       let v = u8(q.v, q.nv * 32),
         i = q.d ? undo(u8(q.i, q.ni * 4)) : new Uint32Array(u8(q.i, q.ni * 4).slice().buffer),
         wood = 0,
         half = 0;
       if (tree) {
-        const t = this.treeLod(v, i);
+        const t = this.treeLod(v, i, level ? 0 : 0.2);
         v = new Uint8Array(t.v.buffer);
         i = t.i;
         wood = t.wood;
@@ -112,8 +122,8 @@ export class RenderModels extends RenderPrograms {
       const q: Kind = {
         name: k,
         rough: !!H.fine?.meshes[k],
-        lods: [...(H.fine?.meshes[k]?.map(room) ?? []), ...(H.meshes[k]?.map(m => lod(m, tree)) ?? H.late!.meshes[k].map(room))],
-        far: tree ? 42 : carved ? 13 : 60,
+        lods: [...(H.fine?.meshes[k]?.map(room) ?? []), ...(H.meshes[k]?.map((m, level) => lod(m, tree, level)) ?? H.late!.meshes[k].map(room))],
+        far: tree ? 34 : carved ? 13 : 60,
         mid: tree ? 150 : 28,
         max: carved ? 420 : k.startsWith('win') ? 650 : 900,
         mask: tree || car,

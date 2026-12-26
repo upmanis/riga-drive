@@ -92,7 +92,7 @@ override EDGES: bool = false; // leave out the sprays that the camera sees from 
   if (EDGES) {
     let f = i.e.zw * 2. - 1.;
     let l = vec3f(f.x, sqrt(max(0., 1. - dot(f, f))), f.y);
-    edge = sst(.1, .55, abs(dot(normalize(vec3f(dot(s.r0.xyz, l), dot(s.r1.xyz, l), dot(s.r2.xyz, l))), normalize(F.cam.xyz - w))));
+    edge = sst(.2, .62, abs(dot(normalize(vec3f(dot(s.r0.xyz, l), dot(s.r1.xyz, l), dot(s.r2.xyz, l))), normalize(F.cam.xyz - w))));
   }
   return TO(V.m * vec4f(w, 1.), i.uv, edge);
 }

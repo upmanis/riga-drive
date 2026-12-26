@@ -13,9 +13,11 @@ fn gap(a: f32, wide: f32, cut: f32, at: vec2f) -> bool { return sat((a - cut) / 
 fn foliage(s0: Sf, i: VO, N: vec3f, T: vec3f, t: vec4f, wet: f32) -> Sf {
   var s = s0;
   let wood = sst(.125, .07, t.r);
-  s.a = mix(i.c * t.r * 2., vec3f(.045, .037, .03), wood) * mix(1., .72, wet);
+  // the leaves on top are the youngest: lighter and yellower
+  let age = mix(vec3f(.88, .94, 1.05), vec3f(1.08, 1.03, .92), sst(.25, .75, t.r));
+  s.a = mix(i.c * age * t.r * 2., vec3f(.075, .062, .05), wood) * mix(1., .82, wet);
   s.r = mix(.8, .5, wet);
-  s.n = normalize(N + (T * (t.g - .5) + vec3f(0., .5 - t.b, 0.)) * 1.5);
+  s.n = normalize(N + (T * (t.g - .5) + vec3f(0., .5 - t.b, 0.)) * 2.1);
   s.ao = mix(.2, 1., i.e.y);
   return s;
 }
@@ -26,6 +28,27 @@ fn leafGlow(s: Sf, v: vec3f, sun: vec3f, sh: f32) -> vec3f {
   let round = sat((nl + .35) / 1.35) - sat(nl);
   let through = (.16 + .95 * pow(sat(-dot(v, F.sun.xyz)), 3.)) * (1. - .55 * sat(nl));
   return sunL * s.a * (round * .7 + vec3f(1.05, 1.25, .5) * through);
+}
+/** Cells that touch: x: how far it is to the edge of this one, y and z: which way that edge lies, w: a number of its own */
+fn plates(q: vec2f) -> vec4f {
+  let c = floor(q);
+  var a = vec3f(9.);
+  var b = vec3f(9.);
+  var own = 0.;
+  for (var k = 0; k < 9; k++) {
+    let o = c + vec2f(f32(k % 3), f32(k / 3)) - 1.;
+    let h = h22(o);
+    let d = o + h * .8 + .1 - q;
+    let l = dot(d, d);
+    if (l < a.z) {
+      b = a;
+      a = vec3f(d, l);
+      own = h.x;
+    } else if (l < b.z) { b = vec3f(d, l); }
+  }
+  let to = b.xy - a.xy;
+  let L = max(length(to), .01);
+  return vec4f(dot(a.xy + b.xy, to) * .5 / L, to / L, own);
 }
 /** uv: metres round the stem and up. A pale colour means a birch. */
 fn bark(s0: Sf, uv: vec2f, N: vec3f, T: vec3f, px: f32, wet: f32) -> Sf {
@@ -39,16 +62,16 @@ fn bark(s0: Sf, uv: vec2f, N: vec3f, T: vec3f, px: f32, wet: f32) -> Sf {
     s.a = mix(s.a, vec3f(.05, .045, .04), max(dash * mix(.45, 1., near), foot * .8)) * mix(1., .7, wet);
     return s;
   }
-  let q = vec2f(uv.x * 30. + vnoise(uv * vec2f(7., 4.)) * 3.5, uv.y * 3.6);
-  let e = .35;
-  let ridge = vnoise(q);
-  let tilt = (vnoise(q + vec2f(e, 0.)) - ridge) / e;
-  let fine = vnoise(uv * vec2f(90., 24.));
+  // long plates between furrows that part and meet again
+  let q = vec2f(uv.x * 21. + (vnoise(uv * vec2f(9., 5.)) - .5) * 1.3, uv.y * 4.6 + vnoise(uv * vec2f(5., 1.7)) * 1.5);
+  let p = plates(q);
+  let fine = vnoise(uv * vec2f(150., 34.)) * .6 + vnoise(uv * vec2f(60., 90.)) * .4;
+  let furrow = 1. - sst(.02, .3, p.x + (fine - .5) * .16);
   let moss = sst(.45, .8, vnoise(uv * vec2f(2.3, .7) + 5.)) * .5;
-  s.a *= mix(1., mix(.42, 1.4, sst(.2, .75, ridge)) * mix(.8, 1.2, fine), near) * mix(1., .5, wet);
-  s.a = mix(s.a, s.a * vec3f(.92, 1.15, .7), moss);
-  s.ao *= mix(1., mix(.55, 1., sst(.15, .6, ridge)), near);
-  s.n = normalize(N - T * tilt * .8 * near);
+  s.a *= mix(.8, mix(mix(.78, 1.16, p.w) * mix(.82, 1.18, fine), .3, furrow), near) * mix(1., .55, wet);
+  s.a = mix(s.a, s.a * vec3f(.92, 1.12, .7), moss);
+  s.ao *= mix(1., mix(1., .5, furrow), near);
+  s.n = normalize(N + (T * p.y + vec3f(0., p.z * .25, 0.)) * (.25 + furrow * .9) * near);
   return s;
 }
 /** A clipped hedge: five layers of tufts over the dark inside. uv: metres */

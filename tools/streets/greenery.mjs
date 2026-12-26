@@ -29,7 +29,7 @@ export function treeLook({ at, x, z, sort, road, wall, along }) {
     tall = R(),
     hue = R(),
     light = R(),
-    tint = [0.68 + 0.32 * hue, 0.84 + 0.16 * light, 0.7 + 0.3 * (1 - hue)].map(v => v * (0.76 + 0.24 * light));
+    tint = [0.84 + 0.16 * hue, 0.9 + 0.1 * light, 0.78 + 0.22 * (1 - hue)].map(v => v * (0.8 + 0.2 * light));
   if (sort === 'fir') {
     const s = (0.72 + chance * 0.42) * Math.sqrt(area);
     return { kind: 'treeFir' + (tall < 0.6 ? 0 : 1), trunk, yaw: any, s: [s, s * (0.9 + light * 0.25), s], tint };
