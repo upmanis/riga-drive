@@ -30,6 +30,14 @@ export async function bridgeEnds({ tiles, fetchTile, T, origin: [X, Z] }) {
     if (w.tags.indoor) continue;
     for (const n of new Set([w.nodes[0], w.nodes.at(-1)])) from.set(n, [...(from.get(n) ?? []), w]);
   }
+  const houses = areas
+    .filter(b => isBuilding(b) && b.tags.building !== 'roof')
+    .map(b => {
+      const xs = b.rings[0].map(p => p[0]),
+        zs = b.rings[0].map(p => p[1]);
+      return { ring: b.rings[0], box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
+    });
+  const inHouse = ([x, z]) => houses.some(({ ring, box }) => x >= box[0] && x <= box[2] && z >= box[1] && z <= box[3] && inPoly(ring, x, z));
   for (const a of decks) {
     const r = a.rings[0];
     for (const w of onBridges) {
@@ -59,8 +67,7 @@ export async function bridgeEnds({ tiles, fetchTile, T, origin: [X, Z] }) {
           for (let s = 0; s < D && gone < FAR; s += STEP, gone += STEP) walk.push([a[0] + ((b[0] - a[0]) * s) / D, a[1] + ((b[1] - a[1]) * s) / D]);
         }
         // no ground is drawn under a house
-        const houses = areas.filter(b => isBuilding(b) && b.tags.building !== 'roof' && walk.some(p => inPoly(b.rings[0], ...p)));
-        if (houses.length) continue;
+        if (walk.some(inHouse)) continue;
         walks.push({ name: two.get(a.key), way: w.id, walk });
         ends.add(two.get(a.key));
       }

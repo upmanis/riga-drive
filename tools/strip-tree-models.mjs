@@ -1,6 +1,6 @@
 // The trees and bushes of the strip to the airport: each stands where the laser scan has it and has its height and width, see strip-trees.mjs.
 // Their shapes are those of the city's own trees, in the same May leaf, see trees.mjs.
-import { norm } from './geom.mjs';
+import { M, norm } from './geom.mjs';
 
 const TAU = Math.PI * 2;
 /** kind: [model, how many of it, height and width of the model in metres, metres of trunk radius for each metre of height] */
