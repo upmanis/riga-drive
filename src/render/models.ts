@@ -1,6 +1,6 @@
 // The shared models of the city: one buffer for all, their levels of detail, and those that come later.
 import type { World } from '../world';
-import { undo, OUTLINE, type Lod, type Kind, INST, FARS, MODELS } from './types';
+import { undo, OUTLINE, type Lod, type Kind, INST, FARS, MODELS, QUERIES } from './types';
 import { RenderPrograms } from './programs';
 
 export class RenderModels extends RenderPrograms {
@@ -140,14 +140,15 @@ export class RenderModels extends RenderPrograms {
     });
     const d = this.d,
       total = MODELS + 37 * H.max.inst,
-      n = 36 * H.max.cells + H.max.rim + FARS;
+      n = 36 * H.max.cells + H.max.rim + FARS,
+      most = Math.min(n, QUERIES);
     this.spots = new Float32Array(total * 6);
     this.placed = d.createBuffer({ size: total * INST, usage: 136 });
     d.queue.writeBuffer(this.placed, 0, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]));
     this.ask = {
-      q: d.createQuerySet({ type: 'occlusion', count: n }),
-      r: d.createBuffer({ size: n * 8, usage: 516 }),
-      m: d.createBuffer({ size: n * 8, usage: 9 }),
+      q: d.createQuerySet({ type: 'occlusion', count: most }),
+      r: d.createBuffer({ size: most * 8, usage: 516 }),
+      m: d.createBuffer({ size: most * 8, usage: 9 }),
       box: d.createBuffer({ size: n * 24, usage: 40 }),
       busy: false,
       cut: 0,
