@@ -34,6 +34,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `tools/monument/` | Its sculptures, made in code after photographs: body parts, faces and cloth (`kit`), the four corner groups, the figures, the reliefs, and the thinning of their surfaces |
 | `…/detailed/meierovica-18` | The house at Meierovica bulvāris 18 with McDonald's. The names and arches are trademarks of McDonald's Corporation, shown only because they are on the real building; `BRANDS=0 npm run cities` builds it without them |
 | `…/detailed/apsara` | The Apsara tea house (now Tējo) by the canal, Krišjāņa Barona iela 2A: glass octagon, timber frame, slatted pagoda roof, as in photographs from about 2013. `BRANDS=0 npm run cities` builds it without the signs |
+| `…/detailed/kolonade` | The restaurant Kolonāde beside the Laima clock: red pavilion inside a colonnade of Ionic columns, glass wing and terrace with awnings. The back and the glass wing are a guess. The name is a trademark of its owner, shown only because it is on the real building; `BRANDS=0 npm run cities` builds it without |
 | `tools/laima.mjs` | The Laima clock: lit letter panels, name bands, screen, four dials |
 | `…/detailed/opera` | The National Opera: columned portico, old house, stage house and the new hall of 2001 |
 | `…/detailed/national-theatre` | The Latvian National Theatre: front with the two atlases and the arms of Riga, curved terraces, cupolas and stage house. The park side mirrors the Kronvalda bulvāris side, and the low wing at the back is a guess: no open photograph shows it |
