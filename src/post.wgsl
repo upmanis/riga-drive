@@ -20,6 +20,13 @@ fn tm(c: vec3f) -> vec3f { return c / (1. + max(c.r, max(c.g, c.b))); } fn itm(c
 fn hist(uv: vec2f) -> vec3f { let sz = F.out.xy; let p = uv * sz; let c = floor(p - .5) + .5; let f = p - c; let w0 = f * (-.5 + f * (1. - .5 * f)); let w1 = 1. + f * f * (-2.5 + 1.5 * f); let w2 = f * (.5 + f * (2. - 1.5 * f)); let w3 = f * f * (-.5 + .5 * f); let w12 = w1 + w2; let a = (c - 1.) / sz; let b = (c + w2 / w12) / sz; let d = (c + 2.) / sz; // Catmull-Rom, 5 taps
   var r = textureSampleLevel(t1, s, vec2f(b.x, a.y), 0.).rgb * w12.x * w0.y + textureSampleLevel(t1, s, vec2f(a.x, b.y), 0.).rgb * w0.x * w12.y + textureSampleLevel(t1, s, b, 0.).rgb * w12.x * w12.y + textureSampleLevel(t1, s, vec2f(d.x, b.y), 0.).rgb * w3.x * w12.y + textureSampleLevel(t1, s, vec2f(b.x, d.y), 0.).rgb * w12.x * w3.y; let w = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y; return max(r / w, vec3f(0.)); }
 @fragment fn down(i: SO) -> @location(0) vec4f { let e = 1. / vec2f(textureDimensions(t0)); var c = vec3f(0.); for (var y = -1.; y < 2.; y += 2.) { for (var x = -1.; x < 2.; x += 2.) { let q = textureSampleLevel(t0, s, i.uv + vec2f(x, y) * e, 0.).rgb; c += min(q, vec3f(60.)); } } return vec4f(c / 4., 1.); }
+/** as `down`, with the fourth channel: smaller copies of the mirror image */
+@fragment fn downAll(i: SO) -> @location(0) vec4f {
+  let e = 1. / vec2f(textureDimensions(t0));
+  var c = vec4f(0.);
+  for (var y = -1.; y < 2.; y += 2.) { for (var x = -1.; x < 2.; x += 2.) { c += min(textureSampleLevel(t0, s, i.uv + vec2f(x, y) * e, 0.), vec4f(60.)); } }
+  return c / 4.;
+}
 @fragment fn up(i: SO) -> @location(0) vec4f { let e = 1. / vec2f(textureDimensions(t0)); var c = vec3f(0.); for (var k = 0; k < 8; k++) { let a = f32(k) * .7854; c += textureSampleLevel(t0, s, i.uv + vec2f(cos(a), sin(a)) * e * 1.3, 0.).rgb; } return vec4f(c / 8., 1.); }
 @fragment fn copy(i: SO) -> @location(0) vec4f { return textureSampleLevel(t0, s, i.uv, 0.); }
 fn agx(c0: vec3f) -> vec3f { let m = mat3x3f(.842479062253094, .0423282422610123, .0423756549057051, .0784335999999992, .878468636469772, .0784336, .0792237451477643, .0791661274605434, .879142973793104); var v = m * c0; v = clamp((log2(max(v, vec3f(1e-10))) + 12.47393) / 16.5, vec3f(0.), vec3f(1.)); let x2 = v * v; let x4 = x2 * x2; v = 15.5 * x4 * x2 - 40.14 * x4 * v + 31.96 * x4 - 6.868 * x2 * v + .4298 * x2 + .1191 * v - .00232;

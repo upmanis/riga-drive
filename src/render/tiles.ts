@@ -27,7 +27,7 @@ export class RenderTiles extends RenderModels {
     }
   }
   protected refresh() {
-    this.cells = [...[...this.parts.values()].flatMap(p => p.cells), ...this.fars.values()];
+    this.cells = [...[...this.parts.values()].flatMap(p => p.cells), ...[...this.fars.values()].filter(c => !c.spare)];
     this.water = [...this.parts.values()].flatMap(p => p.water);
     this.grass?.reset();
   }
@@ -187,8 +187,8 @@ export class RenderTiles extends RenderModels {
     );
     this.refresh();
   }
-  /** Shows exactly these tiles in their simple version. m: first index, number of indices, bounds from the tile's corner. */
-  setFar(l: { key: string; ox: number; oz: number; gpu: Geometry; m: number[] }[]) {
+  /** Shows exactly these tiles in their simple version; those that are loaded in full only in the mirror image, and there from afar. m: first index, number of indices, bounds from the tile's corner. */
+  setFar(l: { key: string; ox: number; oz: number; gpu: Geometry; m: number[]; spare: boolean }[]) {
     const id0 = this.asks - FARS,
       want = new Set(l.map(q => q.key));
     for (const [k, c] of this.fars)
@@ -196,9 +196,9 @@ export class RenderTiles extends RenderModels {
         this.farFree.push(c.id - id0);
         this.fars.delete(k);
       }
-    for (const { key, ox, oz, gpu, m } of l) {
+    for (const { key, ox, oz, gpu, m, spare } of l) {
       const old = this.fars.get(key);
-      if (old && old.part.v === gpu.v) continue;
+      if (old && old.part.v === gpu.v && old.spare === spare) continue;
       const n = old ? old.id - id0 : this.farFree.pop();
       if (n === undefined) break;
       const at = DIST + n,
@@ -208,6 +208,7 @@ export class RenderTiles extends RenderModels {
           runs: [],
           mesh: m.map((v, k) => (k === 2 || k === 5 ? v + ox : k === 4 || k === 7 ? v + oz : v)),
           hidden: false,
+          spare,
           part: { ...gpu, at },
           id: id0 + n,
         };

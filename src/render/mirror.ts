@@ -8,6 +8,13 @@ export type Waters = number[][];
 const ACROSS = [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9],
   DOWN = [-0.95, -0.7, -0.45, -0.25, -0.1, 0.02];
 
+const WAYS = [
+  [1, 0],
+  [0.7, 0.7],
+  [0, 1],
+  [0.7, -0.7],
+];
+
 export interface SeenWater {
   /** level of the water that fills most of the picture */ y: number;
   /** how much of the lower part of the picture it fills, 0 to 1 */ share: number;
@@ -17,7 +24,7 @@ export interface SeenWater {
 /** Looks along some lines through the picture for the first ground or water they meet. ivp: from the picture back to the city. */
 export function seenWater(W: World, waters: Waters, ivp: M4, eye: V3): SeenWater | undefined {
   if (!waters.length) return undefined;
-  const levels = new Map<number, { n: number; far: number }>();
+  const levels = new Map<number, { n: number; far: number; at: number[] }>();
   let all = 0;
   for (const v of DOWN)
     for (const u of ACROSS) {
@@ -34,17 +41,40 @@ export function seenWater(W: World, waters: Waters, ivp: M4, eye: V3): SeenWater
         const w = W.field(2, x, z, y) > 0.2 ? waters.find(b => x >= b[0] && x <= b[3] && z >= b[2] && z <= b[5]) : undefined;
         if (w ? y > w[6] : y > W.land(x, z, y)) continue;
         if (w) {
-          const t = levels.get(w[6]) ?? { n: 0, far: 0 };
+          const t = levels.get(w[6]) ?? { n: 0, far: 0, at: [] };
           t.n++;
-          t.far = Math.max(t.far, s);
+          if (s > t.far) {
+            t.far = s;
+            t.at = [x, z];
+          }
           levels.set(w[6], t);
         }
         break;
       }
     }
   let best: SeenWater | undefined;
-  for (const [y, { n, far }] of levels) if (y < eye[1] - 0.15 && (!best || n / all > best.share)) best = { y, share: n / all, wide: far > 60 };
+  let at: number[] = [];
+  for (const [y, t] of levels)
+    if (y < eye[1] - 0.15 && (!best || t.n / all > best.share)) {
+      best = { y, share: t.n / all, wide: false };
+      at = t.at;
+    }
+  if (best) best.wide = across(W, at, best.y) > 90;
   return best;
+}
+/** how many metres of water lie around a spot in the narrowest of four directions */
+function across(W: World, [x, z]: number[], y: number) {
+  let least = Infinity;
+  for (const [a, b] of WAYS) {
+    let sum = 0;
+    for (const side of [-1, 1]) {
+      let s = 8;
+      while (s < 100 && W.here(x + a * s * side, z + b * s * side) && W.field(2, x + a * s * side, z + b * s * side, y) > 0.2) s += 8;
+      sum += s;
+    }
+    least = Math.min(least, sum);
+  }
+  return least;
 }
 
 /** Changes how a projection counts depth, so that nothing below a level plane is drawn: what lies under the water would stand in front of what it mirrors. m: from the city, already mirrored, to the picture. */

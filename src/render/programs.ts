@@ -33,6 +33,7 @@ import { inks, posterInks } from '../citysigns';
 import { HDR, D, SH } from './types';
 import { RenderBase } from './base';
 import { BirdsDraw } from './birds';
+import { Glints } from './glints';
 import { SPRAYS, LEVELS } from './leaves';
 
 export class RenderPrograms extends RenderBase {
@@ -277,6 +278,7 @@ export class RenderPrograms extends RenderBase {
       ...(
         [
           ['down', HDR],
+          ['downAll', HDR],
           ['zdown', 'r32float'],
           ['ssao', 'r8unorm', this.L.raw],
           ['blur', 'r8unorm'],
@@ -286,6 +288,7 @@ export class RenderPrograms extends RenderBase {
         ] as [string, GPUTextureFormat, GPUBindGroupLayout?][]
       ).map(([k, f, l]) => later(k + f, this.post(k, f, l))),
       later('upAdd', this.post('up', HDR, this.L.post, { color: { srcFactor: 'constant', dstFactor: 'one-minus-constant' }, alpha: {} })),
+      later('adapt', this.post('copy', HDR, this.L.post, { color: { srcFactor: 'constant', dstFactor: 'one-minus-constant' }, alpha: {} })),
     ]);
     programs.catch(() => {}); // reported below
     this.mirrors = async () => {
@@ -368,7 +371,8 @@ export class RenderPrograms extends RenderBase {
     this.people = new PeopleDraw(d, scene, this.L.scene, this.L.depth, this.vb);
     this.grass = new GrassDraw(d, scene, this.L.scene, this.L.depth, this.vb, this.T.field, this.T.land, this.S.r);
     this.birds = new BirdsDraw(d, scene, this.L.scene, this.L.depth, buffers, this.vb);
-    await Promise.all([programs, leaves, ...[this.people.init(), this.grass.init(), this.birds.init(), this.sky.init(this.L.view)].map(step)]);
+    this.glints = new Glints(d, this.ub, this.vb, common);
+    await Promise.all([programs, leaves, this.glints.init(), ...[this.people.init(), this.grass.init(), this.birds.init(), this.sky.init(this.L.view)].map(step)]);
   }
   /** The sprays of leaves on the trees, painted in a worker while the programs are prepared. */
   protected leaves() {

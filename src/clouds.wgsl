@@ -76,10 +76,14 @@ fn heap(q: vec2f) -> f32 {
   return clamp((n - (1. - c)) / .34 + U.sun.w * U.sun.w * .75, 0., 1.);
 }
 /// x: density; y: height within the cloud, 0 to 1. rough: without the fine edge
-fn vapour(p: vec3f, h: f32, rough: bool) -> f32 {
+fn vapour(p: vec3f, h0: f32, rough: bool) -> f32 {
   let q = p + vec3f(U.wind.x, 0., U.wind.y);
   let c = heap(q.xz);
   if (c <= 0.) { return 0.; }
+  // the base is not a plane: it hangs down in lumps, and rags of it are torn off
+  let sag = (1. - grain(q * vec3f(1., .4, 1.), 1900.).g) * .15 + (1. - grain(q * vec3f(1., .4, 1.) + 500., 640.).g) * .075;
+  let h = h0 - sag * sst(.45, .0, h0);
+  if (h <= 0.) { return 0.; }
   let top = mix(.22 + .78 * c, .55 + .45 * grain(q * vec3f(1., 0., 1.), 9000.).r, U.sun.w);
   let y = h / top;
   if (y >= 1.) { return 0.; }
@@ -91,7 +95,7 @@ fn vapour(p: vec3f, h: f32, rough: bool) -> f32 {
   if (!rough) {
     let g = grain(q, 760.).g * .62 + grain(q + 300., 330.).g * .38;
     let f = mix(1. - g, g, sst(.12, .02, h)); // billows, and wisps at the base
-    d = lift(d, f * .55 * (1. - sst(.0, .75, d)), 1.);
+    d = lift(d, f * .55 * (1. - sst(.0, .75, d)), 1.) * mix(1., .35 + 1.5 * f, .8 * sst(.5, .1, h));
   }
   return d * mix(1., 1.5, h) * mix(1., .75, U.sun.w);
 }
@@ -157,7 +161,7 @@ struct PO { @builtin(position) p: vec4f };
       for (var j = 0; j < 5; j++) {
         let q = p + sun * (at + s * .5);
         let hq = h + sun.y * (at + s * .5) / thick;
-        if (hq < 1. && hq > 0.) { on += vapour(q, hq, true) * s; }
+        if (hq < 1. && hq > 0.) { on += vapour(q, hq, j > 1) * s; }
         at += s;
         s *= 2.1;
       }

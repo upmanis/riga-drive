@@ -26,7 +26,7 @@ fn land(p: vec2f) -> f32 {
 // another slope, the mirrored ray is followed for some metres to find the shift
 fn mirrored(w: vec3f, n: vec3f, v: vec3f, uv: vec2f) -> vec2f {
   let q = w + reflect(-v, n) * 18.;
-  let c = F.vpNJ * vec4f(q - 2. * (dot(F.mirror.xyz, q) + F.mirror.w) * F.mirror.xyz, 1.);
+  let c = F.mirrorVP * vec4f(q - 2. * (dot(F.mirror.xyz, q) + F.mirror.w) * F.mirror.xyz, 1.);
   if (c.w < .1) { return uv; }
   return uv + clamp(c.xy / c.w * vec2f(.5, -.5) + .5 - uv, vec2f(-.25), vec2f(.25));
 }
@@ -80,10 +80,11 @@ fn lampLight(c0: vec3f, i: VO, s: Sf, mat: u32, v: vec3f, da: vec3f, f0: vec3f, 
       let d = L.xyz - i.w;
       let d2 = dot(d, d);
       let ln = d * inverseSqrt(d2);
-      var at = sat(1. - d2 / 676.);
-      at *= at / (d2 + .8);
       let mast = L.w > .7;
-      at *= select(26., 95. * sst(.02, .55, ln.y), mast);
+      var at = sat(1. - d2 * d2 / select(41000., 410000., mast)); // dark at 14 and at 25 metres: up to there the list of a square names the lamp
+      at *= at / (d2 + select(.8, 20., mast)); // the lamp of a mast is no point: a wall close to it must not burn out
+      // the lamp of a mast throws more light to the sides than down, so that the road between two of them is nearly as bright as below one
+      at *= select(34., 72. * sst(.12, .42, ln.y) / max(ln.y * ln.y * ln.y, .16), mast);
       let col = select(vec3f(1., .62, .3), vec3f(1., .74, .46), mast) * at * F.par.y;
       c += col * da * sat(dot(s.n, ln)) / PI;
       if (!glass || ground) { c += col * ggx(s.n, v, ln, max(s.r, .14), f0) * .55; }

@@ -20,6 +20,7 @@ export class Renderer extends RenderPasses {
   protected lastEye?: V3;
   /** speed of the camera, for the slant of the rain */ protected drift: V3 = [0, 0, 0];
   protected seenAt = 0;
+  /** seconds since the last picture */ private dt = 0;
   /** the rest, once prepare() is done and the city is there */
   init(W: World) {
     const d = this.d,
@@ -35,6 +36,7 @@ export class Renderer extends RenderPasses {
     } // street plates, house numbers, businesses, posters: painted tile by tile. The first corner stays dark, for signs without a place
     const gridB = (this.gridB = d.createBuffer({ size: 36 * 1024 * 16, usage: 136 })),
       lightB = (this.lightB = d.createBuffer({ size: 36 * Math.max(1, H.max.lights) * 16, usage: 136 })); // up to 8 strongest lamps per 8 m cell
+    this.glints.lamps(lightB);
     const cfg: Record<string, Partial<Kind>> = {
       ...Object.fromEntries(Array.from({ length: 8 }, (_, k) => ['signal' + k, { max: 260 }])),
       planter: { max: 160 },
@@ -99,11 +101,14 @@ export class Renderer extends RenderPasses {
     this.mirrorOld = true;
     old.forEach(o => o.destroy());
   }
-  /** `smooth` keeps the picture collected so far, for light that changes little by little; sunrise and sunset still start afresh, because shadows and bounced light switch on or off there */
+  /** sunrise or sunset: shadow maps and bounced light are for something else from now on, though the picture hardly changes */ private turned = false;
+  /** `smooth` keeps the picture collected so far, for light that changes little by little */
   setMood(m: Mood, smooth = false) {
     const sunlit = (q?: Mood) => !!q && q.sunI > 0 && q.shadow > 0;
-    if (!smooth || sunlit(this.mood) !== sunlit(m)) this.frame = 0;
-    if (!smooth) this.sky?.cut();
+    if (!smooth) {
+      this.frame = 0;
+      this.sky?.cut();
+    } else if (sunlit(this.mood) !== sunlit(m)) this.turned = this.mirrorOld = true;
     this.mood = m;
     this.skyDirty = true;
   }
@@ -152,6 +157,7 @@ export class Renderer extends RenderPasses {
       T.h1 = this.tex(ow, oh, HDR);
     }
     for (const k of ['g0', 'g1', 'gi']) T[k] = this.tex(w / b, h / b, HDR);
+    T.glare ??= this.tex(4, 4, HDR);
     if (again) this.bloom = [1, 2, 3, 4, 5, 6].map(k => this.tex(ow >> k, oh >> k, HDR));
     const bg = (...a: Parameters<Renderer['pe']>) => this.d.createBindGroup({ layout: this.L.post, entries: this.pe(...a) }),
       V = (t: GPUTexture) => t.createView();
@@ -178,10 +184,11 @@ export class Renderer extends RenderPasses {
     this.G.taa1 = bg(V(T.hdr), V(T.h0), V(T.vel), V(T.depth));
     for (const k of [0, 1]) {
       this.G['b' + k] = bg(V(k ? T.h1 : T.h0));
-      this.G['f' + k] = bg(V(k ? T.h1 : T.h0), V(this.bloom[0]), V(this.bloom[5]));
+      this.G['f' + k] = bg(V(k ? T.h1 : T.h0), V(this.bloom[0]), V(T.glare));
     }
     this.G.rain = this.d.createBindGroup({ layout: this.L.rain, entries: this.pe(V(T.dummy), V(T.dummy), V(this.bloom[5]), V(T.depth)) });
     for (let k = 0; k < 6; k++) this.G['bl' + k] = bg(V(this.bloom[k]));
+    this.G.adapt = bg(V(this.bloom[5]));
   }
   render(v: View, car: CarState, others = this.others) {
     this.others = others;
@@ -196,6 +203,7 @@ export class Renderer extends RenderPasses {
         p = this.lastEye ?? v.eye;
       if (dt > 0) this.drift = this.drift.map((q, k) => q + ((v.eye[k] - p[k]) / Math.max(dt, 0.004) - q) * Math.min(1, dt * 12)) as V3;
       this.seenAt = car.time;
+      this.dt = Math.max(0, dt);
     }
     this.lastEye = v.eye; // a camera cut: drop the history
     this.resize();
@@ -227,8 +235,11 @@ export class Renderer extends RenderPasses {
     const vp = mul(pj, view),
       sd = norm(M.sun),
       top: V3 = M.sunI > 0 ? sd : norm([0.05, 1, 0.03]); /* without sun the maps look at the sky overhead */
-    const mirror = this.mirrorDue(vpNJ, v.eye);
-    if (mirror) this.plane = this.level(v, invert(vpNJ));
+    const mirror = this.mirrorDue(vpNJ);
+    if (mirror) {
+      this.plane = this.level(v, invert(vpNJ));
+      this.mirrorVP = vpNJ;
+    }
     const [nx, ny, nz, nd] = this.plane,
       mir = new Float32Array([
         1 - 2 * nx * nx,
@@ -253,7 +264,7 @@ export class Renderer extends RenderPasses {
       floor = this.W.land(v.eye[0], v.eye[2]);
     const fwd = norm([v.at[0] - v.eye[0], v.at[1] - v.eye[1], v.at[2] - v.eye[2]]),
       every = [1, 3, 15] /* with the mirror on frames 0, 3, 6…, no two of the slow steps share a frame */,
-      due = every.map((n, k) => M.shadow > 0 && (this.frame < 3 || this.frame % n === k % n)),
+      due = every.map((n, k) => M.shadow > 0 && (this.frame < 3 || this.turned || this.frame % n === k % n)),
       sv: M4[] = [15, 62, 230].map((r, k) => {
         if (!due[k] && this.sv[k]) return this.sv[k];
         const o = r * [0.75, 0.45, 0][k],
@@ -287,10 +298,11 @@ export class Renderer extends RenderPasses {
     f.set(others.lights, O.traffic + NEAR * 8);
     f.set(this.plane, O.traffic + NEAR * 8 + 8);
     f.set(
-      [M.rain, 1.1, -0.6, STREAK, ...this.drift, 0, ...car.focus, +others.at.some((s, k) => k % 8 === 7 && s >= 4), +car.own, M.sunI > 0 ? 0 : M.dome, v.lens ?? LENS, beacons],
+      [M.rain, 1.1, -0.6, STREAK, ...this.drift, M.fill, ...car.focus, +others.at.some((s, k) => k % 8 === 7 && s >= 4), +car.own, M.sunI > 0 ? 0 : M.dome, v.lens ?? LENS, beacons],
       O.traffic + NEAR * 8 + 12,
     );
     f.set(others.beacons.slice(0, beacons * 4), O.traffic + NEAR * 8 + 28);
+    f.set(this.mirrorVP, O.traffic + NEAR * 8 + 28 + BEACONS * 4);
     f.set([...v.eye, car.time], O.cam);
     f.set([...sd, M.sunI], O.sun);
     f.set([...M.sunCol, M.shadow], O.sunCol);
@@ -361,7 +373,7 @@ export class Renderer extends RenderPasses {
       const k = this.flip;
       this.quad(e, this.P.bouncefs, this.G['bo' + k], [V(k ? this.T.g1 : this.T.g0)], 'bounce');
       this.quad(e, this.P.bouncesoft, this.G['bs' + k], [V(this.T.gi)], 'bounceSoft');
-    } else if (!this.frame) e.beginRenderPass({ colorAttachments: [{ view: V(this.T.gi), loadOp: 'clear', storeOp: 'store' }] }).end();
+    } else if (!this.frame || this.turned) e.beginRenderPass({ colorAttachments: [{ view: V(this.T.gi), loadOp: 'clear', storeOp: 'store' }] }).end();
     if (mirror) {
       this.mirrorOld = false;
       const r = e.beginRenderPass({
@@ -373,11 +385,12 @@ export class Renderer extends RenderPasses {
         timestampWrites: this.time('mirror'),
       });
       if (this.P.refl) {
-        this.bundle(r, rvp, v.eye, 'refl', 1, this.seenWater?.wide ? 700 : 260, 260);
+        this.bundle(r, rvp, v.eye, 'refl', 1, this.seenWater?.wide ? 1500 : 260, 260);
         this.sky.behind(r, true);
+        if (M.lamps > 0.01 && !this.skip.has('glints')) this.glints.draw(r, true, 1);
       }
       r.end();
-      this.mips(this.T.refl, 1, e);
+      this.mips(this.T.refl, 1, e, 'downAll');
     }
     {
       const r = e.beginRenderPass({
@@ -390,6 +403,7 @@ export class Renderer extends RenderPasses {
       });
       this.bundle(r, vp, v.eye, 'main', 0);
       this.sky.behind(r);
+      if (M.lamps > 0.01 && !this.skip.has('glints')) this.glints.draw(r, false, 0);
       r.end();
     }
     const n = this.flip;
@@ -405,6 +419,15 @@ export class Renderer extends RenderPasses {
       r.draw(3);
       r.end();
     }
+    {
+      const r = e.beginRenderPass({ colorAttachments: [{ view: V(this.T.glare), loadOp: 'load', storeOp: 'store' }] }),
+        part = this.frame < 4 ? 1 : 1 - Math.exp(-this.dt * 3.5);
+      r.setPipeline(this.P.adapt);
+      r.setBlendConstant([part, part, part, part]);
+      r.setBindGroup(0, this.G.adapt);
+      r.draw(3);
+      r.end();
+    } // what the exposure goes by follows the picture within half a second, as an eye does
     this.quad(
       e,
       this.fsq('final_', this.fmt),
@@ -469,5 +492,6 @@ export class Renderer extends RenderPasses {
     this.prevVP = vpNJ;
     this.prevDyn = mats;
     this.frame++;
+    this.turned = false;
   }
 }

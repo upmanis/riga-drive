@@ -4,6 +4,7 @@ import type { SkyDraw } from './sky';
 import { PeopleDraw } from '../people';
 import { GrassDraw } from '../grass';
 import type { BirdsDraw } from './birds';
+import type { Glints } from './glints';
 import type { World } from '../world';
 import type { M4 } from '../math';
 import { type Mood, type Kind, type Part, type Cell, type Draw, FU, FARS } from './types';
@@ -53,6 +54,7 @@ export class RenderBase {
   protected mood!: Mood;
   protected skyDirty = true;
   protected sky!: SkyDraw;
+  /** street lamps in the distance, see glints.ts */ protected glints!: Glints;
   protected P: Record<string, GPURenderPipeline> = {};
   protected L: Record<string, GPUBindGroupLayout> = {};
   protected T: Record<string, GPUTexture> = {};
@@ -92,9 +94,9 @@ export class RenderBase {
     b.unmap();
     return b;
   }
-  protected mips(t: GPUTexture, layers = 1, enc?: GPUCommandEncoder) {
+  protected mips(t: GPUTexture, layers = 1, enc?: GPUCommandEncoder, how = 'down') {
     const e = enc ?? this.d.createCommandEncoder(),
-      p = this.fsq('down', t.format);
+      p = this.fsq(how, t.format);
     for (let l = 0; l < layers; l++)
       for (let m = 1; m < t.mipLevelCount; m++) {
         const g = this.d.createBindGroup({
