@@ -32,6 +32,20 @@ fn weather(uv: vec2f, y: f32, wet: f32) -> vec3f {
   return mix(vec3f(.93, .92, .9), vec3f(1.05), big) * mix(vec3f(1.), vec3f(.76, .735, .69), run * .55) * mix(vec3f(1.), vec3f(.74, .71, .66), foot * .7) *
     mix(.965, 1.03, mot) * mix(vec3f(1.), vec3f(.66, .64, .6), splash * .75) * mix(vec3f(1.), vec3f(1.05, 1.045, 1.03), mended) * mix(1., .86, wet * sst(5., .0, y));
 }
+/// Soot under cornices and streaks under sills. k: 1 right under the ledge, fading to 0 below it, baked by soil() in tools/detail.mjs
+/// at: place in the city, no two houses are as dirty
+fn drips(uv: vec2f, k: f32, at: vec2f) -> vec3f {
+  if (k <= .01) { return vec3f(1.); }
+  let run = vnoise(vec2f(uv.x * 5.7, uv.y * .3)) * .55 + vnoise(vec2f(uv.x * 17., uv.y * .6)) * .45;
+  let streak = sst(.0, .4, k + run - 1.05);
+  let old = mix(.35, 1.1, vnoise(at * .05 + 7.));
+  return mix(vec3f(1.), vec3f(.62, .595, .56), sat((streak * .65 + k * k * .4) * old));
+}
+/// The foot of a wall: splashes, dust and the shade of the corner, darkest where it meets the pavement
+fn footing(uv: vec2f, y: f32) -> f32 {
+  let edge = y + (vnoise(vec2f(uv.x * 2.3, 5.)) - .5) * .22;
+  return mix(.66, 1., sst(-.02, .5, edge)) * mix(.88, 1., sst(.2, 1.7, edge));
+}
 /** Rings of raindrops on standing water: how much they tilt it. Two grids, each cell with one drop at a time. */
 fn rings(p: vec2f) -> vec2f {
   var o = vec2f(0.);

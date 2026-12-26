@@ -44,6 +44,10 @@ export function specOf(b, d, i, R) {
   if (sure) for (const k of ['bays', 'balconies', 'gable']) S[k] = undefined; if (sure && !rec.corner) S.corner = 'none'; if (sure && !rec.motifs) S.motifs = undefined;
   if (/plaster|brick|stone|glass|concrete|wood/.test(t['building:material'] || '')) { S.material = MAT[t['building:material']] || S.material; if (S.material === 'brick' && !rec.wall) S.wall = pick(R, BRICKS); } S.wall = COL(t['building:colour']) || S.wall;
   for (const k of ['wall', 'trim', 'frame', 'base', 'material', 'base_material', 'ground', 'entrance', 'corner', 'ornament', 'motifs', 'cornice', 'levels', 'eave_m', 'roof_m']) if (rec[k] !== undefined && rec[k] !== null) S[k] = rec[k];
+  if (rec.quoins !== undefined) S.quoins = rec.quoins;
+  if (rec.ground_m) S.gf = rec.ground_m;
+  S.tall = !!rec.ground_m;
+  S.frieze = rec.frieze_m;
   if (rec.material && !rec.base_material) S.base_material = rec.base ? rec.material : S.base_material; if (rec.material === 'brick' && !rec.wall) S.wall = pick(R, BRICKS); if (S.material === 'brick' && !rec.wall && !BRICKS.includes(S.wall) && style !== 'soviet') S.wall = pick(R, BRICKS);
   S.windows = { ...D.windows, ...rec.windows }; S.top_windows = rec.top_windows ? { ...S.windows, ...rec.top_windows } : rec.windows ? S.windows : { ...S.windows, ...D.top_windows }; if (rec.windows?.w && !rec.windows.pitch) S.windows.pitch = Math.max(S.windows.w * S.windows.group * 1.75, 2);
   for (const k of ['bays', 'balconies', 'gable']) if (rec[k]) S[k] = rec[k].count === 0 ? undefined : { ...D[k], ...rec[k], front: k === 'gable' && !rec[k].w && rec[k].count === 1 && /medieval|gothic/.test(style) || undefined };

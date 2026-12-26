@@ -43,7 +43,7 @@ fn shade(i: VO, ff: bool) -> FO {
     } // the stones of the kerb, dirty at the foot
     case 0u: {
       t = tx(3, i.uv / 3., ux / 3., uy / 3.);
-      s.a *= t.a * weather(i.uv, hy, wet);
+      s.a *= t.a * weather(i.uv, hy, wet) * drips(i.uv, i.e.y, i.w.xz);
       s.r = t.r;
       s.n = normalize(T * t.n.x * .8 + B * t.n.y * .8 + N * t.n.z);
     }
@@ -52,7 +52,7 @@ fn shade(i: VO, ff: bool) -> FO {
       let age = vnoise(i.uv * .37 + 3.) * .55 + vnoise(i.uv * 1.6 + 9.) * .45;
       let lime = sst(.5, .95, vnoise(i.uv * vec2f(.9, .22) + 30.) * .6 + vnoise(i.uv * vec2f(3.1, .9)) * .4) * .16;
       s.a = mix(vec3f(dot(s.a, vec3f(.3, .55, .15))), s.a, .74) * t.a * .9 * weather(i.uv, hy, wet) * mix(.78, 1.14, age);
-      s.a = mix(s.a, vec3f(.3, .26, .22) * t.a.g, lime); // lime washed out of the joints
+      s.a = mix(s.a, vec3f(.3, .26, .22) * t.a.g, lime) * drips(i.uv, i.e.y, i.w.xz); // lime washed out of the joints
       s.r = .85;
       s.n = normalize(T * t.n.x + B * t.n.y + N * t.n.z);
     }
@@ -61,7 +61,7 @@ fn shade(i: VO, ff: bool) -> FO {
       s.a *= t.a;
       s.r = .75;
       s.n = normalize(T * t.n.x * .7 + B * t.n.y * .7 + N * t.n.z);
-      s.a *= weather(i.uv, hy, wet);
+      s.a *= weather(i.uv, hy, wet) * drips(i.uv, i.e.y, i.w.xz);
     }
     case 9u: { t = tx(9, i.uv / 2., ux / 2., uy / 2.); s.a *= t.a; s.r = mix(.5, .3, wet); s.n = normalize(T * t.n.x * .4 + B * t.n.y * .4 + N * t.n.z); }
     case 3u, 22u: {
@@ -161,8 +161,9 @@ fn shade(i: VO, ff: bool) -> FO {
         select(1., 1.7, shop));
       if (i.c.b > .7) { s.em = vec3f(.004); }
       let wob = vec2f(vnoise(i.w.xy * 1.7 + i.w.z), vnoise(i.w.zy * 1.7 + 9.)) - .5;
-      let tilt = h22(vec2f((i.e.y + i.seed) * 91., 7.)) - .5;
-      s.n = normalize(N + T * (wob.x * .008 + tilt.x * .02) + B * (wob.y * .008 + tilt.y * .02));
+      let tilt = h22(vec2f((i.e.y + i.seed + floor(i.w.x * .02) * .13) * 91., 7. + floor(i.w.y * .31))) - .5;
+      s.n = normalize(N + T * (wob.x * .01 + tilt.x * .045) + B * (wob.y * .01 + tilt.y * .05));
+      s.ao = mix(.62, 1.12, h21(tilt * 37. + 3.)); // how clean the pane is: this much of the street is mirrored in it
     }
     case 30u: { // rusticated stucco: flat blocks with sunk joints, courses .38 m high; e.y = 1 draws courses only
       t = tx(3, i.uv / 3., ux / 3., uy / 3.);
@@ -288,6 +289,12 @@ fn shade(i: VO, ff: bool) -> FO {
     case 36u: { if (dot(N, v) < 0. && !REFL) { s.n = -N; } s = person(s, i, N, T, B, wet, max(length(dpx), length(dpy))); } // see people.wgsl
     case 41u: { s = plumage(s, i, N, v, wet, max(length(dpx), length(dpy))); } // see birds.wgsl
     default: {}
+  }
+  if (hy < 1.9 && hy > -.6 && abs(N.y) < .7 && (mat < 3u || mat == 9u || mat == 30u)) { s.a *= footing(i.uv, hy); }
+  if (hy < .45 && (mat == 6u || mat == 10u || mat == 21u || mat == 14u)) { // posts, bins, benches and trunks stand in dust and in their own shade
+    let foot = sst(-.03, .4, hy);
+    s.a *= mix(.5, 1., foot);
+    s.ao *= mix(.45, 1., foot);
   }
   if (!REFL && dist < NEAR && (mat < 3u || mat == 9u || mat == 30u || mat == 33u) && abs(N.y) < .7) {
     let own = mat == 33u;
@@ -437,7 +444,8 @@ fn shade(i: VO, ff: bool) -> FO {
   }
   if (glass) {
     let fg = .05 + .95 * pow(1. - sat(dot(N, v)), 5.);
-    c = s.em * (1. - fg) + env * (fg + select(mix(.1, .17, step(1.01, F.splits.z)), 0., mat == 15u || mat == 34u || mat == 35u) +
+    let clean = select(1., s.ao, mat == 31u);
+    c = s.em * (1. - fg) + env * clean * (fg + select(mix(.1, .17, step(1.01, F.splits.z)), 0., mat == 15u || mat == 34u || mat == 35u) +
       select(0., i.e.x * .5, mat == 31u) /* e.x: coated office glass mirrors more */) + sunL * ggx(s.n, v, F.sun.xyz, .08, vec3f(.05));
   } else { c += s.em; }
   c = fog(c, i.w, -v, dist);

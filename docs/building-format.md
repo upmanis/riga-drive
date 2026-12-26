@@ -21,6 +21,9 @@
 | `ornament` | `none`, `light`, `rich` |
 | `motifs` | Names of carvings from `docs/facade-format.md` that suit the front |
 | `cornice` | `none`, `string`, `band`, `heavy`, `deep` |
+| `ground_m` | Height of a very tall ground floor, whose windows then sit in the middle of it, with cellar windows under them |
+| `frieze_m` | Height of a band in the trim colour with plants in relief under the cornice |
+| `quoins` | `true` or `false`: corner stones |
 | `gable` | `{shape, count, w, h}`; `shape`: `triangle`, `stepped`, `curved`, `round`, `scroll` |
 | `roof` | `{shape, slope, material, colour, dormers, chimneys}`; `shape`: `flat`, `gabled`, `hipped`, `mansard`, `pyramid`, `dome`, `skillion` (a single slope); `slope`: only for `skillion`, the direction in which it goes down, in degrees from +x towards +z, with `eave_m` at its low side; `material`: `tile`, `metal`, `slate`, `copper`, `bitumen`; `dormers` per street front |
 | `look` | Optional, only what is known: `{door, door_colour, rail, relief}`. `door`: `panel`, `glazed`, `planks`, `oval`, `steel`; `door_colour`: `#rrggbb`, no lighter than about `#cbcbcb`; `rail` (iron balconies): `hoops`, `lattice`, `curls`, `bars`; `relief` (upper floors): `none`, `panels` between the windows, `strips` between the columns, `both`. What is missing is picked by chance to suit the style; `relief` only when `source` is `typical` |

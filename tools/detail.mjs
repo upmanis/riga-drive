@@ -33,16 +33,36 @@ export class Kit {
   probe(x, z, id) { const i = floor((x - this.O[0]) * 2), j = floor((z - this.O[1]) * 2); if (i < 0 || j < 0 || i >= this.gw || j >= this.gh) return 0; const k = j * this.gw + i; return this.top[k] ? this.own[k] === id ? -1 : max(.01, this.top[k] - this.base) : 0; }
   // ---------- small helpers ----------
   tri(f, a, b, c, w) { const m = this.mesh, [A, B, C] = [f.P(...a), f.P(...b), f.P(...c)], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; if (hypot(...n) < 1e-7) return; const N = norm(n), k = w.k || 1; m.tri(m.vert(A, N, [a[0] * k, a[1] * k], w.col, w.mat, w.e), m.vert(B, N, [b[0] * k, b[1] * k], w.col, w.mat, w.e), m.vert(C, N, [c[0] * k, c[1] * k], w.col, w.mat, w.e)); }
+  /** Marks the wall just made for rain and soot, see drips() in scene/surface.wgsl: dirtiest under the cornice, w.run high, and under sills. */
+  soil(w, top, ends) {
+    if (w.run === undefined || w.mat === M.RUST || w.mat === M.METAL) return;
+    const v = this.mesh.v;
+    const at = v.length - 4 * 14 + 13;
+    ends.forEach((y, k) => { v[at + k * 14] = clamp(1 - (top - y) / (w.run + 1.3), 0, 1); });
+  }
+  /** A stretch of wall without openings; the part under the cornice is a piece of its own, because dirt fades evenly from corner to corner. */
+  clearWall(f, u0, v0, u1, v1, w) {
+    if (u1 - u0 < .004) return;
+    const y = w.run === undefined ? v1 : max(v0, v1 - w.run - 1.3);
+    this.skin(f, u0, v0, u1, y, w);
+    if (v1 - y < .01) return;
+    this.skin(f, u0, y, u1, v1, w);
+    this.soil(w, v1, [y, y, v1, v1]);
+  }
   skin(f, u0, v0, u1, v1, w, d = 0) { if (u1 - u0 > .004 && v1 - v0 > .004) f.quad([u0, v0, d], [u1, v0, d], [u1, v1, d], [u0, v1, d], [[u0 * w.k, v0 * w.k], [u1 * w.k, v0 * w.k], [u1 * w.k, v1 * w.k], [u0 * w.k, v1 * w.k]], w.col, w.mat, w.e); }
   at(f, kind, u, v, d, s = [1, 1, 1], col = [1, 1, 1], turn = 0) { const p = f.P(u, v, d); this.put(kind, ...p, atan2(f.n[0], f.n[2]) + turn, s, col); }
   carve(f, name, u, v, w, h, d, col) { if (!known(name)) return; const q = fit(name, u, v, w, h), p = f.P(q.u, q.v, d + q.z); this.put('sc_' + name, ...p, atan2(f.n[0], f.n[2]), q.s, col, (abs(u * 3.7 + v * 1.9)) % 1); }
   /** A wall from u0 to u1 and v0 to v1 with openings cut out. An opening: c, w, v (bottom), h, shape, dp (depth). */
   wall(f, u0, u1, v0, v1, w, ops, rv = w) {
     if (u1 - u0 < .004 || v1 - v0 < .004) return; const O = ops.map(o => { const S = shapeOf(o.shape), sc = o.h / BH; return { ...o, l: o.c - o.w / 2, r: o.c + o.w / 2, S, lo: t => o.v + S.lo(t) * sc, hi: t => o.v + S.hi(t) * sc }; }).sort((a, b) => a.l - b.l); let x = u0;
-    const quad = (a, b, y0, y1, z0, z1) => { if (max(z0 - y0, z1 - y1) > .003) f.quad([a, y0, 0], [b, y1, 0], [b, z1, 0], [a, z0, 0], [[a * w.k, y0 * w.k], [b * w.k, y1 * w.k], [b * w.k, z1 * w.k], [a * w.k, z0 * w.k]], w.col, w.mat, w.e); };
-    for (let i = 0; i < O.length;) { let r = O[i].r, j = i + 1; while (j < O.length && O[j].l < r - .001) r = max(r, O[j++].r); const G = O.slice(i, j), l = O[i].l; this.skin(f, x, v0, l, v1, w); const us = [...new Set(G.flatMap(o => o.S.ts.map(t => +(o.c + t * o.w / 2).toFixed(4))))].sort((a, b) => a - b);
-      for (let k = 0; k + 1 < us.length; k++) { const [a, b] = [us[k], us[k + 1]], m = (a + b) / 2; if (b - a < .002) continue; let y0 = v0, y1 = v0; for (const o of G.filter(o => m > o.l && m < o.r).sort((p, q) => p.v - q.v)) { const t = u => clamp((u - o.c) / (o.w / 2), -1, 1); quad(a, b, y0, y1, o.lo(t(a)), o.lo(t(b))); y0 = o.hi(t(a)); y1 = o.hi(t(b)); } quad(a, b, y0, y1, v1, v1); }
-      x = r; i = j; } this.skin(f, x, v0, u1, v1, w);
+    const quad = (a, b, y0, y1, z0, z1, sill) => {
+      if (max(z0 - y0, z1 - y1) <= .003) return;
+      f.quad([a, y0, 0], [b, y1, 0], [b, z1, 0], [a, z0, 0], [[a * w.k, y0 * w.k], [b * w.k, y1 * w.k], [b * w.k, z1 * w.k], [a * w.k, z0 * w.k]], w.col, w.mat, w.e);
+      if (sill || v1 - max(z0, z1) < .01) this.soil(sill && w.run !== undefined ? { ...w, run: 0 } : w, max(z0, z1), [y0, y1, z1, z0]);
+    };
+    for (let i = 0; i < O.length;) { let r = O[i].r, j = i + 1; while (j < O.length && O[j].l < r - .001) r = max(r, O[j++].r); const G = O.slice(i, j), l = O[i].l; this.clearWall(f, x, v0, l, v1, w); const us = [...new Set(G.flatMap(o => o.S.ts.map(t => +(o.c + t * o.w / 2).toFixed(4))))].sort((a, b) => a - b);
+      for (let k = 0; k + 1 < us.length; k++) { const [a, b] = [us[k], us[k + 1]], m = (a + b) / 2; if (b - a < .002) continue; let y0 = v0, y1 = v0; for (const o of G.filter(o => m > o.l && m < o.r).sort((p, q) => p.v - q.v)) { const t = u => clamp((u - o.c) / (o.w / 2), -1, 1); quad(a, b, y0, y1, o.lo(t(a)), o.lo(t(b)), true); y0 = o.hi(t(a)); y1 = o.hi(t(b)); } quad(a, b, y0, y1, v1, v1); }
+      x = r; i = j; } this.clearWall(f, x, v0, u1, v1, w);
     for (const o of O) { if (o.lined) continue; const d = o.dp, T = o.S.ts, P = t => o.c + t * o.w / 2, c = rv.col, m = rv.mat, e = rv.e, q = (a, b, s, g) => f.quad(a, b, s, g, null, c, m, e), n = T.length; const L0 = o.lo(-1), L1 = o.hi(-1), R0 = o.lo(1), R1 = o.hi(1);
       if (L1 - L0 > .02) { q([o.l, L0, 0], [o.l, L0, -d], [o.l, L1, -d], [o.l, L1, 0]); q([o.r, R0, -d], [o.r, R0, 0], [o.r, R1, 0], [o.r, R1, -d]); } for (let k = 0; k + 1 < n; k++) { const [a, b] = [T[k], T[k + 1]]; q([P(a), o.hi(a), -d], [P(b), o.hi(b), -d], [P(b), o.hi(b), 0], [P(a), o.hi(a), 0]); if ((o.S.lo(0) !== o.S.lo(-1) || !k) && o.v < 6) { // higher up nobody sees it
         const B = o.S.lo(0) !== o.S.lo(-1) ? b : 1; q([P(a), o.lo(a), 0], [P(B), o.lo(B), 0], [P(B), o.lo(B), -d], [P(a), o.lo(a), -d]); } }
@@ -72,7 +92,7 @@ export class Kit {
           if (S.corner === 'cut' || S.corner === 'round') { const k = S.corner === 'cut' ? 2 : min(4.2, corner.w * .35), at = d => [v[0] + d[0] * k, v[1] + d[2] * k], P = at(na), Q = at(nc), ins = S.corner === 'cut' ? [P, Q] : Array.from({ length: 5 }, (_, i) => { const t = i / 4, s = 1 - t; return [s * s * P[0] + 2 * s * t * v[0] + t * t * Q[0], s * s * P[1] + 2 * s * t * v[1] + t * t * Q[1]]; }); const old = [...ins, v]; this.clear(old); this.mesh.polygon([area(old) < 0 ? old.reverse() : old], (x, z) => this.groundH(x, z) + .01, [.3, .29, .27], M.GRANITE); r = [...r.slice(0, corner.k), ...ins, ...r.slice(corner.k + 1)]; R0 = this.runs(r, id, 0, eave); corner = null; } } } }
     if (corner && !['turret', 'dome', 'spire'].includes(S.corner)) corner = null; if (corner) { corner.r = clamp(1.5 + eave * .04, 1.6, 2.3) * (S.corner === 'dome' ? 1.15 : 1); const q = corner.edge ? corner.r * .55 : corner.r * .3; corner.c = [corner.c[0] - corner.n[0] * q, corner.c[1] - corner.n[1] * q]; }
     // ---- heights ----
-    const n = max(1, min(S.levels, floor((eave - 1) / 2.3) + 1)), ch = CH[S.cornice] ?? .35, church = S.style === 'church' && n === 1, gf = n === 1 ? eave : clamp(S.gf, 2.7, max(2.9, eave / n * 1.35)), attic = !church && n > 2 && (eave - ch * .7 - gf) / (n - 1) > 4.25 ? 1.3 : 0, fh = n > 1 ? (eave - ch * .7 - attic - gf) / (n - 1) : 0, Y = k => k ? gf + (k - 1) * fh : 0;
+    const n = max(1, min(S.levels, floor((eave - 1) / 2.3) + 1)), ch = CH[S.cornice] ?? .35, church = S.style === 'church' && n === 1, gf = n === 1 ? eave : clamp(S.gf, 2.7, max(2.9, eave / n * 1.35)), attic = S.frieze ? S.frieze : !church && n > 2 && (eave - ch * .7 - gf) / (n - 1) > 4.25 ? 1.3 : 0, fh = n > 1 ? (eave - ch * .7 - attic - gf) / (n - 1) : 0, Y = k => k ? gf + (k - 1) * fh : 0;
     const base = wallOf(S.base_material, S.cBase), main = wallOf(S.material, S.cWall), T = S.cTrim, rich = S.ornament === 'rich', light = rich || S.ornament === 'light', fk = [R(), R()], fire = S.dress?.side ? wallOf('brick', mul(S.dress.sideCol, .8 + fk[1] * .3)) : fk[0] < .4 ? wallOf('brick', mul(hex('#8a5540'), .8 + fk[1] * .4)) : wallOf('plaster', mul(S.cWall, .55 + fk[1] * .25));
     const C = { r, holes, S, id, b, R, collide, hero, n, gf, fh, Y, eave, ch, attic, church, base, main, T, rich, light, fire, corner, part, measured, doors: 0, yard: 0 };
     // ---- walls ----
@@ -117,10 +137,13 @@ export class Kit {
       else if (bloom && L.box && k < 4 && !S.tight && one > .7 && one < 1.7 && g === 1 && w.shape !== 'oval') this.at(f, 'kFlow', c.u, v + .01, .02, [min(1.1, one / 1.15), .9, .9], L.flowers);
       else if (light && vb - y > .72 && !S.tight && sur !== 'none' && (rich || k === 1)) (s.aprons ||= []).push([c.u, y + .3]) && this.at(f, 'winApron', c.u, y + .22, 0, [tot / 1.15, clamp((vb - y - .5) / .42, .6, 1.3), 1], T);
       if (rich && k > 1 && sur !== 'none' && !/pediment|hood|lintel/.test(sur) && room - (vb - y) - h > .75 && !balc) this.at(f, c.u * 7 % 2 > 1 ? 'winGar' : 'winMask', c.u, v + h + .5, .02, [.8, .8, 1], T); }
-    if (C.attic) for (const c of s.cols) { const y = eave - C.ch - 1.05; if (!this.byCorner(C, s, c.u, .6)) hole(up, c.u, min(.8, c.w), y, .62, 'rect', '2x1', null); } // small attic windows in the frieze
+    if (S.frieze) this.frieze(C, s);
+    if (C.attic && !S.frieze) for (const c of s.cols) { const y = eave - C.ch - 1.05; if (!this.byCorner(C, s, c.u, .6)) hole(up, c.u, min(.8, c.w), y, .62, 'rect', '2x1', null); } // small attic windows in the frieze
     // ---- ground floor ----
     const gTop = min(gf, church ? eave : gf), put = c => { const shape = W.shape === 'oval' ? 'rect' : W.shape || 'rect', y = wy(c.u); if (church) { const h = min(W.h, eave * .62, eave - 3.2); if (h > 1) { hole(ops, c.u, c.w, max(2, (eave - h) * .45), h, shape, this.panes(W.panes, c.w, h), W.surround === 'none' ? 'none' : 'frame'); } return; } if (S.ground === 'blank') { this.at(f, 'winY_rect_2x1', c.u, y + .25, .01, [.7, .22, 1], S.cBase); return; }
-      const h = min(W.h, gTop - 1.75 - (n === 1 ? C.ch * .6 : 0)), one = (c.w - (c.g - 1) * .22) / c.g, v = y + min(1.05, max(.8, (gTop - h) * .45)); if (h < .5) return; if (L.cellar >= 0 && !this.byCorner(C, s, c.u, .6) && gy(c.u) < .16) this.at(f, 'kCel_' + L.cellar, c.u, gy(c.u) + .05, .075, [1, 1, 1], [.36, .35, .335]); for (let j = 0; j < c.g; j++) hole(ops, c.u - c.w / 2 + one / 2 + j * (one + .22), one, v, h, shape, this.panes(W.panes, one, h), S.tight ? null : W.surround === 'none' ? 'none' : base.mat === M.RUST || n > 1 ? 'keystone' : 'frame'); };
+      const h = min(W.h, gTop - 1.75 - (n === 1 ? C.ch * .6 : 0)), one = (c.w - (c.g - 1) * .22) / c.g, v = y + (S.tall ? (gTop - h) * .47 : min(1.05, max(.8, (gTop - h) * .45))); if (h < .5) return;
+      if (S.tall) this.at(f, 'winY_rect_2x1', c.u, gy(c.u) + .62, .08, [c.w / BW, .4, 1], S.cBase); /* a cellar that stands half out of the ground */
+      if (!S.tall && L.cellar >= 0 && !this.byCorner(C, s, c.u, .6) && gy(c.u) < .16) this.at(f, 'kCel_' + L.cellar, c.u, gy(c.u) + .05, .075, [1, 1, 1], [.36, .35, .335]); for (let j = 0; j < c.g; j++) hole(ops, c.u - c.w / 2 + one / 2 + j * (one + .22), one, v, h, shape, this.panes(W.panes, one, h), S.tight ? null : W.surround === 'none' ? 'none' : base.mat === M.RUST || n > 1 ? 'keystone' : 'frame'); };
     const anchor = (kind, c, step, dy = gy(c.u), s) => { if (!C.collide) return; const p = f.P(c.u, dy, 0); this.anchors.push({ b: C.b, kind, x: p[0], y: p[1] + this.base, z: p[2], n: [f.n[0], f.n[2]], yaw, w: step, gf, s }); }; // s: how much a shopfront with a sign panel is stretched
     const merged = []; { const l = s.cols; for (let i = 0; i < l.length; i++) { const c = l[i], d = l[i + 1]; if (c.step < 2.35 && d && !c.door && !d.door && /shops|arcade|gates/.test(S.ground)) { merged.push({ ...c, u: (c.u + d.u) / 2, step: c.step * 2, w: c.w + c.step }); i++; } else merged.push(c); } }
     for (const c of merged) { if (c.inBay(0) || !free(c.u, min(c.w, 1.2), .5)) { if (!c.door) continue; if (!free(c.u, 1, .5)) continue; } const y = gy(c.u), st = c.step;
@@ -132,7 +155,8 @@ export class Kit {
     const g2 = D?.grooved && n > 3 && main.mat === M.PLASTER ? Y(2) : 0, les = D?.lesenes && n > 2 && s.cols.length > 3 && s.cols[0].step - s.cols[0].w > .85; s.g2 = g2; s.les = les;
     if (L.relief && !same && n > 2 && !church) this.relief(C, s, up);
     // ---- the wall itself and its mouldings ----
-    this.wall(f, u0, u1, this.lo, same ? eave : gf, church ? main : base, ops); if (!same) { if (g2) this.wall(f, u0, u1, gf, g2, wallOf('grooved', mul(S.cWall, .95)), up.filter(o => o.v < g2 - .05)); this.wall(f, u0, u1, g2 || gf, eave, main, g2 ? up.filter(o => o.v >= g2 - .05) : up); }
+    const soiled = { ...main, run: C.ch * .9 + (S.frieze || 0) };
+    this.wall(f, u0, u1, this.lo, same ? eave : gf, church ? main : same ? { ...base, run: soiled.run } : base, ops); if (!same) { if (g2) this.wall(f, u0, u1, gf, g2, wallOf('grooved', mul(S.cWall, .95)), up.filter(o => o.v < g2 - .05)); this.wall(f, u0, u1, g2 || gf, eave, soiled, g2 ? up.filter(o => o.v >= g2 - .05) : up); }
     const cut = [...ops].filter(o => o.v < .5).sort((p, q) => p.c - q.c); { let x = u0, first = 1; for (const o of [...cut, null]) { const e = o ? o.c - o.w / 2 - (o.w === SHOP.w ? 0 : .16) : u1; if (e - x > .15) this.course(f, x, e, .02, CORN.plinth, S.base_material === 'granite' ? mul(S.cBase, .8) : [.27, .26, .25], first ? a : {}, o ? {} : b, M.GRANITE); if (o) x = o.c + o.w / 2 + .16; first = 0; } } // plinth, open at doors and shops
     if (!same && S.material !== 'glass' && S.material !== 'panel') this.course(f, u0, u1, gf, S.cornice === 'none' || S.style === 'interwar' ? CORN.string : S.style === 'medieval' ? CORN.string : CORN.band, T, a, b); for (let k = 2; k < n; k++) if (k === n - 1 && n > 3 && light || k === 2 && rich || D?.courses || k === 2 && g2) this.course(f, u0, u1, Y(k), k === 2 && g2 ? CORN.band : CORN.string, T, a, b);
     if (D?.sills) sills.forEach((q, k) => { let x = u0, first = 1; for (const o of [...q.cut.sort((p, r) => p[0] - r[0]), null]) { const e = o ? o[0] : u1; if (e - x > .3) this.course(f, x, e, q.v - .08, CORN.string, T, first ? a : {}, o ? {} : b); if (o) x = max(x, o[1]); first = 0; } void k; });
@@ -142,13 +166,27 @@ export class Kit {
     if (S.material === 'panel') { const c = mul(S.cWall, .55), l = [c, M.PLASTER]; for (let k = 1; k < n; k++) f.wall(u0, Y(k) - .02, u1, Y(k) + .02, ...l, undefined, .012); for (let i = 0; i <= s.cols.length; i++) { const u = s.cols.length ? s.cols[0].u - s.cols[0].step / 2 + i * s.cols[0].step : u0; if (u > u0 + .05 && u < u1 - .05) f.wall(u - .015, gf, u + .015, eave - .2, ...l, undefined, .012); } }
     if (S.material === 'glass') for (let i = 0; i <= s.cols.length && s.cols.length; i++) { const u = s.cols[0].u - s.cols[0].step / 2 + i * s.cols[0].step, k = max(1, round((eave - gf) / 6)); for (let j = 0; j < k; j++) this.at(f, 'winGlaz', u, gf + (eave - gf) * j / k, 0, [1, (eave - gf) / k / 3, 1]); }
     // ---- corner stones, flat columns, downpipes, buttresses ----
-    const cvx = (t, o) => t > .9 && o.i !== s.i && !(C.corner && (C.corner.k === (s.i + 1) % C.r.length || C.corner.k === s.i || C.corner.edge)), qn = max(1, round((eave - C.ch - gf) / 3.2)), qh = (eave - C.ch - gf) / qn; if (S.quoins && !same && len > 3) for (const [on, u, k] of [[cvx(s.turnN, s.next), u0, 'l'], [cvx(s.turnP, s.prev), u1, 'r']]) if (on) for (let i = 0; i < qn; i++) this.at(f, 'winQuo_' + k, u, gf + i * qh, 0, [1, qh / 3.2, 1], T);
+    const cvx = (t, o) => t > (S.frieze ? .6 : .9) && o.i !== s.i && !(C.corner && (C.corner.k === (s.i + 1) % C.r.length || C.corner.k === s.i || C.corner.edge)), qn = max(1, round((eave - C.ch - gf) / 3.2)), qh = (eave - C.ch - gf) / qn; if (S.quoins && !same && len > 3) for (const [on, u, k] of [[cvx(s.turnN, s.next), u0, 'l'], [cvx(s.turnP, s.prev), u1, 'r']]) if (on) for (let i = 0; i < qn; i++) this.at(f, 'winQuo_' + k, u, gf + i * qh, 0, [1, qh / 3.2, 1], T);
     if (S.pilasters && n > 2 && s.cols.length > 2) { const c0 = s.cols[0], h = eave - C.ch - gf - .15 - C.attic; if (c0.step - c0.w > .95) for (let i = 0; i <= s.cols.length; i++) { const u = c0.u + (i - .5) * c0.step; if (u - .35 < u0 || u + .35 > u1 || s.bays?.some(B => abs(B.u - u) < B.w / 2 + .35) || this.byCorner(C, s, u, .4)) continue; if (i % 2 && s.cols.length > 7) continue; this.at(f, 'winPil', u, gf + .1, 0, [1, h / 6, 1], T); } }
     for (const [o, u, q] of [[s.next, u0 + .22, 1], [s.prev, u1 - .22, 0]]) if (o.cls === 'party' || o.cls === 'fire' || q && s.main && len > 12) if (!this.byCorner(C, s, u, .1) && !S.tight && eave > 4) { const w = S.style === 'interwar' || S.roof.material === 'copper' ? [.19, .22, .19] : [.24, .245, .25]; this.mesh.tube(f.P(u, gy(u) + .1, .13), f.P(u, eave - .1, .13), .05, .05, 5, w, M.PLASTER); }
     if (S.buttress && len > 7 && s.cols.length) for (let i = 0; i <= s.cols.length; i++) { const c0 = s.cols[0], u = c0.u + (i - .5) * c0.step; if (u > u0 + .4 && u < u1 - .4 && !ops.some(o => abs(o.c - u) < o.w / 2 + .55)) this.at(f, 'kButt', u, min(0, gy(u) - .1), 0, [1, eave * .72 / 4, 1], T); }
     // ---- carvings: only where a record or the style asks for them, close to the street ----
     if (S.motifs?.length && light) { const Ms = S.motifs.filter(known), l = s.cols.filter(c => !this.byCorner(C, s, c.u, .8)); if (Ms.length && l.length) { const d = l.find(c => c.motif); if (d) this.carve(f, Ms[0], d.u, 4.35 + .1 > gf - .35 ? gf - .3 : 4.35, .8, .62, .02, T); const every = rich ? 2 : 4; let k = 0; l.forEach((c, i) => { if (i % every !== (every >> 1) || k > (rich ? 7 : 2) || n < 2) return; const kk = min(2, n - 1), top = Y(kk) + fh - .3; if (c.inBay(kk) || c.balc?.[kk]) return; const o = up.find(o => abs(o.c - c.u) < .05 && o.v > Y(kk) && o.v < Y(kk) + fh); const y0 = o ? o.v + o.h + .2 : Y(kk) + fh * .6; if (kk < n - 1 ? top - y0 < .34 : eave - C.ch - y0 < .34) { if (n > 2 && o) this.carve(f, Ms[(k++ + 1) % Ms.length], c.u + c.step / 2 < u1 - .6 ? c.u + c.step / 2 : c.u - c.step / 2, o.v + o.h * .6, min(.8, c.step - c.w - .2), 1, .02, T); return; } this.carve(f, Ms[(k++ + 1) % Ms.length], c.u, (y0 + min(top + .2, eave - C.ch)) / 2 + .05, min(1.1, c.w), min(.75, top + .2 - y0), .02, T); }); } }
     for (const B of s.bays || []) this.bay(C, s, B); for (const G of s.gables || []) C.gab = 1;
+  }
+  /** A tall white band with plants in relief under the cornice. */
+  frieze(C, s) {
+    const { S, eave, ch, T } = C;
+    const { f, u0, u1 } = s;
+    const y0 = eave - ch * .86 - S.frieze;
+    const y1 = eave - ch * .86;
+    this.skin(f, u0, y0, u1, y1, wallOf('stone', T), .03);
+    f.box(u0, y0 - .12, u1, y0 + .05, 0, .1, T, M.STONE, undefined, 'tb');
+    const n = round((u1 - u0) / 1.5);
+    const h = min(1, (y1 - y0) * .72);
+    for (let i = 0; i < n; i++) {
+      this.carve(f, i % 2 ? 'wreath' : 'acanthus', u0 + (i + .5) * (u1 - u0) / n, (y0 + y1) / 2, 1.3, h, .03, mul(T, .96));
+    }
   }
   /** The leaves of a door or gate, in the colour of the house. */
   leaves(f, { S: { look: L } }, big, u, v, sx, sy, back) { this.at(f, big ? 'kGLeaf_' + (back ? 2 : L.gate) : 'kLeaf_' + (back ? 0 : L.leaf), u, v, 0, [sx, sy, 1], big ? L.gateCol : back ? L.backDoor : L.door); }
