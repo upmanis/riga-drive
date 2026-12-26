@@ -17,8 +17,7 @@ struct View { m: mat4x4f };
 @group(0) @binding(16) var tBounce: texture_2d<f32>;
 @group(0) @binding(17) var tCity: texture_2d<f32>;
 @group(0) @binding(18) var tBlood: texture_2d<f32>;
-@group(0) @binding(19) var<uniform> stains: array<vec4f, 164>;
-/* the first 16; then, for wounds of couriers, the 17 pieces of one at rest and four places on each of twenty, see people.ts */
+@group(0) @binding(19) var<uniform> stains: array<vec4f, 16>;
 // blood on the ground around the car, and on the car itself (place on the car, size)
 @group(0) @binding(20) var tLand: texture_2d<f32>; // height of the ground above sea level, one point per metre: low and high byte of 1/256 m, 8 m up
 var<private> gore: f32 = 0.; const BLOOD = 102.4; // how bloody this spot of a person is; metres until the blood picture repeats
@@ -26,7 +25,7 @@ var<private> gore: f32 = 0.; const BLOOD = 102.4; // how bloody this spot of a p
 // every placed model of the city: three rows of its matrix, colour, a random number, and 1 + its number if it moves
 struct Placed {
   r0: vec4f, r1: vec4f, r2: vec4f, tint: u32, seed: f32, moving: f32,
-    off: f32 /* 1: knocked over, its lamps are out; below 0: a piece of a wounded courier, see hurt in traffic.ts */
+    off: f32 /* 1: knocked over, its lamps are out */
 };
 @group(1) @binding(1) var<storage, read> placed: array<Placed>;
 override REFL: bool = false;
@@ -39,7 +38,7 @@ struct VO {
   @builtin(position) @invariant pos: vec4f, @location(0) w: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) c: vec3f,
     @location(4) @interpolate(flat) mat: u32, @location(5) e: vec2f, @location(6) @interpolate(flat) seed: f32, @location(7) cur: vec3f,
     @location(8) prev: vec3f, @location(9) l: vec3f, @location(10) @interpolate(flat) xn: vec2f, @location(11) @interpolate(flat) scl: vec2f,
-    @location(12) @interpolate(flat) mine: u32 /* 1 on the player's own car, 2 and up on wounded couriers */
+    @location(12) @interpolate(flat) mine: u32 /* 1 on the player's own car */
 };
 @vertex fn vs(i: VI) -> VO {
   var o: VO; let s = placed[i.at]; let p = vec4f(i.p, 1.); let w = vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)); o.pos = V.m * vec4f(w, 1.); o.w = w;
@@ -60,12 +59,6 @@ struct VO {
   o.seed = s.seed;
   o.l = i.p;
   o.mine = u32(s.moving > .5 && s.moving < 6.5);
-  if (s.off < -.5) {
-    let q = u32(-s.off - .5);
-    let k = 16u + q % 17u * 4u;
-    o.l = (mat4x4f(stains[k], stains[k + 1u], stains[k + 2u], stains[k + 3u]) * p).xyz;
-    o.mine = 2u + q / 17u;
-  }
   o.xn = vec2f(s.r0.x, s.r2.x); o.scl = vec2f(length(vec3f(s.r0.x, s.r1.x, s.r2.x)), length(vec3f(s.r0.y, s.r1.y, s.r2.y)));
   let c = F.vpNJ * vec4f(w, 1.);
   var wp = vec4f(w, 1.);

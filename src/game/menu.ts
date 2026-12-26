@@ -1,4 +1,5 @@
-// The menu of key Escape. The game waits while it is open. It lists every car of the game: the player's own and each model in traffic.
+// The menu of key Escape. The game waits while it is open. It has the settings, such as the police chase, and lists every
+// car of the game: the player's own and each model in traffic.
 import { language, onLanguage, t, type Text } from '../language';
 import { FLEET, type Spec } from '../traffic';
 import { PROFILES, type Profile } from '../vehicles';
@@ -16,6 +17,7 @@ const NAMES: Record<string, [name: string, role?: Text]> = {
   sprinter: ['Mercedes Sprinter'],
   vaz2106: ['VAZ-2106'],
   porsche911: ['Porsche 911 Turbo S'],
+  gclass: ['Mercedes-AMG G 63'],
 };
 
 /** taken by npm run car-pictures; a car without one is listed without a picture */
@@ -68,6 +70,8 @@ export class Menu {
         }),
       );
     });
+    $('menubutton').hidden = false; // on touch screens, which have no Escape
+    $('menubutton').addEventListener('click', () => this.open());
     $('menuclose').addEventListener('click', () => box.close());
     box.addEventListener('click', e => {
       if (e.target === box) box.close(); // beside the menu

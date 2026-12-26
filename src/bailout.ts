@@ -2,7 +2,7 @@
 // or they fall, roll and slide, bleed, lie there for a while and limp.
 import type { Person } from './crowd';
 import { standUp, type World3 } from './cycle/mount';
-import { curve } from './human/shape';
+import { curve } from './human/curve';
 import { clamp, mix } from './math';
 import { DOWN, Rolling, RUNS } from './rolling';
 import type { Vehicle } from './traffic';

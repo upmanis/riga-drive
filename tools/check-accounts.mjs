@@ -123,6 +123,12 @@ try {
     (await a('PUT', '/api/settings', { light: '1110,75,100' })).status === 200 && (await a('GET', '/api/me')).data.player.settings.light === '1110,75,100',
     'The time and weather are not kept',
   );
+  const rest = { chase: '0', quality: '2', sound: '0', camera: '1', stats: '1' };
+  need((await a('PUT', '/api/settings', rest)).status === 200, 'The choices of the game are not saved');
+  r = (await a('GET', '/api/me')).data.player.settings;
+  for (const k in rest) need(r[k] === rest[k], `The choice ${k} is not kept`);
+  for (const bad of [{ chase: '2' }, { quality: '3' }, { camera: 1 }])
+    need((await a('PUT', '/api/settings', bad)).status === 400, `Takes ${JSON.stringify(bad)}`);
   for (const light of ['1440,0,0', '0,101,0', '0,0', 'x', ['0,0,0']])
     need((await a('PUT', '/api/settings', { light })).status === 400, `Takes the time and weather ${JSON.stringify(light)}`);
   for (const bad of [{ cars: '2' }, { colour: 'red' }, { constructor: 'x' }, [], {}])
@@ -244,6 +250,14 @@ try {
   need(S.unsaved().join() === 'sky', 'A choice made while saving is forgotten');
   S.receive({ language: 'en' });
   need(S.setting('language') === 'en' && heard.join() === 'en', 'What the account brings does not reach the game');
+  // the quality 0 that old versions stored by themselves does not go to the account, one that was chosen does
+  store.set('quality', '0');
+  S.forget();
+  S.receive({ sky: 'live', language: 'en' });
+  need(!S.unsaved().includes('quality'), 'Takes the quality at the start for a choice');
+  store.set('quality', '1');
+  S.receive({ sky: 'live', language: 'en' });
+  need(S.unsaved().includes('quality'), 'A quality chosen before it was shared is lost');
   // the counting in the browser, src/played.ts
   const { Played } = await vite.ssrLoadModule('/src/played.ts'),
     P = new Played(),

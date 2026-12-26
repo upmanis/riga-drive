@@ -16,7 +16,7 @@ export function railsOn(ctx, rails) {
       if (ctx.rings.some(r => inRing(r, ...p) > 0.1)) line.push(p);
     }
     const height = (x, z) => ctx.top(x, z) - KERB;
-    const solid = (a, b) => ctx.solid(a, b, 1, 1, height((a[0] + b[0]) / 2, (a[1] + b[1]) / 2));
+    const solid = (a, b) => ctx.solid(a, b, 1, 1, height((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), 0.75);
     guardRail({ mesh: ctx.mesh, own: ctx.own, solid, height }, line, { side, raise });
   }
 }

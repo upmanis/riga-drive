@@ -6,13 +6,22 @@
 //   accounts  signs a player in and out and saves settings, see tools/check-accounts.mjs
 //   sky       chooses a time and weather and starts again, see tools/check-sky.mjs
 //   admin     tries to get into the admin pages and compares their numbers, see tools/check-admin.mjs
+//   patrol    police officers on foot walk side by side, and everybody breathes but the dead, see tools/check-patrol.mjs;
+//             and those in cars hold the wheel, see tools/check-seats.mjs
 //   shaders   prepares every program of the graphics card in a Chrome without a window; only if code for the graphics card differs from origin/main, or with --all
 // Options: --place alberta (a start of the city, see tools/places.mjs), --all, --no-shaders. CHROME=path names another browser.
 // It says nothing about how the game looks. That is checked once for a batch of features, see "Releasing a batch" in CLAUDE.md.
 import { execFile, execFileSync, spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { bicycles } from './check-bicycles.mjs';
+import { createServer } from 'vite'; import { SHARED } from './shared-cache.mjs'; import { walkAbout } from './check-steps.mjs'; import { gaits } from './check-gait.mjs'; import { afoot } from './check-afoot.mjs'; import { pavement } from './check-pavement.mjs'; import { bodies } from './check-bodies.mjs'; import { bicycles } from './check-bicycles.mjs';
+import { patrol } from './check-patrol.mjs';
+import { seats } from './check-seats.mjs';
+import { couriers } from './check-couriers.mjs';
 import { knockOff } from './check-knocked.mjs';
 import { police } from './check-police.mjs';
+import { hunted } from './check-chase.mjs';
+import { jumps as overHills } from './check-jumps.mjs';
+import { cityTops, tops } from './check-tops.mjs';
+import { wantedByPolice } from './check-wanted.mjs';
 import { onPost } from './check-guards.mjs';
 import { jumpOut } from './check-bailout.mjs';
 import { tryStarts } from './check-starts.mjs';
@@ -73,7 +82,7 @@ async function drive(vite) {
   globalThis.self = { postMessage: m => { const [ok, no] = answers.get(m.id); answers.delete(m.id); if (m.u) ok(m.u); else no(new Error(m.error)); } }; // tile-worker.ts believes it is a worker
   const load = f => vite.ssrLoadModule(`/src/${f}.ts`);
   await planes(load);
-  await load('tile-worker'); const { World } = await load('world'), { Bounds } = await load('bounds'), { Car } = await load('car'), { Traffic } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams'), { Birds } = await load('birds'), { Bikes } = await load('cycle/bikes');
+  await load('tile-worker'); const { World } = await load('world'), { Bounds } = await load('bounds'), { Car } = await load('car'), { Traffic, Vehicle } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams'), { Birds } = await load('birds'), { Bikes } = await load('cycle/bikes');
   steadyRandom();
   const world = await World.load('world/base.pack', () => {}), H = world.head, T = world.T; if (place) { need(H.spawns?.[place], `No start called ${place}: ${Object.keys(H.spawns ?? {}).join(', ')}`); H.spawn = H.spawns[place]; }
   const loose = world.loose = new Loose(world); self.onmessage({ data: { reach: H.names.map(() => [1, 0, 1, 1, false]) } }); // sizes matter only for drawing
@@ -106,7 +115,7 @@ async function drive(vite) {
   // every vehicle needs a longer way to stop on a wet street
   const dry = {}, { PROFILES } = await load('vehicles');
   const map = { ...H, origin: [-5000, -5000], size: [10000, 10000] };
-  const flat = { head: map, groundH: () => 0, field: k => k ? -1 : 5, near() {}, segs: [], circles: [], kinds: {}, bounds: new Bounds([[...map.origin, ...map.size]], T) };
+  const flat = { head: map, groundH: () => 0, land: () => 0, field: k => k ? -1 : 5, near() {}, segs: [], circles: [], kinds: {}, bounds: new Bounds([[...map.origin, ...map.size]], T) };
   for (const p of Object.values(PROFILES)) for (const wet of [0, 1]) {
     const c = new Car(flat);
     c.take(p, null, 0, 0, 0);
@@ -117,6 +126,8 @@ async function drive(vite) {
     if (!wet) dry[p.id] = c.z;
     else need(c.z > dry[p.id] * 1.2 && c.z < dry[p.id] * 1.45, `${p.id} stops from ${kmh} km/h in ${dry[p.id].toFixed(1)} m when dry and ${c.z.toFixed(1)} m when wet`);
   }
+  const hills = overHills({ need, flat, Car, PROFILES });
+  const heights = tops({ need, flat, Car, Traffic, Vehicle, PROFILES });
   // the Porsche 911 is the best car: first at 100 km/h, highest top speed, shortest way to stop, and it goes round a bend fastest
   {
     const best = 'porsche911',
@@ -147,7 +158,12 @@ async function drive(vite) {
       }
       return { id: p.id, sprint, fast, stop: dry[p.id], bend };
     });
-    const top = all.find(p => p.id === best);
+    const top = all.find(p => p.id === best),
+      tall = all.find(p => p.id === 'gclass'),
+      sure = all.find(p => p.id === 'superb');
+    // the G 63 is quick straight ahead (factory: 4.4 s, 240 km/h), but no match for the police car in a bend
+    need(Math.abs(tall.sprint - 4.4) < 0.3 && Math.abs(tall.fast - 240) < 6, `The G 63 needs ${tall.sprint.toFixed(2)} s and reaches ${tall.fast.toFixed(0)} km/h`);
+    need(tall.bend < sure.bend, `The G 63 holds ${tall.bend.toFixed(2)} g in a bend, the police car ${sure.bend.toFixed(2)}`);
     for (const p of all) {
       if (p === top) continue;
       need(top.sprint < p.sprint, `${p.id} is at 100 km/h after ${p.sprint.toFixed(2)} s, ${best} after ${top.sprint.toFixed(2)} s`);
@@ -214,10 +230,16 @@ async function drive(vite) {
   run(20, {}, () => { for (const { b, x, z } of circling) { x[0] = Math.min(x[0], b.x); x[1] = Math.max(x[1], b.x); z[0] = Math.min(z[0], b.z); z[1] = Math.max(z[1], b.z); } });
   need(circling.every(({ b, x, z }) => !b.here || (x[1] - x[0] > 15 && z[1] - z[0] > 15)), 'A gull hangs still in the air');
   const jumps = jumpOut({ need, player, car, crowd, step });
+  const seated = couriers({ need, crowd, traffic, bikes, world, cycles: await load('cycle/couriers'), step });
   const thrown = knockOff({ need, car, crowd, traffic, bikes, world, box: await load('cycle/box'), step }); // the player is at the wheel again
   car.reset(true);
   run(1);
-  const officers = police({ need, player, car, crowd, traffic, step, Horn: (await load('game/horn')).Horn });
+  const { GUARD, POLICEMAN, POLICEWOMAN } = await load('body');
+  const officers = police({ officers: [POLICEMAN, POLICEWOMAN], need, player, car, crowd, traffic, step, Horn: (await load('game/horn')).Horn });
+  const caught = hunted({ need, player, car, traffic, world, step, Chase: (await load('game/chase')).Chase });
+  every = 24; // few pictures: posing the people takes most of the time
+  const wanted = wantedByPolice({ need, player, car, crowd, traffic, world, step, Wanted: (await load('game/wanted')).Wanted });
+  every = 4;
   // bicycles, last: the car stays where the player gets out of it
   car.reset(true);
   run(1);
@@ -229,12 +251,13 @@ async function drive(vite) {
   const starts = await tryStarts({ STARTS, world: empty, Car, all, fetchTile, need });
   const { Guards } = await load('guards'),
     { GUARDS, OWN } = await load('people');
-  const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN });
-  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${jumps}; ${thrown}; ${cycled}`;
+  cityTops({ need, world, crowd, car });
+  const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN, GUARD });
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${heights}; ${hills}; ${officers}; ${caught}; ${wanted}; ${jumps}; ${seated}; ${thrown}; ${cycled}`;
 }
 
 // ---------- shaders ----------
-const DRAWN = /^src\/(.*\.wgsl|render\/.*|(renderer|people|bird-model|grass|signs|citysigns|materials|tram-ads|sign-worker)\.ts|signs\.json)$/;
+const DRAWN = /^src\/(.*\.wgsl|render\/.*|human\/skins\.ts|(renderer|people|bird-model|grass|signs|citysigns|materials|tram-ads|sign-worker)\.ts|signs\.json)$/;
 const chrome = () => [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => p && existsSync(p));
 /** The page the browser opens: it starts the renderer like main.ts, without the city, and sends back what went wrong. */
 const page = `<!doctype html><canvas width=640 height=360></canvas><script type="module">
@@ -262,6 +285,29 @@ const vite = await createServer({ root, logLevel: 'error', appType: 'custom', op
   if (q.url === PAGE) { r.setHeader('Content-Type', 'text/html'); r.end(page); } else if (q.url === ANSWER) { let b = ''; q.on('data', c => { b += c; }).on('end', () => { r.end(); answered(JSON.parse(b)); }); } else next();
 }); } }] });
 if (draws) await vite.listen();
+/** needs no city */
+const gait = async () => {
+  const [body, { Person }, { mannerOf }] = await Promise.all(['body', 'crowd', 'human/manner'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)));
+  const { film } = await vite.ssrLoadModule('/tools/film.ts');
+  return `${gaits({ body, Person, mannerOf, need })}; the player ${afoot({ film, need })}`;
+};
+const paving = async () => {
+  const [body, { Crowd }, { Car }] = await Promise.all(['body', 'crowd', 'car'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)));
+  return pavement({ body, Crowd, Car, need });
+};
+const patrols = async () => {
+  const [body, { Crowd }, { Car }, { OWN }] = await Promise.all(['body', 'crowd', 'car', 'people'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)));
+  const [wheel, board, { rowOf }, { profile }, { Person }] = await Promise.all(
+    ['atwheel', 'boarding', 'cycle/rider', 'vehicles', 'crowd'].map(f => vite.ssrLoadModule(`/src/${f}.ts`)),
+  );
+  const sit = seats({ body, wheel, board, rowOf, profile, Person, need });
+  return `${patrol({ body, Crowd, Car, OWN, need })}; ${sit}`;
+};
+const looks = async () => {
+  const [cast, rig, gaze, fabric] = await Promise.all(['cast', 'rig', 'gaze', 'fabric'].map(f => vite.ssrLoadModule(`/src/human/${f}.ts`)));
+  const wardrobe = await vite.ssrLoadModule('/src/wardrobe.ts');
+  return bodies({ cast, rig, gaze, wardrobe, fabric, need });
+};
 let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(9)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), part('files', files()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+await Promise.all([part('types', types()), part('files', files()), part('gait', gait()), part('pavement', paving()), part('patrol', patrols()), part('bodies', looks()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
 await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);

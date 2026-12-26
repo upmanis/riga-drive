@@ -42,9 +42,6 @@ export class Camera {
       this.idle = 0;
     });
   }
-  turn() {
-    this.kind = (this.kind + 1) % 3;
-  }
   /** the picture is what the player on foot sees with their own eyes */
   get eyes() {
     return this.player.mode === 'foot' && this.kind === 2 && this.glide === 1;
@@ -165,7 +162,7 @@ export class Camera {
     const ey = car.y + high + this.tilt * this.dist * 0.9,
       ex = car.x + dx * this.dist,
       ez = car.z + dz * this.dist;
-    this.eyeY = mix(this.eyeY, Math.max(ey, world.groundH(ex, ez, car.y) + 0.35), 1 - Math.exp(-dt * 10));
+    this.eyeY = mix(this.eyeY, Math.max(ey, world.groundH(ex, ez, car.y) + 0.35), 1 - Math.exp(-dt * (car.springs.air ? 5 : 10))); // a jump shows better if it follows late
     return {
       eye: [ex + jx, this.eyeY + jy, ez],
       at: [car.x + Math.sin(a) * 2.2, car.y + 1.12, car.z + Math.cos(a) * 2.2],

@@ -70,6 +70,21 @@ function layer(g: G, id: string, k: number, w: number, h: number) {
     for (let i = 1; i <= 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), y = -Math.cos(a); if (i % 3) line(m * .022, [x * m * .74, y * m * .74], [x * m * .9, y * m * .9]); else g.fillText(String(i), x * m * .78, y * m * .78 + m * .015); } }
   else if (id.startsWith('tram_')) tramArt(g, id.slice(5), k, w, h);
   else if (id.startsWith('police_')) policeFilm(g, id.slice(7), k, w, h);
+  else if (id === 'platerim') { // black line just inside the edge of a plate under a road sign
+    g.lineWidth = h * .035;
+    g.beginPath();
+    g.roundRect(h * .045, h * .045, w - h * .09, h - h * .09, h * .09);
+    g.stroke();
+  } else if (id === 'bicycle') { // in the lower half of its plate
+    const X = (x: number) => m + x * h, Y = (y: number) => h * .7 + y * h, wheel = (x: number) => { g.lineWidth = h * .022; g.beginPath(); g.arc(X(x), Y(.06), h * .12, 0, 7); g.stroke(); };
+    wheel(-.21);
+    wheel(.21);
+    const path = (...p: number[][]) => line(h * .024, ...p.map(([x, y]) => [X(x), Y(y)]));
+    path([-.21, .06], [-.1, -.1], [.13, -.1], [-.02, .07], [-.21, .06]);
+    path([-.02, .07], [-.12, -.17]);
+    path([-.18, -.17], [-.07, -.17]);
+    path([.21, .06], [.12, -.18], [.06, -.2]);
+  }
   else if (id === 'teabar') { if (!k) box(0, .1, 1, .8); } // Apsara tea house, see data/buildings/detailed/apsara
   else if (id === 'teadiamond' && !k) { // corners of the picture are cut off by the board
     const d = (q: number) => { g.beginPath(); g.moveTo(m, h * (.5 - q)); g.lineTo(w * (.5 + q), h / 2); g.lineTo(m, h * (.5 + q)); g.lineTo(w * (.5 - q), h / 2); g.fill(); }; d(.52); black(); d(.44); white();

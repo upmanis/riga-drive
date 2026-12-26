@@ -102,8 +102,8 @@ export function bicycles({ need, start, player, car, crowd, traffic, loose, bike
     if (take(rider, o => o.courier)) {
       run(16, {}, riding);
       need(riding() || player.mode === 'foot', 'The player is stuck with a courier');
-      if (riding()) need(crowd.folk.some(p => p.guise), 'A courier is gone together with his bicycle');
-      const pushed = crowd.folk.find(p => p.guise);
+      if (riding()) need(crowd.folk.some(p => p.here && p.guise && !p.aboard), 'A courier is gone together with his bicycle');
+      const pushed = crowd.folk.find(p => p.here && p.guise && !p.aboard);
       if (riding()) run(1, { throttle: 1 });
       need(!pushed || (pushed.hurt < 3 && crowd.tyres.every(v => !v)), 'A courier bleeds although he was only pushed off');
       if (riding()) getOff("a courier's");

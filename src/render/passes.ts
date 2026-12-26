@@ -13,7 +13,6 @@ export class RenderPasses extends RenderTiles {
     lit: [],
     paint: [],
     mats: [],
-    hurt: [],
     lamps: [],
     at: [],
     e36: null,

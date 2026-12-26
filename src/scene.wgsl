@@ -320,20 +320,6 @@ fn shade(i: VO, ff: bool) -> FO {
       if (mat == 15u && k > .5) { glass = false; s.em = vec3f(0.); }
     }
   }
-  if (i.mine > 1u && mat == 14u) {
-    let l = i.l;
-    let n = vnoise(vec2f(l.x * 31. + l.z * 23., l.y * 27.)) * .65 + vnoise(vec2f(l.x * 90. - l.z * 70., l.y * 60.)) * .35;
-    var k = 0.;
-    for (var j = 0u; j < 4u; j++) {
-      let w = stains[84u + (i.mine - 2u) * 4u + j];
-      if (w.w > 0.) { k = max(k, sst(1., .78, distance(l * vec3f(1., .75, 1.), w.xyz * vec3f(1., .75, 1.)) / w.w + (n - .5) * 1.1)); }
-    } // a wounded courier, painted as in people.wgsl
-    if (k > 0.) {
-      let f = vnoise(vec2f(l.x * 9. + l.z * 7., l.y * 5.));
-      s.a = mix(s.a, mix(vec3f(.1, .005, .005), vec3f(.04, .002, .002), k * f), k * .96);
-      s.r = mix(s.r, .2, k);
-    }
-  }
   let nv = sat(dot(s.n, v));
   let f0 = mix(vec3f(.04), s.a, s.m);
   let da = s.a * (1. - s.m);

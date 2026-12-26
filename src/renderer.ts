@@ -38,6 +38,7 @@ export class Renderer extends RenderPasses {
       ...Object.fromEntries(Array.from({ length: 8 }, (_, k) => ['signal' + k, { max: 260 }])),
       planter: { max: 160 },
       sgNoEntry: { max: 200 },
+      sgPedestrians: { max: 200 },
       sgNoStop: { max: 200 },
       sgOneway: { max: 200 },
       sgCross: { max: 200 },
@@ -50,6 +51,7 @@ export class Renderer extends RenderPasses {
       rail: { max: 260 },
       monument: { far: 45, mid: 190 },
       apsara: { far: 75 },
+      kolColumn: { far: 45, max: 260 },
     };
     this.setup(W, cfg, u8);
     this.G.view = d.createBindGroup({
@@ -315,7 +317,6 @@ export class Renderer extends RenderPasses {
       }
       di[k * 16 + 13] = k < 6 ? 0 : others.lamps[others.owner[k - 6]];
       di[k * 16 + 14] = k + 1;
-      di[k * 16 + 15] = k < 6 ? 0 : -(others.hurt[k - 6] ?? 0);
     });
     d.queue.writeBuffer(this.placed, INST, di);
     const e = d.createCommandEncoder(),

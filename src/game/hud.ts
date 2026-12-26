@@ -19,9 +19,9 @@ export class Hud {
     private player: Player,
     private R: Renderer,
   ) {}
-  turnStats() {
-    this.stats = !this.stats;
-    $('stats').hidden = !this.stats;
+  showStats(on: boolean) {
+    this.stats = on;
+    $('stats').hidden = !on;
   }
   /** the game stood still until t */
   rest(t: number) {

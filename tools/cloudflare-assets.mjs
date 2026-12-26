@@ -1,6 +1,6 @@
 // The models for the tab "Assets" of the admin pages: one file for each asset, taken from the built city, and the page's own code.
 // Called by check-admin.mjs --serve and cloudflare-admin.mjs. Nothing here is a second list of assets: what the city holds is found by the names of its models.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -100,6 +100,7 @@ export async function assets() {
     size += file.length;
     writeFileSync(join(to, `${name}.pack`), file);
   }
+  cpSync(join(root, 'public/people'), join(to, 'people'), { recursive: true });
   writeFileSync(join(to, 'assets.json'), JSON.stringify({ meshes, traffic: head.traffic, count: n, paints }));
   await build({
     configFile: false,

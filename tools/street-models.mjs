@@ -64,7 +64,7 @@ const make = c => { const S = c.SPEC, body = off(shell(c.body())), W = standing(
 };
 /** The three levels take some seconds to work out, so they are kept in node_modules/.cache/parked under a hash of the code that shapes the cars. */
 export function parkedCar(c) {
-  const here = f => readFileSync(new URL(f, import.meta.url)), h = createHash('sha1'); for (const f of ['street-models.mjs', 'geom.mjs', 'traffic/kit.mjs', 'traffic/axles.mjs', 'traffic/porsche-wheels.mjs', 'traffic/badges.mjs', ...CARS.map(q => `traffic/${q.SPEC.id}.mjs`) /* one car may borrow from another */]) h.update(here('./' + f)); h.update(JSON.stringify(signsLike('plate_'))); // the only signs on cars
+  const here = f => readFileSync(new URL(f, import.meta.url)), h = createHash('sha1'); for (const f of ['street-models.mjs', 'geom.mjs', 'traffic/kit.mjs', 'traffic/axles.mjs', 'traffic/porsche-wheels.mjs', 'traffic/gclass-lines.mjs', 'traffic/gclass-front.mjs', 'traffic/gclass-rear.mjs', 'traffic/gclass-side.mjs', 'traffic/gclass-wheels.mjs', 'traffic/badges.mjs', ...CARS.map(q => `traffic/${q.SPEC.id}.mjs`) /* one car may borrow from another */]) h.update(here('./' + f)); h.update(JSON.stringify(signsLike('plate_'))); // the only signs on cars
   const dir = new URL('../node_modules/.cache/parked/', import.meta.url), file = new URL(`${c.SPEC.id}-${h.digest('hex').slice(0, 16)}`, dir); try { return deserialize(readFileSync(file)).map(q => Object.assign(new Mesh(), q)); } catch { /* not made yet */ }
   const l = make(c); mkdirSync(dir, { recursive: true }); const tmp = new URL(file.href + '.' + process.pid); writeFileSync(tmp, serialize(l.map(({ v, i }) => ({ v, i })))); renameSync(tmp, file); return l; }
 export const PARKED = CARS;

@@ -3,7 +3,6 @@
 // The bicycle falls by itself, and can be taken.
 import type { Crowd, Person } from '../crowd';
 import { clamp } from '../math';
-import { CUTS } from '../people';
 import { DOWN, Rolling } from '../rolling';
 import type { Traffic, Vehicle } from '../traffic';
 import { unseat } from './afoot';
@@ -36,14 +35,12 @@ export class Knocked {
     }
     shed(this.X.crowd.folk, this.X.bikes.W);
   }
-  /** An accident of others must not take away what the player left or looks at: is there room for one more bicycle and one more person? */
+  /** An accident of others must not take away what the player left or looks at: is there room for one more bicycle? */
   private room(c: Vehicle) {
-    const { crowd, traffic } = this.X;
+    const { traffic } = this.X;
     const { focus } = traffic;
     const far = (o: { x: number; z: number }) => Math.hypot(o.x - focus.x, o.z - focus.z);
     if (c.held || far(c) > NEAR) return false; // held: the player is about to push him off
-    const p = crowd.driver();
-    if (p.here && (p.mine || far(p) < NEAR)) return false;
     return this.clear();
   }
   /** Room for one more bicycle: the oldest from an accident of others goes. False if there is none, only what the player left. */
@@ -61,8 +58,7 @@ export class Knocked {
     const b = unseat(this.X, c, 0, 0);
     if (!b) return; // no bicycle to leave behind: he falls over together with his
     if (!player) this.others.push(b);
-    const p = crowd.folk.find(o => o.here && o.guise === c)!;
-    crowd.view.stains.set(c.wounds, CUTS + c.slot * 16); // from now on nobody else does
+    const p = crowd.folk.find(o => o.here && o.guise === c && !o.aboard)!;
     const v = Math.hypot(c.vx, c.vz);
     const f = Math.min(1, MOST / (v || 1));
     const [vx, vz] = [c.vx * f, c.vz * f];

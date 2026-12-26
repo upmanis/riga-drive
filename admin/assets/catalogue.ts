@@ -3,21 +3,22 @@
 import { FEATHER, GULL, PIGEON, SIZES, birdMesh } from '../../src/bird-model';
 import { calliper, type Axle } from '../../src/axles';
 import { FLY } from '../../src/birds';
-import { EXTRA, HAIR, INNER, LOOKS, LOWER, ME, SHOE, SKIN, SOLE, UMB, UPPER, bodyMesh, pose, type Look } from '../../src/body';
+import { COURIER, GUARD, LOOKS, ME, POLICEMAN, POLICEWOMAN, type Look } from '../../src/body';
 import { Person } from '../../src/crowd';
 import { GUARD_SCALE, POST } from '../../src/guards';
-import { show } from '../../src/cycle/afoot';
+import { backOf } from '../../src/cycle/afoot';
+import { clothe, riderOf, sit } from '../../src/cycle/couriers';
 import { Cycle, PIECES, PROPPED } from '../../src/cycle/cycle';
 import type { M4, V3 } from '../../src/math';
-import { CLOTH, PLAYER, coloursOf, lookOf } from '../../src/outfit';
+import { PLAYER, coloursOf } from '../../src/outfit';
 import { LOOK } from '../../src/people';
 import signs from '../../src/signs.json';
-import { BIKES, FLEET, JACKETS, TURBANS, Traffic, Vehicle, dye, rgb, type Spec, type TrafficView } from '../../src/traffic';
+import { BIKES, FLEET, JACKETS, TURBANS, Vehicle, dye, rgb, type Spec } from '../../src/traffic';
 import { PROFILES, type Profile } from '../../src/vehicles';
-import { hex, soleOf, wardrobe } from '../../src/wardrobe';
+import { dress, wardrobe } from '../../src/wardrobe';
 import { bytes, colourName, hexOf, shown } from './colours';
 import type { Listed } from './library';
-import type { Part, Scene } from './scene';
+import { stand, type Part, type Scene } from './scene';
 
 export interface Option {
   name: string;
@@ -92,7 +93,14 @@ const OWN_LAMPS: Option[] = [
 ];
 const OPEN = 1.1; /* radians */
 const DOORS: Option[] = [plain('Shut', [0, 0]), plain('Left open', [OPEN, 0]), plain('Right open', [0, OPEN]), plain('Both open', [OPEN, OPEN])];
-const ENGINES = { six: 'Petrol, six cylinders', four: 'Hybrid, four cylinders', flat: 'Petrol, flat six, two turbochargers', diesel: 'Diesel', electric: 'Electric' };
+const ENGINES = {
+  six: 'Petrol, six cylinders',
+  four: 'Hybrid, four cylinders',
+  flat: 'Petrol, flat six, two turbochargers',
+  v8: 'Petrol, V8, two turbochargers',
+  diesel: 'Diesel',
+  electric: 'Electric',
+};
 
 function driving(p: Profile): [string, string][] {
   let power = 0,
@@ -327,8 +335,21 @@ function bicycle(list: Listed, spec: Spec): Card {
   };
 }
 
-function courier(list: Listed, spec: Spec): Card {
-  const pieces: [string, number][] = [['tr_', 1], ...(spec.parts ?? [])];
+/** somebody in the clothes of a courier */
+const clad = (of: <T>(key: string) => T) => {
+  const L = new Float32Array(LOOK);
+  dress(COURIER, () => 0.5, L, 0);
+  clothe(L, 0, of<number[]>('jacket'), of<number[]>('turban'));
+  return L;
+};
+const CLOTHES: Choice[] = [
+  { key: 'turban', name: 'Turban', options: swatches(TURBANS, dye) },
+  { key: 'jacket', name: 'Jacket', options: swatches(JACKETS, dye) },
+];
+/** the box on the back of a courier who stands or sits like this */
+const boxOn = (J: Float32Array, spec: Spec): Part => ({ mesh: 'tr_man', mats: [backOf(J, new Vehicle(spec, 0))], moves: true });
+function courier(list: Listed, spec: Spec, bike: Spec): Card {
+  const pieces: [string, number][] = [['tr_', 1], ...PIECES];
   return {
     id: spec.id,
     group: 'Bicycles',
@@ -338,37 +359,44 @@ function courier(list: Listed, spec: Spec): Card {
       ['Name in the code', spec.id],
       ['Length, width, height', [spec.front + spec.rear, spec.width, spec.height].map(n => number(n, 2)).join(' × ') + ' m'],
       ['Mass with rider', `${number(spec.mass)} kg`],
-      ['Moving parts', number(pieces.reduce((n, [, k]) => n + k, 0))],
       ['In traffic', `As many as cars, ${FLEET.length}`],
       ['Combinations of colours', number(TURBANS.length * JACKETS.length * BIKES.length)],
-      ['Triangles', number(pieces.reduce((n, [k, m]) => n + m * triangles(list, [k + spec.id]), 0))],
+      ['Triangles of bicycle and box', number(triangles(list, [...pieces.map(([k]) => k + bike.id), 'tr_man']))],
     ],
     choices: [
-      { key: 'turban', name: 'Turban', options: swatches(TURBANS, dye) },
-      { key: 'jacket', name: 'Jacket', options: swatches(JACKETS, dye) },
+      ...CLOTHES,
       { key: 'paint', name: 'Bicycle', options: swatches(BIKES, rgb) },
       {
         key: 'how',
         name: 'Doing',
         options: [
           plain('Pedalling', { crank: 0.9, cadence: 6 }),
-          plain('Rolling', { crank: Math.PI / 2 }),
-          plain('Waiting at a light', { crank: Math.PI / 2, stand: 1 }),
-          plain('Turning', { crank: Math.PI / 2, steer: 0.3, roll: -0.2 }),
-          plain('Fallen', { crank: Math.PI / 2, tip: 1, fell: 1 }),
+          plain('Rolling', { crank: Math.PI / 2, rest: 0 }),
+          plain('Waiting at a light', { crank: Math.PI / 2, rest: 0, stand: 1 }),
+          plain('Turning', { crank: Math.PI / 2, rest: 0, steer: 0.3, roll: -0.2 }),
+          plain('Fallen', { crank: Math.PI / 2, rest: 0, tip: 1, fell: 1 }),
         ],
       },
+      { key: 'lod', name: 'Detail', options: DETAIL.map((name, k) => plain(name, k)) },
     ],
     scene: of => {
       const c = Object.assign(new Vehicle(spec, 0), of<Partial<Vehicle>>('how')),
-        mats: M4[] = [],
         paint = of<number[]>('paint'),
-        jacket = of<number[]>('jacket'),
-        turban = of<number[]>('turban'),
-        /* as in Traffic.view */ paints: (number[] | null)[] = [paint, jacket, turban, paint, ...Array(9).fill(null), ...Array(4).fill(jacket)];
-      Traffic.prototype['cyclist'].call(null as never, c, mats);
-      let k = 0;
-      return { parts: pieces.map(([name, n]) => ({ mesh: name + spec.id, mats: mats.slice(k, k + n), paint: paints[(k += n) - n], moves: true })) };
+        cycle = new Cycle(bike, paint),
+        p = Object.assign(new Person(), { variant: COURIER, time: 3, fists: 0.9 });
+      sit(p, c, riderOf(cycle), { groundH: () => 0 } as never);
+      stand(p);
+      const mats = cycle.matrices(),
+        J = Array.from(p.J.subarray(0, 39)),
+        side = (k: number, pick: (...n: number[]) => number, by: number) => pick(...J.filter((_, n) => n % 3 === k)) + by;
+      return {
+        parts: [
+          ...pieces.map(([name], k) => ({ mesh: name + bike.id, mats: [mats[k]], paint: k < 2 ? paint : null, moves: true })),
+          boxOn(p.J, spec),
+        ],
+        person: { pose: p, colours: clad(of), lod: of<number>('lod') },
+        box: [[side(0, Math.min, -0.3), 0, -0.95], [side(0, Math.max, 0.3), side(1, Math.max, 0.25), 0.95]],
+      };
     },
   };
 }
@@ -451,13 +479,6 @@ const reachOf = (m: { v: Float32Array }, j: number) => {
   }
   return high - low;
 };
-/** height of a person; every model holds an umbrella, which is only shown in the rain, see pack() in human/shape.ts for the bytes */
-function tallness({ v }: { v: Float32Array }) {
-  const bone = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
-  let high = 0;
-  for (let o = 0; o < v.length; o += 8) if (bone[o * 4 + 28] !== UMB) high = Math.max(high, v[o + 1]);
-  return high;
-}
 const birdDetail = (kind: number): Choice => ({
   key: 'lod',
   name: 'Detail',
@@ -570,9 +591,8 @@ function feather(): Card {
 // ---------- humans ----------
 /** Least and most, as Crowd.place in crowd.ts gives them: height as a share of the model, and how stout. */
 const TALL = { man: [0.97, 1.07], woman: [0.91, 0.99] },
-  STOUT = [0.94, 1.18];
-const HAIR_CUTS = { crop: 'Very short', short: 'Short', swept: 'Swept back', long: 'Long', bob: 'Bob', bun: 'Bun', tail: 'Ponytail' };
-const CLOTHS = Object.fromEntries(Object.entries(CLOTH).map(([k, n]) => [n, k]));
+  STOUT = [0.94, 1.18],
+  /** the avatars are this tall with their shoes at size 1, in metres */ HEIGHT = 1.82;
 const MOVES: Option[] = [
   plain('Walking', { v: 1.35, phase: 0.12 }),
   plain('Standing', { v: 0 }),
@@ -580,45 +600,23 @@ const MOVES: Option[] = [
   plain('On the telephone', { v: 1.2, phase: 0.12, phone: true }),
   plain('With an umbrella', { v: 1.2, phase: 0.12, umbrella: true }),
 ];
-const POCKETS = plain('Hands in the pockets', { v: 1.1, phase: 0.12, pockets: true });
-
 const ON_POST = [plain('On post', { v: 0, umbrella: true, act: { kind: 'free', t: 0, row: POST } }), plain('Walking', MOVES[0].value)];
 
 function human(K: Look, variant: number): Card {
   const me = variant === ME,
-    officer = K.top === 'uniform',
-    guard = K.top === 'greatcoat',
-    W = wardrobe(K),
+    officer = variant === POLICEMAN || variant === POLICEWOMAN,
+    guard = variant === GUARD,
+    W = wardrobe(variant),
     [short, tall] = me ? [1, 1] : guard ? [GUARD_SCALE, GUARD_SCALE] : TALL[K.woman ? 'woman' : 'man'],
-    meshes = [0, 1, 2].map(lod => bodyMesh(K, lod)),
-    height = tallness(meshes[0]),
-    worn = [K.hat && 'hat', K.scarf && 'scarf', K.pack && 'backpack', K.bag && 'bag'].filter(Boolean) as string[],
-    /* a shirt shows only under these */ under = K.top === 'jacket' || K.top === 'blazer' || K.top === 'coat',
-    choices: Choice[] = [{ key: 'move', name: 'Doing', options: guard ? ON_POST : K.bag || me ? MOVES : [...MOVES, POCKETS] }];
+    height = HEIGHT,
+    asMade = plain('As in the photo', null),
+    choices: Choice[] = [{ key: 'move', name: 'Doing', options: guard ? ON_POST : MOVES }];
   if (!me) {
-    const legs = [
-      ...swatches(W.trousers, c => [c, W.trouserCloth], () => (K.top === 'dress' ? 'tights' : 'trousers')),
-      ...swatches(W.jeans, c => [c, CLOTH.denim], () => 'jeans'),
-      ...(K.top === 'blazer' ? [plain('As the blazer', null, 'a suit, 60 %')] : []),
-    ];
-    choices.push(
-      { key: 'skin', name: 'Skin', options: swatches(W.skin) },
-      {
-        key: 'hair',
-        name: 'Hair colour',
-        options: swatches([...W.hair, W.greyHair], undefined, c => {
-          if (c === W.greyHair) return 'one in five';
-          return W.darkHair.includes(c) ? 'with any skin' : 'with light skin';
-        }),
-      },
-      { key: 'upper', name: capital(K.top), options: swatches(W.upper) },
-      { key: 'lower', name: K.top === 'dress' ? 'Legs' : 'Trousers', options: legs },
-      { key: 'shoes', name: K.boots ? 'Boots' : 'Shoes', options: swatches(W.shoes) },
-    );
-    if (worn.length) choices.push({ key: 'extra', name: capital(worn.join(' and ')), options: swatches(W.extras) });
-    if (under) choices.push({ key: 'inner', name: 'Shirt', options: swatches(W.inner, undefined, (_, n) => (n > 1 ? 'most often' : undefined)) });
-    if (W.checked) choices.push({ key: 'check', name: 'Pattern', options: [plain('Plain', CLOTH.plain), plain('Checked', CLOTH.check, 'one in three')] });
-    if (!K.woman && !K.beard) choices.push({ key: 'beard', name: 'Stubble', options: [plain('A little', 0.12), plain('None', 0), plain('Most', 0.4)] });
+    if (!officer && !guard) {
+      if (W.top.length) choices.push({ key: 'top', name: 'Top', options: [...swatches(W.top), asMade] });
+      if (W.trousers.length) choices.push({ key: 'trousers', name: K.walks ? 'Skirt' : 'Trousers', options: [...swatches(W.trousers), asMade] });
+      choices.push({ key: 'umbrella', name: 'Umbrella', options: swatches(W.umbrellas) });
+    }
     choices.push({
       key: 'build',
       name: 'Build',
@@ -631,97 +629,70 @@ function human(K: Look, variant: number): Card {
       ],
     });
   }
-  choices.push({ key: 'lod', name: 'Detail', options: DETAIL.map((name, k) => plain(name, k, `${number(meshes[k].i.length / 3)} triangles`)) });
-  const colours = me ? coloursOf(PLAYER) : null,
-    who = K.woman ? 'Woman' : 'Man';
+  choices.push({ key: 'lod', name: 'Detail', options: DETAIL.map((name, k) => plain(name, k)) });
   return {
     id: me ? 'player' : `person${variant}`,
     group: 'Humans',
-    name: me ? 'The player' : officer ? `Police${who.toLowerCase()}` : guard ? 'Honour guard' : `${who} in a ${K.top}`,
-    about: me ? 'On foot; wears what PLAYER in outfit.ts says' : officer ? 'Sits in a police car' : guard ? 'Stands before the Freedom Monument, one of two' : 'Walks in the streets; without a bag also drives a car',
+    name: K.name,
+    about: me
+      ? 'On foot; wears what PLAYER in outfit.ts says'
+      : officer
+        ? 'Sits in a police car'
+        : guard
+          ? 'Stands before the Freedom Monument, one of two'
+          : `Walks in the streets${K.walks ? '' : '; also drives a car'}`,
     facts: [
       ['Number in the code', number(variant)],
       ['Height', me ? metres(height) : between(height * short, height * tall, 'm')],
       ...(me ? [] : ([['Build', between(STOUT[0] * 100, STOUT[1] * 100, '% of the usual width', 0)]] as [string, string][])),
-      ['Body', K.woman ? 'Woman' : K.strong ? 'Man, athletic' : 'Man'],
-      ['Hair', HAIR_CUTS[K.hair]],
-      ['Beard', K.beard ? 'Full' : K.woman ? 'None' : 'Stubble'],
-      ['Top', `${capital(K.top)}, ${CLOTHS[me ? colours![2][2] : W.upperCloth]}, ends ${metres(K.hem)} above the ground`],
-      ['Trouser legs', K.leg && K.leg !== 1 ? `${number(K.leg * 100)} % of the usual width` : 'Usual width'],
-      ['Shoes', K.boots ? `Boots, ${number(K.boots * 100)} cm high` : 'Low'],
-      ['Also wears', worn.length ? capital(worn.join(', ')) : 'Nothing else'],
-      ...(me
-        ? ([['Colours', colours!.filter(([slot]) => slot !== INNER && slot !== EXTRA).map(([, c]) => colourName(c)).join(', ')]] as [string, string][])
-        : officer || guard
-          ? []
-          : ([['Shade of cloth', '85–125 % as bright, by chance']] as [string, string][])),
-      ['Triangles', meshes.map(m => number(m.i.length / 3)).join(' · ')],
+      ['Body', K.woman ? 'Woman' : 'Man'],
+      ['Made from', `${K.avatar.split('/')[1].replaceAll('_', ' ')} of Microsoft Rocketbox`],
+      ...(me || officer || guard ? [] : ([['Shade of cloth', '90–120 % as bright, by chance']] as [string, string][])),
     ],
     choices,
     scene: of => {
       const L = new Float32Array(LOOK),
-        set = (slot: number, c: string, kind = 0) => L.set([...hex(c), kind], slot * 4),
         move = of<{ v: number; umbrella?: boolean }>('move'),
+        has = (key: string) => (choices.some(c => c.key === key) ? of<string | undefined>(key) : undefined),
         [scale, girth] = me ? [1, 1] : of<number[]>('build');
-      if (colours) for (const [slot, c, kind] of colours) set(slot, c, kind);
-      else {
-        const upper = of<string>('upper'),
-          [lower, cloth] = of<[string, number] | null>('lower') ?? [upper, W.upperCloth],
-          shoes = of<string>('shoes');
-        set(SKIN, of('skin'), K.woman ? 0 : K.beard ? 1 : of<number>('beard'));
-        set(HAIR, of('hair'));
-        set(UPPER, upper, W.upperCloth);
-        set(LOWER, lower, cloth);
-        set(SHOE, shoes, W.shoeCloth);
-        set(SOLE, soleOf(shoes));
-        set(EXTRA, worn.length ? of('extra') : W.extras[0], W.extraCloth);
-        set(INNER, under ? of('inner') : W.inner[0], W.checked ? of<number>('check') : CLOTH.plain);
-      }
+      if (me) for (const [slot, c] of coloursOf(PLAYER)) L.set(c, slot * 4);
+      else dress(variant, () => 0.5, L, 0, { top: has('top') ?? null, trousers: has('trousers') ?? null, umbrella: has('umbrella') });
       const r = 0.42,
         low: V3 = [-r, 0, -r];
       return {
-        person: { pose: { variant, scale, girth, time: 3, ...move }, me: me ? K : undefined, colours: L, lod: of<number>('lod') },
+        person: { pose: { variant, scale, girth, time: 3, ...move }, colours: L, lod: of<number>('lod') },
         box: [low, [r, move.umbrella ? 2.35 : 1.88, r]],
       };
     },
   };
 }
 
-/** A courier who was thrown off: posed like the others, but drawn from the pieces of the rider, see cycle/afoot.ts. */
+/** A courier who was thrown off. */
 function thrown(spec: Spec, rider: Spec): Card {
+  const { avatar, head } = LOOKS[COURIER],
+    from = [avatar, head!].map(a => a.split('/')[1].replaceAll('_', ' '));
   return {
     id: spec.id,
     group: 'Humans',
     name: spec.name,
     about: 'A bicycle courier who has lost the bicycle: falls, gets up and runs, with the box still on the back',
     facts: [
-      ['Name in the code', spec.id],
-      ['Height', metres(spec.height)],
+      ['Number in the code', number(COURIER)],
+      ['Height', metres(HEIGHT)],
       ['Mass', `${number(spec.mass)} kg`],
       ['Also wears', 'Turban, delivery box'],
-      ['In the city', 'Only after an accident'],
+      ['Made from', `${from[0]}, with the head of ${from[1]}, of Microsoft Rocketbox`],
       ['Combinations of colours', number(TURBANS.length * JACKETS.length)],
     ],
-    choices: [
-      { key: 'move', name: 'Doing', options: MOVES.slice(0, 3) },
-      { key: 'turban', name: 'Turban', options: swatches(TURBANS, dye) },
-      { key: 'jacket', name: 'Jacket', options: swatches(JACKETS, dye) },
-    ],
+    choices: [{ key: 'move', name: 'Doing', options: MOVES.slice(0, 3) }, ...CLOTHES, { key: 'lod', name: 'Detail', options: DETAIL.map((name, k) => plain(name, k)) }],
     scene: of => {
-      const c = Object.assign(new Vehicle(rider, 0), { jacket: of<number[]>('jacket'), turban: of<number[]>('turban') }),
-        p = Object.assign(new Person(), { time: 3, ...of<Partial<Person>>('move'), here: true, guise: c }),
-        out = { ids: [], first: [], parts: [], owner: [], paint: [], mats: [], hurt: [], lamps: [], at: [] } as unknown as TrafficView,
-        parts: Part[] = [];
-      pose(p, p.J, p.foot);
-      show([p], out);
-      out.ids.forEach((id, j) => {
-        let k = out.first[j];
-        for (const [piece, n] of out.parts[j]) {
-          parts.push({ mesh: piece + id, mats: out.mats.slice(k, k + n), paint: out.paint[k], moves: true });
-          k += n;
-        }
-      });
-      return { parts, box: [[-0.42, 0, -0.42], [0.42, 1.88, 0.42]] };
+      const p = Object.assign(new Person(), { variant: COURIER, time: 3, ...of<Partial<Person>>('move') });
+      stand(p);
+      return {
+        parts: [boxOn(p.J, rider)],
+        person: { pose: p, colours: clad(of), lod: of<number>('lod') },
+        box: [[-0.42, 0, -0.42], [0.42, 1.92, 0.42]],
+      };
     },
   };
 }
@@ -730,13 +701,14 @@ function thrown(spec: Spec, rider: Spec): Card {
 export function catalogue(list: Listed): Card[] {
   const { cars, tram: T } = list.traffic,
     rider = cars.find(s => s.cycle),
-    /* made of pieces, but without a bicycle */ afoot = cars.filter(s => s.parts && !s.cycle && !s.bike);
+    his = cars.find(s => s.id === 'bikeCourier')!,
+    /* the box of a courier, a model without wheels */ afoot = cars.filter(s => s.parts && !s.cycle && !s.bike);
   return [
     vehicle(list, own()),
     ...cars.filter(s => !s.parts && !s.cycle && !s.bike).map(s => vehicle(list, s)),
     ...(T ? [tram(list)] : []),
     ...cars.filter(s => s.bike).map(s => bicycle(list, s)),
-    ...cars.filter(s => s.cycle).map(s => courier(list, s)),
+    ...cars.filter(s => s.cycle).map(s => courier(list, s, his)),
     bird(PIGEON),
     bird(GULL),
     feather(),
@@ -744,7 +716,7 @@ export function catalogue(list: Listed): Card[] {
       .filter(k => k.startsWith('tree'))
       .sort()
       .map(k => tree(list, k)),
-    human(lookOf(PLAYER), ME),
+    human(LOOKS[ME], ME),
     ...LOOKS.slice(0, ME).map((K, k) => human(K, k)),
     ...(rider ? afoot.map(s => thrown(s, rider)) : []),
   ];

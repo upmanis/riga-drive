@@ -7,6 +7,7 @@ import { S, drawn } from '../drawn.mjs';
 import { roadW } from '../roads-width.mjs';
 import { spans } from '../terrain.mjs';
 import { guardRail } from './guardrail.mjs';
+import { tall } from '../tall.mjs';
 
 const { rails, signs, skip } = JSON.parse(readFileSync(new URL('../../data/strip-highway.json', import.meta.url)));
 const STRIP = -984;
@@ -48,7 +49,7 @@ export function highway(tile, strip, levelOf) {
   function guardRails() {
     const solid = (a, b) => {
       addSeg(a, b);
-      kind(segs, 1);
+      kind(segs, tall(1, 0.75));
     };
     const left = new Set(skip);
     const mapped = [...Wy.values()].filter(w => /^(guard_rail|jersey_barrier)$/.test(w.tags.barrier || '') && !left.has(w.id)).map(w => pts(w));

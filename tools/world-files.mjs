@@ -8,6 +8,7 @@
 //   public/world/rim.pack     invented houses around the map
 // Every file: magic, length of the JSON, JSON, then plain arrays, all gzipped; the corners of meshes lie as in planes.mjs. Positions are metres from the tile's own corner, so a tile can be put anywhere.
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { gzipSync, gunzipSync } from 'node:zlib'; import { M } from './geom.mjs'; import { isKit } from './kit-models.mjs'; import { NONE, UNIT, rawLow, rawT } from './terrain.mjs'; import { TILE, WX, WZ, X0, Z0, shelve } from './shared.mjs';
+import { heightOf, materialOf } from './tall.mjs';
 import { LAID, PLAIN, lay, openCity, pieces } from './planes.mjs';
 export const DIR = new URL('../public/world/', import.meta.url), CELLS = 6, REGION = 4, /** tiles per side of a block of the list; a multiple of REGION. LIST=4 makes small blocks, to test loading them */ BLOCK = +process.env.LIST || 16;
 if (BLOCK % REGION) throw new Error(`LIST must be a multiple of ${REGION}`);
@@ -73,7 +74,7 @@ export function packTile({ i, j, meshes, signs, fields, lowRoad, w, h, insts, na
   const D = density(i, j, built);
   // the up to 8 strongest lamps of each 8 m square, also those standing in the next tile
   const ids = new Map(), L = [], grid = new Uint16Array(32 * 32 * 8), close = lights.filter(([x, , z]) => x > ox - 32 && x < ox + TILE + 32 && z > oz - 32 && z < oz + TILE + 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) close.map(l => { const r = l[3] > .7 ? 26 : 15, q = Math.hypot(ox + x * 8 + 4 - l[0], oz + y * 8 + 4 - l[2]); return [q + (r < 20 ? 5 : 0), l, q < r + 5]; }).filter(e => e[2]).sort((a, b) => a[0] - b[0]).slice(0, 8).forEach(([, l], k) => { let id = ids.get(l); if (!id) { ids.set(l, id = ids.size + 1); L.push(l[0] - ox, l[1], l[2] - oz, l[3]); } grid[(y * 32 + x) * 8 + k] = id; });
-  const local = (l, n) => new Float32Array(l.map((v, k) => k % n === 2 && n === 3 ? v : v - (k % n % 2 ? oz : ox))), t = { ...g, fields: P.add(G), land: P.add(H), dense: P.add(D), grid: P.add(grid), lights: P.add(new Float32Array(L)), nl: ids.size, segs: P.add(local(segs, 4)), ns: segs.length / 4, segK: segK.join(''), circles: P.add(local(circles, 3)), nc: circles.length / 3, cirK: cirK.join(''), ...under, ...(segL.length ? { segL } : {}), ...(cirL.length ? { cirL } : {}), ...(signs ? { signs: signList(P, signs, meshes[0].nv) } : {}), ...streets };
+  const local = (l, n) => new Float32Array(l.map((v, k) => k % n === 2 && n === 3 ? v : v - (k % n % 2 ? oz : ox))), t = { ...g, fields: P.add(G), land: P.add(H), dense: P.add(D), grid: P.add(grid), lights: P.add(new Float32Array(L)), nl: ids.size, segs: P.add(local(segs, 4)), ns: segs.length / 4, segK: segK.map(materialOf).join(''), segH: segK.map(heightOf).join(''), circles: P.add(local(circles, 3)), nc: circles.length / 3, cirK: cirK.map(materialOf).join(''), cirH: cirK.map(heightOf).join(''), ...under, ...(segL.length ? { segL } : {}), ...(cirL.length ? { cirL } : {}), ...(signs ? { signs: signList(P, signs, meshes[0].nv) } : {}), ...streets };
   return { file: P.bytes(t), max: { inst: g.n, cells: g.cells.length, segs: t.ns, circles: t.nc, lights: t.nl } };
 }
 /** how densely built the surroundings are, in 2 m steps: buildings, smeared twice over 22 m */

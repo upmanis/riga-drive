@@ -107,7 +107,7 @@ function build(ctx, far) {
           continue;
         }
         const d = g * (HALF - 0.12);
-        ctx.solid(flat(s, d), flat(e, d), 1, 1, y(mid));
+        ctx.solid(flat(s, d), flat(e, d), 1, 1, y(mid), 1.1);
         for (const h of [0.15, 0.45, 0.75, 1.05]) m.tube(P(s, d, h), P(e, d, h), 0.013, 0.013, 4, RAIL, M.METAL);
         m.tube(P(s, d, 1.42), P(e, d, 1.42), 0.03, 0.03, 6, RAIL, M.METAL);
         for (const t of l > 2.2 ? [0.25, 0.75] : [0.5]) m.tube(P(s + l * t, d, -0.1), P(s + l * t, d, 1.42), 0.024, 0.024, 4, RAIL, M.METAL);

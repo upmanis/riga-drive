@@ -1,9 +1,12 @@
 import type { Person, Crowd } from './crowd'; import type { Vehicle, Traffic, Door } from './traffic'; import { from, seen, type Walker } from './walker'; import { profile, type Profile } from './vehicles'; import { clamp, mix } from './math';
 import { Mate, seatX, type Crew } from './crew';
+import { alighting, boarding, reaching, type Doorway } from './boarding';
+import { seatedIn, wearIn } from './atwheel';
+import { rowOf, type Row } from './cycle/rider';
 /** seconds each part takes */
 const OPEN = .5, REACH = .35, PULL = .7, TURN = .22, IN = .6, OUT = .6, SHUT = .34, LATE = 5 /* gives up when the door is not reached by then */, WIDE = [1.1, .95, .8, .65] /* how far a door opens, radians: as far as there is room */;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), soft = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-/** a car whose doors have no model of their own: everything goes as if it had */ const NONE: Door = { hinge: [.82, .85], length: 1.05, handle: .8 };
+/** a car whose doors have no model of their own: everything goes as if it had */ export const NONE: Door = { hinge: [.82, .85], length: 1.05, handle: .8 };
 /** where somebody stands to open or shut a door: beyond its end, so that it swings past them; from the car, to its side and in front */
 const spot = (c: Vehicle, D: Door, side: number): [number, number] => [side * (c.hw + .45), D.hinge[1] - D.length - .12];
 /** How far the door on this side can open, in radians; 0 if there is no room to stand beside it. */
@@ -18,13 +21,40 @@ export class Takeover {
   /** the side whose door could not be reached */ stuck = 0;
   /** side: 1 = by the driver's door on the left, -1 = by the other; wide: how far it opens */
   constructor(readonly car: Vehicle, private side: number, private wide: number, out: boolean, private walker: Walker, private crowd: Crowd, private traffic: Traffic, private sound: (what: 'door' | 'open') => void, private crew: Crew) {
-    this.P = profile(car.spec.id); this.D = traffic.doors[car.spec.id] ?? NONE; this.far = side > 0 ? 1 : 1.4; car.held = true; if (out) { walker.put(...from(car, ...this.seat), car.yaw); this.pose('sit', 0); this.next('unlock'); this.sound('open'); return; }
+    this.P = profile(car.spec.id); this.D = traffic.doors[car.spec.id] ?? NONE; this.far = side > 0 ? 1 : 1.4; car.held = true; if (out) { walker.put(...from(car, ...this.seat), car.yaw); this.pose('sit', 0); this.sits(); this.next('unlock'); this.sound('open'); return; }
     const [a, b] = seen(car, walker.x, walker.z), [x, z] = this.spot, gap = Math.abs(x); // round the car, by the shorter end, if the player stands on the wrong side
     if (a * side < car.hw * .6) { const ends = [car.zc + car.hl + .5, car.zc - car.hl - .5], end = ends[+(Math.abs(b - ends[0]) + Math.abs(z - ends[0]) > Math.abs(b - ends[1]) + Math.abs(z - ends[1]))]; if (Math.abs(b - car.zc) < car.hl) this.way.push([Math.sign(a || -side) * gap, end]); this.way.push([x, end]); } this.way.push([x, z]);
   }
   private get facing() { return this.car.yaw - this.side * Math.PI / 2; } private get seat(): [number, number] { return [seatX(this.P), this.P.door[1]]; } private get spot() { return spot(this.car, this.D, this.side); }
   private beside(gap: number, back = 0): [number, number] { return [this.side * (this.car.hw + gap), this.P.door[1] - back]; }
   private pose(kind: NonNullable<Person['act']>['kind'], t: number, p = this.crowd.me) { p.act = { kind, t: clamp(t, 0, 1), seat: this.P.door[2] }; }
+  /** getting in or out by the door next to the wheel, see boarding.ts */ private move: ((t: number) => Row) | null = null;
+  private get doorway(): Doorway { return { P: this.P, D: this.D, hw: this.car.hw }; }
+  /** a pose seen from the car */
+  private wear(row: Row) {
+    const c = this.car, me = this.crowd.me;
+    const { x, y, z, yaw } = c;
+    this.walker.put(me.x, me.z, me.yaw);
+    wearIn(me, row, { x, y, z, yaw });
+  }
+  private boards(t: number) {
+    const { x, y, z, yaw } = this.car;
+    const me = this.crowd.me;
+    this.move ??= boarding(me, this.doorway, rowOf(me, { x, y, z, yaw }), this.swung);
+    this.wear(this.move(clamp(t, 0, 1)));
+  }
+  private alights(t: number) {
+    this.move ??= alighting(this.crowd.me, this.doorway, this.swung, true, true);
+    this.wear(this.move(clamp(t, 0, 1)));
+  }
+  private sits() {
+    if (this.side > 0) this.wear(seatedIn(this.crowd.me, this.P, 1));
+  }
+  /** Sitting, with a hand on the door: how far the hand has come and how far they lean out for it, and the same on the way back. */
+  private reaches(hand: number, leans: number, back: number, up: number) {
+    if (this.side > 0) this.wear(reaching(this.crowd.me, this.doorway, this.swung, Math.min(hand, back), Math.min(leans, up)));
+    else this.pose('sit', 0);
+  }
   /** a hand on the handle, wherever the door is */
   private grip(t: number) { const D = this.D, a = this.swung, r = D.length - .14, [x, z] = from(this.car, this.side * (D.hinge[0] + Math.sin(a) * r + .03 * Math.cos(a)), D.hinge[1] - Math.cos(a) * r + .03 * Math.sin(a)); this.pose('open', t); this.crowd.me.act!.grab = [x, this.car.y + D.handle, z]; }
   private get swung() { return this.car.open[+(this.side < 0)]; } private swing(t: number) { this.car.open[+(this.side < 0)] = this.wide * soft(t); }
@@ -72,10 +102,10 @@ export class Takeover {
       case 'reach': { const t = this.t / REACH; this.root(start, this.beside(.42, .12), this.at[2], this.facing, t); this.pose('reach', t); if (t >= 1) this.next('pull'); return; }
       case 'pull': { const t = this.t / PULL / (m ? 1 : this.far), d = this.driver!, k = soft(t), s = m ? [this.side * this.seat[0], this.seat[1]] : this.seat, [x, z] = from(c, mix(s[0], this.side * (c.hw + .62), k), s[1] + .1 * k); this.root(start, this.beside(1.15, .8), this.at[2], this.facing + this.side * .25, t); this.pose('pull', t); d.x = x; d.z = z; d.y = c.y; d.aboard = false; d.yaw = wrap(c.yaw + this.side * Math.PI / 2 * soft(t * 1.4)); this.pose('pulled', t, d); if (t >= 1) { this.traffic.empty(c); this.letGo(d); me.act = null; this.next('turn'); } return; }
       case 'turn': { me.act = null; if (this.t < TURN) return; if (m?.blocked && !m.out) { this.t = TURN; return; } if (this.walk(dt, this.beside(.45), .14, false, 2.2) || this.t > 1.6) this.next('in'); return; }
-      case 'in': { const t = this.t / IN / this.far; this.root(start, this.seat, this.at[2], c.yaw, t); this.pose('in', t); if (t >= 1) this.next('close'); return; }
-      case 'close': { const t = this.t / SHUT; this.pose('sit', 0); this.swing(1 - t); if (t >= 1 && (!m || m.done)) { c.open = [0, 0]; me.act = null; c.held = false; this.sound('door'); this.over = 'in'; } return; }
-      case 'unlock': { const t = this.t / SHUT; this.pose('sit', 0); this.swing(t); if (t >= 1) this.next('out'); return; }
-      case 'out': { const t = this.t / OUT / this.far; this.root(this.seat, this.beside(.45), c.yaw, this.facing + Math.PI, t); this.pose('out', t); if (t >= 1) { me.act = null; this.next('aside'); } return; }
+      case 'in': { const t = this.t / IN / this.far; if (this.side > 0) this.boards(t); else { this.root(start, this.seat, this.at[2], c.yaw, t); this.pose('in', t); } if (t >= 1) this.next('close'); return; }
+      case 'close': { const t = this.t / SHUT; this.swing(1 - t); this.reaches(t / .45, t / .3, (1 - t) / .4, (1 - t) / .3); if (t >= 1 && (!m || m.done)) { c.open = [0, 0]; me.act = null; c.held = false; this.sound('door'); this.over = 'in'; } return; }
+      case 'unlock': { const t = this.t / SHUT; this.swing(t); this.reaches(t / .5, t / .4, 1, (1 - t) / .4); if (t >= 1) this.next('out'); return; }
+      case 'out': { const t = this.t / OUT / this.far; if (this.side > 0) this.alights(t); else { this.root(this.seat, this.beside(.45), c.yaw, this.facing + Math.PI, t); this.pose('out', t); } if (t >= 1) { me.act = null; this.next('aside'); } return; }
       case 'aside': { if (this.walk(dt, this.spot, .14, false, 2) || this.t > 1.4) this.next('shut'); return; }
       case 'shut': { const t = this.t / (SHUT + .12); this.root(start, this.spot, this.at[2], this.facing, t * 1.6); this.swing(1 - (t - .2) / .8); this.grip(t); if (t >= 1) { c.open = [0, 0]; me.act = null; c.held = false; this.sound('door'); this.over = 'out'; } }
     }

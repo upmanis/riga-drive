@@ -5,6 +5,7 @@ import { KERB, inside } from '../shared.mjs';
 import { roadW } from '../roads-width.mjs';
 import { groundT } from '../terrain.mjs';
 import { bridgeOf, buildBridges, deckTails } from '../bridges.mjs';
+import { tall } from '../tall.mjs';
 import { buildTracks } from '../tracks.mjs';
 import { buildTramway, tracksOf } from '../tramway.mjs';
 
@@ -224,9 +225,9 @@ export function markings(tile) {
       light: (x, y, z, s = 1) => {
         if (own([x, z])) ownLights.push([x, y, z, s]);
       },
-      solid: (a, b, k = 0, level = 0, y = 0) => {
+      solid: (a, b, k = 0, level = 0, y = 0, high = 0) => {
         addSeg(a, b);
-        kind(segs, k);
+        kind(segs, tall(k, high));
         if (level) segL.push([segs.length / 4 - 1, level, y]);
       },
       post: (x, z, r, k = 0, level = 0, y = 0) => {

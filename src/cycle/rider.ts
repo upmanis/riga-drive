@@ -1,6 +1,6 @@
 // The body of somebody on, beside or bending over a bicycle. A pose is a row of numbers as in body.ts, seen from the bicycle's place on the road.
-import { ANL, ANR, HAL, HAR, HEAD, HIL, HIR, LA, LB, ME, REST, SHL, SHR, bend } from '../body';
-import { curve } from '../human/shape';
+import { ANL, ANR, HAL, HAR, HEAD, HIL, HIR, LIMBS, ME, REST, SHL, SHR, bend } from '../body';
+import { curve } from '../human/curve';
 import type { Person } from '../crowd';
 import { clamp, mix, type V3 } from '../math';
 import type { World } from '../world';
@@ -17,6 +17,7 @@ export interface Ground {
 /** Hips x, y, z; trunk forwards, to the right, turned; left ankle x, y, z, toes up; right ankle; left wrist; right wrist;
  * head hanging; elbows out; knees out, left and right; which way they face. */
 export type Row = number[];
+/** the player's bones, see body.ts: the couriers have the same */ const [LA, LB, , , TRUNK] = LIMBS[ME];
 const HANDS = 14;
 export const FACE = 24;
 /** how far elbows point backwards; less, and an arm that hangs down would lie in line with it and the elbow swing round */ const BACK = 0.8;
@@ -57,11 +58,11 @@ function shoulder(v: Row, side: number): V3 {
   const d = Math.cos(v[5]) * u[0] - Math.sin(v[5]) * u[2];
   const a = [Math.cos(v[5]) - u[0] * d, -u[1] * d, -Math.sin(v[5]) - u[2] * d];
   const l = w / Math.hypot(...a);
-  const x = u[0] * 0.5 + a[0] * l;
-  const z = u[2] * 0.5 + a[2] * l;
+  const x = u[0] * TRUNK + a[0] * l;
+  const z = u[2] * TRUNK + a[2] * l;
   const s = Math.sin(v[FACE]);
   const k = Math.cos(v[FACE]);
-  return [v[0] + x * k + z * s, v[1] + u[1] * 0.5 + a[1] * l, v[2] - x * s + z * k];
+  return [v[0] + x * k + z * s, v[1] + u[1] * TRUNK + a[1] * l, v[2] - x * s + z * k];
 }
 const ARM = new Float32Array(9);
 /** Closes a hand around a point, as far as `how` says. The palm lies in line with the forearm, so the wrist is that much nearer to the elbow. */
@@ -137,6 +138,23 @@ export function wear(p: Person, v: Row, G: Ground) {
   }
   p.act = { kind: 'free', t: 0, row };
 }
+/** a place and its axes */ interface Frame3 {
+  o: number[];
+  R: number[];
+}
+export interface Tilt {
+  from: Frame3;
+  to: Frame3;
+}
+/** Carries a body from one place to another as if it were stiff: somebody who falls over together with the bicycle. */
+export function carry(J: Float32Array, foot: Float32Array, { from: a, to: b }: Tilt) {
+  const turned = (v: number[]) => {
+    const l = [0, 3, 6].map(k => a.R[k] * v[0] + a.R[k + 1] * v[1] + a.R[k + 2] * v[2]);
+    return [0, 1, 2].map(i => b.R[i] * l[0] + b.R[3 + i] * l[1] + b.R[6 + i] * l[2]);
+  };
+  for (let k = 0; k < J.length; k += 3) J.set(turned([0, 1, 2].map(i => J[k + i] - a.o[i])).map((v, i) => v + b.o[i]), k);
+  for (const k of [0, 3]) foot.set(turned([foot[k], foot[k + 1], foot[k + 2]]), k);
+}
 /** From one pose to the next. Feet that change places are lifted, one after the other. */
 export function between(a: Row, b: Row, t: number): Row {
   const e = ease(t);
@@ -159,6 +177,7 @@ export function between(a: Row, b: Row, t: number): Row {
 // ---------- on it ----------
 /** trunk forwards, and how much of that the head makes up for */
 const SITS: Record<string, [number, number]> = { bikeTown: [0.36, 0.5], bikeSport: [0.86, 1.0], bikeCourier: [0.56, 0.7] };
+/** the ankle is that much behind the pedal, rad */ const ANKLE = 0.45;
 /** ankle above a shoe that stands on `p` with its ball, toes up by a */
 const ankle = (p: V3, a: number, k = 1): V3 => {
   const s = Math.sin(a);
@@ -181,8 +200,8 @@ export function seated(c: Cycle, r: Rider, G: Ground, W: World, acc = 0): Row {
   const trunk = lean + push * 0.07 + nose * 0.8 - 0.1 * e - clamp(acc * 0.02, -0.12, 0.08);
   const v = [...hips, trunk, tilt * 0.75 - beat * 0.04 * push, beat * 0.03 * push] as Row;
   for (const d of [1, -1]) {
-    // toes a little down, more while the pedal comes up behind
-    const toe = -0.16 + 0.24 * d * beat;
+    // the heel sinks while he pushes down, the toes point down while the pedal comes up behind
+    const toe = -0.17 + 0.27 * d * Math.sin(c.crank - ANKLE);
     const on = P(ankle(c.pedal(d), toe));
     const q = d === r.side ? e : 0;
     if (!q) {

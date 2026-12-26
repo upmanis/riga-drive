@@ -7,7 +7,8 @@ import type { Traffic, Vehicle } from '../traffic';
 import type { Walker } from '../walker';
 import type { World } from '../world';
 import type { Bikes, Free, Offer } from './bikes';
-import { unseat, uprightOf } from './afoot';
+import { unseat } from './afoot';
+import { cycleOf } from './couriers';
 import { axes, between as turned, PROPPED, type Cycle } from './cycle';
 import { readied, REST, Rider } from './ride';
 import * as R from './rider';
@@ -52,7 +53,8 @@ export interface Plan {
 }
 /** Where it is and which way it points; for a courier, that of his bicycle. */
 export function whereabouts(X: World3, o: Offer): { o: V3; R: number[] } {
-  return o.courier ? uprightOf(X.traffic, o.courier) : X.bikes.pose(o);
+  const c = o.courier && cycleOf(X.bikes, o.courier);
+  return c ? { o: [c.x, c.y, c.z], R: c.R } : X.bikes.pose(o);
 }
 const groundOf = (W: World, at: { o: V3; R: number[] }): Ground => {
   const [x, y, z] = at.o;
@@ -162,6 +164,7 @@ abstract class Sequence {
     const w = this.X.walker;
     R.wear(this.X.crowd.me, R.grounded([...row], this.G, this.X.W), this.G);
     this.X.crowd.me.v = 0;
+    this.X.crowd.me.turn *= 0.95; // the head comes round to the bicycle
     w.vx = w.vz = 0;
   }
   /** seconds more for turning round to face this way */

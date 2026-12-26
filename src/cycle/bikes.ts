@@ -37,11 +37,14 @@ export class Bikes {
   private spec(id: string) {
     return this.specs.find(s => s.id === id && s.bike);
   }
+  make(id: string, paint: number[] | null): Cycle | null {
+    const spec = this.spec(id);
+    return spec ? new Cycle(spec, paint) : null;
+  }
   /** A bicycle of the street or of a courier becomes one of the player's. `at`: its place and axes. */
   adopt(id: string, paint: number[] | null, at: { o: V3; R: number[] }): Free | null {
-    const spec = this.spec(id);
-    if (!spec) return null;
-    const c = new Cycle(spec, paint);
+    const c = this.make(id, paint);
+    if (!c) return null;
     [c.x, c.y, c.z] = at.o;
     c.R = [...at.R];
     const b = new Free(c);
@@ -150,7 +153,7 @@ export class Bikes {
         continue;
       }
       if (!this.W.here(c.x, c.z)) continue;
-      const hit = cars.find(o => Math.abs(o.y - c.y) < 2 && Math.hypot(o.vx, o.vz) > 0.15 && touches(o, c));
+      const hit = cars.find(o => o.y - c.y < 0.8 && c.y - o.y < 2 && /* no car that flies over it */ Math.hypot(o.vx, o.vz) > 0.15 && touches(o, c));
       if (!hit) continue;
       const s = Math.hypot(hit.vx, hit.vz);
       const side = Math.sign((c.x - hit.x) * hit.vz - (c.z - hit.z) * hit.vx) || 1;
@@ -160,18 +163,19 @@ export class Bikes {
   }
   /** Adds them all to what the renderer draws. */
   show(out: TrafficView) {
-    for (const { cycle: c } of this.list) {
-      const j = out.ids.length;
-      const M = c.matrices();
-      out.ids.push(c.spec.id);
-      out.first.push(out.mats.length);
-      out.parts.push([['tr_', 1], ...PIECES]);
-      out.mats.push(...M);
-      out.paint.push(c.paint, c.paint, null, null, null, null);
-      for (let k = 0; k < M.length; k++) out.owner.push(j);
-      out.lamps.push(0);
-      out.at.push(c.x, c.y, c.z, c.yaw, 0.3, 0.9, 0.9, 0);
-    }
+    for (const { cycle } of this.list) this.draw(cycle, out);
+  }
+  draw(c: Cycle, out: TrafficView, brake = 0) {
+    const j = out.ids.length;
+    const M = c.matrices();
+    out.ids.push(c.spec.id);
+    out.first.push(out.mats.length);
+    out.parts.push([['tr_', 1], ...PIECES]);
+    out.mats.push(...M);
+    out.paint.push(c.paint, c.paint, null, null, null, null);
+    for (let k = 0; k < M.length; k++) out.owner.push(j);
+    out.lamps.push(brake);
+    out.at.push(c.x, c.y, c.z, c.yaw, 0.3, 0.9, 0.9, brake);
   }
 }
 const moves = (b: Body) => !b.asleep && (Math.hypot(...b.v) > 0.35 || Math.hypot(...b.w) > 0.8);

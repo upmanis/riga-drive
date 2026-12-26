@@ -1,6 +1,8 @@
 // Part of `npm run check`: two officers sit in every police car, and when the player takes it, one is pulled out and the other gets out by the
 // door on their own side and runs away. Tried from both sides, and given up halfway. Its lamps and siren are off until the player switches them on.
-export function police({ need, player, car, crowd, traffic, step: once, Horn }) {
+/** the inside of the roof of the police car, m */ const ROOF = 1.42;
+
+export function police({ officers, need, player, car, crowd, traffic, step: once, Horn }) {
   const t0 = Date.now();
   let pressed = false;
   const horn = new Horn(car, player, traffic, () => pressed);
@@ -43,7 +45,9 @@ export function police({ need, player, car, crowd, traffic, step: once, Horn }) 
     const pair = [...player.crew.of(c)];
     pair.forEach((p, k) => {
       const [a, b] = seen(c, p);
-      need(p.here && p.aboard && p.variant >= 10 && p.variant < 12, 'Somebody else than an officer sits in the police car');
+      need(p.here && p.aboard && officers.includes(p.variant), 'Somebody else than an officer sits in the police car');
+      // from the joint of the head to its top: 0.17 m
+      need(p.J[1] + 0.17 * p.scale < c.y + ROOF, 'The head of an officer is in the roof');
       need(Math.abs(a - (k ? -0.38 : 0.38)) < 0.1 && Math.abs(b) < 0.5, `An officer sits beside the seat: ${a.toFixed(2)}, ${b.toFixed(2)}`);
       const head = p.J[1] - c.y;
       need(head > 1 && head < 1.3, `The head of an officer is ${head.toFixed(2)} m above the road`);
@@ -78,9 +82,11 @@ export function police({ need, player, car, crowd, traffic, step: once, Horn }) 
     horn.press();
     need(quiet(), 'The key H does not switch off the lamps and the siren');
     horn.press(); // still on when the player leaves this car, see below
-    const from = [mate.x, mate.z];
     for (let k = 0; k < 8; k++) step();
     need(crowd.me.here && crowd.me.aboard, 'Nobody is seen at the wheel of the police car');
+    // one who was thrown out lies for 2.2 s at most and needs 2 s to get up
+    need(wait(5, () => mate.state === 2), `The second officer does not get up: state ${mate.state}`);
+    const from = [mate.x, mate.z];
     wait(3, () => false);
     const ran = Math.hypot(mate.x - from[0], mate.z - from[1]);
     need(ran > 5 && mate.state === 2, `The second officer does not run away: ${ran.toFixed(1)} m in 3 s, state ${mate.state}`);
@@ -100,7 +106,7 @@ export function police({ need, player, car, crowd, traffic, step: once, Horn }) 
     const sits = player.crew.of(c),
       [a, b] = seen(c, sits[0]),
       head = sits[0].J[1] - c.y;
-    need(sits.length === 1 && sits[0].variant < 10, 'Not one ordinary driver sits in the VAZ-2106');
+    need(sits.length === 1 && sits[0].variant < 18, 'Not one ordinary driver sits in the VAZ-2106');
     const fits = Math.abs(a - 0.34) < 0.1 && Math.abs(b) < 0.5 && head > 0.95 && head < 1.3;
     need(fits, `The driver of the VAZ-2106 sits wrong: ${a.toFixed(2)}, ${b.toFixed(2)}, ${head.toFixed(2)}`);
     const s = Math.sin(c.yaw),

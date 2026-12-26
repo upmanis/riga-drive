@@ -3,18 +3,19 @@ import common from '../../src/common.wgsl?raw';
 import floorSrc from './floor.wgsl?raw';
 import { NOBODY, PLACES, POSE } from '../../src/birds';
 import { BloodMap } from '../../src/blood';
-import { BONES, bones, figure, pose } from '../../src/body';
+import { BONES, bones } from '../../src/body';
 import { Person } from '../../src/crowd';
+import { axes } from '../../src/cycle/cycle';
+import { carry } from '../../src/cycle/rider';
 import { daylight } from '../../src/daytime';
 import { invert, lookAt, mul, norm, ortho, persp, planes, type M4, type V3 } from '../../src/math';
-import { PLAYER, lookOf } from '../../src/outfit';
 import { FOLK, LOOK, STAINS, type PeopleView } from '../../src/people';
 import { RenderModels } from '../../src/render/models';
 import { D, HDR, NEAR, OWN, SH, undo } from '../../src/render/types';
 import { inWeather } from '../../src/weather';
 import { FIELD, LAND } from '../../src/world';
 import type { Library } from './library';
-import type { Part, Scene } from './scene';
+import { stand, type Part, type Scene } from './scene';
 
 interface Model {
   v: GPUBuffer;
@@ -70,7 +71,6 @@ export class Studio extends RenderModels {
   private rows!: GPUBuffer;
   private flock = { n: 0, kind: new Uint8Array(PLACES).fill(NOBODY), pose: new Float32Array(PLACES * POSE), prev: new Float32Array(PLACES * POSE) };
   private folk: PeopleView = {
-    me: lookOf(PLAYER),
     n: 0,
     at: new Float32Array(FOLK * 4),
     variant: new Uint8Array(FOLK),
@@ -92,6 +92,7 @@ export class Studio extends RenderModels {
       if (said++ < 5) console.error('GPU:', e.error.message);
     };
     const s = new Studio(d, library);
+    s.folder = '/assets/people/';
     await s.prepare(progress);
     s.furnish();
     return s;
@@ -260,7 +261,7 @@ export class Studio extends RenderModels {
   }
   /** Fetches what a scene needs. After that it can be drawn at once, from any side. */
   async load(s: Scene) {
-    await Promise.all((s.parts ?? []).map(p => this.model(p)));
+    await Promise.all([...(s.parts ?? []).map(p => this.model(p)), s.person && this.people.loaded]);
   }
 
   // ---------- a picture ----------
@@ -417,10 +418,12 @@ export class Studio extends RenderModels {
       B = this.flock;
     P.n = person ? 1 : 0;
     if (person) {
-      const p = Object.assign(new Person(), person.pose, { yaw });
-      if (person.me) P.me = person.me;
-      if (p.act?.row) figure(p, p.act.row, p.J, p.foot);
-      else pose(p, p.J, p.foot);
+      const p = Object.assign(new Person(), person.pose);
+      stand(p);
+      // whatever is held or ridden turns with them, about the middle of the floor
+      const o = [0, 0, 0];
+      carry(p.J, p.foot, { from: { o, R: axes(0) }, to: { o, R: axes(yaw) } });
+      p.yaw = yaw;
       bones(p, p.J, P.bones, 0, p.foot);
       P.at.set([0, 0.9, 0, 1]);
       P.variant[0] = p.variant;

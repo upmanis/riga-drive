@@ -5563,10 +5563,244 @@
 ]
 },
 {
+"id": "plate_gclass",
+"rect": [
+1724,
+508,
+320,
+69
+],
+"bg": "#f4f4f2",
+"inks": [
+"#1b3f94",
+"#141414",
+"#ffffff"
+],
+"items": [
+{
+"t": "GG-63",
+"s": 60,
+"c": "#141414",
+"x": 0.55,
+"y": 0.5,
+"f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"shape": "lv"
+}
+]
+},
+{
+"id": "kol_name",
+"rect": [
+6,
+572,
+540,
+46
+],
+"bg": "#f3efe5",
+"inks": [
+"#b8964a"
+],
+"items": [
+{
+"t": "K    O    L    O    N    Ā    D    E",
+"s": 42,
+"c": "#b8964a",
+"x": 0.5,
+"y": 0.54,
+"f": "700 {}px 'Baskerville', 'Libre Baskerville', Georgia, 'Times New Roman', serif",
+"a": "center",
+"fit": 0.97
+}
+]
+},
+{
+"id": "kol_wine",
+"rect": [
+812,
+1644,
+520,
+44
+],
+"bg": "#f3efe5",
+"inks": [
+"#5b564c"
+],
+"items": [
+{
+"t": "W I N E   R E S T A U R A N T",
+"s": 30,
+"c": "#5b564c",
+"x": 0.5,
+"y": 0.54,
+"f": "600 {}px 'Baskerville', 'Libre Baskerville', Georgia, 'Times New Roman', serif",
+"a": "center",
+"fit": 0.96
+}
+]
+},
+{
+"id": "kol_vina",
+"rect": [
+1010,
+269,
+500,
+42
+],
+"bg": "#f3efe5",
+"inks": [
+"#5b564c"
+],
+"items": [
+{
+"t": "V Ī N A   R E S T O R Ā N S",
+"s": 30,
+"c": "#5b564c",
+"x": 0.5,
+"y": 0.56,
+"f": "600 {}px 'Baskerville', 'Libre Baskerville', Georgia, 'Times New Roman', serif",
+"a": "center",
+"fit": 0.96
+}
+]
+},
+{
+"id": "kol_our",
+"rect": [
+1672,
+8080,
+180,
+48
+],
+"bg": "#f3efe5",
+"inks": [
+"#b39a62"
+],
+"items": [
+{
+"t": "Our stories...",
+"s": 34,
+"c": "#b39a62",
+"x": 0.5,
+"y": 0.5,
+"f": "italic 400 {}px 'Snell Roundhand', 'Segoe Script', 'Brush Script MT', cursive",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "kol_musu",
+"rect": [
+1860,
+8080,
+180,
+48
+],
+"bg": "#f3efe5",
+"inks": [
+"#b39a62"
+],
+"items": [
+{
+"t": "Mūsu stāsti...",
+"s": 34,
+"c": "#b39a62",
+"x": 0.5,
+"y": 0.5,
+"f": "italic 400 {}px 'Snell Roundhand', 'Segoe Script', 'Brush Script MT', cursive",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "rs_except_bicycles",
+"rect": [
+1835,
+3205,
+204,
+104
+],
+"bg": "#f2f3f1",
+"inks": [
+"#141414"
+],
+"items": [
+{
+"t": "Izņemot",
+"s": 32,
+"c": "#141414",
+"x": 0.5,
+"y": 0.25,
+"f": "400 {}px 'DIN Alternate', 'DIN Condensed', 'Arial Narrow', Arial, sans-serif",
+"a": "center",
+"fit": 0.44
+},
+{
+"shape": "platerim"
+},
+{
+"shape": "bicycle"
+}
+]
+},
+{
+"id": "rs_except_service",
+"rect": [
+6,
+3966,
+204,
+104
+],
+"bg": "#f2f3f1",
+"inks": [
+"#141414"
+],
+"items": [
+{
+"t": "Izņemot",
+"s": 26,
+"c": "#141414",
+"x": 0.5,
+"y": 0.23,
+"f": "400 {}px 'DIN Alternate', 'DIN Condensed', 'Arial Narrow', Arial, sans-serif",
+"a": "center",
+"fit": 0.37
+},
+{
+"t": "apkalpojošo",
+"s": 26,
+"c": "#141414",
+"x": 0.5,
+"y": 0.5,
+"f": "400 {}px 'DIN Alternate', 'DIN Condensed', 'Arial Narrow', Arial, sans-serif",
+"a": "center",
+"fit": 0.56
+},
+{
+"t": "transportu",
+"s": 26,
+"c": "#141414",
+"x": 0.5,
+"y": 0.77,
+"f": "400 {}px 'DIN Alternate', 'DIN Condensed', 'Arial Narrow', Arial, sans-serif",
+"a": "center",
+"fit": 0.5
+},
+{
+"shape": "platerim"
+}
+]
+},
+{
 "id": "airport_departures",
 "rect": [
-1720,
-520,
+980,
+4036,
 300,
 60
 ],
@@ -5694,8 +5928,8 @@
 {
 "id": "rs_limit30",
 "rect": [
-1834,
-3202,
+1912,
+836,
 92,
 92
 ],
@@ -5724,8 +5958,8 @@
 {
 "id": "rs_limit50",
 "rect": [
-1936,
-3202,
+330,
+1446,
 92,
 92
 ],
@@ -5754,8 +5988,8 @@
 {
 "id": "rs_limit70",
 "rect": [
-1834,
-3302,
+330,
+1544,
 92,
 92
 ],
@@ -5784,8 +6018,8 @@
 {
 "id": "rs_limit90",
 "rect": [
-1936,
-3302,
+818,
+1950,
 92,
 92
 ],
