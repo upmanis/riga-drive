@@ -120,7 +120,8 @@ export function markings(tile) {
   const junctions = [...use].filter(([, c]) => c > 2).map(([n]) => N.get(n).p),
     WHITE = [0.8, 0.8, 0.78];
   let zebras = 0;
-  const crossP = [],
+  const zebraRows = [],
+    crossP = [],
     /** the level a way is on at a place: distance to its kerb, and the ground to draw on */ levelOf = (w, c) =>
       under(w, ...c) ? [sLow ? samp(sLow, ...c) : -4, layLow] : [samp(sRoad, ...c), lay];
   for (const w of roads)
@@ -135,15 +136,25 @@ export function markings(tile) {
         const a = l[Math.max(0, i - 1)],
           b = l[Math.min(l.length - 1, i + 1)],
           d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
-          u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d],
-          v = [-u[1], u[0]];
+          t = [(b[0] - a[0]) / d, (b[1] - a[1]) / d],
+          // where the lanes of a street are mapped side by side, their crossings share one row of bars
+          near = zebraRows.find(({ p, u: [x, z] }) => {
+            const [e, f] = [n.p[0] - p[0], n.p[1] - p[1]];
+            return Math.abs(t[0] * x + t[1] * z) > 0.8 && Math.abs(e * x + f * z) < 3 && Math.hypot(e, f) < 14;
+          }),
+          row = near ?? { p: n.p, u: t, done: new Set() },
+          { p: mid, u } = row,
+          v = [-u[1], u[0]],
+          first = Math.round((n.p[0] - mid[0]) * v[0] + (n.p[1] - mid[1]) * v[1]);
+        if (!near) zebraRows.push(row);
         crossP.push(n.p);
         if (own(n.p)) zebras++;
         for (let s = -14; s <= 14; s++) {
           const o = s * 1.0,
-            c = [n.p[0] + v[0] * o, n.p[1] + v[1] * o];
+            c = [mid[0] + v[0] * (first + o), mid[1] + v[1] * (first + o)];
           const [kerb, on] = levelOf(w, c);
-          if (Math.abs(o) > roadW(w.tags) / 2 + 0.2 || kerb < 0.3) continue;
+          if (Math.abs(o) > roadW(w.tags) / 2 + 0.2 || kerb < 0.3 || row.done.has(first + s)) continue;
+          row.done.add(first + s);
           strip([c[0] - u[0] * 1.9, c[1] - u[1] * 1.9], [c[0] + u[0] * 1.9, c[1] + u[1] * 1.9], 0.5, WHITE, M.MARKING, 0.012, on);
         }
       });

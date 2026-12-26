@@ -13,4 +13,5 @@ const some = o => (x, z) => { const g = H.near, u = Math.min(g.w - 1.001, Math.m
 /** Bridges of data/bridges.json. lowT: the ground or river bed under and up to 3 m beside a road bridge, whose deck is groundT; elsewhere undefined. overT: the deck of a railway bridge, whose groundT is the street below. */
 export const lowT = some(low), overT = some(over); /** the same as numbers for the game, NONE where there is nothing */ export const LOW = { ...H.near, data: low, unit: H.unit, NONE };
 /** Is this under the deck of a road bridge, or on it: the deck lies well above the ground? */ export const spans = (x, z) => { const l = lowT(x, z); return l !== undefined && groundT(x, z) - l > 1.5; };
+/** Retaining walls, see tools/retaining.mjs. */ export const WALLS = H.walls ?? [];
 /** Level of the canal and the ponds, by the key of their outline in readOsm. */ export const waterLevel = key => H.water[key] ?? 0;

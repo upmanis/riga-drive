@@ -2,7 +2,8 @@
 // tools/tile-ground.mjs cuts the ground off a little way out from the edge and hands over the cut, piece by piece; the shape of the banks is made by tools/banks.mjs.
 import { M, norm } from '../geom.mjs';
 
-const WIDE = 0.09 /* metres of land the low edge covers */,
+const WIDE = 0.3 /* metres of land the low edge covers */,
+  STANDS = 0.19 /* and how high it stands above the water */,
   COPING = 0.52 /* and the top of a wall */,
   SLAB = 1.6 /* length of a stone of the coping */,
   DEEP = 0.5 /* so far it reaches below the water */,
@@ -61,8 +62,8 @@ function thin(l, off = 0.05, most = 5) {
   return out;
 }
 
-/** mesh: takes the stones. cut: where the ground ends, pairs of points. water(x, z): metres inside the water. ground(x, z): its height. level(x, z): that of the water nearby. pond(x, z): is this a pond with a natural edge? */
-export function shore({ mesh, cut, water, ground, level, pond }) {
+/** mesh: takes the stones. cut: where the ground ends, pairs of points. water(x, z): metres inside the water. ground(x, z): its height. level(x, z): that of the water nearby. pond(x, z): is this a pond with a natural edge? deck(x, z): metres inside the deck of a bridge */
+export function shore({ mesh, cut, water, ground, level, pond, deck }) {
   const E = 0.6,
     /** towards the land */ inland = ([x, z]) => {
       const a = water(x - E, z) - water(x + E, z),
@@ -70,7 +71,24 @@ export function shore({ mesh, cut, water, ground, level, pond }) {
         l = Math.hypot(a, b) || 1;
       return [a / l, b / l];
     };
-  for (const whole of chains(cut)) {
+  /** The ground is not cut close to a bridge, so a wall would end just before the pier: it goes on up to it. */
+  const reach = l => {
+    const e = l.at(-1),
+      b = l.findLast(p => Math.hypot(p[0] - e[0], p[1] - e[1]) > 1.5),
+      d = deck(...e);
+    if (!b || d < -5 || d > 0.4) return [];
+    const L = Math.hypot(e[0] - b[0], e[1] - b[1]),
+      out = [];
+    for (let s = 0.5; s <= 5; s += 0.5) {
+      const p = [e[0] + ((e[0] - b[0]) / L) * s, e[1] + ((e[1] - b[1]) / L) * s];
+      p.like = e; // as high as the last point
+      out.push(p);
+      if (deck(...p) > 0.4) return out;
+    }
+    return []; // it only passes by
+  };
+  for (const line of chains(cut)) {
+    const whole = [...reach(line.toReversed()).reverse(), ...line, ...reach(line)];
     const first = whole[Math.floor(whole.length / 2)];
     if (!pond(...first)) {
       masonry(whole);
@@ -90,11 +108,12 @@ export function shore({ mesh, cut, water, ground, level, pond }) {
     const P = thin(l);
     let u = 0;
     const at = P.map((p, i) => {
-      const n = inland(p),
-        y = level(...p),
-        h = ground(...p),
+      const q = p.like ?? p,
+        n = inland(q),
+        y = level(...q),
+        h = ground(...q),
         wall = h - y > WALL,
-        top = Math.max(y + 0.13, h + (wall ? 0.035 : 0.01));
+        top = wall ? h + 0.035 : y + STANDS;
       if (i) u += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]);
       const out = (d, v) => [p[0] - n[0] * d, v, p[1] - n[1] * d];
       return { u, y, wall, top, n: [-n[0], 0, -n[1]], out };
@@ -109,7 +128,7 @@ export function shore({ mesh, cut, water, ground, level, pond }) {
         s += o.top * (6.5 - d);
         n += 6.5 - d;
       }
-      return Math.max(s / n, q.top - 0.03);
+      return q.wall ? Math.max(s / n, q.top - 0.03) : q.top;
     });
     at.forEach((q, i) => (q.top = tops[i]));
     for (let i = 0; i + 1 < at.length; i++) {
@@ -138,7 +157,7 @@ export function shore({ mesh, cut, water, ground, level, pond }) {
         k = v => () => v;
       // the joints between the stones of the coping are those of a kerb, see case 23u in src/scene.wgsl
       if (wall) strip(lap, q => q.top, -wide, q => q.top - 0.005, up, GRANITE, GRANITE, M.KERB, k(0.2), k(0.2 + wide + lap), 1 / SLAB);
-      else strip(lap, q => q.top, -wide, q => q.top - 0.01, up, stone, stone, M.GRANITE, k(0), k(wide + lap));
+      else strip(lap, q => q.top, -wide, q => q.top - 0.01, up, stone, stone, M.STONE, k(0), k(wide + lap));
       if (wall) {
         const damp = q => Math.min(q.top - thick, q.y + 0.34);
         strip(lap, q => q.top - thick, lap, q => q.top, face, GRANITE, GRANITE, M.KERB, k(0.2), k(0.2 + thick), 1 / SLAB);
