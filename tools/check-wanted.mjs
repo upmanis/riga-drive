@@ -74,6 +74,16 @@ export function wantedByPolice({ need, player, car, crowd, traffic, world, step,
   need(wait(25, () => !wanted.units.length), 'The officers do not drive on when the player got away');
   need(!traffic.view().beacons.length, 'A police car still flashes its lamps when nobody is wanted');
 
+  // the switch in the menu
+  start();
+  wanted.crime(1);
+  need(wait(20, () => wanted.units.length), 'No police car sets off before the switch');
+  wanted.turn(false);
+  need(wait(25, () => !wanted.units.length) && wanted.state === 'calm', 'The police go on although the player has switched them off');
+  wanted.crime(5);
+  need(wanted.state === 'calm', 'The police come although the player has switched them off');
+  wanted.turn(true);
+
   // out of sight they give up: the player is far away under nobody's eyes
   start();
   wanted.crime(1);

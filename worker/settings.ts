@@ -8,8 +8,7 @@ const isLight = (v: string) => {
   return !!m && +m[1] < 1440 && +m[2] <= 100 && +m[3] <= 100;
 };
 /**
- * What is kept for a player, and the values it may have. A new one needs a line here and in src/settings.ts, no change of the database. The picture
- * quality is not among them: it belongs to the computer.
+ * What is kept for a player, and the values it may have. A new one needs a line here and in src/settings.ts, no change of the database.
  * `light` is the time and weather the player has set: the minute of the day, then the weather and how wet the streets are, both in hundredths.
  * `cars` is no longer in the game: it stays here so that a page from before, still open, can save its other choices.
  */
@@ -18,6 +17,11 @@ const ALLOWED: Record<string, (v: string) => boolean> = {
   sky: oneOf('live', 'custom'),
   light: isLight,
   cars: oneOf('0', '1'),
+  chase: oneOf('0', '1'),
+  quality: oneOf('0', '1', '2'),
+  sound: oneOf('0', '1'),
+  camera: oneOf('0', '1', '2'),
+  stats: oneOf('0', '1'),
 };
 
 export async function readSettings(db: Database, user: string): Promise<Record<string, string>> {

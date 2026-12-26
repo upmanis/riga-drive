@@ -64,11 +64,10 @@ export class Wanted {
   private backup: Backup;
   private street: Street;
 
-  constructor(
-    private X: { W: World; car: Car; player: Player; crowd: Crowd; traffic: Traffic },
-    /** ?police=0: nobody ever comes */
-    private on = true,
-  ) {
+  /** false: nobody ever comes, see the menu */
+  private on = true;
+
+  constructor(private X: { W: World; car: Car; player: Player; crowd: Crowd; traffic: Traffic }) {
     const { W, crowd, traffic, player } = X;
     this.hits = crowd.hits;
     this.backup = new Backup(W, traffic);
@@ -84,6 +83,11 @@ export class Wanted {
   /** somebody is after the player */
   get active() {
     return this.state === 'wanted' || this.state === 'hiding';
+  }
+  /** The switch in the menu. */
+  turn(on: boolean) {
+    this.on = on;
+    if (!on && this.active) this.end();
   }
   /** the police have the player: no key does anything */
   get over() {

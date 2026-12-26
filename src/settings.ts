@@ -1,9 +1,9 @@
-// What the player has chosen. It is kept in this browser, so the game starts with it at once and without a network; account.ts also takes most of it
+// What the player has chosen. It is kept in this browser, so the game starts with it at once and without a network; account.ts also takes it
 // to the player's other computers.
-export type Setting = 'language' | 'sky' | 'light' | 'quality';
-/** those that belong to the player and not to the computer; worker/settings.ts has their values */
-export const SHARED = ['language', 'sky', 'light'] as const satisfies Setting[];
+/** all of them follow the player; worker/settings.ts has their values */
+export const SHARED = ['language', 'sky', 'light', 'chase', 'quality', 'sound', 'camera', 'stats'] as const;
 export type Shared = (typeof SHARED)[number];
+export type Setting = Shared;
 const UNSAVED = 'unsaved',
   heard: Partial<Record<Setting, (v: string) => void>> = {};
 let changed = () => {},
@@ -53,7 +53,8 @@ export function receive(from: Partial<Record<Shared, string>>) {
   const mine = unsaved();
   for (const k of SHARED) {
     const v = from[k];
-    if (v === undefined && get(k) !== null) mine.push(k);
+    // until version 1.15 the quality 0, automatic, was stored without anybody having chosen it
+    if (v === undefined && get(k) !== null && !(k === 'quality' && get(k) === '0')) mine.push(k);
     if (v === undefined || mine.includes(k) || get(k) === v) continue;
     put(k, v);
     heard[k]?.(v);

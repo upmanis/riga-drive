@@ -29,7 +29,7 @@ import { Horn } from './game/horn';
 import { Hud } from './game/hud';
 import { Menu } from './game/menu';
 import { $, msg, progress } from './game/page';
-import { Quality } from './game/settings';
+import { Quality, kept, switched } from './game/settings';
 import { Sky } from './game/sky';
 import { startAt } from './game/start';
 
@@ -119,8 +119,8 @@ async function start() {
   later('monument');
   traffic.ready = (x, z, r) => stream.ready(x, z, r);
   const player = new Player(world, car, traffic, crowd, bikes);
-  const wanted = new Wanted({ W: world, car, player, crowd, traffic }, asks.get('police') !== '0');
-  let hunted = asks.get('chase') === '1'; /* ?chase=1: the player is wanted from the start */
+  const wanted = new Wanted({ W: world, car, player, crowd, traffic });
+  let hunted = asks.get('chase') === '1'; /* the player is wanted from the start */
   crowd.riders = () => traffic.out.filter(c => c.spec.cycle);
   traffic.struck = (...hit) => crowd.struck(...hit);
   const knocked = new Knocked({ crowd, traffic, bikes });
@@ -139,7 +139,12 @@ async function start() {
   const sky = new Sky(R, asks),
     quality = new Quality(R),
     camera = new Camera(car, player, world, cv),
-    hud = new Hud(car, player, R);
+    hud = new Hud(car, player, R),
+    view = kept('camera', 0, 3, k => (camera.kind = k)),
+    sound = switched('sound', true, on => snd.mute(!on)),
+    stats = switched('stats', false, on => hud.showStats(on));
+  /* the police come after a player who gives them a reason; ?chase=0 or 1 goes before the choice in the menu */
+  switched('chase', true, on => wanted.turn(on), asks.get('chase'));
   let lights = -1 /* key L: -1 as the light asks for, else off or on */,
     paused = false,
     last = performance.now(),
@@ -180,7 +185,7 @@ async function start() {
   });
   const controls = new Controls(() => snd.start(), {
     KeyT: () => sky.nextMood(),
-    KeyC: () => camera.turn(),
+    KeyC: () => view.turn(),
     KeyE: use,
     KeyR: e => {
       if (wanted.over) return;
@@ -191,14 +196,14 @@ async function start() {
       lights = lights < 0 ? (sky.light.lamps > 0 ? 0 : 1) : 1 - lights;
     },
     KeyH: () => horn.press(),
-    KeyN: () => snd.toggle(),
+    KeyN: () => sound.turn(),
     KeyM: () => atlas.open($('atlas').hidden === true),
     Escape: e => {
       if (atlas.shown) atlas.back();
       else menu.open(e);
     },
     KeyQ: () => quality.turn(),
-    KeyF: () => hud.turnStats(),
+    KeyF: () => stats.turn(),
   });
   const horn = new Horn(car, player, traffic, () => controls.down('KeyH'));
   document.addEventListener('visibilitychange', () => {

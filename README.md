@@ -371,7 +371,7 @@ Twenty cars of today drive around, nine models in different colours: a police ca
 
 ### Police chase
 
-The police come after you when you hit a person, drive into a police car, take a car while officers see it or during a chase, or steal a police car. `?chase=1` starts wanted, `?police=0` turns it all off; in the browser's console `game.wanted.crime(1)` does what a crime does.
+The police come after you when you hit a person, drive into a police car, take a car while officers see it or during a chase, or steal a police car. "Police chase" in the menu (key Escape) switches this off and on; it is on at first, and the choice is kept in the account. `?chase=0` and `?chase=1` go before that choice, and `?chase=1` also starts wanted. In the browser's console `game.wanted.crime(1)` does what a crime does.
 
 - **How it ends**: held for 3 seconds in a car that stands, or grabbed on foot, you are caught, and go on from the nearest street in your own car. Out of sight for about 20 seconds, you have got away: 3 in which they still know where you are, 16 in which they look around where they lost you.
 - **How many**: one police car at first, two and three after more crimes or a long chase. The second one tries to get in front of you. They take the places of ordinary cars that you do not see, so that there are never more cars than the renderer has room for.
@@ -545,7 +545,7 @@ Grey pigeons and white gulls walk and peck on the pavements and in the gutters, 
 
 ## Menu
 
-Key `Escape` opens the menu, and the game waits while it is open; Escape again, Continue or a click beside it goes on. While the big map is open, Escape closes that instead. The menu lists every car of the game with its power: your own and each model in `FLEET` (`src/traffic.ts`). A new car appears by itself, under the name in its `SPEC`; its full name goes into `NAMES` in `src/game/menu.ts`.
+Key `Escape` opens the menu, and the game waits while it is open; Escape again, Continue or a click beside it goes on. While the big map is open, Escape closes that instead. Touch screens have a button for it at the top. The menu has the police chase, the sound, the performance details and the picture quality, and lists every car of the game with its power: your own and each model in `FLEET` (`src/traffic.ts`). A new car appears by itself, under the name in its `SPEC`; its full name goes into `NAMES` in `src/game/menu.ts`.
 
 The pictures of the cars are in `src/cars/`, one `<id>.webp` of 960 x 540 for each model, all from the same angle and in the same light. `npm run car-pictures` takes them from the built city with the studio of the admin pages (`tools/car-pictures.mjs`); run it after `npm run cars` when a car is new or looks different, `npm run car-pictures -- xc60` for one of them. A car without a picture is listed without one.
 
@@ -575,7 +575,7 @@ Asphalt, slabs, setts, plaster, brick, grass, sheet metal, ashlar, roof tiles an
 
 ## Picture quality
 
-Press `Q` in the game to switch. The choice is remembered in the browser.
+Press `Q` in the game to switch. The choice is kept in the account.
 
 | Setting | Finished picture | Drawn each frame |
 |---|---|---|
@@ -672,7 +672,7 @@ Players sign in with Google before the game starts, and have their settings on e
 - Whoever saves or deletes says for which player, in the header `X-Player`. A tab that was open before somebody else signed in is refused, and then shows who is playing.
 - Of what Better Auth offers, `worker/index.ts` lets through only what the game uses.
 - Staging and production have a database each (Cloudflare D1, kept in the EU): `riga-drive-test` and `riga-drive`. The tables are in `migrations/`.
-- `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. The time and weather that the player has set by hand are one setting, `light`; an address with `?time=`, `?weather=`, `?mood=` or `?live=` goes before what is saved. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The picture quality stays with the computer.
+- `src/settings.ts` holds the choices in the browser, and `src/account.ts` takes them to the server and back. A choice that has not reached the server yet wins over what the server says. The time and weather that the player has set by hand are one setting, `light`; an address with `?time=`, `?weather=`, `?mood=` or `?live=` goes before what is saved. To add a setting that follows the player: `src/settings.ts` and the list in `worker/settings.ts`. The other choices are `chase`, `quality`, `sound`, `camera` and `stats`: numbers, kept with `kept` in `src/game/settings.ts`. Whatever follows the player to a phone needs a place in the menu or a button there, because a phone has no keys. The headlights are not kept: they follow the light at each start.
 - From Google only the full name, the address and the account number are kept. The name is renewed at each sign-in; who has not signed in since names are kept has an empty name in the database, and the account menu then shows the address alone. `public/privacy.html` says so to players, and also that Cloudflare Web Analytics, switched on in the dashboard for rigadrive.com, counts visits: change it when anything more is stored or measured. `npm run check` fails if a picture or key from Google is kept.
 
 ### Switching it on
