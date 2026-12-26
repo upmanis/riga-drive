@@ -35,6 +35,7 @@ export class Renderer extends RenderPasses {
     } // street plates, house numbers, businesses, posters: painted tile by tile. The first corner stays dark, for signs without a place
     const gridB = (this.gridB = d.createBuffer({ size: 36 * 1024 * 16, usage: 136 })),
       lightB = (this.lightB = d.createBuffer({ size: 36 * Math.max(1, H.max.lights) * 16, usage: 136 })); // up to 8 strongest lamps per 8 m cell
+    this.glints.lamps(lightB);
     const cfg: Record<string, Partial<Kind>> = {
       ...Object.fromEntries(Array.from({ length: 8 }, (_, k) => ['signal' + k, { max: 260 }])),
       planter: { max: 160 },
@@ -373,11 +374,12 @@ export class Renderer extends RenderPasses {
         timestampWrites: this.time('mirror'),
       });
       if (this.P.refl) {
-        this.bundle(r, rvp, v.eye, 'refl', 1, this.seenWater?.wide ? 700 : 260, 260);
+        this.bundle(r, rvp, v.eye, 'refl', 1, this.seenWater?.wide ? 900 : 260, 260);
         this.sky.behind(r, true);
+        if (M.lamps > 0.01 && !this.skip.has('glints')) this.glints.draw(r, true, 1);
       }
       r.end();
-      this.mips(this.T.refl, 1, e);
+      this.mips(this.T.refl, 1, e, 'downAll');
     }
     {
       const r = e.beginRenderPass({
@@ -390,6 +392,7 @@ export class Renderer extends RenderPasses {
       });
       this.bundle(r, vp, v.eye, 'main', 0);
       this.sky.behind(r);
+      if (M.lamps > 0.01 && !this.skip.has('glints')) this.glints.draw(r, false, 0);
       r.end();
     }
     const n = this.flip;

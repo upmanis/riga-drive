@@ -66,4 +66,22 @@ fn crackMap(uv: vec2f) -> vec2f {
 /// layer 11, 1.5 m wide: the finest grain of walls, read by wallNear in wall.wgsl. r: brightness of the grain, half is average; b: noise whose peaks are chips; the other picture holds its slopes
 fn wallMap(uv: vec2f) -> vec4f { let sand = vor(uv + .004 * vec2f(np(uv * 60., vec2f(60.)), np(uv * 60. + 9.5, vec2f(60.))), 330.); let grit = vor(uv + .41, 97.); let n = fp(uv, 24., 5); let lump = fp(uv + .23, 9., 3); let pit = sst(.3, .12, grit.x) * step(.9, grit.y); let h = (1. - sand.x) * .22 + n * 1.3 + lump * .6 - pit * .4;
   return vec4f(sat(.5 * mix(.86, 1.14, sand.y) * mix(.84, 1.16, n) * (1. - .3 * pit)), h * .3, sat((fp(uv + .67, 11., 6) - .5) * 1.9 + .5), 1.); }
-@fragment fn fs(@builtin(position) p: vec4f) -> O { let uv = p.xy * U.px; if (U.layer == 10u) { return O(vec4f(0.), vec4f(crackMap(uv), 0., 1.)); } if (U.layer == 11u) { let e = U.px; let c = wallMap(uv); let d = vec2f(wallMap(uv + vec2f(e, 0.)).g, wallMap(uv + vec2f(0., e)).g) - c.g; return O(c, vec4f(normalize(vec3f(-d * 5. / (e * 1024.), 1.)).xy * .5 + .5, 0., 1.)); } let s = surf(uv); let e = U.px; let k = 1.6; let dx = surf(uv + vec2f(e, 0)).h - s.h; let dy = surf(uv + vec2f(0, e)).h - s.h; let n = normalize(vec3f(-dx * k, -dy * k, 1.)); return O(vec4f(s.c * .5, s.r), vec4f(n.xy * .5 + .5, s.h * .3, 1.)); }
+/// layer 10, in the picture of colours: a square of water with many small waves of all directions around that of the wind, read by ripples in scene/water.wgsl.
+/// r, g: how the surface is tilted along the wind and across; b: the square of that, whose mean in the smaller copies tells how rough the water is that has
+/// become too small to see
+fn waveMap(uv: vec2f) -> vec4f {
+  const MANY = 56;
+  var s = vec2f(0.);
+  for (var k = 0; k < MANY; k++) {
+    let f = f32(k);
+    let h = h22(vec2f(f * 1.37 + 2., f * .71 + 9.));
+    let size = 3. * pow(9., (f + h.x) / f32(MANY)); // waves in the length of the square
+    let turn = (h.y * 2. - 1.) * (.45 + .75 * abs(h.y * 2. - 1.));
+    let n = round(size * vec2f(cos(turn), sin(turn)));
+    let ph = 2. * PI * (dot(n, uv) + h21(vec2f(f, 5.3)));
+    s += normalize(n) * cos(ph + .35 * sin(ph)); // crests a little sharper than troughs
+  }
+  s *= sqrt(2. / f32(MANY)); // together their variance is 1
+  return vec4f(s / 6. + .5, dot(s, s) / 9., 1.);
+}
+@fragment fn fs(@builtin(position) p: vec4f) -> O { let uv = p.xy * U.px; if (U.layer == 10u) { return O(waveMap(uv), vec4f(crackMap(uv), 0., 1.)); } if (U.layer == 11u) { let e = U.px; let c = wallMap(uv); let d = vec2f(wallMap(uv + vec2f(e, 0.)).g, wallMap(uv + vec2f(0., e)).g) - c.g; return O(c, vec4f(normalize(vec3f(-d * 5. / (e * 1024.), 1.)).xy * .5 + .5, 0., 1.)); } let s = surf(uv); let e = U.px; let k = 1.6; let dx = surf(uv + vec2f(e, 0)).h - s.h; let dy = surf(uv + vec2f(0, e)).h - s.h; let n = normalize(vec3f(-dx * k, -dy * k, 1.)); return O(vec4f(s.c * .5, s.r), vec4f(n.xy * .5 + .5, s.h * .3, 1.)); }

@@ -22,7 +22,7 @@ export class RenderPasses extends RenderTiles {
   };
   /** the plane of the mirror image: x y z of its normal, minus its distance from the origin */ protected plane = [0, 1, 0, 0];
   /** Chooses the models one step has to draw, each with the detail its own distance asks for, and lines them up in one draw call per model and detail. */
-  protected choose(P: number[][], eye: V3, mode: 'pre' | 'refl' | 'shadow', slot: number, reach: number) {
+  protected choose(P: number[][], eye: V3, mode: 'pre' | 'refl' | 'shadow', slot: number, reach: number, trees = reach) {
     const [ex, , ez] = eye,
       refl = mode === 'refl',
       sh = mode === 'shadow',
@@ -36,10 +36,10 @@ export class RenderPasses extends RenderTiles {
     for (const { a, b, runs, hidden } of this.cells) {
       if (!runs.length || (hidden && !sh)) continue;
       const near = Math.hypot(Math.max(a[0] - ex, 0, ex - b[0]), Math.max(a[2] - ez, 0, ez - b[2]));
-      if (near > reach || !boxVisible(P, a, b)) continue;
+      if (near > trees || !boxVisible(P, a, b)) continue;
       for (const [n, from, count] of runs) {
         const k = this.kinds[n],
-          max = Math.min(k.max, reach);
+          max = Math.min(k.max, k.tree ? trees : reach);
         if (off[n] || near > max) continue;
         const last = k.lods.length - 1,
           max2 = max * max,
@@ -144,7 +144,7 @@ export class RenderPasses extends RenderTiles {
     let on: GPUBuffer | undefined;
     for (const { mesh: t, hidden, part: p } of this.cells) {
       if (!t || (hidden && !sh) || near(t, 2) > reach || !vis(t)) continue;
-      if (refl && models < reach && near(t, 2) > models && t[6] + this.plane[3] < near(t, 2) * 0.04) continue; // from afar only what stands tall shows in water
+      if (refl && models < reach && near(t, 2) > models && t[6] + this.plane[3] < near(t, 2) * 0.012) continue; // from afar only what stands tall shows in water
       if (on !== p.v) {
         r.setVertexBuffer(0, (on = p.v));
         r.setIndexBuffer(p.i, 'uint32');
@@ -153,7 +153,7 @@ export class RenderPasses extends RenderTiles {
       this.draws++;
       this.tris += t[1] / 3;
     }
-    const list = mode === 'main' ? this.seen : this.choose(P, eye, mode, slot, models);
+    const list = mode === 'main' ? this.seen : this.choose(P, eye, mode, slot, models, refl ? reach : models);
     if (mode === 'pre') this.seen = list;
     /* the colour step shows exactly what the depth step drew */ r.setVertexBuffer(0, this.models.v);
     r.setIndexBuffer(this.models.i, 'uint32');

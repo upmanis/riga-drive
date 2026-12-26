@@ -125,7 +125,7 @@ struct FO { @location(0) c: vec4f, @location(1) v: vec2f };
   if (REFL) { d = reflect(d, F.mirror.xyz); d = normalize(vec3f(d.x, abs(d.y), d.z)); }
   var o: FO;
   let e = normalize(vec3f(d.x, max(d.y, .001), d.z));
-  o.c = vec4f(mix(sky(e, false), F.horizon.rgb * .28, sst(0., -.08, d.y)), 1.);
+  o.c = vec4f(mix(sky(e, false), F.horizon.rgb * .28, sst(0., -.08, d.y)), select(1., 0., REFL)); // in the mirror image: endlessly far, see waterLight
   o.v = (c.xy / c.w - p.xy / p.w) * vec2f(.5, -.5);
   return o;
 }

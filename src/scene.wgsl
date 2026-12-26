@@ -27,7 +27,7 @@ fn shade(i: VO, ff: bool) -> FO {
   var s = Sf(i.c, .8, 0., N, vec3f(0.), 1., 0.); var ground = false; var glass = false; var puddle = 0.; var t: Tx;
   if (mat == 16u) { // see scene/water.wgsl
     var o: FO;
-    o.c = vec4f(max(fog(waterLight(i, v, dist, gx, gy), i.w, -v, dist), vec3f(0.)), 1.);
+    o.c = vec4f(max(fog(waterLight(i, v, dist, gx, gy), i.w, -v, dist), vec3f(0.)), select(1., 1. / dist, REFL));
     o.v = (i.cur.xy / i.cur.z - i.prev.xy / i.prev.z) * vec2f(.5, -.5);
     return o;
   }
@@ -419,7 +419,7 @@ fn shade(i: VO, ff: bool) -> FO {
   } else { c += s.em; }
   c = fog(c, i.w, -v, dist);
   var o: FO;
-  o.c = vec4f(max(c, vec3f(0.)), select(1., 0., mat == 19u));
+  o.c = vec4f(max(c, vec3f(0.)), select(select(1., 0., mat == 19u), 1. / dist, REFL)); // the mirror image says how far off things are, for the water
   o.v = (i.cur.xy / i.cur.z - i.prev.xy / i.prev.z) * vec2f(.5, -.5);
   return o;
 }
