@@ -90,10 +90,11 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
   };
   const { zebras, crossP, lit, strip, levelOf } = markings(tile);
   airfield(tile, strip);
-  const { lamps, trees, benches } = lampsAndTrees(tile, lit);
+  /** yards are roads to drive on, but lamps, rails and signs may stand in them */ const onStreets = ground.masks.sStreet ? { ...tile, sRoad: ground.masks.sStreet } : tile;
+  const { lamps, trees, benches } = lampsAndTrees(onStreets, lit);
   const { deckY } = walls(tile);
   furniture(tile, crossP, deckY);
-  if (job.tile) highway(tile, strip, levelOf);
+  if (job.tile) highway(onStreets, strip, levelOf);
   fountain(tile);
   apronThings(tile);
 
