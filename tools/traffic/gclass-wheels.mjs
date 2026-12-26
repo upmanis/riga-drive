@@ -1,16 +1,16 @@
-// Wheel, tyre and brake disc of the G 63. See gclass.mjs.
-// The 22 inch AMG forged wheel in cross-spoke design, 10 J x 22 ET 36, titanium grey with a polished flange, on 295/40 R22 tyres; discs of 400 mm.
-// Seven pairs of spokes leave the hub, spread, and cross those of the next pair on the way to the rim. The pattern is drawn from memory.
-import { M, MAT, Mesh, Soup, curve, mix, wheelFrom } from './kit.mjs';
+// Wheel, tyre, brake disc and brake callipers of the G 63. See gclass.mjs.
+// The 22 inch AMG forged wheel in cross-spoke design, 10 J x 22 ET 36, satin black with a polished rim edge, on 295/40 R22 tyres; discs of 400 mm.
+// Seven arms leave the hub and part into two branches each; at the rim every branch runs beside one of the next arm.
+import { M, MAT, Mesh, Soup, cross, curve, mix, mixv, sub, wheelFrom } from './kit.mjs';
 import { WR, DARK } from './gclass-lines.mjs';
-import { emblem, flat } from './badges.mjs';
+import { SHOWN, emblem, flat, letters } from './badges.mjs';
 
 const TAU = Math.PI * 2, SIDES = 48;
-const GREY = [M.CHROME, [.17, .172, .18], [0, 0]], POLISHED = [M.CHROME, [.5, .51, .53], [0, 0]], BARREL = [M.METAL, [.05, .051, .055], [0, 0]];
-const IRON = [M.METAL, [.2, .2, .205], [0, 0]], BELL = [M.METAL, [.075, .076, .08], [0, 0]], STEEL = [M.CHROME, [.34, .34, .35], [0, 0]];
-const CAP = [M.RUBBER, [.012, .012, .013], [0, 0]];
+const SATIN = [M.METAL, [.034, .035, .037], [0, 0]], POLISHED = [M.CHROME, [.62, .62, .63], [0, 0]], BARREL = [M.METAL, [.022, .023, .025], [0, 0]];
+const IRON = [M.METAL, [.3, .3, .3], [0, 0]], BELL = [M.METAL, [.05, .051, .054], [0, 0]], PLAQUE = [M.METAL, [.5, .5, .51], [0, 0]];
+const CAP = [M.RUBBER, [.01, .01, .011], [0, 0]], RED = [M.PAINT, [.3, .012, .01], [0, 0]];
 /** height of the front of the spokes over the middle of the tyre, by radius: dished towards the hub */
-const FACE = curve([[.078, .066], [.096, .087], [.14, .094], [.2, .105], [.25, .117], [.284, .124]]);
+const FACE = curve([[.07, .086], [.09, .088], [.14, .094], [.2, .104], [.25, .113], [.284, .117]]);
 
 /** Built around y with the outer face up; wheelFrom turns it */
 export function wheel() {
@@ -30,18 +30,19 @@ export function wheel() {
   turn([...inner, ...groove(-.045), ...groove(0), ...groove(.045), ...[...wall].reverse()], SIDES, MAT.tyre);
   // cuts across the shoulders, each within one side of the tyre
   const flatR = r => r * Math.cos(Math.PI / SIDES);
-  for (let k = 0; k < SIDES; k++) for (const e of [1, -1]) {
-    const mid = (k + .5) / SIDES * TAU, cut = [[.066, WR + .0008, -.022], [.098, WR + .0008, .004], [.118, .3938, .012]];
-    const p = ([y, r, o], w) => at(mid + o + w, flatR(r) / Math.cos(o + w), y * e);
-    for (let i = 0; i < (e > 0 ? 2 : 1); i++) {
-      const q = [p(cut[i], -.007), p(cut[i], .007), p(cut[i + 1], .007), p(cut[i + 1], -.007)];
+  for (let k = 0; k < SIDES * 2; k++) for (const e of k % 4 ? [1] : [1, -1]) {
+    const mid = (k + .5) / SIDES / 2 * TAU, o = k % 2 ? .0327 : -.0327; // two cuts on every side, a long and a short one
+    const cut = [[.066, WR + .0008, -.012], [.098, WR + .0008, .002], [.118, .3938, .008]];
+    const p = ([y, r, lean], w) => at(mid + lean + w, flatR(r) / Math.cos(o + lean + w), y * e);
+    for (let i = 0; i < (e > 0 && k % 2 ? 2 : 1); i++) {
+      const q = [p(cut[i], -.006), p(cut[i], .006), p(cut[i + 1], .006), p(cut[i + 1], -.006)];
       s.quad(...(e > 0 ? q : q.reverse()), DARK);
     }
   }
 
-  // ---- rim: polished flange, barrel, and a dark wall behind the brake ----
-  turn([[.2975, .125], [.2965, .14], [.288, .141], [.281, .129]], SIDES, POLISHED);
-  turn([[.281, .129], [.272, .085], [.263, .03], [.263, -.105], [.304, -.132]], SIDES, BARREL);
+  // ---- rim: polished edge, a ledge where the spokes end, the barrel, and a dark wall behind the brake ----
+  turn([[.299, .126], [.2965, .1405], [.2875, .1415]], SIDES, POLISHED);
+  turn([[.2875, .1415], [.284, .128], [.276, .122], [.263, .09], [.263, -.105], [.304, -.132]], SIDES, BARREL);
   turn([[.264, -.045], [0, -.045]], 24, DARK);
   turn([[0, -.05], [.264, -.05]], 24, DARK);
 
@@ -54,30 +55,68 @@ export function wheel() {
     for (let i = 1; i < 4; i++) s.tri(q[0], q[i], q[i + 1], DARK);
   }
 
-  // ---- spokes ----
-  // [radius, angle from the middle of the pair as a part of the angle between pairs]: they cross at a half, and end evenly round the rim
-  const PATH = [[.078, .18], [.122, .29], [.168, .432], [.222, .585], [.286, .75]], pair = TAU / 7;
+  // ---- arms: half an arm at a time, as a band from the edge of the window between two arms to the middle of the arm, or to the fork ----
+  const face = (q, out) => {
+    const n = cross(sub(q[2], q[0]), sub(q[3], q[1]));
+    s.quad(...(n[0] * out[0] + n[1] * out[1] + n[2] * out[2] > 0 ? q : q.reverse()), SATIN);
+  };
+  const HALF = Math.PI / 7, turned = ([x, o], a) => [Math.cos(a) * x - Math.sin(a) * o, Math.sin(a) * x + Math.cos(a) * o];
+  // [along, beside] the middle line of the window, from its round end at the hub to the rim
+  const WINDOW = [[.088, 0], [.0905, .013], [.098, .0225], [.112, .0265], [.132, .0268], [.15, .0272], [.162, .0274], [.215, .0276], [.286, .0275]];
+  const tip = turned([.283, .0475], -HALF), fork = [.151, -.0075]; // the inner edge of the branch, seen from the middle of the arm
+  const INNER = [turned([.07, 0], -HALF), turned([.07, 0], -HALF * .7), turned([.07, 0], -HALF * .35), [.07, 0], [.108, 0], [.147, 0],
+    fork, mixv(fork, tip, .42), tip];
   for (let k = 0; k < 7; k++) for (const e of [1, -1]) {
-    const p = PATH.map(([r, a]) => at((k + e * a) * pair, r, 0));
-    const cuts = p.map((c, i) => {
-      const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], d = [b[0] - a[0], b[2] - a[2]], l = Math.hypot(...d), n = [-d[1] / l, d[0] / l];
-      const u = i / (p.length - 1), w = mix(.0135, .0105, Math.min(1, u * 1.5)), deep = mix(.05, .036, u), y = FACE(PATH[i][0]);
-      const to = (o, v) => [c[0] + n[0] * o, y - v, c[2] + n[1] * o];
-      return [to(w * 1.45, deep), to(w * 1.12, .0045), to(w * .78, 0), to(-w * .78, 0), to(-w * 1.12, .0045), to(-w * 1.45, deep)];
+    const rows = WINDOW.map((q, i) => {
+      const w = turned(q, -HALF), c = INNER[i], l = Math.hypot(c[0] - w[0], c[1] - w[1]), d = i === 5 ? [-1, 0] : [(w[0] - c[0]) / l, (w[1] - c[1]) / l];
+      const put = (p, v, o) => {
+        const x = [p[0] + o[0], p[1] + o[1]], r = Math.hypot(...x);
+        return at(k * HALF * 2 + e * Math.atan2(x[1], x[0]), r, FACE(r) - v);
+      };
+      const g = i < 5 ? 0 : 1, to = [c[0] - w[0], c[1] - w[1]].map(v => v / l), deep = mix(.046, .036, Math.max(0, (i - 3) / 5));
+      const off = (v, m) => v.map(a => a * m);
+      return [put(w, deep, off(to, -.003)), put(w, .009, [0, 0]), put(w, 0, off(to, .005)), put(c, 0, off(d, .005 * g)), put(c, .009 * g, [0, 0]),
+        put(c, deep, off(d, -.003 * g))];
     });
-  for (let i = 0; i + 1 < cuts.length; i++) for (let j = 0; j < 5; j++) s.quad(cuts[i][j], cuts[i + 1][j], cuts[i + 1][j + 1], cuts[i][j + 1], GREY);
+    for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < (i < 5 ? 3 : 5); j++) {
+      const [a, b] = [rows[i], rows[i + 1]], out = j === 2 ? [0, 1, 0] : sub(j < 2 ? a[1] : a[4], j < 2 ? a[3] : a[2]);
+      face([a[j], b[j], b[j + 1], a[j + 1]], j === 1 || j === 3 ? [out[0], .02, out[2]] : [out[0], j === 2 ? 1 : 0, out[2]]);
+    }
   }
 
-  // ---- hub: pad, five bolts on a circle of 130 mm, cap with the star ----
-  turn([[.094, .03], [.094, .066], [.09, .071], [.043, .071]], 28, GREY);
-  for (let k = 0; k < 5; k++) {
-    const p = at((k + .25) / 5 * TAU, .065, 0), mid = [p[0], p[2]];
-    turn([[.0125, .073], [0, .073]], 8, DARK, mid);
-    turn([[.0088, .072], [.0088, .083], [.007, .085], [0, .085]], 6, STEEL, mid);
-  }
-  turn([[.043, .07], [.0415, .087], [.036, .088]], 24, GREY);
-  turn([[.036, .088], [.033, .091], [0, .0925]], 24, CAP);
+  // ---- hub: a plate that hides the bolts, and the high cap with the star ----
+  turn([[.081, .082], [.0795, .089], [.047, .094]], 28, SATIN);
+  turn([[.0455, .092], [.044, .112], [.0385, .1175], [0, .119]], 24, CAP);
   s.into(t, 30);
-  emblem(t, flat([0, .0915, 0], [0, 1, 0], [-1, 0, 0]), 'mercedes', .056);
+  emblem(t, flat([0, .1172, 0], [0, 1, 0], [-1, 0, 0]), 'mercedes', .066);
+  if (SHOWN) { // the small AMG plate on the ledge of the rim, between two arms
+    const on = (u, v, h) => at(HALF * 7.9 - u / .277, .277 + v, .1246 + v * .52 + h), [mat, col, e] = PLAQUE;
+    for (const u of [-.028, 0]) t.quad(on(u, -.006, .0025), on(u + .028, -.006, .0025), on(u + .028, .005, .0025), on(u, .005, .0025), null, col, mat, e);
+    letters(t, (u, v, h) => on(u, v - .0038, h + .0015), 'AMG', .007, { wide: .036, bold: .2, mat: CAP });
+  }
   return wheelFrom(t);
 }
+
+/** A red calliper for the left side, round the axle at the origin: behind it (way -1, front wheels) or before it (way 1, rear wheels), the same above and
+ *  below. It does not turn with the wheel. */
+export function calliper(way, half) {
+  const m = new Mesh(), s = new Soup(), N = 12, P = (f, r, x) => [x, Math.sin(f) * r, way * Math.cos(f) * r];
+  const quad = (...q) => s.quad(...(way > 0 ? q.reverse() : q), RED);
+  // [radius, outwards] round the section, open towards the disc
+  const cut = [[.128, -.04], [.128, .03], [.14, .046], [.19, .046], [.212, .036], [.228, .02], [.228, -.04]];
+  const at = (k, [r, x]) => {
+    const f = (k / N * 2 - 1) * half, e = Math.max(0, Math.abs(f) / half - .7) / .3; // the ends are rounded
+    return P(f, r + (r < .18 ? .01 : -.012) * e * e, x - .014 * e * e * (x > 0));
+  };
+  for (let k = 0; k < N; k++) for (let i = 0; i + 1 < cut.length; i++) quad(at(k, cut[i]), at(k, cut[i + 1]), at(k + 1, cut[i + 1]), at(k + 1, cut[i]));
+  for (const k of [0, N]) for (let i = 1; i + 1 < cut.length; i++) {
+    const l = [at(k, cut[0]), at(k, cut[i]), at(k, cut[i + 1])];
+    s.tri(...((k === 0) === way > 0 ? l : l.reverse()), RED);
+  }
+  s.into(m, 40);
+  return m;
+}
+/** The game shows these only for a car with `back` in its SPEC (src/axles.ts); the rear callipers belong to the body */
+export const backWheel = wheel;
+export const frontCalliper = () => calliper(-1, .72);
+export const rearCalliper = () => calliper(1, .42);

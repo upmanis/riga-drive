@@ -1,186 +1,276 @@
-// Rear of the G 63: door with window, wiper and spare wheel, bumper with lamps, roof lip, aerial, and what is seen under the car. See gclass.mjs.
+// Rear of the G 63: door with window and spare wheel, corners with the lamps, bumper, and what is seen under the car. See gclass.mjs.
+// Drawn after press photos of the W465. Seen from behind the door opens to the left: hinges on the left, handle on the right.
 // Most parts are stacks of closed outlines, each drawn counter-clockwise in x and y and running from the outside of the part to its middle.
-import { MAT, box, hex, mix, plate, tube } from './kit.mjs';
-import { AX, PAINT, BLACK, DARK, CHROME, ALLOY, PLASTIC, ZR, FOOT, HEAD, ROUND, loop, xy, soft, rect, wide, back } from './gclass-lines.mjs';
-import { emblem, flat, letters } from './badges.mjs';
+import { MAT, box, hex, mix, norm, plate, tube } from './kit.mjs';
+import { AX, PAINT, BLACK, DARK, ALLOY, PLASTIC, BELT, FOOT, HEAD, ROUND, ZR, Skin, loop, xy, soft, rect, wide, back } from './gclass-lines.mjs';
+import { DARK_CHROME, emblem, flat, letters } from './badges.mjs';
 
-const PANE = [1.33, 1.77], REFLECTOR = [PAINT[0], hex('#5a0a0a'), [0, 0]], STEEL = [ALLOY[0], [.36, .365, .375], [0, 0]];
-/** z of the leaning back of the cabin at a height */
-const lean = y => mix(ZR + .035, -2.205, (y - FOOT + .004) / (HEAD - ROUND - FOOT + .004));
-/** height of the roof near its rear edge */
-const roof = (x, z) => HEAD + .042 + .029 * (1 - (x / .7) ** 2) - .012 * ((z + .85) / 1.35) ** 2;
+const GLOSS = MAT.paint(hex('#25282c')), SMOKE = MAT.paint(hex('#3a0d10')), REFLECTOR = MAT.paint(hex('#b3141b'));
+const SMOKED = MAT.paint(hex('#3b3638')), COVER = MAT.paint(hex('#363a40')); // glass between the lights, cover of the spare wheel
+const RIM = MAT.paint(hex('#4a4f55'));
+const STEEL = [ALLOY[0], [.36, .365, .375], [0, 0]];
+const FOLD = 1.235, CROWN = HEAD - ROUND; // the pressed line round the body, and where the round edge of the roof begins
+/** z of the back of the car at a height, d metres in front of it: upright below the fold, leaning forwards above it */
+const rear = (y, d = 0) => ZR + Math.max(0, y - FOLD) * (-2.205 - ZR) / (CROWN - FOLD) - d;
+/** half the width of the door at a height */
+const joint = y => mix(.615, .588, Math.min(1, Math.max(0, (y - FOLD) / .61)));
+const pane = g => soft(wide(.547 - g, .524 - g, 1.315 + g, 1.805 - g), .045, 4);
+
+/** how far the back looks up at a height */
+const tilt = y => .15 * Math.min(1, Math.max(0, y - BELT) / .028);
 
 /** cuts into the skin, before it is finished */
 export const cuts = ({ k, c }) => {
-  c.fill(xy, soft(wide(.62, .585, 1.3, 1.8), .06), BLACK, back).fill(xy, soft(wide(.59, .555, ...PANE), .05), MAT.glass, back);
+  // the skin has a ledge below the rear window: its points are moved out to the flat back, fully in the middle and less and less round the corners
+  const key = y => Math.round(y * 1e4);
+  for (const skin of [k, c]) {
+    const low = new Map(), hidden = v => Math.abs(v[1] - 1.232) < 4e-4 && v[4] > .99;
+    const mine = v => v[1] > 1.062 && v[1] < CROWN + 1e-4 && !hidden(v);
+    for (const f of skin.f) for (const v of f.p) if (mine(v)) low.set(key(v[1]), Math.min(low.get(key(v[1])) ?? 9, v[2]));
+    for (const f of skin.f) f.p = f.p.map(v => {
+      const z = low.get(key(v[1])), r = v[1] <= BELT ? .08 : skin === c ? mix(.05, .06, (v[1] - FOOT) / (CROWN - FOOT)) : mix(.08, .05, (v[1] - BELT) / .035);
+      if (z === undefined || !mine(v) || z > -2.15) return v;
+      const w = Math.max(0, 1 - (v[2] - z) / r) ** 2;
+      if (w < .001) return v;
+      return [v[0], v[1], mix(v[2], rear(v[1]), w), ...norm([Math.sqrt(1 - Math.min(1, w)), tilt(v[1]), -Math.sqrt(w)])];
+    });
+  }
+  c.fill(xy, pane(-.006), null, back);
 };
 
-/** the spare wheel hangs on a carrier on the door */
+/** the spare wheel in its cover, on a carrier on the door */
 const spare = ({ m, s, stack }) => {
-  const Y = 1.085, ring = (r, z, n = 44) => Array.from({ length: n }, (_, i) => {
+  const Y = 1.165, ring = (r, z, n) => Array.from({ length: n }, (_, i) => {
     const a = i / n * Math.PI * 2;
     return [Math.cos(a) * r, Y + Math.sin(a) * r, z];
   });
-  const turn = (prof, mat, n, cap) => stack(prof.map(([r, z]) => ring(r, z, n)), mat, cap);
-  // plate on the door, hub, and four arms
-  stack([.17, .165].map((r, i) => ring(r, ZR - .008 * (i + 1), 20)), PLASTIC, true);
-  turn([[.085, -2.306], [.075, -2.352]], PLASTIC, 16);
-  for (const a of [.11, .89, 1.2, 1.8]) {
-    const [x, y] = [Math.cos(a * Math.PI), Math.sin(a * Math.PI)];
-    tube(m, [x * .27, Y + y * .27, -2.285], [x * .16, Y + y * .16, -2.35], .014, PLASTIC, 6);
-  }
-  // back of the tyre, as far as the cover leaves it open
-  turn([[.06, -2.342], [.32, -2.342], [.36, -2.355], [.373, -2.38]], DARK, 28);
-  // cover: a steel band round the tread, a painted face with a step, and a flat middle for the star
-  turn([[.372, -2.366], [.384, -2.366], [.39, -2.375], [.39, -2.52], [.386, -2.544], [.372, -2.562],
-    [.352, -2.567], [.342, -2.564]], STEEL);
-  turn([[.342, -2.564], [.338, -2.5595], [.33, -2.5655], [.25, -2.5715], [.239, -2.5665]], PAINT);
-  turn([[.239, -2.5665], [.231, -2.5695], [.13, -2.576]], PAINT, 44, true);
-  emblem(m, flat([0, Y, -2.579], [0, 0, -1]), 'mercedes', .22);
+  const turn = (prof, mat, n = 52, cap = false) => stack(prof.map(([r, z]) => ring(r, z, n)), mat, cap);
+  const foot = (g, z) => soft(wide(.17 - g, .13 - g, .87 + g, 1.2 - g), .04, 3).map(([x, y]) => [x, y, z]);
+  stack([foot(0, -2.305), foot(0, -2.316), foot(.008, -2.322)], PLASTIC, true);
+  turn([[.12, -2.3], [.12, -2.345]], PLASTIC, 20);
+  // housing: narrower towards the car, a rim round the face
+  turn([[.05, -2.336], [.3, -2.336], [.335, -2.342], [.352, -2.356], [.366, -2.42], [.374, -2.478]], PLASTIC);
+  turn([[.374, -2.478], [.386, -2.482], [.392, -2.488], [.392, -2.502], [.389, -2.508], [.381, -2.51], [.379, -2.505]], BLACK);
+  // face: a broad slanted border and a slightly domed middle
+  turn([[.379, -2.505], [.3775, -2.511], [.373, -2.5155], [.31, -2.5655], [.305, -2.568]], COVER);
+  turn([[.305, -2.568], [.3, -2.5688], [.15, -2.5738], [.05, -2.576]], COVER, 52, true);
+  // plaque with the star, reaching to the right edge of the face; it follows the dome
+  const X = .045, z = (x, d) => -2.5762 + Math.max(0, Math.abs(x) - .05) * .034 - d;
+  const flag = (g, d) => {
+    const h = .052 - g, right = -.258 + g, o = [];
+    for (const x of [right, -.2, -.14, -.08, -.02]) o.push([x, Y - h, z(x, d)]);
+    for (let i = 0; i <= 12; i++) o.push([X + Math.sin(i * Math.PI / 12) * h, Y - Math.cos(i * Math.PI / 12) * h, z(X, d)]);
+    for (const x of [-.02, -.08, -.14, -.2, right]) o.push([x, Y + h, z(x, d)]);
+    return o;
+  };
+  stack([flag(-.004, -.004), flag(-.0035, .0025), flag(-.002, .004), flag(.001, .004), flag(.0025, .0015)], RIM);
+  const f = flag(.0025, .0015), n = f.length;
+  for (let i = 0; 2 * i + 2 < n; i++) s.quad(f[i], f[n - 1 - i], f[n - 2 - i], f[i + 1], BLACK);
+  emblem(m, flat([X, Y, -2.579], [0, 0, -1]), 'mercedes', .092);
+  box(m, [-.04, .774, -2.385], [.08, .012, .085], PLASTIC); // foot of the carrier, seen under the cover
 };
 
-/** the door: a panel that stands a little proud, the frame of its window, hinges, handle, wiper */
-const door = ({ m, s, stack }) => {
-  const at = (l, d) => l.map(([x, y]) => [x, y, ZR - d]), slope = (l, d) => l.map(([x, y]) => [x, y, lean(y) - d]);
-  const panel = g => soft(rect(-.752 + g, .764 + g, .752 - g, 1.192 - g), .035, 4);
-  stack([at(panel(0), -.008), at(panel(.001), .004), at(panel(.006), .008)], PAINT, true);
-  const frame = g => soft(wide(.738 - g, .668 - g, 1.243 + g, 1.838 - g), .06, 4), seal = g => soft(wide(.625 - g, .59 - g, 1.295 + g, 1.805 - g), .065, 4);
-  stack([slope(frame(0), -.004), slope(frame(.001), .004), slope(frame(.007), .008), slope(seal(-.004), .008)], PAINT);
-  stack([slope(seal(-.004), .008), slope(seal(.002), .0105), slope(seal(.012), .012), slope(seal(.022), .0095), slope(seal(.038), .0015)], PLASTIC);
+/** the door: a raised panel with the pane in it, high brake lamp, hinges, handle */
+const door = ({ m, stack }) => {
+  const P = .008;
+  /** half a row of the panel: k tells how high it stands, up how far it looks up */
+  const line = (y, d, up) => [[0, d, 0], [.3, d, 0], [.5, d, 0], [joint(y) - .011, d, .08], [joint(y) - .0035, d * .72, .75], [joint(y), -.002, 1]]
+    .map(([x, h, t]) => [x, y, rear(y, h), ...norm([t, up + tilt(y), -1])]);
+  const D = new Skin().shell([line(.718, -.002, -1), line(.7215, .0058, -.75), line(.729, P, -.08), line(1, P, 0), line(BELT, P, 0),
+    line(1.213, P, 0), line(1.225, P, 0), line(FOLD, P, 0), line(1.55, P, 0), line(1.84, P, 0), line(1.845, -.002, 1)], PAINT);
+  D.fill(xy, pane(0), null, () => true).into(m);
+  const at = (l, d) => l.map(([x, y]) => [x, y, rear(y, d)]), low = (l, d) => l.map(([x, y]) => [x, y, ZR - d]);
+  const disc = (x, y, r, n = 24) => Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * Math.PI * 2) * r, y + Math.sin(i / n * Math.PI * 2) * r]);
+  stack([at(pane(0), P), at(pane(.004), P - .001), at(pane(.007), P - .004)], PLASTIC);
+  stack([at(pane(.007), P - .004), at(pane(.021), P - .0035)], BLACK);
+  stack([at(pane(.021), P - .0035), at(pane(.022), P - .0035)], MAT.glass, true);
 
-  // hinges on the right: a leaf on the body, a leaf on the door, and the pin
-  for (const y of [.86, 1.115]) {
-    const leaf = (a, b, h, d) => {
-      const edge = g => soft(rect(a + g, y - h + g, b - g, y + h - g), .012, 2);
-      stack([at(edge(0), -.006), at(edge(0), d - .003), at(edge(.003), d)], PAINT, true);
-    };
-    leaf(-.8, -.768, .036, .014);
-    leaf(-.764, -.655, .03, .017);
-    tube(m, [-.766, y - .046, -2.315], [-.766, y + .046, -2.315], .0125, PAINT, 12);
-    for (const [e, r] of [[-1, .0125], [1, .0125]]) {
-      const cap = Array.from({ length: 12 }, (_, i) => [-.766 + Math.cos(i * Math.PI / 6) * r, y + e * .046, -2.315 + Math.sin(i * Math.PI / 6) * r]);
-      for (let i = 1; i < 11; i++) s.tri(...e < 0 ? [cap[0], cap[i], cap[i + 1]] : [cap[0], cap[i + 1], cap[i]], PAINT);
-    }
-    for (const x of [-.735, -.685]) {
-      const bolt = (g, d) => at(Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * Math.PI / 4) * g, y + Math.sin(i * Math.PI / 4) * g]), d);
-      stack([bolt(.0075, .016), bolt(.007, .0195), bolt(.0045, .021)], STEEL, true);
-    }
+  // hood with the high brake lamp at the upper edge of the pane
+  const hood = (g, d) => at(soft([[-.262 + g, 1.796 + g / 2], [.262 - g, 1.796 + g / 2], [.225 - g, 1.84 - g], [-.225 + g, 1.84 - g]], .008, 2), d);
+  stack([hood(0, 0), hood(0, .016), hood(.003, .024), hood(.007, .026)], PLASTIC, true);
+  for (let i = 0; i < 10; i++) {
+    const [a, b] = [mix(-.215, .215, i / 10), mix(-.215, .215, (i + 1) / 10)], l = d => at(rect(a, 1.807, b, 1.8265), d);
+    stack([l(.026), l(.0295)], MAT.brake, true);
   }
 
-  // handle on the left: two feet, a grip, and the push button in it
-  for (const x of [.5, .655]) box(m, [x, .981, -2.342], [.03, .034, .036], PAINT, 'xXyYz');
-  const grip = (g, d) => at(soft(rect(.485 + g, .978 + g, .7 - g, 1.018 - g), .014, 3), d);
-  stack([grip(.004, .034), grip(0, .038), grip(0, .046), grip(.006, .052)], PAINT, true);
-  const button = r => Array.from({ length: 14 }, (_, i) => [.668 + Math.cos(i * Math.PI / 7) * r, .998 + Math.sin(i * Math.PI / 7) * r]);
-  stack([at(button(.013), .05), at(button(.0125), .056), at(button(.0105), .0575)], CHROME, true);
+  // hinges on the left: a black foot, a cover in body colour standing on it across the joint, and the black pin at its side to the door
+  for (const y of [.915, 1.285]) {
+    const x = joint(y) + .012, z = rear(y) - .019;
+    const hull = (g, d) => at(soft(rect(x - .036 + g, y - .043 + g, x + .036 - g, y + .043 - g), .009, 2), d);
+    stack([hull(0, -.003), hull(0, .012), hull(.003, .014)], PLASTIC, true);
+    stack([hull(.008, .013), hull(.008, .022), hull(.0105, .0255), hull(.015, .027)], PAINT, true);
+    const pin = (h, g) => Array.from({ length: 10 }, (_, i) => [x - .034 + Math.cos(i * Math.PI / 5) * g, y + h, z + Math.sin(i * Math.PI / 5) * g]);
+    stack([pin(-.05, 1e-4), pin(-.05, .0095), pin(-.0485, .011), pin(.0485, .011), pin(.05, .0095)], PLASTIC, true);
+  }
 
-  // wiper, parked along the foot of the window
-  const on = (x, y, d) => [x, y, lean(y) - d];
-  const pin = (g, d) => Array.from({ length: 12 }, (_, i) => on(-.13 + Math.cos(i * Math.PI / 6) * g, 1.272 + Math.sin(i * Math.PI / 6) * g, d));
-  stack([pin(.017, -.002), pin(.017, .034), pin(.013, .038)], PLASTIC, true);
-  const arm = (x, y, d, g) => Array.from({ length: 6 }, (_, i) => {
-    const [, b, c] = on(x, y, d);
-    return [x, b + Math.cos(i * Math.PI / 3) * g, c + Math.sin(i * Math.PI / 3) * g];
-  });
-  stack([arm(-.13, 1.272, .026, .011), arm(-.24, 1.31, .03, .01), arm(-.255, 1.316, .03, .006), arm(-.385, 1.361, .024, .005)], PLASTIC, true);
-  box(m, [-.57, 1.354, lean(1.36) - .019], [.38, .011, .014], PLASTIC);
-  box(m, [-.415, 1.352, lean(1.36) - .027], [.07, .018, .02], PLASTIC);
+  // handle on the right: a pressed square field, a round dish in it, and a black grip with the lock
+  const H = 1.045, field = (g, d) => low(soft(rect(-.602 + g, H - .068 + g, -.448 - g, H + .068 - g), .018, 3), d);
+  stack([field(0, P - .001), field(.002, P + .0025), field(.005, P + .003), field(.008, P + .002)], PAINT, true);
+  const dish = (r, d) => low(disc(-.527, H + .002, r), d);
+  stack([dish(.041, P + .001), dish(.039, P + .0045), dish(.036, P + .005), dish(.031, P + .0032)], PAINT, true);
+  for (const x of [-.592, -.474]) box(m, [x, H - .012, ZR - .034], [.018, .024, .03], PLASTIC, 'xXyYz');
+  const grip = (g, d) => low(soft(rect(-.598 + g, H - .0165 + g, -.452 - g, H + .0165 - g), .009, 3), d);
+  stack([grip(.006, .026), grip(.001, .03), grip(0, .037), grip(.003, .042), grip(.008, .044)], PLASTIC, true);
+  box(m, [-.592, H - .0105, ZR - .026], [.134, .021, .001], PLASTIC, 'Z');
+  const lock = (r, d) => low(disc(-.577, H, r, 14), d);
+  stack([lock(.0105, .043), lock(.01, .047), lock(.008, .048)], STEEL, true);
+  const lid = (r, d) => low(disc(-.01, .85, r), d);
+  stack([lid(.038, P - .001), lid(.037, P + .0015), lid(.034, P + .0022)], PAINT, true); // round cover low on the door
 
-  letters(m, flat([.69, 1.108, ZR - .009], [0, 0, -1]), 'G 63', .05, { side: 1 });
-  letters(m, flat([-.61, 1.108, ZR - .009], [0, 0, -1]), 'AMG', .05, { side: -1, slant: .2 });
+  /** a flat place whose letters are drawn wider than the font has them, as on the car */
+  const broad = (x, k) => { const at = flat([x, H - .013, ZR], [0, 0, -1]); return (u, v, h) => at(u * k, v, h); };
+  letters(m, broad(-.725, 1.25), 'G63', .028, { bold: .25, gap: .2, mat: DARK_CHROME });
+  letters(m, broad(.74, 1.45), 'AMG', .026, { bold: .25, gap: .2, mat: DARK_CHROME });
 };
 
-/** bumper with the plate, lamps, reflectors and the lower part */
-const rear = ({ m, s, bumper, stack, cell, bend }) => {
-  const plan = loop(.94, -2.4, 2, .1, .1, 8).slice(0, 11).map((p, i) => i < 10 ? p : [.94, -1.93, 1, 0]);
-  const B = bumper(plan, [[.497, .05], [.498, .012], [.503, .004], [.514, 0], [.722, 0], [.736, .003], [.746, .011], [.751, .024], [.757, .1]]);
-  s.both([.842, .7565, -1.97], [.842, .7565, -2.302], [.7, .7565, -2.302], [.7, .7565, -1.97], PAINT); // closes its corners
-  const R = g => soft(rect(-.3 + g, .53 + g, .3 - g, .694 - g), .025, 3);
-  B.fill(xy, R(0), null, back);
-  B.into(m);
-  const low = bumper(plan, [[.392, .1], [.396, .075], [.408, .052], [.43, .042], [.5, .036]]);
-  for (const f of low.f) f.mat = PLASTIC;
-  low.into(m);
-  // recess with the plate and its two lamps
-  const deep = (g, z) => R(g).map(([x, y]) => [x, y, z]);
-  stack([deep(0, -2.4), deep(.003, -2.397), deep(.008, -2.374)], PAINT);
-  stack([deep(.008, -2.374), deep(.009, -2.374)], BLACK, true);
-  plate(m, 'gclass', [0, .607, -2.38], -1);
-  for (const x of [-.17, .1]) {
-    box(m, [x, .6735, -2.394], [.07, .014, .018], BLACK, 'xXyz');
-    box(m, [x + .008, .671, -2.391], [.054, .0025, .012], MAT.lens, 'xXyzZ');
-  }
-  // skid plate in the middle of the lower part
-  const skid = (g, z) => soft(wide(.33 - g, .37 - g, .404 + g, .482 - g), .015, 3).map(([x, y]) => [x, y, z]);
-  stack([skid(0, -2.335), skid(.001, -2.371), skid(.004, -2.375), skid(.009, -2.376)], STEEL, true);
-  // parking sensors
-  for (const x of [-.585, -.36, .36, .585]) {
-    const dot = (r, z) => Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * Math.PI / 6) * r, .545 + Math.sin(i * Math.PI / 6) * r, z]);
-    stack([dot(.013, -2.4), dot(.012, -2.4025), dot(.009, -2.4032)], PAINT, true);
-  }
-  // ---- lamps: they reach round the corner of the bumper ----
-  const [A, Z, F, T] = [.635, .905, .572, .712];
+/** lamps on the corners of the body, right above the bumper */
+const lamps = ({ s }) => {
+  const R = .08, F = .785, L = Math.PI / 2 * R; // round corner of the body: radius, where it starts, its length
+  /** a place on the corner: u metres from the middle of the car along the skin, d in front of it */
+  const on = (e, [u, y], d) => {
+    const a = Math.min(Math.PI / 2, Math.max(0, u - F) / R), far = Math.max(0, u - F - L);
+    return [e * (Math.min(u, F) + Math.sin(a) * (R + d)), y, ZR + R - Math.cos(a) * (R + d) + far];
+  };
+  const [A, Z, B, T] = [.628, .985, .7225, .8345], M = (B + T) / 2;
+  const knots = (a, b) => [a, ...Array.from({ length: 7 }, (_, i) => F + L * i / 6).filter(u => u > a + .004 && u < b - .004), b];
   for (const e of [1, -1]) {
-    const rim = (g, d) => bend(e, soft(rect(A + g, F + g, Z - g, T - g), .014, 3), d);
-    stack([rim(0, -.004), rim(0, .008), rim(.003, .0115), rim(.008, .0105), rim(.0105, .0025)], BLACK);
-    cell(e, A + .004, Z - .004, F + .004, T - .004, 0, .003, DARK, true);
-    // the light guide round the edge
-    const [a, z, f, t] = [A + .0125, Z - .0125, F + .0125, T - .0125], g = .011;
-    cell(e, a, z, t - g, t, .003, .009, MAT.tail);
-    cell(e, a, z, f, f + g, .003, .009, MAT.tail);
-    cell(e, a, a + g, f + g, t - g, .003, .009, MAT.tail);
-    cell(e, z - g, z, f + g, t - g, .003, .009, MAT.tail);
-    // inside: brake light above, indicator and reversing lamp below, all of small blocks
-    const [a1, z1, f1, t1] = [a + g + .005, z - g - .005, f + g + .005, t - g - .005], h = mix(f1, t1, .46);
-    const row = (u, v, n, y0, y1, mat) => {
-      for (let i = 0; i < n; i++) cell(e, mix(u, v, i / n) + .0014, mix(u, v, (i + 1) / n) - .0014, y0, y1, .003, .0075, mat);
+    const q = (a, b, c, d, mat) => e > 0 ? s.quad(a, b, c, d, mat) : s.quad(d, c, b, a, mat);
+    /** a face between two lines on the lamp: both run from the middle of the car outwards, the first one below */
+    const band = (l, h, d, D, mat) => {
+      for (let i = 0; i + 1 < l.length; i++) q(on(e, l[i], d), on(e, h[i], D), on(e, h[i + 1], D), on(e, l[i + 1], d), mat);
     };
-    row(a1, z1, 6, h + .003, t1, MAT.brake);
-    row(a1, mix(a1, z1, 1 / 3), 2, f1, h - .003, MAT.reverse);
-    row(mix(a1, z1, 1 / 3), z1, 4, f1, h - .003, MAT.amber);
-    // reflector below it
-    cell(e, .68, .86, .5225, .5415, 0, .003, BLACK);
-    cell(e, .683, .857, .5255, .5385, .003, .0055, REFLECTOR);
+    // housing: smoked red, rounded at its outer end
+    const U = [...knots(A, Z - .024), Z - .014, Z - .006, Z - .0015, Z];
+    const side = (h, g) => U.map(u => {
+      const c = Z - .024, t = Math.max(0, u - c) / .024, r = .024 - g;
+      return [u === A ? A + g : t ? c + t * r : u, M + h * ((T - B) / 2 - .024 + r * Math.sqrt(1 - t * t))];
+    });
+    const [lo, hi, LO, HI] = [side(-1, 0), side(1, 0), side(-1, .004), side(1, .004)];
+    band(lo, lo, -.003, .005, SMOKE);
+    band(lo, LO, .005, .009, SMOKE);
+    band(LO, HI, .009, .009, SMOKE);
+    band(HI, hi, .009, .005, SMOKE);
+    band(hi, hi, .005, -.003, SMOKE);
+    q(on(e, lo[0], -.003), on(e, hi[0], -.003), on(e, HI[0], .009), on(e, LO[0], .009), SMOKE);
+    q(on(e, LO.at(-1), .009), on(e, HI.at(-1), .009), on(e, hi.at(-1), -.003), on(e, lo.at(-1), -.003), SMOKE);
+    // a bracket of light, open towards the door: along below, round the outer end, and back above
+    const bracket = (a, z, h, w, r, d0, d1, mat) => {
+      const V = knots(a, z - r), run = g => {
+        const H = h - g, c = Math.max(.003, r - g), turn = [];
+        for (const v of [-1, 1]) for (let i = 0; i <= 3; i++) {
+          const t = (v < 0 ? i - 3 : i) * Math.PI / 6;
+          turn.push([z - r + Math.cos(t) * c, M + v * (H - c) + Math.sin(t) * c]);
+        }
+        return [...V.map(u => [u, M - H]), ...turn, ...[...V].reverse().map(u => [u, M + H])];
+      };
+      const [o, i] = [run(0), run(w)];
+      q(on(e, o[0], d0), on(e, i[0], d0), on(e, i[0], d1), on(e, o[0], d1), mat);
+      q(on(e, i.at(-1), d0), on(e, o.at(-1), d0), on(e, o.at(-1), d1), on(e, i.at(-1), d1), mat);
+      for (let j = 0; j + 1 < o.length; j++) {
+        if (Math.hypot(o[j][0] - o[j + 1][0], o[j][1] - o[j + 1][1]) < 1e-6) continue;
+        q(on(e, o[j], d1), on(e, i[j], d1), on(e, i[j + 1], d1), on(e, o[j + 1], d1), mat);
+        q(on(e, o[j], d0), on(e, o[j], d1), on(e, o[j + 1], d1), on(e, o[j + 1], d0), mat);
+        q(on(e, i[j], d1), on(e, i[j], d0), on(e, i[j + 1], d0), on(e, i[j + 1], d1), mat);
+      }
+    };
+    bracket(A + .046, Z - .016, .0435, .0105, .026, .009, .0135, MAT.tail);
+    bracket(A + .046, Z - .0265, .033, .0105, .0155, .009, .0135, MAT.brake);
+    // between its arms: a dark smoked bar, in it narrow slits of the lamps for reversing and turning
+    const bar = (a, z, y0, y1, d, mat) => {
+      const l = knots(a, z).map(u => [u, y0]), h = l.map(([u]) => [u, y1]), D = .008;
+      band(l, l, D, d, mat);
+      band(l, h, d, d, mat);
+      band(h, h, d, D, mat);
+      q(on(e, l[0], D), on(e, h[0], D), on(e, h[0], d), on(e, l[0], d), mat);
+      q(on(e, l.at(-1), d), on(e, h.at(-1), d), on(e, h.at(-1), D), on(e, l.at(-1), D), mat);
+    };
+    bar(A + .046, Z - .04, M - .0185, M + .0185, .0112, DARK);
+    bar(A + .05, Z - .046, M - .0115, M + .0115, .0126, SMOKED);
+    bar(A + .056, F + .022, M - .0028, M + .0028, .0138, MAT.reverse);
+    bar(F + .03, Z - .054, M - .0028, M + .0028, .0138, MAT.amber);
   }
 };
 
-/** lip at the end of the roof with the high brake lamp in its edge, and the aerial */
-const top = ({ m, s, stack }) => {
-  const H = .672, X = [.672, .665, .645, .61, .56, .5, .38, .2], N = X.length * 2, cut = x => {
-    const y = roof(x, -2.14), t = Math.max(0, Math.abs(x) - .5) / (H - .5), k = 1 - .8 * t * t, b = z => -2.2 + z * k;
-    return [[x, roof(x, -2.09) - .003, -2.09], [x, y + .003, -2.13], [x, y + .002, b(-.03)], [x, y - .003, b(-.054)], [x, y - .009, b(-.06)],
-      [x, y - .031, b(-.058)], [x, y - .035, b(-.052)], [x, y - .038, -2.195]];
+/** bumper: painted, its middle set back for the plate, two black upright bands, a black lower part */
+const bumper = ({ m, s, stack }) => {
+  const BACK = -2.41, STEP = .31, WIDE = .98, plan = [[STEP, BACK, 0, -1], ...loop(WIDE, BACK, 2, .14, .1, 8).slice(1, 10)];
+  const S = [[.4, .14], [.402, .1], [.412, .07], [.445, .04], [.492, .014], [.506, .006], [.53, .001], [.56, 0], [.662, 0], [.68, .003], [.692, .011],
+    [.699, .024], [.7015, .04], [.704, .14]];
+  const N = S.map((_, j) => {
+    const [a, b] = [S[Math.max(0, j - 1)], S[Math.min(S.length - 1, j + 1)]], w = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [(b[0] - a[0]) / w, (b[1] - a[1]) / w];
+  });
+  // its side is the edge of the wheel arch: there it rises a little, tucks in less, and turns inwards with a round lip
+  const LIP = [[0, -.014, 1, 0], [.0025, -.005, .85, .5], [.008, -.001, .45, .9], [.016, 0, 0, 1]];
+  const edge = ([y, d], j) => {
+    const h = y + .016 * Math.max(0, (.53 - y) / .13), x = .974 - (y > .53 ? d : Math.min(.04, d * .5)), z = -1.875 - .2 * (.6 - h);
+    return LIP.map(([g, f, a, b]) => [x - g, h, z + f, a * N[j][0], N[j][1] * a, b]);
   };
-  const S = Array.from({ length: N + 1 }, (_, i) => cut(i < N / 2 ? -X[i] : i > N / 2 ? X[N - i] : 0));
-  for (let i = 0; i < N; i++) for (let j = 0; j < 7; j++) s.quad(S[i][j], S[i + 1][j], S[i + 1][j + 1], S[i][j + 1], PAINT);
-  for (const [c, e] of [[S[0], -1], [S[N], 1]]) for (let j = 1; j < 7; j++) s.tri(...e < 0 ? [c[0], c[j], c[j + 1]] : [c[0], c[j + 1], c[j]], PAINT);
-  // brake lamp, in eight blocks behind a dark rim
-  const y = x => roof(x, -2.14) - .02, bar = (a, b, h, z0, z1, mat) => {
-    const l = z => [[a, y(a) - h, z], [b, y(b) - h, z], [b, y(b) + h, z], [a, y(a) + h, z]];
-    stack([l(z0), l(z1)], mat, true);
-  };
-  for (let i = 0; i < 8; i++) {
-    const [a, b] = [mix(-.21, .21, i / 8), mix(-.21, .21, (i + 1) / 8)];
-    bar(a, b, .0105, -2.255, -2.2615, DARK);
-    bar(a + .001, b - .001, .0075, -2.2615, -2.264, MAT.brake);
+  const row = ([y, d], j) => [...plan.map(([x, z, p, q]) => [x - p * d, y, z - q * d, p * N[j][0], N[j][1], q * N[j][0]]), ...edge([y, d], j)];
+  const K = new Skin().shell(S.map(row), PAINT);
+  const under = [[-.7, .39], [.7, .39], [.695, .405], [.6, .488], [.585, .492], [-.585, .492], [-.6, .488], [-.695, .405]];
+  K.fill(xy, under, PLASTIC, v => v[2] < -.3 || v[1] < -.5);
+  K.into(m);
+  const end = S.map((q, j) => edge(q, j)[3]), INNER = .82; // the wall behind the lip, as far as the liner of the arch
+  for (let j = 0; j + 1 < end.length; j++) {
+    const [[a, b, c], [d, e, f]] = [end[j], end[j + 1]];
+    s.both([INNER, b, c], [a, b, c], [d, e, f], [INNER, e, f], b < .6 ? DARK : PAINT);
   }
-  // aerial: a fin that grows thinner and falls away in front
-  const level = t => {
-    const f = -1.735 - .185 * t ** 1.5, b = -1.945 - .012 * t, w = .034 * (1 - t) ** .8 + .0035;
-    const u = [0, .06, .22, .5, .8, 1], v = [0, .4, .8, 1, .85, .25];
-    const half = u.map((q, i) => [v[i] * w, mix(f, b, q)]), l = [...half, ...half.slice(1).reverse().map(([x, z]) => [-x, z])];
-    return l.map(([x, z]) => [x, roof(x, z) - .004 + (t < 1 ? .052 * t : .0532), z]);
+  // its underside, from the round corner to that wall
+  const first = row(S[0], 0).slice(6, -1).map(p => p.slice(0, 3));
+  for (let j = 0; j + 1 < first.length; j++) s.both(first[j], first[j + 1], [INNER, first[j + 1][1], first[j + 1][2]], [INNER, first[j][1], first[j][2]], DARK);
+  // the middle, set back, with slanted steps at its ends
+  const IN = .024, half = .294, z = d => BACK + Math.min(.14, d);
+  for (let j = 0; j + 1 < S.length; j++) {
+    const [[y0, d0], [y1, d1]] = [S[j], S[j + 1]], mat = y1 < .495 ? PLASTIC : PAINT, a = z(d0 + IN), b = z(d1 + IN);
+    s.quad([half, y0, a], [-half, y0, a], [-half, y1, b], [half, y1, b], mat);
+    s.both([STEP, y0, z(d0)], [half, y0, a], [half, y1, b], [STEP, y1, z(d1)], mat);
+  }
+  // bands: they bow over the bumper from its top to the black part
+  const T = S.slice(4), W = [[-.043, -.002], [-.041, .004], [-.03, .0055], [.03, .0055], [.041, .004], [.043, -.002]];
+  for (const e of [1, -1]) for (let j = 0; j + 1 < T.length; j++) for (let i = 0; i + 1 < W.length; i++) {
+    const p = (k, [x, h]) => [e * .452 + x, T[k][0] + N[k + 4][1] * h, BACK + T[k][1] - N[k + 4][0] * h];
+    s.quad(p(j, W[i + 1]), p(j, W[i]), p(j + 1, W[i]), p(j + 1, W[i + 1]), GLOSS);
+  }
+  // plate on its holder, two lamps over it, and the socket beside it
+  const zs = BACK + IN;
+  box(m, [-.28, .528, zs - .0075], [.56, .128, .01], PLASTIC, 'xXyYz');
+  plate(m, 'gclass', [0, .592, zs - .014], -1);
+  for (const x of [-.15, .09]) {
+    box(m, [x, .661, zs - .015], [.06, .009, .016], PLASTIC, 'xXyYz');
+    box(m, [x + .006, .659, zs - .0125], [.048, .002, .01], MAT.lens, 'xXyz');
+  }
+  const slot = (g, d) => soft(rect(.336 + g, .553 + g, .372 - g, .655 - g), .012, 3).map(([x, y]) => [x, y, BACK - d]);
+  stack([slot(0, -.002), slot(0, .003), slot(.003, .0045), slot(.007, .001)], PLASTIC, true);
+
+  // reflectors and parking sensors follow the round corners
+  const on = (e, u, y, d) => {
+    const a = Math.max(0, u - .84) / .14;
+    return [e * (Math.min(u, .84) + Math.sin(a) * (.14 + d)), y, BACK + .14 - Math.cos(a) * (.14 + d)];
   };
-  const L = [0, .08, .25, .5, .75, .92, 1].map(level), n = L[0].length;
-  for (let j = 0; j + 1 < L.length; j++) for (let i = 0; i < n; i++) s.quad(L[j][i], L[j][(i + 1) % n], L[j + 1][(i + 1) % n], L[j + 1][i], PAINT);
-  for (let i = 1; i + 1 < n; i++) s.tri(L.at(-1)[0], L.at(-1)[i], L.at(-1)[i + 1], PAINT);
+  for (const e of [1, -1]) {
+    const q = (a, b, c, d, mat) => e > 0 ? s.quad(a, b, c, d, mat) : s.quad(d, c, b, a, mat), U = [.64, .74, .84, .875, .895, .912];
+    const r = [[.624, -.001], [.6255, .0045], [.6465, .0045], [.648, -.001]];
+    for (let i = 0; i + 1 < U.length; i++) for (let j = 0; j < 3; j++) {
+      const [u, v] = [U[i], U[i + 1]];
+      q(on(e, u, ...r[j]), on(e, u, ...r[j + 1]), on(e, v, ...r[j + 1]), on(e, v, ...r[j]), REFLECTOR);
+    }
+    q(on(e, .64, ...r[0]), on(e, .64, ...r[3]), on(e, .64, ...r[2]), on(e, .64, ...r[1]), REFLECTOR);
+    q(on(e, .912, ...r[1]), on(e, .912, ...r[2]), on(e, .912, ...r[3]), on(e, .912, ...r[0]), REFLECTOR);
+    for (const x of [.39, .78, .945]) {
+      const dot = (r, d) => Array.from({ length: 12 }, (_, i) => on(e, x + e * Math.cos(i * Math.PI / 6) * r, .565 + Math.sin(i * Math.PI / 6) * r, d));
+      stack([dot(.0135, -.002), dot(.0125, .002), dot(.0095, .0028)], PAINT, true);
+    }
+  }
 };
 
-/** what is seen under the car from behind: a tray above the bumper's edge, frame, rigid axle and tow hook */
+/** what is seen under the car from behind: a tray above the bumper's edge, frame, rigid axle */
 const below = ({ m, s, stack }) => {
-  s.both([0, .393, -2.3], [.84, .393, -2.3], [.84, .393, -1.95], [0, .393, -1.95], DARK);
-  s.both([.496, .345, -1.97], [.496, .345, -.92], [.496, .41, -.92], [.496, .41, -1.97], DARK); // and beside them
-  s.both([.89, .33, -1.975], [.48, .33, -1.975], [.48, .42, -1.975], [.89, .42, -1.975], DARK); // behind the liners of the arches
+  s.both([0, .401, -2.28], [.85, .401, -2.28], [.85, .401, -1.95], [0, .401, -1.95], DARK);
+  s.both([.496, .362, -1.92], [.496, .362, -.97], [.496, .41, -.97], [.496, .41, -1.92], DARK); // and beside them
+  // behind the liners of the arches
+  s.both([.908, .323, -1.98], [.466, .323, -1.98], [.466, .425, -1.98], [.908, .425, -1.98], DARK);
+  s.both([.952, .351, -1.937], [.48, .351, -1.937], [.48, .5, -1.915], [.952, .5, -1.915], DARK);
   // rails of the frame, a cross member, and the arms that hold the axle
   for (const e of [1, -1]) {
     box(m, [e * .43 - .035, .345, -2.24], [.07, .06, 1.3], DARK);
@@ -194,13 +284,6 @@ const below = ({ m, s, stack }) => {
     return [-.08 + Math.cos(a) * Math.sin(t) * .125, .385 + Math.sin(a) * Math.sin(t) * .125, -AX + Math.cos(t) * .13];
   }));
   stack(ball, PLASTIC);
-  // tow hook on the right
-  const eye = Array.from({ length: 13 }, (_, i) => Array.from({ length: 6 }, (_, j) => {
-    const a = i * Math.PI / 6, b = j * Math.PI / 3, k = 1 + Math.cos(b) * .3;
-    return [-.5 + Math.cos(a) * k * .026, .39 + Math.sin(a) * k * .028, -2.352 + Math.sin(b) * .0085];
-  }));
-  stack(eye, STEEL);
-  box(m, [-.512, .405, -2.36], [.024, .03, .08], DARK);
 };
 
 /** the parts of their own */
@@ -212,36 +295,5 @@ export function tail(shop) {
     for (let j = 0; j + 1 < L.length; j++) for (let i = 0; i < n; i++) s.quad(L[j][i], L[j + 1][i], L[j + 1][(i + 1) % n], L[j][(i + 1) % n], mat);
     if (cap) for (let i = 1; i + 1 < n; i++) s.tri(z[0], z[i + 1], z[i], mat);
   };
-  /** a place on the bumper: u metres from the middle along its face, d in front of it */
-  const on = (e, u, y, d) => {
-    const a = Math.max(0, u - .84) / .1;
-    return [e * (Math.min(u, .84) + Math.sin(a) * (.1 + d)), y, -2.3 - Math.cos(a) * (.1 + d)];
-  };
-  /** an outline laid round the corner of the bumper */
-  const bend = (e, l, d) => {
-    const o = l.flatMap((p, i) => {
-      const q = l[(i + 1) % l.length], n = Math.abs(q[0] - p[0]) > .1 ? 7 : 1;
-      return Array.from({ length: n }, (_, k) => on(e, mix(p[0], q[0], k / n), mix(p[1], q[1], k / n), d));
-    });
-    return e > 0 ? o : o.reverse();
-  };
-  /** a block on the bumper, from u0 to u1 and y0 to y1, standing from d0 out to d1 */
-  const cell = (e, u0, u1, y0, y1, d0, d1, mat, open) => {
-    const n = u1 < .84 ? 1 : Math.ceil((u1 - Math.max(.8, u0)) / .024), a = Math.min(u0, .84), U = [];
-    for (let i = 0; i <= n; i++) U.push(i && u0 < .8 ? mix(.8, u1, i / n) : mix(u0, u1, i / n));
-    if (n === 1) U[1] = u1;
-    const q = (p, b, c, d) => e > 0 ? s.quad(p, b, c, d, mat) : s.quad(d, c, b, p, mat);
-    for (let i = 0; i + 1 < U.length; i++) {
-      const [u, v] = [U[i], U[i + 1]];
-      q(on(e, u, y0, d1), on(e, u, y1, d1), on(e, v, y1, d1), on(e, v, y0, d1));
-      if (open) continue;
-      q(on(e, u, y1, d1), on(e, u, y1, d0), on(e, v, y1, d0), on(e, v, y1, d1));
-      q(on(e, u, y0, d0), on(e, u, y0, d1), on(e, v, y0, d1), on(e, v, y0, d0));
-    }
-    if (open) return;
-    q(on(e, u0, y0, d0), on(e, u0, y1, d0), on(e, u0, y1, d1), on(e, u0, y0, d1));
-    q(on(e, u1, y0, d1), on(e, u1, y1, d1), on(e, u1, y1, d0), on(e, u1, y0, d0));
-  };
-  const kit = { ...shop, stack, bend, cell };
-  for (const part of [door, spare, rear, top, below]) part(kit);
+  for (const part of [door, spare, lamps, bumper, below]) part({ ...shop, stack });
 }

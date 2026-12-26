@@ -140,7 +140,7 @@ const G = shape(2.285, 2.588, 1.984, 2565);
  * and runs wide in bends. Factory: 0 to 100 km/h in 4.4 s, 240 km/h with the AMG Driver's Package. Power, torque and gears are the real ones; grip, brakes and springs are estimates.
  */
 const GCLASS: Profile = {
-  id: 'gclass', seatX: .4, body: G, ...on(1.445, 1.65), wr: .397, cg: .84,
+  id: 'gclass', seatX: .4, body: G, ...on(1.445, 1.65), wr: .397, back: { track: 1.65, wheelR: .397 }, cg: .84,
   torque: pull(850, 430, 2400, 7100), idle: 700, limit: 7000, up: 6200, down: 2500, shiftUp: .1, shiftDown: .08, launch: 3000,
   gears: [5.36, 3.25, 2.26, 1.64, 1.22, 1, .87, .72, .61], final: 3.27, efficiency: .92, front: .4, reverse: [11000, 9], brake: 29500, brakeFront: .7,
   grip: [.92, .82, .66], rear: 1.16, stiff: [7.6, 11], hand: .74, calm: 9, traction: .97, lock: .56, lockAt: 10, lockLeast: .032, lockRate: 2.3,

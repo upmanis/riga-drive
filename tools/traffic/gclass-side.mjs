@@ -1,9 +1,11 @@
-// Sides of the G 63: windows, wheel arches, running boards, exhausts, strips, hinges, handles, mirrors, gutter. See gclass.mjs.
+// Sides of the G 63: windows, doors as raised panels, wheel arches, running boards, exhausts, strips, handles, mirrors, gutter. See gclass.mjs.
+// Places are measured in a photo of the real car, with a camera fitted to its wheels; good to about 2 cm.
 import earcut from 'earcut';
-import { MAT, box, mix, norm } from './kit.mjs';
-import { AX, PAINT, BLACK, DARK, CHROME, ALLOY, PLASTIC, W, EDGE, FOOT, HEAD, ROUND, ARCH, TOP } from './gclass-lines.mjs';
-import { FRONT, REAR, LAST, soft, rect } from './gclass-lines.mjs';
-import { flat, letters } from './badges.mjs';
+import { MAT, box, mix, norm, smooth } from './kit.mjs';
+import { cutFace, parts } from './doors.mjs';
+import { AX, PAINT, BLACK, DARK, CHROME, ALLOY, PLASTIC, W, BELT, EDGE, FOOT, HEAD, ROUND, SCREEN, ARCH, TOP } from './gclass-lines.mjs';
+import { FRONT, REAR, LAST, Skin, soft, rect } from './gclass-lines.mjs';
+import { DARK_CHROME, flat, letters } from './badges.mjs';
 
 /** an outline moved outwards by d; its corners run round it in any direction */
 const wider = (l, d) => {
@@ -15,9 +17,24 @@ const wider = (l, d) => {
     return [p[0] + (u[0] + v[0]) * k, p[1] + (u[1] + v[1]) * k];
   });
 };
-const PANES = [FRONT, REAR, LAST], SEAL = .02;
+const PANES = [FRONT, REAR, LAST], SEAL = .02, BEND = .07; // the bend: how round the corners of the windows are
+/** the pressed line low on the side, and how far the cabin's foot lies inside the widest place */
+export const FOLD = [.838, .85], SHUT = .01, IN = .004;
 /** how far out the side of the cabin is at a height */
-const wall = y => mix(W - EDGE, TOP[6][0], (y - FOOT + .004) / (HEAD - ROUND - FOOT + .004));
+const wall = y => mix(W - SHUT, TOP[6][0], (y - FOOT + .004) / (HEAD - ROUND - FOOT + .004));
+/** how far out the plain skin of the side is at a height, without anything that stands out from it */
+export const skinAt = y => {
+  if (y < .56) return W - .02 * Math.min(1, (.56 - y) / .14);
+  if (y <= BELT) return W - IN * Math.min(1, Math.max(0, (y - FOLD[0]) / (FOLD[1] - FOLD[0])));
+  if (y < BELT + EDGE) return W - SHUT + (SHUT - IN) * Math.sqrt(1 - ((y - BELT) / EDGE) ** 2);
+  return wall(y);
+};
+
+/** which way the skin looks in the fold below the windows: softer than its shape, or the light draws a hard line there */
+export const tilt = y => {
+  const S = (y - BELT) / EDGE;
+  return norm([Math.max(.6, Math.sqrt(Math.max(0, 1 - S * S))) * EDGE, S * (SHUT - IN) + .002, 0]);
+};
 
 /** triangles of an outline with holes on the left side of the car, seen from outside */
 const mesh = (l, holes = []) => {
@@ -62,12 +79,30 @@ export const cuts = ({ k, c }) => {
   const w = c.f.find(({ p }) => p[0][3] > .8 && p[3][2] - p[0][2] > 2 && p[1][1] - p[0][1] > .5);
   c.f.splice(c.f.indexOf(w), 1);
   const n = w.p[0].slice(3), put = (l, mat) => { for (const q of l) c.f.push({ p: q.map(([z, y]) => [wall(y), y, z, ...n]), mat }); };
-  const seals = PANES.map(l => soft(wider(l, SEAL), .035)), glass = PANES.map(l => soft(l, .025));
+  const seals = PANES.map(l => soft(wider(l, SEAL), BEND + .01, 4)), glass = PANES.map(l => soft(l, BEND, 4));
   put(mesh(w.p.map(v => [v[2], v[1]]), seals), PAINT);
   seals.forEach((l, i) => put(mesh(l, [glass[i]]), BLACK));
   glass.forEach(l => put(mesh(l), MAT.glass));
   for (const e of [1, -1]) punch(k, [...ARCH, [.48, .3], [-.48, .3]].map(([z, y]) => [e * AX + z, y]), n => n[0] > .3);
 };
+
+/** heights at which the skin bends: what follows it needs corners there */
+const BENDS = [...FOLD, BELT, BELT + EDGE * .71, BELT + EDGE];
+/** an outline with a rounding of its own at each corner */
+const round = (l, rs) => l.flatMap((p, i) => {
+  const n = l.length, near = soft([l[(i + n - 1) % n], p, l[(i + 1) % n]].map(q => [...q]), rs[i], 4);
+  return rs[i] ? near.slice(5, 10) : [p];
+});
+/** an outline with corners at every bend of the skin */
+const bent = l => l.flatMap((p, i) => {
+  const q = l[(i + 1) % l.length], c = BENDS.filter(y => (y - p[1]) * (y - q[1]) < 0).map(y => (y - p[1]) / (q[1] - p[1])).sort((a, b) => a - b);
+  return [p, ...c.map(k => [mix(p[0], q[0], k), mix(p[1], q[1], k)])];
+});
+/** the raised panels of the doors and of the front wing, [z, y] */
+const P1 = round([[.634, .553], [-.294, .553], [-.294, 1.838], [.322, 1.838], [.618, 1.262], [.634, 1.232]], [.05, .08, .06, .07, 0, 0]);
+const P2 = round([[-.362, .553], [-.92, .553], [-1.195, 1.02], [-1.192, 1.235], [-1.15, 1.838], [-.37, 1.838]], [.05, .08, .04, 0, .06, .05]);
+const COWL = round([[.665, .56], [.935, .56], [.985, .845], [.8, 1.226], [.665, 1.226]], [.03, .02, 0, 0, 0]); // between door, front arch and the slanted joint
+const FLAP = round([[-1.69, 1.105], [-1.41, 1.105], [-1.41, 1.285], [-1.69, 1.285]], [.035, .035, .035, .035]);
 
 /** the parts of their own */
 export function flanks({ m, s, pair, block }) {
@@ -80,148 +115,224 @@ export function flanks({ m, s, pair, block }) {
   };
   /** a flat end on both sides of the car */
   const lid = (ring, mat, out) => { for (let i = 1; i + 1 < ring.length; i++) pair([ring[0], ring[i], ring[i + 1], ring[i + 1]], mat, out); };
+  /** the same, on the right side only: takes faces of the left side */
+  const right = (p, mat) => {
+    const [a, b, c, d] = p, x = (u, v) => (u[1] - a[1]) * (v[2] - a[2]) - (u[2] - a[2]) * (v[1] - a[1]), out = x(b, c) + x(c, d);
+    s.quad(...(out > 0 ? [...p].reverse() : p).map(([x, y, z]) => [-x, y, z]), mat);
+  };
+  const sheets = new Skin(); // the sheets have normals of their own, so that they shine like the skin beneath
+  /** a band on the skin between two outlines, each with its distance from the skin */
+  const band = (a, da, b, db, mat, put = (p, mat) => pair(p, mat, [1, 0, 0])) => a.forEach((p, i) => {
+    const n = (i + 1) % a.length, v = ([z, y], d) => [skinAt(y) + d, y, z];
+    put([v(p, da), v(a[n], da), v(b[n], db), v(b[i], db)], mat);
+  });
+  /** pressed sheet that stands out from the skin, with a round edge; holes: outlines within it, whose edge is as high */
+  const sheet = (outline, holes, high, put) => {
+    const l = bent(outline), ring = [0, .003, .0075].map(d => wider(l, -d)), rows = [-1, ...BENDS, 3];
+    band(ring[0], 0, ring[1], high * .72, PAINT, put);
+    band(ring[1], high * .72, ring[2], high, PAINT, put);
+    for (const t of mesh(ring[2], holes)) for (let j = 0; j + 1 < rows.length; j++) {
+      if (t.every(p => p[1] <= rows[j]) || t.every(p => p[1] >= rows[j + 1])) continue;
+      for (const f of cutFace(t, parts(rect(-9, rows[j], 9, rows[j + 1])), p => p)[0]) {
+        const bend = j >= rows.indexOf(BELT) && rows[j + 1] <= BELT + EDGE, mid = f.reduce((a, q) => a + q[1] / f.length, 0);
+        const n = y => bend ? tilt(y) : norm([1, (skinAt(mid - .001) - skinAt(mid + .001)) / .002, 0]);
+        const q = f.map(([z, y]) => [skinAt(y) + high, y, z]);
+        if (put) for (let i = 1; i + 1 < q.length; i++) put([q[0], q[i], q[i + 1], q[i + 1]], PAINT);
+        else sheets.f.push({ p: q.map(v => [...v, ...n(v[1])]), mat: PAINT });
+      }
+    }
+  };
+  const HIGH = .005, circle = (z, y, r, n = 16) => Array.from({ length: n }, (_, i) => {
+    const a = i / n * Math.PI * 2;
+    return [z + Math.cos(a) * r, y + Math.sin(a) * r];
+  });
 
-  // ---- wheel arches: flares, and dark liners behind them ----
-  const LIP = [[0, .955], [0, .975], [.005, .987], [.018, .992], [.066, .987], [.086, .975], [.099, .95], [.106, .915], [.108, W - .012]];
+  // ---- doors: panels with their windows and the round dishes behind the handles ----
+  const GRIP = 1.042, HANDLES = [-.28, -1.167], DISH = [.057, .05, .03];
+  const window = (l, d) => soft(wider(l, d), BEND + d * .7, 4);
+  [P1, P2].forEach((l, i) => {
+    const c = HANDLES[i] + .122, [a, b, e] = DISH.map(r => circle(c, GRIP, r)), pane = PANES[i];
+    sheet(l, [window(pane, .032), a], HIGH);
+    band(window(pane, .032), HIGH, window(pane, .024), .0025, PAINT);
+    band(window(pane, .024), .0025, window(pane, .013), -.0005, PAINT);
+    band(a, HIGH, b, .0032, PAINT);
+    band(b, .0032, e, .0004, PAINT);
+    lid(e.map(([z, y]) => [skinAt(y) + .0004, y, z]), PAINT, [1, 0, 0]);
+  });
+  band(window(LAST, .034), 0, window(LAST, .026), .0035, PAINT); // the edge pressed round the last window
+  band(window(LAST, .026), .0035, window(LAST, .013), -.0005, PAINT);
+  for (const l of PANES) { // rubber round the panes
+    band(window(l, .016), .0004, window(l, .010), .0035, BLACK);
+    band(window(l, .010), .0035, window(l, -.003), .0008, BLACK);
+  }
+  sheet(COWL, [], .004);
+  pair([[W - .0065, 1.05, .8], [W - .0065, 1.05, 1.96], [W - .0065, 1.09, 1.96], [W - .0065, 1.09, .8]], PAINT, [1, 0, 0]); // behind the seam of the wing
+  sheet(FLAP, [], .0035, right);
+  sheets.into(m);
+  // the upright slot behind the last window
+  const slot = d => soft(wider([[-2.112, 1.345], [-2.076, 1.345], [-2.028, 1.815], [-2.06, 1.815]], d), .016 + d / 2, 4);
+  band(slot(.007), 0, slot(.001), .004, PAINT);
+  band(slot(.001), .004, slot(-.004), .001, BLACK);
+  for (const t of mesh(slot(-.004))) pair([...t, t[2]].map(([z, y]) => [skinAt(y) + .001, y, z]), BLACK, [1, 0, 0]);
+
+  // ---- wheel arches: slim flares, and dark liners behind them ----
+  const LIP = [[0, .945], [0, .974], [.004, .987], [.012, .992], [.042, .986], [.055, .973], [.064, .94], [.074, W - .012]];
   const out = ARCH.map((p, i) => {
     const a = ARCH[Math.max(0, i - 1)], b = ARCH[Math.min(ARCH.length - 1, i + 1)], n = norm([a[1] - b[1], b[0] - a[0], 0]);
     return [n[0], n[1]];
   });
   for (const e of [1, -1]) {
-    const z = e * AX, at = (i, [d, x]) => [x, ARCH[i][1] + out[i][1] * d, z + ARCH[i][0] + out[i][0] * d];
+    const z = e * AX, hide = i => ARCH[i][0] * e > 0 ? smooth(.74, .69, ARCH[i][1]) : 0; // where the bumper covers its leg
+    const spread = i => ARCH[i][0] * e < 0 ? .036 * smooth(.88, .5, ARCH[i][1]) : 0; // the foot at the sill is broader
+    const at = (i, [d, x]) => {
+      const D = d + spread(i) * Math.max(0, (d - .042) / .032);
+      return [x - Math.max(0, x - .945) * hide(i), ARCH[i][1] + out[i][1] * D, z + ARCH[i][0] + out[i][0] * D];
+    };
     for (let i = 0; i + 1 < ARCH.length; i++) {
-      const o = [0, (out[i][1] + out[i + 1][1]) / 2, (out[i][0] + out[i + 1][0]) / 2];
-      for (let j = 0; j + 1 < LIP.length; j++) {
+      const o = [0, (out[i][1] + out[i + 1][1]) / 2, (out[i][0] + out[i + 1][0]) / 2], low = Math.min(ARCH[i][1], ARCH[i + 1][1]) < .48;
+      const gone = low && ARCH[i][0] * e > 0; // behind the bumper
+      const board = low && ARCH[i][0] * e < 0; // on the side of the running board its end piece takes over
+      for (let j = 0; j + 1 < LIP.length && !gone; j++) {
         const [u, v] = [LIP[j], LIP[j + 1]], t = [v[0] - u[0], v[1] - u[1]];
-        pair([at(i, u), at(i, v), at(i + 1, v), at(i + 1, u)], PAINT, [t[0], -o[1] * t[1], -o[2] * t[1]]);
+        pair([at(i, u), at(i, v), at(i + 1, v), at(i + 1, u)], board ? PLASTIC : PAINT, [t[0], -o[1] * t[1], -o[2] * t[1]]);
       }
-      pair([at(i, [0, .5]), at(i, [0, .955]), at(i + 1, [0, .955]), at(i + 1, [0, .5])], DARK, [0, -o[1], -o[2]]);
+      pair([at(i, [0, .5]), at(i, [0, .945]), at(i + 1, [0, .945]), at(i + 1, [0, .5])], DARK, [0, -o[1], -o[2]]);
       if (!i || i === ARCH.length - 2) pair([0, 1].flatMap(j => [.5, .97].map(x => at(i + j, [.004, j ? 1.47 - x : x]))), DARK, o); // from under the car
+      if (gone) pair([at(i, [0, .945]), at(i + 1, [0, .945]), at(i + 1, [.004, .945]), at(i, [.004, .945])], DARK, [1, 0, 0]); // and its edge
       const [u, v] = [i, i + 1].map(n => at(n, [0, .5])).map(p => [p[0], Math.max(p[1], .4), p[2]]);
       pair([[.5, .4, z], u, v, v], DARK, [1, 0, 0]);
     }
     const low = (x, d) => pair([[x, .345, z - .485], [x, .41, z - .485], [x, .41, z + .485], [x, .345, z + .485]], DARK, [d, 0, 0]);
     low(.5, 1); // the inner wall goes on down to the frame
-    if (e > 0) low(.497, -1); // the rear one has its other side in gclass-rear.mjs, as has the flap behind the wheel
-    else pair([[.48, .33, -1.972], [.89, .33, -1.972], [.89, .42, -1.972], [.48, .42, -1.972]], DARK, [0, 0, 1]);
-    for (const i of [0, ARCH.length - 1]) lid([...LIP.map(q => at(i, q)), at(i, [0, W - .012])], PAINT, [0, -1, 0]);
+    low(.497, -1);
+    if (e < 0) pair([[.466, .323, -1.977], [.908, .323, -1.977], [.908, .425, -1.977], [.466, .425, -1.977]], DARK, [0, 0, 1]);
+    if (e < 0) pair([[.48, .351, -1.934], [.952, .351, -1.934], [.952, .5, -1.912], [.48, .5, -1.912]], DARK, [0, 0, 1]); // front of the bumper's end
+    for (const i of e > 0 ? [0, ARCH.length - 2] : [1, ARCH.length - 1]) lid([...LIP.map(q => at(i, q)), at(i, [0, W - .012])], PLASTIC, [0, -1, 0]);
   }
   box(m, [-.503, .397, -2.2], [1.006, .1, 4.3], DARK);
   for (const [a, b] of [[-2.24, -1.96], [-.93, .93], [1.96, 2.1]]) box(m, [-.84, .4, a], [1.68, .06, b - a], DARK);
 
-  // ---- running boards: a rounded sill, a bright plate and rubber studs on it ----
-  const SILL = [[.8, .434], [.932, .434], [.947, .43], [.955, .419], [.955, .402], [.947, .39], [.932, .385], [.8, .385]], END = .915;
-  loft([-END, END].map(z => SILL.map(([x, y]) => [x, y, z])), PLASTIC, () => [.88, .41, 0]);
-  for (const z of [-END, END]) lid(SILL.map(([x, y]) => [x, y, z]), PLASTIC, [0, 0, z]);
-  block([.852, .43, -.79], [.082, .0068, 1.58], ALLOY, 'xXYzZ');
-  for (const x of [.862, .888, .914]) for (let i = 0; i < 11; i++) block([x, .436, -.765 + i * .141], [.011, .0055, .12], BLACK, 'xXYzZ');
-  for (const z of [-.45, .1, .62]) block([.6, .372, z], [.25, .022, .05], DARK); // brackets
+  // ---- black sill, and running boards with two bright edges ----
+  const ledge = [[.83, .553], [.872, .548], [.876, .54], [.876, .52], [.868, .512], [.868, .462]], END = .925;
+  const BOARD = [[.8, .462], [.93, .462], [.943, .458], [.954, .445], [.954, .436], [.945, .43],
+    [.945, .417], [.952, .414], [.952, .405], [.93, .392], [.8, .392]];
+  const shine = j => j > 1 && j < 4 || j === 6 || j === 7 ? ALLOY : PLASTIC;
+  BOARD.slice(1).forEach((b, j) => {
+    const a = BOARD[j];
+    pair([[...a, -END], [...b, -END], [...b, END], [...a, END]], shine(j), [a[1] - b[1], b[0] - a[0], 0]);
+  });
+  ledge.slice(1).forEach((b, j) => {
+    const a = ledge[j];
+    pair([[...a, -END], [...b, -END], [...b, END], [...a, END]], PLASTIC, [a[1] - b[1], b[0] - a[0], 0]);
+  });
+  for (const z of [-END, END]) lid(BOARD.map(([x, y]) => [x, y, z]), PLASTIC, [0, 0, z]);
+  for (const x of [.882, .898, .914]) block([x, .461, -.88], [.008, .005, 1.76], BLACK, 'xXYzZ');
+  for (const z of [-.45, .1, .62]) block([.6, .378, z], [.25, .022, .05], DARK); // brackets
 
-  // ---- exhausts: two flat pipes a side, open at the end ----
-  for (const z of [-.795, -.665]) {
-    const ring = (x, d) => Array.from({ length: 16 }, (_, i) => {
-      const a = i / 16 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a);
-      return [x, .341 + Math.sign(q) * Math.abs(q) ** .8 * (.037 - d), z + Math.sign(c) * Math.abs(c) ** .8 * (.055 - d)];
+  // ---- exhausts: two flat pipes a side, close together, open at the end ----
+  for (const c of [-.765, -.648]) {
+    const N = 12, ring = (x, d) => Array.from({ length: N }, (_, i) => {
+      const a = i / N * Math.PI * 2, C = Math.cos(a), q = Math.sin(a);
+      return [x, .336 + Math.sign(q) * Math.abs(q) ** .9 * (.037 - d) + (.93 - x) * .06, c + Math.sign(C) * Math.abs(C) ** .9 * (.055 - d)];
     });
-    loft([ring(.62, .006), ring(.9, .002), ring(.956, 0), ring(.962, .002)], CHROME, j => [[.76, .93, .95][j], .341, z]);
-    loft([ring(.962, .002), ring(.96, .006), ring(.93, .008)], CHROME, j => [[1.2, .94][j], .341, z], -1);
-    loft([ring(.93, .008), ring(.84, .009)], DARK, () => [.88, .341, z], -1);
-    lid(ring(.84, .009), DARK, [1, 0, 0]);
-    lid(ring(.62, .006), DARK, [-1, 0, 0]);
+    const mid = x => [x, .336 + (.93 - x) * .06, c];
+    loft([ring(.6, .006), ring(.88, .002), ring(.926, 0), ring(.932, .002)], (j => j > 1 ? CHROME : MAT.grey), j => mid([.74, .9, .92][j]));
+    loft([ring(.932, .002), ring(.93, .006), ring(.9, .008)], MAT.grey, j => mid([1.2, .91][j]), -1);
+    loft([ring(.9, .008), ring(.8, .009)], DARK, () => mid(.85), -1);
+    lid(ring(.8, .009), DARK, [1, 0, 0]);
+    lid(ring(.6, .006), DARK, [-1, 0, 0]);
   }
 
-  // ---- protective strip: black, with a bright insert ----
-  const STRIP = [[0, .996], [.016, .999], [.021, 1.005], [.023, 1.014], [.023, 1.044], [.021, 1.053], [.016, 1.059], [0, 1.062]];
-  const S = z => STRIP.map(([d, y]) => [W + d - .001, y, z]), Z0 = -2.19, Z1 = 2.0, tip = z => S(z).map(([x, y]) => [W + (x - W) * .35, mix(y, 1.029, .12), z]);
-  loft([tip(Z0 - .014), S(Z0), S(Z1), tip(Z1 + .014)], PLASTIC, () => [W, 1.029, 0], 1, 1);
-  for (const z of [Z0 - .014, Z1 + .014]) lid(tip(z), PLASTIC, [0, 0, z]);
-  const INS = z => [[W + .021, 1.017, z], [W + .0255, 1.0195, z], [W + .0265, 1.029, z], [W + .0255, 1.0385, z], [W + .021, 1.041, z]];
-  loft([INS(Z0 + .02), INS(Z1 - .02)], ALLOY, () => [W, 1.029, 0], 1, 1);
-  for (const z of [Z0 + .02, Z1 - .02]) lid(INS(z), ALLOY, [0, 0, z]);
-
-  // ---- hinges outside, as on every G, and door handles with a push button ----
-  /** a turned part that points out of the side; profile [radius, distance from the skin] */
-  const knob = (y, z, prof, mat, seg = 12) => {
-    const dir = Array.from({ length: seg }, (_, i) => [Math.cos(i / seg * Math.PI * 2), Math.sin(i / seg * Math.PI * 2)]);
-    const P = prof.map(([r, h]) => dir.map(([a, b]) => [W + h, y + a * r, z + b * r]));
-    for (let j = 0; j + 1 < P.length; j++) for (let i = 0; i < seg; i++) {
-      const n = (i + 1) % seg, a = (i + .5) / seg * Math.PI * 2, [r, h] = [0, 1].map(c => prof[j + 1][c] - prof[j][c]);
-      pair([P[j][i], P[j + 1][i], P[j + 1][n], P[j][n]], mat, [-r, h * Math.cos(a), h * Math.sin(a)]);
-    }
+  // ---- protective strips, one on each panel: black, with a thin bright line along the top of the inlay ----
+  const Y0 = GRIP - .019, Y1 = GRIP + .019;
+  /** cut: how far the top of its front end leans back */
+  const strip = (a, b, high, cut = 0, bright = 1) => {
+    const X = W - IN + high, S = [[-.002, Y0], [.012, Y0 + .001], [.017, Y0 + .006], [.0175, GRIP], [.017, Y1 - .006], [.012, Y1 - .001], [-.002, Y1]];
+    const ring = (z, k, w) => S.map(([d, y]) => [X + d * k, mix(y, GRIP, 1 - w), z - (z === b || z === b - .008 ? cut * (y - Y0) / (Y1 - Y0) : 0)]);
+    const R = [ring(a, .5, .8), ring(a + .008, 1, 1), ring(b - .008, 1, 1), ring(b, .5, .8)];
+    loft(R, PLASTIC, () => [X - .02, GRIP, (a + b) / 2], 1, 1);
+    lid(R[0], PLASTIC, [0, 0, -1]);
+    lid(R[3], PLASTIC, [0, 0, 1]);
+    if (bright) block([X + .012, GRIP + .0085, a + .018], [.0068, .0028, b - a - .036 - cut], ALLOY, 'XYyzZ');
   };
-  for (const [z, front] of [[.655, .04], [-.338, .035]]) for (const y of [.735, 1.125]) { // the second pair stays off the front door
-    const bar = (h, r) => Array.from({ length: 8 }, (_, i) => [W + .008 + Math.cos(i / 4 * Math.PI) * r, y + h, z + Math.sin(i / 4 * Math.PI) * r]);
-    loft([bar(-.043, .007), bar(-.04, .013), bar(.04, .013), bar(.043, .007)], PAINT, () => [W + .008, y, z]);
-    for (const h of [-.043, .043]) lid(bar(h, .007), PAINT, [0, h, 0]);
-    for (const [a, b] of [[z - .062, z - .016], [z + .012, z + front]]) { // its two leaves
-      const leaf = (d, h) => soft(rect(a + d, y - .034 + d, b - d, y + .034 - d), .007, 1).map(([Z, Y]) => [W + h, Y, Z]);
-      loft([leaf(0, -.008), leaf(0, .004), leaf(.003, .007)], PAINT, () => [W - .004, y, (a + b) / 2]);
-      lid(leaf(.003, .007), PAINT, [1, 0, 0]);
-    }
-  }
-  for (const z of [-.265, -1.07]) {
-    const y = 1.128, bow = [[.02, .026, .85], [.036, .038, 1], [.1, .042, 1], [.165, .04, 1], [.182, .03, .9], [.186, .004, .8]];
-    loft(bow.map(([d, h, w], j) => {
-      const a = bow[Math.max(0, j - 1)], b = bow[Math.min(bow.length - 1, j + 1)], n = norm([b[0] - a[0], a[1] - b[1], 0]);
-      return Array.from({ length: 8 }, (_, i) => {
-        const t = i / 4 * Math.PI, q = Math.cos(t) * .0085;
-        return [W + h + n[0] * q - .008, y + Math.sin(t) * .0165 * w, z + d + n[1] * q];
-      });
-    }), PAINT, j => [W - .008 + (bow[j][1] + bow[j + 1][1]) / 2, y, z + (bow[j][0] + bow[j + 1][0]) / 2]);
-    knob(y, z + .014, [[.024, -.008], [.024, .006], [.021, .02], [.019, .03], [.0145, .032]], PAINT, 12);
-    knob(y, z + .014, [[.0145, .032], [.013, .028], [.012, .035], [.009, .037], [0, .0375]], CHROME, 12);
-    knob(y, z + .18, [[.023, -.008], [.023, .003], [.018, .008], [0, .009]], PAINT, 10);
+  strip(.9, 1.835, .004, .014);
+  strip(-.035, .603, HIGH);
+  strip(-.92, -.413, HIGH);
+  strip(-2.095, -1.262, 0);
+  strip(.702, .8, 0, .016, 0); // the plate with the name
+  for (const e of [1, -1]) {
+    const at = (z, y, d) => flat([e * (skinAt(y) + d), y, z], [e, 0, 0]);
+    letters(m, at(.747, GRIP - .007, .0178), 'AMG', .014, { slant: .3, bold: .22 });
+    letters(m, at(.757, .945, .0015), 'V8', .026, { slant: .25, bold: .24, gap: .3, mat: DARK_CHROME });
+    letters(m, at(.757, .915, .0015), 'BITURBO', .0138, { slant: .2, bold: .22, gap: .34, mat: DARK_CHROME });
   }
 
-  // ---- names, and the fuel flap on the right ----
-  for (const e of [1, -1]) letters(m, flat([e * (W + .0015), .9, .815], [e, 0, 0]), 'V8 BITURBO', .024, { slant: .2 });
-  const flap = (d, h) => soft(rect(-1.6 + d, 1.078 + d, -1.44 - d, 1.186 - d), .022, 4).map(([z, y]) => [-W + .006 - h, y, z]);
-  const F = [flap(0, -.004), flap(0, .004), flap(.006, .007), flap(.014, .0075)];
-  for (let j = 0; j < 3; j++) F[j].forEach((p, i) => { const n = (i + 1) % F[j].length; s.quad(p, F[j][n], F[j + 1][n], F[j + 1][i], PAINT); });
-  for (let i = 1; i + 1 < F[3].length; i++) s.tri(F[3][0], F[3][i], F[3][i + 1], PAINT);
-
-  // ---- rubber frames round the side windows ----
-  for (const l of PANES) {
-    const R = [[-.002, .001], [.002, .006], [.013, .006], [SEAL, 0]].map(([d, h]) =>
-      soft(wider(l, d), .025 + Math.max(0, d) / 2).map(([z, y]) => [wall(y) + h, y, z]));
-    for (let j = 0; j + 1 < R.length; j++) R[j].forEach((p, i) => {
-      const n = (i + 1) % R[j].length;
-      pair([p, R[j + 1][i], R[j + 1][n], R[j][n]], BLACK, [1, 0, 0]);
-    });
+  // ---- hinges outside, upright and slim, as on every G ----
+  const HOLLOW = { 2: -.1, 3: .1, 5: -.1, 6: .1 }; // the two grooves between its three parts
+  for (const z of [.654, -.331]) for (const y of [.755, 1.128]) {
+    const bar = (h, r) => Array.from({ length: 6 }, (_, i) => [W + .003 + Math.cos(i / 3 * Math.PI) * r, y + h, z + Math.sin(i / 3 * Math.PI) * r]);
+    loft([bar(-.052, .003), bar(-.04, .012), bar(-.0135, .012), bar(-.0125, .0105), bar(-.0115, .012), bar(.0115, .012), bar(.0125, .0105), bar(.0135, .012),
+      bar(.04, .012), bar(.052, .003)], PAINT, j => [W + .003, y + (HOLLOW[j] ?? 0), z]);
+    for (const h of [-.052, .052]) lid(bar(h, .003), PAINT, [0, h, 0]);
   }
 
-  // ---- mirrors: a foot on the door, a rounded housing with the indicator, and the glass ----
-  const foot = (x, y, z, a, b) => soft(rect(z - a, y - b, z + a, y + b), Math.min(a, b) * .8, 2).map(([Z, Y]) => [x, Y, Z]);
-  loft([foot(.8, 1.262, .53, .05, .024), foot(.838, 1.262, .53, .046, .022), foot(.862, 1.268, .525, .03, .017),
-    foot(.92, 1.29, .51, .026, .015)], PLASTIC, () => [.85, 1.268, .525]);
-  const C = [.988, 1.347, .432], SHAPE = soft([[-.1, -.074], [-.088, .084], [.09, .076], [.1, -.066], [.07, -.084], [-.075, -.084]], .045, 4);
-  const RIM = [[.955, -.004], [1, .004], [1.01, .03], [.99, .062], [.93, .088], [.8, .106], [.55, .117], [.2, .121]];
-  const cup = ([w, d], g = 0) => SHAPE.map(([x, y]) => [C[0] + x * w - d * .1 + g, C[1] + y * w, C[2] + d - Math.max(0, x) * w * .22]);
-  loft(RIM.map(q => cup(q)), (j, i) => !j || SHAPE[i][1] < -.068 && SHAPE[(i + 1) % SHAPE.length][1] < -.068 ? PLASTIC : PAINT, j => [C[0], C[1], C[2] + .05]);
-  lid(cup(RIM.at(-1)), PAINT, [0, 0, 1]);
-  loft([cup([.955, -.004]), cup([.9, .006])], BLACK, () => [C[0], C[1], C[2]], -1);
-  lid(cup([.955, .005]), BLACK, [0, 0, -1]);
-  lid(cup([.86, .002]), CHROME, [0, 0, -1]);
-  /** a point of the housing on its outer half, d behind the front: at ring j and height h */
+  // ---- door handles: a black grip that bridges the dish, with the lock in its rear end ----
+  for (const z of HANDLES) {
+    const X = W - IN + HIGH - .001, ring = ([d, h, b, c]) => soft(rect(h - b, -c, h, c), .006, 1).map(([x, y]) => [X + x, GRIP + y, z + d]);
+    const part = (l, mid) => {
+      const R = l.map(ring);
+      loft(R, PLASTIC, j => [X + mid, GRIP, z + (l[j][0] + l[j + 1][0]) / 2]);
+      lid(R[0], PLASTIC, [0, 0, -1]);
+      lid(R.at(-1), PLASTIC, [0, 0, 1]);
+    };
+    part([[0, .032, .034, .02], [.004, .037, .039, .0235], [.05, .037, .039, .0235], [.054, .033, .035, .021]], .015);
+    part([[.05, .035, .014, .015], [.12, .038, .013, .0155], [.186, .035, .014, .016]], .028);
+    part([[.182, .033, .035, .018], [.186, .036, .038, .0205], [.207, .034, .036, .0205], [.212, .028, .03, .018]], .015);
+    const pin = (r, d) => Array.from({ length: 10 }, (_, i) => [X + .036 + d, GRIP + Math.cos(i / 5 * Math.PI) * r, z + .022 + Math.sin(i / 5 * Math.PI) * r]);
+    loft([pin(.0105, 0), pin(.0095, .0025)], CHROME, () => [X, GRIP, z + .022]);
+    lid(pin(.0095, .0025), CHROME, [1, 0, 0]);
+  }
+
+  // ---- mirrors: a high foot on the door, a long black housing with the indicator, and the glass ----
+  const foot = (x, y, z, a, b, k = 0) => soft([[z - a, y - b], [z + a, y - b], [z + a - k, y + b], [z - a - k, y + b]], .02, 2).map(([Z, Y]) => [x, Y, Z]);
+  loft([foot(.84, 1.25, .555, .07, .046, .02), foot(.874, 1.25, .555, .07, .046, .02), foot(.892, 1.264, .555, .064, .048, .015),
+    foot(.908, 1.305, .56, .056, .05), foot(.935, 1.335, .555, .04, .04)], BLACK, () => [.875, 1.28, .555]);
+  const C = [.984, 1.35, .425], SHAPE = soft([[-.105, -.078], [-.1, .082], [.07, .086], [.105, .054], [.1, -.05], [.075, -.08]], .05, 2);
+  const RIM = [[.95, -.004], [1, .004], [1.01, .05], [.985, .11], [.91, .16], [.76, .198], [.5, .22], [.18, .228]];
+  const cup = ([w, d]) => SHAPE.map(([x, y]) => [C[0] + x * w - d * .06, C[1] + y * w - d * .04, C[2] + d - Math.max(0, x) * w * .4]);
+  loft(RIM.map(cup), BLACK, () => [C[0], C[1], C[2] + .09]);
+  lid(cup(RIM.at(-1)), BLACK, [0, 0, 1]);
+  loft([cup([.95, -.004]), cup([.9, .008])], PLASTIC, () => [C[0], C[1], C[2]], -1);
+  lid(cup([.95, .006]), PLASTIC, [0, 0, -1]);
+  lid(cup([.87, .002]), CHROME, [0, 0, -1]);
+  /** a point of the housing on its outer half: at ring j and height h, a little further out */
   const shell = (j, h, g = .0015) => {
     const [w, d] = RIM[j], l = SHAPE.map(([x, y]) => [x * w, y * w]);
     const [p, q] = l.map((a, i) => [a, l[(i + 1) % l.length]])
       .find(([a, b]) => Math.max(a[0], b[0]) > 0 && (a[1] - h) * (b[1] - h) <= 0 && a[1] !== b[1]);
     const x = mix(p[0], q[0], (h - p[1]) / (q[1] - p[1])), t = j / (RIM.length - 1);
-    return [C[0] + x - d * .1 + g * (1 - t), C[1] + h, C[2] + d - x * .22 + g * t];
+    return [C[0] + x - d * .06 + g * (1 - t), C[1] + h - d * .04, C[2] + d - x * .4 + g * t];
   };
-  for (let j = 1; j < 6; j++) { // indicator, round the outer corner
-    const [a, b] = [j, j + 1].map(i => [-.03, -.019].map(h => shell(i, h)));
-    pair([a[0], a[1], b[1], b[0]], MAT.amber, [1, 0, .5]);
+  const LED = [MAT.amber[0], [.34, .22, .13], MAT.amber[2]]; // clear as long as it does not blink
+  for (let j = 1; j < 6; j++) {
+    const [a, b] = [j, j + 1].map(i => [-.012, -.005].map(h => shell(i, h)));
+    pair([a[0], a[1], b[1], b[0]], LED, [1, 0, .5]);
   }
 
-  // ---- rain gutter round the roof: a ledge with a dark channel ----
-  const G = TOP.slice(2, 13), Y = HEAD - ROUND;
-  const LEDGE = [[-.02, .003], [.012, .002], [.0165, .006], [.0165, .015], [.0125, .017], [.0095, .013], [.0085, .009], [-.024, .011]];
-  const Q = G.map(([x, z, a, b]) => LEDGE.map(([d, h]) => [x + a * d, Y + h, z + b * d]));
-  for (let i = 0; i + 1 < G.length; i++) for (let j = 0; j + 1 < LEDGE.length; j++) {
-    const [u, v] = [LEDGE[j], LEDGE[j + 1]], a = G[i][2] + G[i + 1][2], b = G[i][3] + G[i + 1][3], t = v[1] - u[1];
-    pair([Q[i][j], Q[i][j + 1], Q[i + 1][j + 1], Q[i + 1][j]], j > 3 ? DARK : PAINT, [a * t, -2 * (v[0] - u[0]), b * t]);
+  // ---- gutter all round the roof, black, and the black bands that run from it down the pillars to the bonnet ----
+  const G = TOP.map(([x, z, a, b]) => [x - a * .008, z - b * .008, a, b]);
+  const TUBE = [[-.012, 1.884], [.008, 1.882], [.02, 1.887], [.026, 1.897], [.0255, 1.907], [.018, 1.917], [.004, 1.921], [-.016, 1.92]];
+  const Q = G.map(([x, z, a, b]) => TUBE.map(([d, y]) => [Math.max(0, x + a * d), y, z + b * d]));
+  for (let i = 0; i + 1 < G.length; i++) for (let j = 0; j + 1 < TUBE.length; j++) {
+    const [u, v] = [TUBE[j], TUBE[j + 1]], a = G[i][2] + G[i + 1][2], b = G[i][3] + G[i + 1][3], t = v[1] - u[1];
+    pair([Q[i][j], Q[i][j + 1], Q[i + 1][j + 1], Q[i + 1][j]], PLASTIC, [a * t, -2 * (v[0] - u[0]), b * t]);
   }
-  for (const [i, d] of [[0, -1], [G.length - 1, -1]]) lid(Q[i], PAINT, [d, 0, 0]);
+  /** a point on the rounded corner of the pillar: height, angle from the side to the front, distance from the paint */
+  const corner = (y, deg, d) => {
+    const t = (y - FOOT + .004) / (HEAD - ROUND - FOOT + .004), r = mix(.05, .06, t) + d, a = deg / 180 * Math.PI;
+    return [mix(W - SHUT - .05, TOP[6][0] - .06, t) + Math.cos(a) * r, y, mix(SCREEN[0] - .05, SCREEN[1] - .06, t) + Math.sin(a) * r];
+  };
+  const rib = (y, w) => [[-1.25, -.002], [-1, .007], [-.45, .0105], [.45, .0105], [1, .007], [1.25, -.002]].map(([k, d]) => corner(y, 32 + k * w, d));
+  loft([rib(1.23, 20), rib(1.3, 23), rib(1.8, 23), rib(1.85, 27), rib(1.888, 38)], PLASTIC, j => corner([1.26, 1.55, 1.82, 1.87][j], 32, -.04), 1, 1);
+  lid(rib(1.23, 20), PLASTIC, [0, -1, 0]);
 }

@@ -7,16 +7,17 @@ import { M, Mesh, Soup, MAT, add, box, cross, hex, mix, norm, sub } from './kit.
 import { cutFace, parts } from './doors.mjs';
 
 export const SPEC = {
-  id: 'gclass', name: 'G 63', length: 4.873, width: 1.984, height: 1.976, front: 2.285, rear: 2.588, axle: 1.445, track: 1.65, wheelR: .397, mass: 2565,
+  id: 'gclass', name: 'G 63', length: 4.873, width: 1.984, height: 1.976, front: 2.285, rear: 2.588, axle: 1.445, track: 1.65, wheelR: .397,
+  back: { track: 1.65, wheelR: .397 }, mass: 2565, // the same wheels, given apart because the front callipers steer
 };
-export const AX = SPEC.axle, WR = SPEC.wheelR, PAINT = MAT.paint(hex('#5d6266')), BLACK = MAT.black, DARK = MAT.dark, CHROME = MAT.chrome, ALLOY = MAT.alloy;
+export const AX = SPEC.axle, WR = SPEC.wheelR, PAINT = MAT.paint(hex('#4a8fc0')), BLACK = MAT.black, DARK = MAT.dark, CHROME = MAT.chrome, ALLOY = MAT.alloy;
 export const PLASTIC = [BLACK[0], [.03, .031, .033], [0, 0]], LEATHER = [BLACK[0], [.07, .03, .022], [0, 0]];
 
 // ---- lines ----
 export const W = .865, ZR = -2.3, ZF = 2.13; // the body without flares and bumpers
 export const BELT = 1.2, EDGE = .035; // where the side ends, and the round shoulder above it
 export const FOOT = 1.232, HEAD = 1.905, ROUND = .06; // the cabin, and the round edge of its roof
-export const SCREEN = [.7, .5]; // z of the windscreen at its foot and at the roof
+export const SCREEN = [.75, .39]; // z of the windscreen at its foot and at the roof
 /** half an outline: [x, z, and the direction it faces] */
 export const loop = (w, zr, zf, rr, rf, n = 5) => {
   const o = [[0, zr, 0, -1], [w - rr, zr, 0, -1]];
@@ -78,10 +79,10 @@ export const wide = (x0, x1, a, b) => [[-x0, a], [x0, a], [x1, b], [-x1, b]];
 export const rect = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]];
 
 // ---- outlines on the side, [z, y] ----
-export const FRONT = [[.565, 1.275], [.425, 1.8], [-.235, 1.8], [-.235, 1.275]];
-export const REAR = [[-.365, 1.275], [-.365, 1.8], [-1.105, 1.8], [-1.105, 1.275]];
-export const LAST = [[-1.225, 1.275], [-1.225, 1.8], [-2.07, 1.8], [-2.105, 1.275]];
-export const DOOR = [[.64, .485], [-.3, .485], [-.3, 1.845], [.45, 1.845], [.612, 1.243], [.64, 1.225]];
+export const FRONT = [[.51, 1.31], [.294, 1.79], [-.214, 1.79], [-.2, 1.31]];
+export const REAR = [[-.42, 1.31], [-.434, 1.79], [-1.079, 1.79], [-1.06, 1.31]];
+export const LAST = [[-1.275, 1.31], [-1.266, 1.79], [-1.977, 1.79], [-2.015, 1.31]];
+export const DOOR = [[.64, .485], [-.3, .485], [-.3, 1.845], [.33, 1.845], [.625, 1.262], [.64, 1.235]];
 /** the opening round a wheel, from behind to in front, seen from its axle: flat above, as on every G */
 export const ARCH = (() => {
   const l = [[-.48, .36], [-.445, .6], [-.3, .885], [.3, .885], [.445, .6], [.48, .36]], o = [l[0]];

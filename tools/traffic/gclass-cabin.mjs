@@ -4,18 +4,20 @@ import earcut from 'earcut';
 import { cutFace, openDoors, parts } from './doors.mjs';
 import { clearPanes } from './clear.mjs';
 import { M, MAT, Mesh, Soup } from './kit.mjs';
-import { PAINT, DARK, ALLOY, PLASTIC, FRONT, DOOR, rect, soft } from './gclass-lines.mjs';
-import { HIDE, RED, DEEP, CARPET, SATIN, GLOSSY, bar, bench, disc, face, frontSeat, loft, slab, steering } from './gclass-seats.mjs';
+import { PAINT, DARK, ALLOY, PLASTIC, FRONT, DOOR, SCREEN, rect, soft } from './gclass-lines.mjs';
+import { FOLD, skinAt } from './gclass-side.mjs';
+import {
+  HIDE, SOFT, PALE, SKY, GLOW, CARPET, SILVER, SATIN, GLOSSY, bar, bench, disc, face, frame, frontSeat, loft, slab, steering, turbine,
+} from './gclass-seats.mjs';
 
 const FLOOR = .6, LOAD = .9, SEAT = [.4, .93, .02], WHEEL = [SEAT[0], 1.27, .37], THICK = .06, SILL = 1.235, TOP = 1.845;
-const LINER = [M.RUBBER, [.15, .145, .134], [0, 0]], tone = (...c) => [M.RUBBER, c, [0, 0]];
+const LINER = [M.RUBBER, [.032, .032, .034], [0, 0]], tone = (...c) => [M.RUBBER, c, [0, 0]];
 const WHITE = tone(.45, .46, .48), LAMP = tone(.5, .03, .02);
 
 // ---- the room: where the lining is at a height ----
 const up = y => (y - 1.232) / .613;
-const wallX = y => y < 1.2 ? .805 - .006 * Math.max(0, (y - 1.06) / .14)
-  : y < SILL ? .799 - .029 * (1 - Math.sqrt(1 - ((y - 1.2) / .035) ** 2)) : .77 - .085 * (y - SILL) / (TOP - SILL);
-const wallF = y => .66 - .2 * Math.max(0, up(y)), wallB = y => -2.205 + .06 * Math.max(0, up(y));
+const wallX = y => skinAt(y) - THICK, SLOPE = SCREEN[0] - SCREEN[1], PANE = .045;
+const wallF = y => SCREEN[0] - PANE - SLOPE * Math.max(0, up(y)), wallB = y => -2.205 + .06 * Math.max(0, up(y));
 const roofY = (x, z) =>
   TOP + .075 * (1 - Math.abs(x / wallX(TOP)) ** 5) * (1 - Math.abs((z - (wallF(TOP) + wallB(TOP)) / 2) / ((wallF(TOP) - wallB(TOP)) / 2)) ** 10);
 
@@ -42,7 +44,7 @@ function panes(m) {
   const o = { front: [], back: [], rear: [], last: [] };
   for (let k = 0; k < m.v.length; k += 14) {
     const [x, y, z, a, , c] = m.v.slice(k, k + 6);
-    if (m.v[k + 11] !== M.TGLASS || y < 1.24 || z > .75) continue;
+    if (m.v[k + 11] !== M.TGLASS || y < 1.24 || z > .8) continue;
     if (Math.abs(c) > .8) (c > 0 ? o.front : o.back).push([x, y]);
     else if (a > .8 && z < -.33) (z > -1.165 ? o.rear : o.last).push([z, y]);
   }
@@ -50,8 +52,8 @@ function panes(m) {
 }
 
 /** heights where the skin bends, so that the edges of the doors and what they shut into follow it; the front edge of the door at a height */
-const BENDS = [1.06, 1.2, 1.2134, 1.2247, 1.2323, 1.236];
-const edge = y => y < 1.225 ? .64 : y < 1.243 ? .64 - .028 * (y - 1.225) / .018 : .612 - .162 * (y - 1.243) / .602;
+const BENDS = [...FOLD, 1.2, 1.2247, 1.2349, 1.262];
+const edge = y => y < 1.235 ? .64 : y < 1.262 ? .64 - .015 * (y - 1.235) / .027 : .625 - .295 * (y - 1.262) / .583;
 
 /** walls, pillars, roof lining, floors */
 function lining(s, open) {
@@ -78,19 +80,21 @@ function lining(s, open) {
   for (const g of [1, -1]) {
     wall(() => -.3, wallB, 1.06, [P.rear, P.last], (z, y) => [g * wallX(y), y, z], [-g, 0, 0], (z, y) => [g * (wallX(y) + THICK), y, z]);
     // between the door and the windscreen
-    const rows = [...BENDS.slice(0, 5), 1.243, TOP];
+    const rows = [...BENDS.slice(2), TOP];
     for (const [y, Y] of rows.slice(1).map((v, i) => [rows[i], v]))
       face(s, [[g * wallX(y), y, edge(y)], [g * wallX(y), y, wallF(y) + .001],
         [g * wallX(Y), Y, wallF(Y) + .001], [g * wallX(Y), Y, edge(Y)]], [-g, 0, 0], Y === TOP ? LINER : HIDE);
     // below the windows: beside the feet, beside the bench, beside the load
-    const flat = (z, Z, y, Y, mat) => face(s, [[g * .805, y, z], [g * .805, y, Z], [g * .805, Y, Z], [g * .805, Y, z]], [-g, 0, 0], mat);
-    flat(.64, .72, FLOOR, 1.06, HIDE);
-    flat(-.9, -.3, FLOOR, 1.06, HIDE); // behind this the wheel arch reaches into the car
-    flat(wallB(0), -.9, LOAD, 1.06, HIDE);
+    const flat = (z, Z, y, Y) => face(s, [[g * wallX(y), y, z], [g * wallX(y), y, Z], [g * wallX(Y), Y, Z], [g * wallX(Y), Y, z]], [-g, 0, 0], HIDE);
+    for (const [y, Y] of [[FLOOR, FOLD[0]], FOLD, [FOLD[1], 1.2]]) {
+      flat(.64, .72, y, Y);
+      if (y < 1) flat(-.9, -.3, y, Math.min(Y, 1.06)); // behind this the wheel arch reaches into the car
+    }
+    flat(wallB(0), -.9, LOAD, 1.06);
     face(s, [[g * .805, .47, -.3], [g * .805, .47, .64], [g * .805, FLOOR, .64], [g * .805, FLOOR, -.3]], [g, 0, 0], PLASTIC); // the step
     face(s, [[g * .803, FLOOR + .003, -.3], [g * .803, FLOOR + .003, .62], [g * .745, FLOOR + .003, .62], [g * .745, FLOOR + .003, -.3]], [0, 1, 0], ALLOY);
   }
-  wall(y => -wallX(y), wallX, 1.2, [P.front], (x, y) => [x, y, wallF(y)], [0, 0, -1], (x, y) => [x, y, wallF(y) + .04], .022, .018);
+  wall(y => -wallX(y), wallX, 1.2, [P.front], (x, y) => [x, y, wallF(y)], [0, 0, -1], (x, y) => [x, y, wallF(y) + PANE], .022, .018);
   wall(y => -wallX(y), wallX, 1.06, [P.back], (x, y) => [x, y, wallB(y)], [0, 0, 1], (x, y) => [x, y, wallB(y) - THICK]);
   face(s, [[-.805, LOAD, wallB(0)], [.805, LOAD, wallB(0)], [.805, 1.06, wallB(0)], [-.805, 1.06, wallB(0)]], [0, 0, 1], HIDE);
   const NX = 8, NZ = 10, spot = (i, j) => {
@@ -105,126 +109,167 @@ function lining(s, open) {
 
 /** dashboard, screens, vents, console */
 function dash(s, m) {
-  const box = (o, z, mat, f) => m.box(o, z, mat[1], mat[0], mat[2], f);
-  const X = [-.8, -.6, -.2, .02, .1, .26, .4, .54, .66, .8], hood = x => x > .1 && x < .7 ? .016 : 0;
-  // [z, height]: from the windscreen over the edge down to the floor
-  const SEC = [[.655, 1.243], [.55, 1.268], [.485, 1.27], [.462, 1.258],
-    [.47, 1.24], [.47, 1.15], [.452, 1.136], [.456, 1.09], [.5, 1.05], [.64, .97], [.67, FLOOR]];
-  const at = (x, k) => {
-    const [z, y] = SEC[k], end = k === 0 ? Math.min(Math.abs(x), .765) * Math.sign(x) : k < 5 ? Math.min(Math.abs(x), .782) * Math.sign(x) : x;
-    return [end, y + (k > 0 && k < 4 ? hood(x) : 0), z];
-  };
+  const X = [-.8, -.66, -.17, .1, .4, .61, .66, .8];
+  // [z, height]: from the windscreen over the edge, down the face and under the band to the floor
+  const SEC = [[.7, 1.29], [.58, 1.296], [.485, 1.294], [.464, 1.282], [.468, 1.255], [.476, 1.16], [.462, 1.112],
+    [.456, 1.07], [.5, 1.035], [.64, .97], [.67, FLOOR]];
+  const at = (x, k) => [Math.min(Math.abs(x), wallX(SEC[k][1]) + .001) * Math.sign(x), SEC[k][1], SEC[k][0]];
   for (let i = 0; i + 1 < X.length; i++) for (let k = 0; k + 1 < SEC.length; k++)
-    face(s, [at(X[i], k), at(X[i + 1], k), at(X[i + 1], k + 1), at(X[i], k + 1)],
-      k < 3 ? [0, 1, -.1] : [0, .01, -1], k === 4 ? GLOSSY : k === 6 || k === 7 ? RED : HIDE);
-  for (const g of [1, -1]) for (const t of parts(SEC)) face(s, t.map(([z, y]) => [g * (y > 1.2 ? .782 : .8), y, z]), [g, 0, 0], HIDE);
-  bar(s, [[-.79, 1.143, .456], [.79, 1.143, .456]], .004, ALLOY, { n: 5 });
-
-  // two screens of 12.3 inches in one panel, standing a little out of the dashboard
-  const [x0, x1, y0, y1, zs] = [-.105, .56, 1.158, 1.3, .438], look = (x, y, d) => [x, y, zs - d + (y - y0) * .12];
-  slab(s, look, soft(rect(x0, y0, x1, y1), .016, 2), -.026, 0, (i, j) => i < 0 && j ? GLOSSY : HIDE, .003, [1, 1]);
-  const pic = (a, b, c, d, mat) => face(s, rect(a, b, c, d).map(([x, y]) => look(x, y, .0022)), [0, 0, -1], mat);
-  // left of the driver's middle: speed and revs; the driver looks forwards, so greater x is on the left
-  for (const [x, top] of [[SEAT[0] + .085, 2], [SEAT[0] - .085, 11]]) for (let k = 0; k < 16; k++) {
-    const p = (a, r) => look(x + Math.cos(a) * r, 1.228 + Math.sin(a) * r, .0022), a = -.75 + k * .29, b = a + .22;
-    face(s, [p(a, .049), p(b, .049), p(b, .041), p(a, .041)], [0, 0, -1], k < top ? LAMP : WHITE);
-  }
-  pic(SEAT[0] - .02, 1.21, SEAT[0] + .02, 1.246, WHITE);
-  pic(SEAT[0] - .03, 1.186, SEAT[0] + .03, 1.191, LAMP);
-  pic(-.09, 1.172, .215, 1.287, tone(.03, .036, .045)); // the map, with roads and a list
-  const map = (l, mat) => face(s, l.map(([x, y]) => look(x, y, .0042)), [0, 0, -1], mat);
-  map([[-.02, 1.172], [-.005, 1.172], [.06, 1.287], [.045, 1.287]], tone(.2, .2, .21));
-  map([[-.09, 1.21], [-.09, 1.219], [.12, 1.247], [.12, 1.238]], tone(.2, .2, .21));
-  map([[.075, 1.172], [.085, 1.172], [.03, 1.243], [.02, 1.243]], tone(.02, .15, .45));
-  for (let k = 0; k < 4; k++)
-    map(rect(.135, 1.18 + k * .026, .205, 1.2 + k * .026), [tone(.2, .03, .03), tone(.03, .1, .2), tone(.05, .13, .06), tone(.12, .12, .13)][k]);
-
-  // round vents at the ends, two flat ones in the middle with the three switches of the differentials between them
+    face(s, [at(X[i], k), at(X[i + 1], k), at(X[i + 1], k + 1), at(X[i], k + 1)], k < 3 ? [0, 1, -.1] : [0, .01, -1], k === 4 || k === 3 ? SOFT : HIDE);
+  for (const g of [1, -1]) for (const t of parts(SEC)) face(s, t.map(([z, y]) => [g * Math.min(.8, wallX(y)), y, z]), [g, 0, 0], HIDE);
   const wall = z => (u, v, d) => [u, v, z - d];
-  for (const g of [1, -1]) {
-    const c = [g * .7, 1.198];
-    slab(s, wall(.468), disc(...c, .054, 18), 0, .02, SATIN, .004);
-    slab(s, wall(.468), disc(...c, .044, 14), .0205, .0225, DARK);
-    for (const a of [0, 1, 2]) {
-      const [u, v] = [Math.cos(a * 1.047) * .042, Math.sin(a * 1.047) * .042], n = [-v * .06, u * .06];
-      slab(s, wall(.468), [[c[0] + u + n[0], c[1] + v + n[1]], [c[0] - u + n[0], c[1] - v + n[1]],
-        [c[0] - u - n[0], c[1] - v - n[1]], [c[0] + u - n[0], c[1] + v - n[1]]], .0225, .026, ALLOY);
-    }
-    slab(s, wall(.468), disc(...c, .013, 10), .0225, .029, SATIN);
-    const q = [g * .165, 1.113];
-    slab(s, wall(.456), soft(rect(q[0] - .072, q[1] - .021, q[0] + .072, q[1] + .021), .008, 1), 0, .012, SATIN, .003);
-    slab(s, wall(.456), rect(q[0] - .064, q[1] - .015, q[0] + .064, q[1] + .015), .0125, .014, DARK);
-    for (const v of [-.006, .006]) slab(s, wall(.456), rect(q[0] - .064, q[1] + v - .0015, q[0] + .064, q[1] + v + .0015), .014, .017, SATIN);
-    slab(s, (u, v, d) => [u, 1.262 + d, v], disc(g * .7, .59, .034, 12), 0, .012, SATIN, .004); // loudspeakers on top
-  }
-  slab(s, wall(.456), soft(rect(-.085, 1.094, .085, 1.132), .006, 1), 0, .009, SATIN, .002);
-  for (const x of [-.052, 0, .052]) slab(s, wall(.456), rect(x - .021, 1.1, x + .021, 1.126), .009, .014, GLOSSY, .002);
-  // grab handle in front of the passenger, and the glove box below it
-  bar(s, [[-.565, 1.198, .47], [-.56, 1.198, .435], [-.54, 1.198, .42], [-.24, 1.198, .42], [-.22, 1.198, .435], [-.215, 1.198, .47]], .0145, HIDE, { n: 8 });
-  for (const x of [-.535, -.26]) bar(s, [[x, 1.198, .42], [x + .012 * Math.sign(-.4 - x) * -1, 1.198, .42]], .0165, ALLOY, { n: 8 });
-  slab(s, (u, v, d) => [u, 1.05 - v * .08, .5 + v * .14 - .004 - d * .5], rect(-.7, .1, -.2, .9), 0, .012, DEEP, .008);
-  box([-.49, 1.03, .488], [.08, .012, .01], ALLOY, 'xXyYz');
 
-  // console: from the dashboard down between the seats; keys, cover, touch pad, arm rest
-  const top = [[.46, 1.095], [.4, 1.03], [.32, .99], [.16, .975], [-.06, .97]], w = .118;
+  // the silver band: squares with the outer vents at its ends, thinner between them
+  bar(s, [[-.67, 1.134, .466], [.67, 1.134, .466]], .021, SILVER, { n: 8 });
+  for (const g of [1, -1]) {
+    const place = (u, v, d) => [g * .712 + u, 1.19 + v, .456 - d + u * g * .1], box = soft(rect(-.075, -.078, .075, .078), .036, 2);
+    slab(s, place, box, -.03, .012, SILVER, .012);
+    turbine(s, (u, v, d) => place(u, v, d + .012), .054, true);
+    slab(s, (u, v, d) => [u, 1.295 + d, v], disc(g * .7, .6, .03, 10), 0, .007, SILVER, .003); // loudspeakers on top
+  }
+  bar(s, [[-.79, 1.108, .462], [.79, 1.108, .462]], .0035, GLOW, { n: 5 }); // the line of light
+
+  // two screens of 12.3 inches in one housing that stands free above the dashboard
+  const look = (x, y, d) => [x, y, .447 - d + (y - 1.16) * .14];
+  const OUT = soft(rect(-.17, 1.16, .612, 1.345), .032, 3), IN = soft(rect(-.158, 1.17, .598, 1.329), .022, 3);
+  frame(s, look, OUT, IN, -.05, .03, 0, HIDE);
+  slab(s, look, OUT, -.05, -.049, HIDE, 0, [1, 0]);
+  face(s, IN.map(p => look(...p, 0)), [0, 0, -1], GLOSSY);
+  const pic = (l, mat, h = .002) => face(s, l.map(p => look(...p, h)), [0, 0, -1], mat), BLUE = tone(.02, .1, .26), LIGHT = tone(.06, .26, .5);
+  // the driver looks forwards, so greater x is on the left: blue ground, a dial on each side, the speed between them
+  pic([[.3, 1.182], [.5, 1.182], [.54, 1.24], [.5, 1.3], [.3, 1.3], [.26, 1.24]], BLUE);
+  for (const g of [1, -1]) {
+    pic(disc(0, 0, .046, 12).map(([u, v]) => [SEAT[0] + g * .092 + u, 1.24 + v]), GLOSSY, .004);
+    for (let k = 0; k < 7; k++) {
+      const p = (a, r) => [SEAT[0] + g * (.092 + Math.cos(a) * r), 1.24 + Math.sin(a) * r], a = -1.2 + k * .5, b = a + .47;
+      pic([p(a, .052), p(b, .052), p(b, .043), p(a, .043)], k === 0 ? LAMP : LIGHT, .006);
+    }
+    pic(rect(SEAT[0] + g * .092 - .014, 1.234, SEAT[0] + g * .092 + .014, 1.248), WHITE, .006);
+  }
+  pic(rect(SEAT[0] - .02, 1.236, SEAT[0] + .02, 1.262), WHITE, .004);
+  // the map in the middle: ground, streets, the way in light blue; a row of signs above and below
+  pic(rect(-.145, 1.2, .17, 1.283), BLUE);
+  for (const [a, b] of [[-.13, -.06], [.12, .03]]) pic([[a, 1.2], [a + .008, 1.2], [b + .005, 1.283], [b, 1.283]], tone(.05, .16, .34), .004);
+  pic(rect(-.145, 1.238, .17, 1.243), tone(.05, .16, .34), .004);
+  pic([[-.02, 1.2], [.01, 1.2], [.0, 1.243], [-.012, 1.243]], LIGHT, .006);
+  pic([[-.012, 1.241], [.055, 1.262], [.052, 1.268], [-.012, 1.248]], LIGHT, .006);
+  pic([[-.016, 1.212], [.006, 1.212], [-.005, 1.23]], WHITE, .008);
+  for (let k = 0; k < 5; k++) pic(rect(-.125 + k * .062, 1.181, -.108 + k * .062, 1.19), WHITE);
+  for (const x of [-.13, .125]) pic(rect(x, 1.292, x + .03, 1.298), WHITE);
+
+  // middle: two round vents, the clock and the keys of the differentials between them, all on one silver plate
+  const mid = wall(.436), sign = (l, mat) => face(s, l.map(p => mid(...p, .006)), [0, 0, -1], mat);
+  slab(s, mid, soft(rect(-.165, 1.022, .165, 1.128), .024, 3), -.03, 0, SILVER, .008);
+  for (const x of [-.107, .107]) turbine(s, (u, v, d) => mid(x + u, 1.075 + v, d), .043);
+  slab(s, mid, soft(rect(-.043, 1.03, .043, 1.12), .008, 1), 0, .004, GLOSSY);
+  sign(rect(-.02, 1.1, .02, 1.11), WHITE);
+  for (const x of [-.027, 0, .027]) sign(rect(x - .0105, 1.064, x + .0105, 1.088), SATIN);
+  for (const x of [-.02, .02]) sign(rect(x - .013, 1.038, x + .013, 1.052), LAMP);
+  // keys of the heating below
+  slab(s, wall(.44), soft(rect(-.14, .998, .14, 1.013), .005, 1), -.03, .012, SATIN, .003);
+  slab(s, wall(.428), rect(-.1, 1.002, .1, 1.009), 0, .001, GLOSSY);
+  face(s, rect(-.012, 1.003, .012, 1.008).map(p => wall(.426)(...p, 0)), [0, 0, -1], LAMP);
+
+  // passenger: the bar to hold on to, and the glove box with its handle
+  bar(s, [[-.6, .472], [-.595, .434], [-.57, .424], [-.25, .424], [-.225, .434], [-.22, .472]].map(([x, z]) => [x, 1.226, z]), .0135, HIDE, { n: 8 });
+  slab(s, wall(.4115), soft(rect(-.58, 1.22, -.4, 1.232), .004, 1), -.004, .001, SILVER);
+  const low = (u, v, d) => [u, 1.05 - v * .08, .492 + v * .14 - d * .5];
+  slab(s, low, rect(-.7, .1, -.2, .9), 0, .012, HIDE, .008);
+  slab(s, low, rect(-.42, .3, -.3, .5), .012, .02, SOFT, .003);
+  slab(s, (u, v, d) => [u, 1.045 + v, .496 - d], soft(rect(.6, -.018, .72, .03), .012, 1), 0, .014, GLOSSY, .003); // light switches
+  slab(s, (u, v, d) => [u, 1.045 + v, .482 - d], disc(.66, .006, .015, 10), 0, .008, SATIN, .002);
+
+  // console: glossy, between two silver edges, down from the dashboard; touch pad with its rest; then one long arm rest
+  const top = [[.47, 1.03], [.42, 1.0], [.35, .982], [.09, .976]], w = .13;
   for (let k = 0; k + 1 < top.length; k++) {
     const [[z, y], [Z, Y]] = [top[k], top[k + 1]];
-    face(s, [[-w + .014, y, z], [w - .014, y, z], [w - .014, Y, Z], [-w + .014, Y, Z]], [0, 1, -1], GLOSSY);
+    face(s, [[-w + .018, y, z], [w - .018, y, z], [w - .018, Y, Z], [-w + .018, Y, Z]], [0, 1, -1], GLOSSY);
     for (const g of [1, -1]) {
-      face(s, [[g * (w - .014), y, z], [g * w, y - .003, z], [g * w, Y - .003, Z], [g * (w - .014), Y, Z]], [g * .3, 1, -.5], SATIN);
-      face(s, [[g * w, y - .003, z], [g * w, Y - .003, Z], [g * (w + .008), FLOOR, Z], [g * (w + .008), FLOOR, z]], [g, 0, 0], HIDE);
+      face(s, [[g * (w - .018), y, z], [g * (w - .004), y + .008, z], [g * (w - .004), Y + .008, Z], [g * (w - .018), Y, Z]], [-g * .3, 1, -.3], SATIN);
+      face(s, [[g * (w - .004), y + .008, z], [g * w, y - .006, z], [g * w, Y - .006, Z], [g * (w - .004), Y + .008, Z]], [g, .5, 0], SATIN);
+      face(s, [[g * w, y - .006, z], [g * w, Y - .006, Z], [g * (w + .006), FLOOR, Z], [g * (w + .006), FLOOR, z]], [g, 0, 0], HIDE);
     }
   }
-  const slope = (u, v, d) => [u, 1.03 + .5 * v + d * .85, .4 + .81 * v - d * .5];
-  for (let k = 0; k < 7; k++) slab(s, slope, rect(-.09 + k * .026, -.002, -.067 + k * .026, .03), 0, .006, k === 3 ? LAMP : SATIN, .002);
-  const lie = (y, tilt = 0) => (u, v, d) => [u, y + d + tilt * v, v];
-  slab(s, lie(.963, .09), soft(rect(-.09, .175, .09, .31), .012, 1), 0, .016, i => i < 0 ? GLOSSY : SATIN, .004); // lid over the cup holders
-  slab(s, lie(.974), soft(rect(-.045, .02, .045, .13), .01, 1), 0, .01, i => i < 0 ? HIDE : SATIN, .003);
-  for (const g of [1, -1]) for (const z of [.03, .065, .1])
-    slab(s, lie(.973), rect(g * .075 - .014, z - .013, g * .075 + .014, z + .013), 0, .008, SATIN, .002);
-  loft(s, [FLOOR, .985, .99].map(h => rect(-w - .006, -.42, w + .006, -.055).map(([x, q]) => [x, h, q])), HIDE, [0, 1]);
-  loft(s, [[.988, .95], [1.0, 1], [1.022, 1], [1.034, .9]].map(([y, k]) =>
-    soft(rect(-w, -.415, w, -.06), .025, 2).map(([x, z]) => [x * k, y, -.24 + (z + .24) * (k + 1) / 2])), RED);
-  slab(s, lie(1.034), rect(-.0015, -.4, .0015, -.08), 0, .001, HIDE); // the seam of its two lids
-  // its end, for those behind: vents and a small screen
+  const lie = y => (u, v, d) => [u, y + d, v];
+  slab(s, lie(.977), soft(rect(-.082, .14, .082, .25), .014, 2), 0, .012, SATIN, .004);
+  slab(s, lie(.989), soft(rect(-.05, .15, .05, .242), .01, 1), 0, .014, SOFT, .005);
+  slab(s, lie(.979), soft(rect(-.055, .285, .055, .312), .008, 1), 0, .018, SATIN, .005);
+  for (const g of [1, -1]) slab(s, lie(.989), soft(rect(g * .066 - .009, .155, g * .066 + .009, .235), .006, 1), 0, .003, GLOSSY);
+  loft(s, [FLOOR, .985, .99].map(h => rect(-w - .004, -.42, w + .004, .1).map(([x, q]) => [x, h, q])), HIDE, [0, 1]);
+  loft(s, [[.988, .96], [1.0, 1], [1.024, 1], [1.034, .93]].map(([y, k]) => soft(rect(-w - .002, -.425, w + .002, .115), .022, 2)
+    .map(([x, z]) => [x * k, y, -.155 + (z + .155) * (k * .4 + .6)])), HIDE);
+  slab(s, lie(1.034), rect(-.0015, -.4, .0015, .1), 0, .001, DARK); // the seam of its two lids
+  for (const g of [1, -1]) face(s, rect(g * .108 - .0012, -.4, g * .108 + .0012, .1).map(([x, z]) => [x, 1.0365, z]), [0, 1, 0], PALE); // stitches
+  // its end, for those behind: two vents and keys in a silver frame
   const rear = (u, v, d) => [u, v, -.42 - d];
-  slab(s, rear, soft(rect(-.09, .78, .09, .95), .012, 1), 0, .008, i => i < 0 ? GLOSSY : SATIN, .002);
-  for (const v of [.9, .915, .93]) slab(s, rear, rect(-.075, v - .002, .075, v + .002), .008, .012, ALLOY);
+  slab(s, rear, soft(rect(-.085, .76, .085, .95), .03, 2), 0, .014, SILVER, .005);
+  slab(s, rear, soft(rect(-.074, .772, .074, .938), .024, 2), .014, .016, GLOSSY);
+  for (const x of [-.036, .036]) {
+    slab(s, rear, disc(x, .895, .029, 10), .016, .022, SATIN);
+    slab(s, rear, disc(x, .895, .021, 8), .022, .024, DARK);
+    slab(s, rear, rect(x - .025, .795, x + .025, .835), .016, .021, SATIN);
+  }
   // pedals
-  slab(s, (u, v, d) => [u, .66 + v * .8, .63 + v * .3 - d], rect(.36, 0, .45, .07), 0, .01, ALLOY);
-  slab(s, (u, v, d) => [u, .64 + v * .9, .62 + v * .3 - d], rect(.27, 0, .32, .15), 0, .01, ALLOY);
+  slab(s, (u, v, d) => [u, .66 + v * .8, .63 + v * .3 - d], rect(.36, 0, .45, .07), 0, .01, SATIN);
+  slab(s, (u, v, d) => [u, .64 + v * .9, .62 + v * .3 - d], rect(.27, 0, .32, .15), 0, .01, SATIN);
 }
 
-/** what hangs from the roof, and the load space */
+/**
+ * The inside of a door as on all four: black roll on top, glossy keys in front, pale blue leather with an upright handle, a silver frame below that is also
+ * the arm rest. at(z, y, depth into the car); a, b: from the rear to the front; front: with the keys of the seat
+ */
+function trim(s, at, a, b, front) {
+  const c = b - (front ? .25 : .2), box = (l, r, n = 2) => soft(rect(...l), r, n);
+  slab(s, at, box([a - .01, 1.178, b + .02, 1.222], .012, 1), -.02, .034, HIDE, .012); // the roll
+  slab(s, at, box([c + .035, 1.03, b, 1.168], .016, 1), -.01, .004, GLOSSY);
+  slab(s, at, [[a + .02, 1.03], [c, 1.03], [c + .035, 1.168], [a + .02, 1.168], [a, 1.15], [a, 1.048]], -.01, .012, SKY, .008);
+  slab(s, at, rect(a - .004, 1.021, b, 1.028), -.01, .015, SATIN);
+  // handle to pull: black, on a silver slant
+  slab(s, at, [[c - .006, 1.03], [c + .022, 1.03], [c + .057, 1.166], [c + .029, 1.166]], 0, .018, SILVER, .004);
+  bar(s, [at(c + .012, 1.04, .01), at(c + .016, 1.05, .044), at(c + .036, 1.145, .044), at(c + .04, 1.155, .01)], .009, HIDE, { n: 5, side: [0, 0, 1] });
+  slab(s, at, rect(b - .1, 1.128, b - .03, 1.15), .004, .016, SATIN); // opens the door
+  if (front) { // a small seat of silver keys moves the big one
+    slab(s, at, rect(b - .125, 1.055, b - .075, 1.069), .004, .014, SATIN);
+    slab(s, at, [[b - .145, 1.066], [b - .131, 1.066], [b - .139, 1.106], [b - .153, 1.106]], .004, .014, SATIN, .003);
+    slab(s, at, rect(b - .166, 1.11, b - .143, 1.122), .004, .014, SATIN, .003);
+    for (const y of [1.055, 1.078, 1.101]) slab(s, at, rect(b - .05, y, b - .025, y + .013), .004, .01, SATIN);
+  }
+  // the frame below, with a lit cell in front and a grip
+  const O = box([a, .905, b, 1.008], .024, 2), I = box([a + .01, .915, b - .01, .998], .017, 2), into = at(0, 1, 1).map((v, j) => v - at(0, 1, 0)[j]);
+  frame(s, at, O, I, -.01, .05, .032, SILVER, DARK);
+  face(s, I.map(p => at(...p, .032)), into, GLOSSY);
+  slab(s, at, rect(c + .04, .92, b - .075, .993), .032, .034, GLOW, 0, [0, 1]);
+  slab(s, at, box([c - .03, .925, c + .035, .988], .008, 1), .032, .048, SATIN, .004);
+  slab(s, at, rect(c - .016, .938, c + .021, .975), .048, .05, DARK);
+  slab(s, at, box([a + .03, .955, c - .05, .985], .01, 1), .032, .056, HIDE);
+  if (front) slab(s, at, box([a, .6, b - .02, .74], .03, 1), -.01, .045, HIDE, .014); // pocket
+}
+
+/** what hangs from the roof, belts, back doors, and the load space */
 function rest(s, m) {
-  const box = (o, z, mat, f) => m.box(o, z, mat[1], mat[0], mat[2], f);
-  // mirror, lamps, visors
-  slab(s, (u, v, d) => [u, v, .385 + (v - 1.75) * .1 - d],
-    soft(rect(-.125, 1.72, .125, 1.785), .02, 2), -.022, 0, (i, j) => i < 0 && j ? MAT.chrome : HIDE, .004, [1, 1]);
-  bar(s, [[0, 1.76, .4], [0, 1.835, .43]], .012, HIDE, { n: 6, side: [1, 0, 0] });
-  slab(s, (u, v, d) => [u, roofY(0, .3) + .004 - d, v], soft(rect(-.11, .18, .11, .4), .02, 1), 0, .024, i => i < 0 ? HIDE : LINER, .01);
+  const glass = (u, v, d) => [u, v, .3 + (v - 1.75) * .1 - d];
+  slab(s, glass, soft(rect(-.13, 1.715, .13, 1.785), .02, 2), -.022, 0, (i, j) => i < 0 && j ? MAT.chrome : HIDE, .004, [1, 1]);
+  slab(s, (u, v, d) => [u, v, .37 - d], soft(rect(-.075, 1.75, .075, 1.845), .02, 1), -.02, .05, HIDE, .012); // cameras behind the mirror
+  const over = (u, v, d) => [u, roofY(0, .1) + .004 - d, v];
+  slab(s, over, soft(rect(-.115, .02, .115, .3), .03, 2), 0, .045, HIDE, .012);
+  slab(s, over, soft(rect(-.075, .05, .075, .13), .015, 1), .045, .048, SILVER, .002);
+  for (const x of [-.045, .045]) slab(s, over, disc(x, .09, .02, 8), .048, .05, PALE);
   for (const g of [1, -1]) {
-    slab(s, (u, v, d) => [g * u, 1.878 - Math.max(0, v - .24) * .16 - d, v], soft(rect(.17, .245, .6, .415), .025, 1), 0, .014, LINER, .005);
+    slab(s, (u, v, d) => [g * u, 1.874 - Math.max(0, v - .12) * .16 - d, v], soft(rect(.17, .125, .57, .295), .025, 1), 0, .014, SOFT, .005);
     // belts: on the pillar behind the door, and down to the seat
     const X = y => wallX(y) - .004;
-    face(s, [[g * X(1.62), 1.62, -.355], [g * X(1.62), 1.62, -.308], [g * .8, .75, -.308], [g * .8, .75, -.355]], [-g, 0, 0], DARK);
-    slab(s, (u, v, d) => [g * (X(1.64) - d), 1.64 + v, -.332 + u], soft(rect(-.02, -.04, .02, .03), .008, 1), 0, .018, HIDE, .004);
-    for (const z of [-.6]) {
-      const y = 1.822, x = wallX(y);
-      bar(s, [[z + .11, .004], [z + .095, .032], [z - .095, .032], [z - .11, .004]].map(([q, d]) => [g * (x - d), y, q]), .009, LINER, { n: 6 });
-    }
-    // back doors inside: leather, arm rest, handle, loudspeaker
-    const door = (u, v, d) => [g * (.805 - d), v, u];
-    slab(s, door, soft(rect(-1.09, 1.0, -.36, 1.17), .03, 2), 0, .012, RED, .008);
-    slab(s, door, soft(rect(-1.0, .9, -.42, .965), .025, 2), 0, .065, DEEP, .014);
-    slab(s, door, rect(-1.09, 1.18, -.36, 1.187), 0, .013, ALLOY);
-    slab(s, door, soft(rect(-.5, 1.08, -.41, 1.105), .008, 1), .012, .026, ALLOY, .004);
-    slab(s, door, disc(-.48, .75, .07, 14), 0, .01, SATIN, .004);
+    const belt = [[X(1.62), 1.62, -.385], [X(1.62), 1.62, -.338], [X(1) - .06, .75, -.338], [X(1) - .06, .75, -.385]].map(([x, y, z]) => [g * x, y, z]);
+    for (const e of [1, -1]) face(s, belt, [e, 0, 0], SOFT); // seen from both sides
+    slab(s, (u, v, d) => [g * (X(1.64) - d), 1.64 + v, -.362 + u], soft(rect(-.02, -.04, .02, .03), .008, 1), 0, .018, HIDE, .004);
+    const y = 1.832, x = wallX(y);
+    bar(s, [[-.64, .004], [-.655, .032], [-.845, .032], [-.86, .004]].map(([q, d]) => [g * (x - d), y, q]), .009, HIDE, { n: 6 });
+    const door = (u, v, d) => [g * (wallX(1.13) - d), v, u];
+    trim(s, door, -1.08, -.41, false);
     // load space: rails on the floor
-    box([g * .45 - .012, LOAD, -2.16], [.024, .006, .95], ALLOY, 'xXYzZ');
-    slab(s, door, soft(rect(-2.1, .98, -1.3, 1.15), .03, 1), 0, .01, DEEP, .006);
+    m.box([g * .45 - .012, LOAD, -2.16], [.024, .006, .95], ALLOY[1], ALLOY[0], ALLOY[2], 'xXYzZ');
+    slab(s, door, soft(rect(-2.1, .98, -1.3, 1.15), .03, 1), -.01, .01, SOFT, .006);
   }
-  slab(s, (u, v, d) => [u, v, wallB(0) + d], soft(rect(-.6, .95, .6, 1.16), .03, 1), 0, .014, DEEP, .008);
+  slab(s, (u, v, d) => [u, v, wallB(0) + d], soft(rect(-.6, .95, .6, 1.16), .03, 1), 0, .014, SOFT, .008);
 }
 
 function furnish(m) {
@@ -241,12 +286,12 @@ function furnish(m) {
 /** Strips, handles and hinges stand out from the skin: [the car without them, their faces near the front doors]. openDoors() gives the door the shape of
  * its skin, and would follow them too. */
 function apart(body) {
-  const skin = new Mesh(), proud = [], K = DOORS.mirror, x0 = y => y < 1.2 ? .8665 : y < 1.243 ? .8665 - Math.max(0, y - 1.215) : .8315 - .085 * up(y);
+  const skin = new Mesh(), proud = [], K = DOORS.mirror, x0 = y => skinAt(y) + .0015;
   skin.v = body.v;
   for (let k = 0; k < body.i.length; k += 3) {
     const t = body.i.slice(k, k + 3), f = t.map(i => body.v.slice(i * 14, i * 14 + 14));
     const mirror = f.every(v => Math.abs(v[0]) > K.x && v[2] > K.z[0] && v[2] < K.z[1] && v[1] > K.y[0] && v[1] < K.y[1]);
-    const near = f.some(v => v[2] > -.32) && f.some(v => v[2] < .66) && f.every(v => v[1] > .47 && v[1] < 1.844 && Math.abs(v[0]) > .8);
+    const near = f.some(v => v[2] > -.32) && f.some(v => v[2] < .66) && f.every(v => v[1] > .47 && v[1] < 1.844 && Math.abs(v[0]) > .72);
     if (!mirror && near && f.some(v => Math.abs(v[0]) > x0(v[1]))) proud.push(f);
     else skin.i.push(...t);
   }
@@ -293,7 +338,7 @@ function panel(left, right, skinX) {
         return met.get(i);
       }));
     }
-    const s = new Soup(), rows = [.485, .56, ...BENDS, 1.243, TOP], put = d => ([z, y]) => [g * (skinX(z, y) - d), y, z];
+    const s = new Soup(), rows = [.485, .56, ...BENDS, TOP], put = d => ([z, y]) => [g * (skinX(z, y) - d), y, z];
     const inner = ([z, y]) => [g * (y < .56 ? skinX(z, y) - THICK : wallX(y) - .0004), y, z];
     for (let k = 0; k + 1 < rows.length; k++) {
       const [y, Y] = [rows[k], rows[k + 1]], f = [[-.3, y], [edge(y), y], [edge(Y), Y], [-.3, Y]];
@@ -304,27 +349,15 @@ function panel(left, right, skinX) {
       }
     }
     face(s, FRONT.map(put(.03)), [-g, 0, 0], MAT.glass);
-    const door = (u, v, d) => [g * (.805 - d), v, u];
     FRONT.forEach((a, i) => { // round the pane, as far out as the pane of the closed car
       const b = FRONT[(i + 1) % 4], P = (p, d) => put(d)(p), c = [.13, 1.54];
       face(s, [P(a, 0), P(b, 0), inner(b), inner(a)], [0, c[1] - (a[1] + b[1]) / 2, c[0] - (a[0] + b[0]) / 2], HIDE);
     });
-    slab(s, door, soft(rect(-.27, 1.0, .5, 1.17), .03, 2), 0, .012, RED, .008);
-    slab(s, door, rect(-.28, 1.18, .6, 1.187), 0, .013, ALLOY);
-    // arm rest, which rises in front to the handle one pulls
-    slab(s, door, [[-.25, .9], [.2, .885], [.34, .93], [.38, 1.0], [.35, 1.01], [.29, .975], [.18, .955], [-.25, .965]], 0, .07, DEEP, .014);
-    slab(s, door, [[.2, .97], [.29, .992], [.345, 1.025], [.33, 1.035], [.28, 1.006], [.2, .984]], .03, .06, ALLOY, .004, [1, 1]);
-    for (let k = 0; k < 4; k++)
-      slab(s, (u, v, d) => [g * (.775 - v), .966 + d, u],
-        rect(.06 + k % 2 * .035, (k >> 1) * .022, .09 + k % 2 * .035, .018 + (k >> 1) * .022), 0, .006, GLOSSY, .002);
-    // small seat of silver keys: it moves the big one
-    slab(s, door, soft(rect(.395, 1.05, .43, 1.062), .003, 1), .012, .022, ALLOY, .003);
-    slab(s, door, [[.38, 1.066], [.392, 1.066], [.385, 1.11], [.372, 1.11]], .012, .022, ALLOY, .003);
-    slab(s, door, rect(.366, 1.116, .382, 1.13), .012, .022, ALLOY, .003);
-    slab(s, door, soft(rect(.2, 1.09, .3, 1.115), .008, 1), .012, .028, ALLOY, .004); // opens the door
-    slab(s, door, disc(.45, .72, .085, 20), 0, .012, SATIN, .005); // loudspeaker
-    slab(s, door, disc(.45, .72, .02, 10), .012, .016, ALLOY, .003);
-    slab(s, door, [[-.24, .56], [.32, .56], [.34, .7], [-.24, .7]], 0, .05, HIDE, .012); // pocket
+    trim(s, (u, v, d) => [g * (wallX(1.13) - d), v, u], -.27, .55, true);
+    // window switches on the roll
+    const roll = wallX(1.13) - .018, key = (u, v, d) => [g * (roll + v), 1.222 + d, u];
+    slab(s, key, soft(rect(.24, -.012, .42, .012), .008, 1), -.004, .003, SATIN);
+    for (let k = 0; k < 4; k++) slab(s, key, rect(.255 + k * .038, -.008, .285 + k * .038, .008), .003, .008, SILVER);
     s.into(m, 40);
   }
 }
@@ -332,18 +365,24 @@ function panel(left, right, skinX) {
 // ---- front doors, see doors.mjs ----
 const [FOOT, REAR, ...ABOVE] = DOOR;
 export const DOORS = {
-  outline: [FOOT, REAR, [REAR[0], .56], ...BENDS.map(y => [REAR[0], y]), ...ABOVE, ...[1.2134, 1.2, 1.06, .56].map(y => [FOOT[0], y])],
-    window: FRONT, mirror: { z: [.4, .7], y: [1.2, 1.46], x: .869 },
+  outline: [FOOT, REAR, [REAR[0], .56], ...BENDS.map(y => [REAR[0], y]), ...ABOVE, ...[1.2247, 1.2, FOLD[1], FOLD[0], .56].map(y => [FOOT[0], y])],
+  window: FRONT, mirror: { z: [.4, .7], y: [1.2, 1.46], x: .869 },
   min: y => y < 1.24 ? .79 : .79 - .13 * (y - 1.232), hinge: [.8, .66], paint: PAINT, thick: THICK, jamb: THICK,
   cabin: { floor: FLOOR, roof: 1.87, dash: .5, back: -1.0, half: .78, belt: SILL, front: .95,
     seat: SEAT, wheel: WHEEL, trim: HIDE, line: () => false, furnish },
   more: ({ left, right, skinX }) => panel(left, right, skinX),
 };
+const way = Math.sign((DOOR[1][0] - DOOR[0][0]) * (DOOR[2][1] - DOOR[0][1]) - (DOOR[1][1] - DOOR[0][1]) * (DOOR[2][0] - DOOR[0][0]));
+/** how far a corner lies on the inner side of an edge of the door */
+const side = (a, b, v) => way * ((b[0] - a[0]) * (v[1] - a[1]) - (b[1] - a[1]) * (v[2] - a[0]));
 /** body: the finished one, see gclass.mjs */
 export const doorsOf = body => {
   const [skin, proud] = apart(body), d = openDoors(skin, DOORS), T = parts(DOOR);
   for (const f of proud) {
-    const [inn, out] = cutFace(f, T), door = f[0][0] > 0 ? d.left : d.right;
+    // DOOR has no inward corner: what lies wholly within it, or wholly beyond one of its edges, stays in one piece
+    const S = DOOR.map((a, i) => f.map(v => side(a, DOOR[(i + 1) % DOOR.length], v)));
+    const whole = S.flat().every(v => v >= -1e-7), away = S.some(l => l.every(v => v <= 1e-7));
+    const [inn, out] = whole ? [[f], []] : away ? [[], [f]] : cutFace(f, T), door = f[0][0] > 0 ? d.left : d.right;
     for (const [m, l] of [[door, inn], [d.open, out]]) for (const p of l) {
       const n = m.n;
       for (const v of p) m.v.push(...v);
@@ -352,6 +391,6 @@ export const doorsOf = body => {
   }
   caps([d.open, d.left, d.right], .64, 1);
   caps([d.open, d.left, d.right], -.3, -1);
-  clearPanes([d.open, d.left, d.right], (x, y, z) => y > 1.24 && z < .75);
+  clearPanes([d.open, d.left, d.right], (x, y, z) => y > 1.24 && z < .8);
   return d;
 };
