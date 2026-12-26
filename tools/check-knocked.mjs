@@ -98,7 +98,7 @@ export function knockOff({ need, car, crowd, traffic, bikes, world, box: { CORNE
     need(p.dead ? p.asleep : p.state !== 3, `A courier neither gets up nor comes to rest ${what}`);
     need(high < 0.45, `A courier does not lie down ${what}: ${high.toFixed(2)} m high`);
     need(deep < 0.25, `A courier sinks ${deep.toFixed(2)} m into the road ${what}`);
-    need(jerk < v * 2.2 + 10, `A joint moves at ${jerk.toFixed(0)} m/s ${what}`);
+    need(jerk < v * 2.2 + 6, `A joint moves at ${jerk.toFixed(0)} m/s ${what}`);
     if (kmh > 40) rolls.push(Math.abs(turned));
     need(kmh < 40 || slid > 4, `A courier stops after ${slid.toFixed(1)} m ${what}`);
     need(Math.abs(b.cycle.R[4]) < 0.6, `The bicycle does not lie down ${what}`);
