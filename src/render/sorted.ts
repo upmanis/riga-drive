@@ -2,7 +2,7 @@
 // The large program is slow even where it does little: it needs room for the hungriest material in every pixel.
 
 /** Materials that fill most of the picture, see `shade` in scene.wgsl: each gets programs of its own, see `alone` in programs.ts. */
-export const ALONE = [0, 1, 2, 11, 30, 31];
+export const ALONE = [0, 1, 2, 11, 16, 30, 31];
 /** a piece of the list of corners: material (99: all the others), first index, number of indices */
 export type Group = [number, number, number];
 export const OTHERS = 99;
