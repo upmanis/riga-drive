@@ -6,7 +6,7 @@ interface Head {
   /** metres per tile, tiles per side of a distant region, per side of a block of the list of files, and the blocks there are, each with its version */ tile: number; region: number; block: number; blocks: Record<string, string>; rim: string; /** the most that one tile holds */ max: { inst: number; cells: number; segs: number; circles: number; lights: number; rim: number };
   names: string[]; meshes: Record<string, MeshRef[]>; signs?: Look; /** the other cars */ traffic?: { cars: Spec[]; /** front doors of each model that has them */ doors?: Record<string, Door>; tram?: TramInfo }; /** the tram lines, see tools/trams.mjs */ trams?: Line[];
   /** models that come after the start, from doors.pack: `v` is its version, the places are those in that file */ late?: Late; /** the finest version of a model, from monument.pack; `meshes` above has the simpler ones, drawn until it is here */ fine?: Late;
-  /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean; trim?: boolean }>;
+  /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean; trim?: boolean; tree?: boolean }>;
 }
 const CELL = 8; /** a car or a person this far below the deck of a bridge is under it, not on it */ export const UNDER = 1.6;
 /** ground points along one side of the loaded square of 6 x 6 tiles; a tile always lies at its own place in it, counted round and round */

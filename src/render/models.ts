@@ -88,7 +88,7 @@ export class RenderModels extends RenderPrograms {
       return r;
     };
     this.kinds = names.map(k => {
-      const tree = k.startsWith('tree'),
+      const tree = k.startsWith('tree') || !!H.cfg?.[k]?.tree,
         carved = k.startsWith('sc_'),
         car = k === 'carBody' || k === 'wheel',
         wall = /^(win(?!Quo)|shop|kShop)/.test(k);
