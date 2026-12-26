@@ -1,6 +1,7 @@
 // The shared models of the city: one buffer for all, their levels of detail, and those that come later.
 import type { World } from '../world';
 import { undo, OUTLINE, type Lod, type Kind, INST, FARS, MODELS, QUERIES } from './types';
+import { NEEDLE_OUTLINES } from './needles';
 import { RenderPrograms } from './programs';
 
 export class RenderModels extends RenderPrograms {
@@ -35,18 +36,22 @@ export class RenderModels extends RenderPrograms {
         }
       else if (idx[k + 1] === idx[k] + 1) cards.push(idx[k]); // each square is corners 0 1 2, 0 2 3
     const V = new Float32Array((keep.length + cards.length * K) * 8),
-      U = new Uint32Array(V.buffer);
+      U = new Uint32Array(V.buffer),
+      B = new Uint8Array(V.buffer);
     keep.forEach((o, k) => U.set(bytes.subarray(o * 8, o * 8 + 8), k * 8));
     const twigs: number[][] = [[], []];
     cards.forEach((c, n) => {
       const base = keep.length + n * K,
-        P = (k: number, j: number) => from[(c + k) * 8 + j];
-      OUTLINE.forEach(([x, y], k) => {
+        P = (k: number, j: number) => from[(c + k) * 8 + j],
+        page = Math.round(P(0, 4)); // 0: bare twigs, else needles
+      (page ? NEEDLE_OUTLINES[page] : OUTLINE).forEach(([x, y], k) => {
         const o = (base + k) * 8;
         U.set(bytes.subarray(c * 8, c * 8 + 8), o);
         for (let j = 0; j < 3; j++) V[o + j] = P(3, j) + (P(2, j) - P(3, j)) * x + (P(0, j) - P(3, j)) * y;
-        V[o + 4] = x;
+        V[o + 4] = (page + x) / 3;
         V[o + 5] = y;
+        // needles are darker inside the crown and lighter at the tips
+        if (page) for (let j = 0; j < 3; j++) B[o * 4 + 24 + j] = Math.min(255, B[o * 4 + 24 + j] * (1.22 - 0.6 * y));
       });
       for (let k = 2; k < K; k++) twigs[n & 1].push(base, base + k - 1, base + k);
     });

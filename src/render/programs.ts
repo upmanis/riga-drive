@@ -1,4 +1,5 @@
 // Prepares the programs of the graphics card, the painted surfaces and the twigs, before the city is there.
+import { paintNeedles } from './needles';
 import common from '../common.wgsl?raw';
 import modelSrc from '../scene/model.wgsl?raw';
 import lightSrc from '../scene/light.wgsl?raw';
@@ -385,12 +386,13 @@ export class RenderPrograms extends RenderBase {
     await Promise.all([programs, ...[this.people.init(), this.grass.init(), this.birds.init()].map(step)]);
   }
   protected twigs() {
-    // fine winter branches, drawn once to a texture; the shader dithers its alpha and the temporal filter resolves it to thin twigs
+    // three squares side by side: fine winter branches, pine and spruce, drawn once to a texture; the shader dithers its alpha and the temporal filter
+    // resolves it to thin twigs
     const N = 512,
-      t = (this.T.twig = this.tex(N, N, 'rgba8unorm', 8, 1, 0x16));
+      t = (this.T.twig = this.tex(N * 3, N, 'rgba8unorm', 8, 1, 0x16));
     let seed = 3;
     const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const c = new OffscreenCanvas(N, N),
+    const c = new OffscreenCanvas(N * 3, N),
       g = c.getContext('2d', { willReadFrequently: true })!;
     g.strokeStyle = '#fff';
     g.lineCap = 'round';
@@ -412,20 +414,37 @@ export class RenderPrograms extends RenderBase {
       }
     };
     grow(N / 2, N, -Math.PI / 2, N * 0.72, 5.5, 3);
-    let a = g.getImageData(0, 0, N, N).data,
+    (['pine', 'spruce'] as const).forEach((kind, k) => {
+      g.save();
+      g.beginPath();
+      g.rect(N * (k + 1), 0, N, N);
+      g.clip();
+      g.translate(N * (k + 1), 0);
+      paintNeedles(kind, N, (x0, y0, x1, y1, w) => {
+        g.lineWidth = w;
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo(x1, y1);
+        g.stroke();
+      });
+      g.restore();
+    });
+    let a = g.getImageData(0, 0, N * 3, N).data,
       n = N;
     for (let m = 0; m < 8; m++) {
-      this.d.queue.writeTexture({ texture: t, mipLevel: m }, new Uint8Array(a), { bytesPerRow: n * 4 }, [n, n]);
+      const w = n * 3;
+      this.d.queue.writeTexture({ texture: t, mipLevel: m }, new Uint8Array(a), { bytesPerRow: w * 4 }, [w, n]);
       const h = n / 2,
-        b = new Uint8ClampedArray(h * h * 4);
+        W = h * 3,
+        b = new Uint8ClampedArray(W * h * 4);
       for (let y = 0; y < h; y++)
-        for (let x = 0; x < h; x++)
+        for (let x = 0; x < W; x++)
           for (let k = 0; k < 4; k++)
-            b[(y * h + x) * 4 + k] =
-              (a[(y * 2 * n + x * 2) * 4 + k] +
-                a[(y * 2 * n + x * 2 + 1) * 4 + k] +
-                a[((y * 2 + 1) * n + x * 2) * 4 + k] +
-                a[((y * 2 + 1) * n + x * 2 + 1) * 4 + k]) /
+            b[(y * W + x) * 4 + k] =
+              (a[(y * 2 * w + x * 2) * 4 + k] +
+                a[(y * 2 * w + x * 2 + 1) * 4 + k] +
+                a[((y * 2 + 1) * w + x * 2) * 4 + k] +
+                a[((y * 2 + 1) * w + x * 2 + 1) * 4 + k]) /
               4;
       for (let i = 3; i < b.length; i += 4) b[i] = Math.min(255, b[i] * 1.06);
       a = b;
