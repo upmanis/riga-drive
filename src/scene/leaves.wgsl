@@ -78,13 +78,13 @@ fn bark(s0: Sf, uv: vec2f, N: vec3f, T: vec3f, px: f32, wet: f32) -> Sf {
 fn hedge(s0: Sf, uv: vec2f, ux: vec2f, uy: vec2f, N: vec3f, T: vec3f, B: vec3f, wet: f32) -> Sf {
   var s = s0;
   // the shoots behind, in shade: never a bare dark patch
-  let under = textureSampleGrad(tTwig, sR, uv * mat2x2f(.8, .6, -.6, .8) * 1.3, ux * 1.3, uy * 1.3);
-  var a = s0.a * mix(.26, .85 * under.r * 1.3, sst(.2, .6, under.a));
+  let under = textureSampleGrad(tTwig, sR, uv * mat2x2f(.8, .6, -.6, .8) * 1.9, ux * 1.9, uy * 1.9);
+  var a = s0.a * mix(.42, 1.1 * under.r * 1.3, sst(.2, .6, under.a));
   var n = vec2f(0.);
-  var deep = .5;
+  var deep = .72;
   for (var k = 0; k < 7; k++) {
     let f = f32(k);
-    let size = .6 - f * .05;
+    let size = .42 - f * .035;
     var p = uv / size + vec2f(.37, .59) * f;
     p.y += fract(floor(p.x) * .618 + f * .27); // each column at its own height, or the gaps make dark rows
     let c = floor(p);
@@ -95,9 +95,9 @@ fn hedge(s0: Sf, uv: vec2f, ux: vec2f, uy: vec2f, N: vec3f, T: vec3f, B: vec3f, 
     if (any(q < vec2f(.02)) || any(q > vec2f(.98))) { continue; }
     let t = textureSampleGrad(tTwig, sR, (q + vec2f(f32(k & 1), 0.)) * .5, r * ux / size * .5, r * uy / size * .5);
     let on = sst(.35, .65, t.a);
-    a = mix(a, s0.a * t.r * 2. * mix(.55, 1.15, f / 6.) * mix(.85, 1.15, h.y), on);
+    a = mix(a, s0.a * t.r * 2. * mix(.7, 1.12, f / 6.) * mix(.85, 1.15, h.y), on);
     n = mix(n, t.gb - .5, on);
-    deep = mix(deep, mix(.6, 1., f / 6.), on);
+    deep = mix(deep, mix(.75, 1., f / 6.), on);
   }
   s.a = a * mix(.85, 1.15, vnoise(uv * 1.3)) * mix(1., .72, wet);
   s.r = .75;
@@ -109,6 +109,8 @@ fn hedge(s0: Sf, uv: vec2f, ux: vec2f, uy: vec2f, N: vec3f, T: vec3f, B: vec3f, 
 fn lawn(g: vec2f, nz: f32) -> vec3f {
   let wide = vnoise(g * .043 + 3.);
   let young = mix(vec3f(.08, .122, .038), vec3f(.114, .15, .05), nz);
-  let soaked = mix(vec3f(1.), vec3f(.8, .74, .86), F.par.x);
+  // low red light turns young grass to straw, unlike in nature, where much of it shines through the blades and comes out green
+  let evening = mix(vec3f(.72, 1.04, 1.), vec3f(1.), sst(.04, .4, F.sun.y));
+  let soaked = evening * mix(vec3f(1.), vec3f(.8, .74, .86), F.par.x);
   return young * soaked * mix(.86, 1.14, wide) * mix(.84, 1.14, vnoise(g * 2.9));
 }

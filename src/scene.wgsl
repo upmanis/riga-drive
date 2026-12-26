@@ -51,7 +51,7 @@ fn shade(i: VO, ff: bool) -> FO {
       t = tx(4, i.uv / 1.4, ux / 1.4, uy / 1.4);
       let age = vnoise(i.uv * .37 + 3.) * .55 + vnoise(i.uv * 1.6 + 9.) * .45;
       let lime = sst(.5, .95, vnoise(i.uv * vec2f(.9, .22) + 30.) * .6 + vnoise(i.uv * vec2f(3.1, .9)) * .4) * .16;
-      s.a = mix(vec3f(dot(s.a, vec3f(.3, .55, .15))), s.a, .88) * t.a * weather(i.uv, hy, wet) * mix(.84, 1.14, age);
+      s.a = mix(vec3f(dot(s.a, vec3f(.3, .55, .15))), s.a, .74) * t.a * .9 * weather(i.uv, hy, wet) * mix(.78, 1.14, age);
       s.a = mix(s.a, vec3f(.3, .26, .22) * t.a.g, lime); // lime washed out of the joints
       s.r = .85;
       s.n = normalize(T * t.n.x + B * t.n.y + N * t.n.z);
@@ -356,7 +356,9 @@ fn shade(i: VO, ff: bool) -> FO {
   var c = da * amb * aoc; // sky light and bounced sunlight; light also bounces inside corners
   let nl = sat(dot(s.n, F.sun.xyz));
   var sh = 0.;
-  if (nl > 0. || (flesh + fluff + comb.w > 0. && nl == 0. && dot(s.n, F.sun.xyz) > -.36) || mat == 19u || (s.coat > 0. && dot(N, F.sun.xyz) > 0.)) { sh = shadow(select(i.w, i.w + F.sun.xyz * .3, mat == 19u) /* a leaf is not in the shade of the one beside it */, N, i.pos.xy); }
+  if (nl > 0. || (flesh + fluff + comb.w > 0. && nl == 0. && dot(s.n, F.sun.xyz) > -.36) || mat == 19u || (s.coat > 0. && dot(N, F.sun.xyz) > 0.)) {
+    let lift = select(vec3f(0.), vec3f(0., .05, 0.) + F.sun.xyz * .05, mat == 40u); // the lawn would shade the feet of its own blades
+    sh = shadow(select(i.w + lift, i.w + F.sun.xyz * .3, mat == 19u) /* a leaf is not in the shade of the one beside it */, N, i.pos.xy); }
   if (mat == 19u) { sh *= mix(.45, 1., i.e.y); }
   let sunL = F.sunCol.rgb * F.sun.w * sh;
   c += sunL * da * nl / PI * 3.14;

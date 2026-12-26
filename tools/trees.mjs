@@ -126,6 +126,7 @@ function boughs(m, r, from, to, clumps, thick, lod) {
 function cover(m, r, clumps, o, lod) {
   const { colour, kinds, size, share, lean = 0.75, hang = 0 } = o,
     s0 = size * [1, 1.85, 2.7][lod],
+    loose = lod ? lean : lean * 1.5 /* close by, sprays that all lie flat on their clump would show as scales */,
     middle = mul(
       clumps.reduce((s, q) => add(s, q.c), [0, 0, 0]),
       1 / clumps.length,
@@ -146,7 +147,7 @@ function cover(m, r, clumps, o, lod) {
         young = r() * 0.22;
       if (clumps.some(k => k !== q && inside(p, k) < 0.74)) continue;
       const out = norm([d[0] / a, d[1] / b, d[2] / c]),
-        face = norm(add(out, [(r() - 0.5) * 2 * lean, (r() - 0.5) * 2 * lean, (r() - 0.5) * 2 * lean])),
+        face = norm(add(out, [(r() - 0.5) * 2 * loose, (r() - 0.5) * 2 * loose, (r() - 0.5) * 2 * loose])),
         grow = hang ? norm([out[0] * 0.25, -1, out[2] * 0.25]) : norm(add(out, [(r() - 0.5) * 0.9, 0.55 + r() * 0.5, (r() - 0.5) * 0.9])),
         look = e => {
           const near = norm([(e[0] - q.c[0]) / (a * a), (e[1] - q.c[1]) / (b * b), (e[2] - q.c[2]) / (c * c)]),
@@ -181,9 +182,18 @@ export function broadTree(k, lod) {
     const s = B.lump * (0.55 + r() * 0.8),
       wide = d[1] < 0 ? 1 : 1 - d[1] * 0.12; // widest a little below the middle
     clumps.push({
-      c: [d[0] * (B.w - s * 0.85) * wide * (0.64 + r() * 0.5), mid - 0.2 + d[1] * (half - s * 0.7) + (r() - 0.5) * 0.9, d[2] * (B.w - s * 0.85) * wide * (0.64 + r() * 0.5)],
+      c: [d[0] * (B.w - s * 0.85) * wide * (0.66 + r() * 0.36), mid - 0.2 + d[1] * (half - s * 0.7) + (r() - 0.5) * 0.9, d[2] * (B.w - s * 0.85) * wide * (0.66 + r() * 0.36)],
       r: [s * 1.12, s * 0.86, s * 1.12],
     });
+  }
+  // no tuft stands alone on a bare stick: each moves in until it touches its two closest neighbours
+  for (const q of clumps) {
+    const near = clumps.filter(p => p !== q).sort((a, b) => Math.hypot(...sub(a.c, q.c)) - Math.hypot(...sub(b.c, q.c)));
+    for (const p of near.slice(0, 2).reverse()) {
+      const l = Math.hypot(...sub(p.c, q.c)),
+        most = (p.r[0] + q.r[0]) * 0.72;
+      if (l > most) q.c = mix(p.c, q.c, most / l);
+    }
   }
   clumps.push({ c: [0, mid, 0], r: [B.w * 0.42, half * 0.5, B.w * 0.42] });
   const n = [11, 5, 3][lod];
@@ -191,7 +201,7 @@ export function broadTree(k, lod) {
   else stem(m, [[[0, -0.25, 0], 0.46], [[0, 0.05, 0], 0.35], [[0, 0.3, 0], 0.285], [[0, 0.8, 0], 0.25], [mix([0, 0, 0], fork, 0.65), 0.225], [fork, 0.215]], n);
   if (lod === 2) stem(m, [[fork, 0.2], [top, 0.05]], 3);
   else boughs(m, rng(k * 131 + 3), fork, top, clumps.slice(0, -1), 0.215, lod);
-  cover(m, r, clumps, { colour: B.leaf, kinds: [0, 0, 1], size: lod ? 1.25 : 1, share: B.full * (lod ? 1.1 : 0.9) }, lod);
+  cover(m, r, clumps, { colour: B.leaf, kinds: [0, 0, 1], size: lod ? 1.25 : 0.84, share: B.full * (lod ? 1.1 : 0.92) }, lod);
   return m;
 }
 

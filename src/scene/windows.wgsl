@@ -47,15 +47,22 @@ fn window(i: VO, sz: vec2f, seed: f32, shop: bool, T: vec3f, B: vec3f, N: vec3f,
       wall = select(vec3f(.2, .19, .18), vec3f(.55) + 5. * step(.42, fract(q.z * .8)) * step(fract(q.z * .8), .58) * step(.2, fract(q.x * .7)), D.y > 0.);
     } else {
       wall = mix(vec3f(.62, .6, .56), vec3f(.3, .27, .24), step(.6, kd));
+      wall *= mix(.55, 1.5, sst(.6, 2.9, q.y)) * (.8 + .5 * pow(abs(cos(side * 1.9)), 6.)); // lamps under the ceiling light the wall from above
       let hgt = select(1.05 + kd * .5, -9., hall);
       if (q.y < hgt) {
-        let sh = vec2f(side * 3.1 + floor(q.y * 2.4) * 3.7, q.y * 2.4);
+        // goods on shelves: small, most of them muted, close together, each shelf in the shade of the one above
+        let sh = vec2f(side * 5.3 + floor(q.y * 3.1) * 3.7, q.y * 3.1);
         let id = h21(floor(sh) + floor(hs * 40.));
         let f = fract(sh);
-        wall = mix(vec3f(.16, .13, .1), vec3f(.34, .32, .29) * (.6 + .7 * h21(floor(sh) + 9.)) + .09 * cos(6.283 * (id + vec3f(0., .3, .6))),
-          step(f.y, .35 + id * .5) * step(.14, f.y) * step(.12 + id * .2, f.x));
+        let bright = h21(floor(sh) + 9.);
+        let loud = .012 + .045 * step(.86, h21(floor(sh) + 23.));
+        let good = vec3f(.3, .275, .245) * (.35 + 1.1 * bright * bright) + loud * cos(6.283 * (id + vec3f(0., .3, .6)));
+        let e = vec2f(.06) + t * .012;
+        let top = .5 + id * .42;
+        let there = sst(top + e.y, top, f.y) * sst(.05, .05 + e.x, f.x) * sst(1., 1. - e.x, f.x);
+        wall = mix(vec3f(.13, .115, .1), good, there) * mix(1.05, .5, f.y) * (.75 + .5 * h21(vec2f(floor(side * .9), hs.x)));
       } else if (abs(q.y - 1.95) < .38 && fract(side * .42) < .62 && kd > .35) {
-        wall = vec3f(.42, .39, .35) + .12 * cos(6.283 * (h21(vec2f(floor(side * .42), kd)) + vec3f(0., .2, .4)));
+        wall = vec3f(.42, .39, .35) + .05 * cos(6.283 * (h21(vec2f(floor(side * .42), kd)) + vec3f(0., .2, .4)));
       }
     }
   }

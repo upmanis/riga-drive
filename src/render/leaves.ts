@@ -138,7 +138,7 @@ export function paintSprays() {
         l.push({ x: x + Math.cos(b) * s * 0.6, y: y + Math.sin(b) * s * 0.6, a: b + spread(0.5), long: s, wide: s * (0.62 + r() * 0.24), heart: 1, shade: 0.36 + r() * 0.34, tx: tilt(), ty: tilt() });
       }
     });
-    lay(round(l), 90, 0.42);
+    lay(round(l), 150, 0.36);
   }
   // 1: a thick tuft, as on clipped limes
   ox = T;
@@ -153,7 +153,7 @@ export function paintSprays() {
         l.push({ x: x + Math.cos(b) * s * 0.5, y: y + Math.sin(b) * s * 0.5, a: b, long: s, wide: s * (0.68 + r() * 0.24), heart: 1, shade: 0.36 + r() * 0.34, tx: tilt(), ty: tilt() });
       });
     }
-    lay(round(l), 90, 0.36);
+    lay(round(l), 150, 0.32);
   }
   // 2: birch: small leaves on thin shoots that hang; up in the picture is down on the tree
   ox = 0;
