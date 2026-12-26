@@ -13,14 +13,14 @@ struct GO { @builtin(position) p: vec4f, @location(0) q: vec2f, @location(1) @in
   if (L.w <= 0. || L.y < -100.) { return none; }
   let to = F.cam.xyz - L.xyz;
   let dist = length(to);
-  let far = sst(35., 90., dist) * sst(1100., 800., dist);
+  let far = sst(70., 170., dist) * sst(1100., 800., dist); // nearer, the lantern itself is seen, and a ball of light under it would look wrong
   if (far <= 0.) { return none; }
   let mast = L.w > .7;
   let c = V.m * vec4f(L.xyz + to / dist * .6, 1.); // just in front of its own lantern
   if (c.w < .5) { return none; }
   let px = F.res.y * .5 * length(vec3f(F.vpNJ[0].y, F.vpNJ[1].y, F.vpNJ[2].y)) / dist / HALF; // points per metre
   let r = select(.2, .16, mast) * px;
-  let size = max(r, .8);
+  let size = clamp(r, .8, 1.5);
   let k = r * r / (size * size) * far * F.par.y * exp(-dist * F.horizon.a * .8);
   let q = (vec2f(f32(i & 1u), f32(i >> 1u)) * 2. - 1.) * 2.2;
   return GO(vec4f(c.xy + q * size * F.res.zw * 2. * HALF * c.w, c.zw), q, select(vec3f(1., .6, .28), vec3f(1., .74, .46), mast) * k * select(70., 130., mast));

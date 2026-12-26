@@ -77,7 +77,8 @@ function level(T, { X, Z, W, D, low, NONE, decks, keep }) {
  *  split: is the ground cut from this point to the next. gate: width of a street that goes into the wall. */
 export function retain({ T, low, NONE, X, Z, W, D, osm: { areas, roads, Wy, pts }, two }) {
   const cell = (x, z) => Math.min(D - 1, Math.max(0, Math.round(z - Z))) * W + Math.min(W - 1, Math.max(0, Math.round(x - X))),
-    decks = areas.filter(a => two.has(a.key)).map(a => a.rings[0]),
+    area = l => Math.abs(l.reduce((s, p, i) => s + p[0] * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * p[1], 0)) / 2,
+    /* a footbridge in a park has banks, not ramps: the walls of Bastejkalns stay a planted hill */ decks = areas.filter(a => two.has(a.key)).map(a => a.rings[0]).filter(l => area(l) >= 900),
     bumps = level(T, { X, Z, W, D, low, NONE, decks }),
     was = Float64Array.from(T),
     nearDeck = (p, r) => decks.some(l => l.some((a, i) => toLine(p, a, l[(i + 1) % l.length])[1] < r)),

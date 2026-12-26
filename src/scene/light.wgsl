@@ -86,7 +86,10 @@ fn lampLight(c0: vec3f, i: VO, s: Sf, mat: u32, v: vec3f, da: vec3f, f0: vec3f, 
       at *= at / (d2 + select(6., 150., mast)); // no lamp is a point: a wall or a tree close to it must not burn out
       // the lamp of a mast throws more light to the sides than down, so that the road between two of them is nearly as bright as below one
       at *= select(80., 100. * sst(.12, .42, ln.y) / max(ln.y * ln.y * ln.y, .16), mast);
-      if (ground) { at *= mix(.25, 1., sst(.1, .9, s.ao)); } // the light of a lamp does not reach under a car either
+      if (ground) { at *= mix(.25, 1., sst(.1, .9, min(s.ao, ao * ao))); } // the light of a lamp does not reach under a car, nor into the corner at somebody's feet
+      // leaves and grass throw back little of a lamp's yellow light: without this lawns glow at night
+      let leafy = sat((da.g - max(da.r, da.b)) * 14.) * select(1., 0., glass);
+      at *= mix(1., .5, leafy);
       let col = select(vec3f(1., .62, .3), vec3f(1., .74, .46), mast) * at * F.par.y;
       c += col * da * sat(dot(s.n, ln)) / PI;
       if (!glass || ground) { c += col * ggx(s.n, v, ln, max(s.r, .14), f0) * .55; }
