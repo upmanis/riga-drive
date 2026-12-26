@@ -223,19 +223,20 @@ export class SkyDraw {
       B = this.made[b]!,
       f = this.f,
       closed = m.closed;
-    const strong = Math.min(this.gain, FULL * 3) / Math.PI;
-    const direct = scale(sunlight(y, 1.6), strong);
+    const strong = Math.min(this.gain, FULL * 1.5) / Math.PI;
+    const soft = (c: V3): V3 => blend(c, scale([1, 0.97, 0.96], lum(c)), 0.3 * clamp(1.4 - y * 4, 0, 1)); // less gaudy than nature at sunset
+    const direct = scale(soft(sunlight(y, 1.6)), strong * 1.08);
     const dull = scale(m.horizon, 1.25);
     const night = m.lamps * 0.75;
     const ground = lum(m.sunCol) * m.sunI * Math.max(0, y) * 0.1;
     f.set([...m.sun, clamp(y * 30 + 0.3, 0, 1) * 30], 0);
     f.set([...blend(direct, dull, closed ** 0.7), closed], 4);
-    f.set([...scale(sunlight(y, 9), strong * 0.42), m.haze], 8);
+    f.set([...scale(soft(sunlight(y, 9)), strong * 0.42), m.haze], 8);
     f.set([...blend(m.zenith, m.horizon, 0.45), 1], 12);
     f.set([...blend(scale(m.horizon, 0.24), [ground, ground * 0.97, ground * 0.9], 0.4), a], 16);
     f.set([...m.horizon, b], 20);
     f.set([...m.zenith, this.at / W], 24);
-    f.set([0.024 * night, 0.0175 * night, 0.0125 * night, m.stars], 28);
+    f.set([0.02 * night, 0.0172 * night, 0.0138 * night, m.stars], 28);
     f.set([...m.moon, m.moonI], 32);
     f.set([wind[0] - A.wind[0], wind[1] - A.wind[1], wind[0] - B.wind[0], wind[1] - B.wind[1]], 36);
     this.d.queue.writeBuffer(this.look, 0, f);

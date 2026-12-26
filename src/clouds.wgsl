@@ -73,7 +73,7 @@ fn heap(q: vec2f) -> f32 {
   let mid = grain(vec3f(q.x, 2300., q.y), 12500.).r;
   let n = (big - .5) * 1.1 + (mid - .42) * 1.25 + .5;
   let c = U.wind.z;
-  return clamp((n - (1. - c)) / .34 + mix(0., .75, U.sun.w), 0., 1.);
+  return clamp((n - (1. - c)) / .34 + U.sun.w * U.sun.w * .75, 0., 1.);
 }
 /// x: density; y: height within the cloud, 0 to 1. rough: without the fine edge
 fn vapour(p: vec3f, h: f32, rough: bool) -> f32 {
@@ -162,12 +162,12 @@ struct PO { @builtin(position) p: vec4f };
         s *= 2.1;
       }
       let depth = on * THICK;
-      let light = w.x * exp(-depth) * .5 + w.y * exp(-depth * .35) * .34 + w.z * exp(-depth * .09) * .34;
+      let light = w.x * exp(-depth) * .5 + w.y * exp(-depth * .35) * .34 + w.z * exp(-depth * mix(.09, .2, U.sun.w)) * mix(.34, .46, U.sun.w);
       let go = exp(-k0 * fine);
       let part = through * (1. - go);
       let hollow = mix(1., 1. - exp(-depth * 1.4 - .35), .55); // edges are thin and scatter little back
       lit += part * light * hollow;
-      sky += part * (.22 + .78 * h) * mix(1., exp(-on * .004), .5);
+      sky += part * (.22 + .78 * h) * mix(1., exp(-on * mix(.004, .02, U.sun.w)), mix(.5, .8, U.sun.w));
       through *= go;
       t += fine;
       done = t;

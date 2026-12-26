@@ -80,6 +80,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/game/` | Parts of `main.ts`: `controls` (keys, touch, gamepad), `camera`, `sky` (hour and weather, with ready-made pairs: `?mood=0..5`, key T; 4 = clear morning at 08:00, the default, 5 = bright cloud), `settings` (quality, traffic), `start` (the places where the car can stand at first, one of them chosen by chance; `?place=laima` names one), `atlas` (the maps), `horn` (key H: horn, or lamps and siren of a police car), `chase` and `pilot` (a police car that hunts the player), `menu` (key Escape), `hud`, `page` |
 | `src/touch.ts` | On-screen W A S D, handbrake, camera and horn keys, shown on tablets and other touch screens |
 | `src/daytime.ts` | The sun and the light at any hour, see below |
+| `src/atmosphere.ts`, `src/clouds.wgsl`, `src/sky.wgsl`, `src/render/sky.ts` | The sky, see "Sky" below |
 | `src/live.ts` | Riga's clock and weather at this moment, see "Real time" |
 
 `groundH` in `src/world.ts` must stay in step with `heights` in `tools/shared.mjs`.
@@ -481,11 +482,13 @@ The wheel arches are holes made by `arch()` in the shader; `tools/car.mjs` only 
 
 Drag the upper slider in the top right corner, or hold `[` or `]`, to set any time from 00:00 to 23:59. Sun, shadows, sky, street lamps, lit windows and headlights follow. `?time=18:30` starts at that time. The clock does not run by itself.
 
-The sun follows its real path over Riga in late April (`src/daytime.ts`, which gives the light of a clear day). Moving the clock leaves the weather as it is.
+The sun follows its real path over Riga in mid-May (`src/daytime.ts`, which gives the light of a clear day): up at about 5, down at about 21:35, and never far enough below the horizon for a black night. Moving the clock leaves the weather as it is.
 
 ## Weather
 
 The slider below the clock goes from clear through bright cloud, overcast and rain to rain with fog, and works at every hour. By itself the weather wanders slowly along the same scale: the whole slider takes four minutes, with pauses, and after you set it, it stays for 45 seconds. The slider and the name above it always show the weather of the moment. Streets get wet with the rain and need up to four minutes to dry, so sun after a shower falls on wet asphalt ("After the rain"). `src/weather.ts` holds the kinds of weather and the wandering. Once no sun comes through (from 37.5 on the slider), the three shadow maps look straight up instead of at the sun, and `dome` in `src/bounce.wgsl` works out from them how much of the grey sky each spot sees: soft shade under trees and cars and along walls, in place of the bounced sunlight and at about the same cost. Rain begins a little past Overcast and gets heavier up to the end of the slider: drops slant with the wind and the speed of the camera, splash on whatever is seen below them (road, car roofs, umbrellas) and make rings on puddles (`src/rain.wgsl`). It also falls under bridges and roofs. Its sound (`src/rainsound.ts`) grows with it, from single drops to a steady wash, with drumming on the roof in the camera inside the car.
+
+**Sky.** `src/atmosphere.ts` works out the colour of clear air for the height of the sun (sunlight scattered by air and haze, swallowed by ozone) as a picture of 128 × 64 points, again only when the sun has moved. `src/clouds.wgsl` follows a ray through the clouds for each of 4096 × 640 points above the horizon. That is too slow for every frame, so `src/render/sky.ts` has it painted a strip at a time, a new picture every 480 frames (80 while the hour or the weather change), and `src/sky.wgsl` fades from one picture to the next while both are carried along by the wind. The clouds therefore never jump, and what a frame costs is two reads of a texture per point of open sky. A picture holds light and cover, not colours, so a new hour shows its colours at once. Everything else takes its light, reflections and haze from a small picture of the whole sky, drawn again every 40 frames. Close to the sun the clouds make way, so that sunny streets have a sun to go with them. The moon is always that of one day, some days before it is full.
 
 `?weather=75` starts at that point of the slider (0 to 100). Key `T` steps through six ready-made pairs of hour and weather (`?mood=0..5`).
 

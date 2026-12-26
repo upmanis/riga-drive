@@ -330,7 +330,7 @@ fn shade(i: VO, ff: bool) -> FO {
   let up = s.n.y * .5 + .5;
   let vis = mix(1., .38, den);
   var amb = mix(skySoft(vec3f(s.n.x, .25, s.n.z), 7.) * .55, skySoft(vec3f(s.n.x * .4, .9, s.n.z * .4), 7.), up) * vis * mix(.5, 1., up);
-  amb += F.par.y * vec3f(1., .6, .3) * .022 * exp(-hy * .12) * (1.2 - .5 * up) * (.3 + den); // light bounced from lamps
+  amb += F.par.y * vec3f(1., .68, .42) * .034 * exp(-hy * .12) * (1.2 - .5 * up) * (.3 + den); // light bounced from lamps
   var gi = vec3f(0.);
   if (REFL) { gi = F.sunCol.rgb * F.sun.w * F.sunCol.a * .035 * vis; } else {
     gi = textureSampleLevel(tBounce, sC, uv, 0.).rgb;
@@ -342,8 +342,8 @@ fn shade(i: VO, ff: bool) -> FO {
     }
   }
   let sunny = sat(F.sun.w * 4.) * F.sunCol.a * sst(.8, .2, F.par.x);
-  // in the sun the blue of the sky counts half, and shade is lighter; bounced sunlight fills it with the colour of what is around
-  amb = mix(vec3f(dot(amb, vec3f(.25, .6, .15))) * vec3f(1.02, 1., .97), amb, mix(1., .5, sunny)) * mix(1., 1.4, sunny);
+  // in the sun the blue of the sky counts two thirds, and shade is lighter; bounced sunlight fills it with the colour of what is around
+  amb = mix(vec3f(dot(amb, vec3f(.25, .6, .15))) * vec3f(1.02, 1., .97), amb, mix(1., .65, sunny)) * mix(1., 1.65, sunny);
   amb += gi * 1.15;
   let aoc = max(vec3f(ao), ao * ((ao * (s.a * 2.04 - .33) - s.a * 4.79 + .64) * ao + s.a * 2.76 + .69));
   var c = da * amb * aoc; // sky light and bounced sunlight; light also bounces inside corners

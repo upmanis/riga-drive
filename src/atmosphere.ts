@@ -192,7 +192,10 @@ function pack(r: number, g: number, b: number) {
   return (((e + 15) << 27) | (q(b) << 18) | (q(g) << 9) | q(r)) >>> 0;
 }
 /** colour of the blue hour, for a brightness of 1 */
-const DUSK: V3 = [0.56, 0.96, 2.7];
+const DUSK: V3 = [0.5, 1.02, 2.3];
+/** and of haze by day */
+const WHITE: V3 = [0.93, 1, 1.21];
+const lightness = (r: number, g: number, b: number) => r * 0.2126 + g * 0.7152 + b * 0.0722 + 1e-12;
 /** height above the horizon, 0 to 1 as a sine, of a row of the picture; close together near the horizon */
 export const rowUp = (j: number) => ((j + 0.5) / HIGH) ** 2;
 
@@ -222,19 +225,23 @@ export function clearSky(y: number, gain: (zenith: V3, horizon: V3) => number): 
   const zenith = mean(HIGH - 1);
   const horizon = mean(Math.floor(HIGH * 0.28));
   const g = gain(zenith, horizon);
-  // At dusk the light that went far through ozone is bluer than so few steps along a ray can tell: a push towards the blue hour, most overhead and away from the sun.
-  const blue = Math.min(1, Math.max(0, (0.1 - y) / 0.16)) * 0.85;
-  if (blue > 0)
-    for (let j = 0; j < HIGH; j++) {
-      const high = Math.min(1, rowUp(j) / 0.45);
-      for (let i = 0; i < WIDE * 2; i++) {
-        const away = ((i % WIDE) / (WIDE - 1)) ** 0.7;
-        const t = blue * (1 - (1 - away * 0.8) * (1 - high * (2 - high)));
-        const o = (j * WIDE * 2 + i) * 3;
-        const l = all[o] * 0.2126 + all[o + 1] * 0.7152 + all[o + 2] * 0.0722;
-        for (let k = 0; k < 3; k++) all[o + k] += (l * DUSK[k] - all[o + k]) * t;
-      }
+  // Near the horizon the air over a city by the sea is a little whiter than clean air. At dusk the light that went far through ozone is bluer than so few steps
+  // along a ray can tell: a push towards the blue hour, most overhead and away from the sun; and the eye sees the glow and the dark side less far apart.
+  const blue = Math.min(1, Math.max(0, (0.1 - y) / 0.16));
+  const middle = lightness(horizon[0], horizon[1], horizon[2]);
+  for (let j = 0; j < HIGH; j++) {
+    const up = rowUp(j);
+    const high = Math.min(1, up / 0.45);
+    const white = 0.4 * Math.exp(-up * 9) * (1 - blue);
+    for (let i = 0; i < WIDE * 2; i++) {
+      const away = ((i % WIDE) / (WIDE - 1)) ** 0.7;
+      const t = blue * 0.85 * (1 - (1 - away * 0.8) * (1 - 0.35 * blue) * (1 - high * (2 - high)));
+      const o = (j * WIDE * 2 + i) * 3;
+      const l = lightness(all[o], all[o + 1], all[o + 2]);
+      const even = i < WIDE ? (l / middle) ** (-0.4 * blue) : 1 - 0.5 * blue;
+      for (let k = 0; k < 3; k++) all[o + k] = (all[o + k] * (1 - t - white) + l * DUSK[k] * t + l * WHITE[k] * white) * even;
     }
+  }
   const data = new Uint32Array(WIDE * 2 * HIGH);
   for (let i = 0; i < data.length; i++) data[i] = pack(all[i * 3] * g, all[i * 3 + 1] * g, all[i * 3 + 2] * g);
   return { data, zenith, horizon };

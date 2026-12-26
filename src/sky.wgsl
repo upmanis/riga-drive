@@ -58,10 +58,10 @@ fn sky(d: vec3f, all: bool) -> vec3f {
   c = mix(c, K.high.rgb + K.above.rgb * .6, m.b * (1. - shut));
   let body = K.light.rgb * m.r + K.above.rgb * m.g + (K.below.rgb + K.city.rgb * .9) * max(m.a - m.g, 0.);
   // distance takes the clouds into the haze above the horizon
-  let clean = exp(-LOW / max(up, .02) / 42000. - pow(K.high.w * 125. / max(up, .02), 1.35));
+  let clean = exp(-LOW / max(up, .02) / 42000. - pow(K.high.w * 60. / max(up, .02), 1.35));
   let veil = mix(c, K.grey.rgb, shut * (1. - clean));
   c = c * (1. - m.a) + body * clean + veil * m.a * (1. - clean);
-  c = mix(c, K.grey.rgb, (1. - exp(-pow(K.high.w * 125. / max(up, .02), 1.35))) * shut);
+  c = mix(c, K.grey.rgb, (1. - exp(-pow(K.high.w * 60. / max(up, .02), 1.35))) * shut);
   return c;
 }
 /// sun, moon and stars
@@ -71,14 +71,14 @@ fn heaven(d: vec3f, up: f32) -> vec3f {
   let a = dot(d, K.sun.xyz);
   if (a > .9998) { c += K.sun.w * sst(.99994, .99997, a) * K.high.rgb * 9.; }
   if (K.moon.w > 0.) {
-    let r = .0056; // a little larger than it is
+    let r = .007; // a little larger than it is
     let e = normalize(cross(K.moon.xyz, vec3f(0., 1., 0.)));
     let f = cross(e, K.moon.xyz);
     let q = vec2f(dot(d, e), dot(d, f)) / r;
     let rr = dot(q, q);
     let front = dot(d, K.moon.xyz);
-    if (front > .99) {
-      c += vec3f(.5, .55, .7) * K.moon.w * .02 * exp(-rr * .0016) * thick;
+    if (front > .9) {
+      c += vec3f(.5, .55, .7) * K.moon.w * (.02 * exp(-rr * .02) + .006 * sst(.9, 1., front) * front) * thick;
       if (rr < 1.2) {
         let n = e * q.x + f * q.y - K.moon.xyz * sqrt(max(1. - rr, 0.));
         let seas = mix(.55, 1., sst(.35, .62, vnoise(q * 1.7 + 4.) * .65 + vnoise(q * 5. + 9.) * .35));
@@ -94,11 +94,11 @@ fn heaven(d: vec3f, up: f32) -> vec3f {
     let g = q.xy * 46.;
     let i = floor(g) + q.z * 131.;
     let k = h22(i + 17.);
-    if (k.x > .72) {
+    if (k.x > .86) {
       let at = .2 + .6 * h22(i + 71.);
       let v = (g - floor(g) - at) / 46. * F.res.y / 1.6; // in about pixels
       let big = pow(k.y, 7.);
-      c += mix(vec3f(1., .8, .62), vec3f(.72, .84, 1.), h21(i + 5.)) * K.city.w * (.05 + big) * exp(-dot(v, v) * 1.6) * thick * thick;
+      c += mix(vec3f(1., .8, .62), vec3f(.72, .84, 1.), h21(i + 5.)) * K.city.w * (.03 + big) * exp(-dot(v, v) * 2.6) * thick * thick;
     }
   }
   return c;

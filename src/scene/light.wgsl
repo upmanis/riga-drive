@@ -39,9 +39,11 @@ fn shadow(w: vec3f, n: vec3f, fp: vec2f) -> f32 {
   if (F.sunCol.a < .01) { return 1.; }
   var c = 0;
   var q = vec4f(0.);
-  for (; c < 3; c++) { q = F.shadow[c] * vec4f(w + n * (.03 + .05 * f32(c * c)), 1.); if (max(abs(q.x), abs(q.y)) < .98) { break; } }
+  let chance = h21(fp + F.carI.w * 5.588);
+  let end = .98 - .14 * chance; // the maps pass into each other point by point, so that no line shows where a coarser one begins
+  for (; c < 3; c++) { q = F.shadow[c] * vec4f(w + n * (.03 + .05 * f32(c * c)), 1.); if (max(abs(q.x), abs(q.y)) < end) { break; } }
   if (c == 3) { return 1.; }
-  let uv = q.xy * vec2f(.5, -.5) + .5; let a = h21(fp + F.carI.w * 5.588) * 6.283; var s = 0.; let r = select(1.6, 2.4, c == 0) / 2048.;
+  let uv = q.xy * vec2f(.5, -.5) + .5; let a = chance * 6.283; var s = 0.; let r = select(1.6, 2.4, c == 0) / 2048.;
   let rot = vec2f(cos(a), sin(a)) * r;
   for (var k = 0; k < 8; k++) {
     let o = DISC[k];
