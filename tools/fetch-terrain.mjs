@@ -5,7 +5,7 @@
 // tools/join-terrain.mjs adds to it. Reads twenty files for the city, 3.2 GB, and four to twenty for another box. Downloads each once, to node_modules/.cache/lidar or the folder in LIDAR. HOLD=file.json leaves out every tenth point and keeps some of them there, for tools/check-terrain.mjs.
 import { deckHeights } from './folded.mjs';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'; import { Readable } from 'node:stream'; import { pipeline } from 'node:stream/promises'; import { fileURLToPath } from 'node:url'; import { deflateRawSync } from 'node:zlib';
-import { nearAirfield, paintAirfield } from './airfield.mjs'; import { heaps } from './airfield-heaps.mjs'; import { PLACE as PL } from './places.mjs'; import { CAR, mergeOsm, readOsm } from './osm.mjs'; import { roadW } from './roads-width.mjs'; import { closeAbutments, closeRoads } from './abutments.mjs';
+import { nearAirfield, paintAirfield } from './airfield.mjs'; import { heaps } from './airfield-heaps.mjs'; import { PLACE as PL } from './places.mjs'; import { CAR, mergeOsm, readOsm } from './osm.mjs'; import { roadW } from './roads-width.mjs'; import { closeAbutments, closeRoads } from './abutments.mjs'; import { evenSteps } from './road-steps.mjs';
 const BOX = +(process.env.BOX ?? 0), [BX, BZ, BW, BH] = PL.boxes[BOX], WEB = 'https://s3.storage.pub.lvdc.gov.lv/lgia-opendata/las/', DIR = process.env.LIDAR || fileURLToPath(new URL('../node_modules/.cache/lidar', import.meta.url)), UNIT = 256, KERB = .12;
 
 // ---------- national grid -> metres of the map ----------
@@ -118,6 +118,10 @@ const NONE = -128, lowG = new Float32Array(T.length).fill(NONE), over = new Floa
     console.log('ground closed up to decks', closeAbutments({ T, low: lowG, NONE, X, Z, W, D, rings: areas.filter(a => TWO.has(a.key) && !SPANS.some(b => b.heights && b.width && b.areas.includes(a.key))).map(a => a.rings[0]), two: q => two[q], wet: q => isWetAll[q], street: q => isUnder[q] && T[q] - lowG[q] > 2.6, seen }), 'm²');
     const lines = roads.filter(w => w.tags.highway && !w.tags.tunnel && !/proposed|construction|steps/.test(w.tags.highway)).map(w => ({ l: pts(w), w: CAR.has(w.tags.highway) ? roadW(w.tags) : +w.tags.width || 3, up: !!w.tags.bridge && w.tags.bridge !== 'no' }));
     console.log('and along the roads', closeRoads({ T, low: lowG, NONE, X, Z, W, D, two: q => two[q] && winding(X + q % W, Z + Math.floor(q / W)) === undefined, wet: q => isWetAll[q], lines }), 'm²'); }
+}
+if (BOX) { // roads that are newer than the scan
+  const lines = roads.filter(w => CAR.has(w.tags.highway) && !w.tags.tunnel && !w.tags.bridge).map(w => ({ l: pts(w), w: roadW(w.tags) }));
+  console.log('steps in roads evened out', evenSteps({ T, X, Z, W, D, lines, keep: q => isDeck[q] || wetAll[q] || lowG[q] !== NONE }), 'm²');
 }
 if (BOX) { // for tools/join-terrain.mjs
   const dir = new URL('../node_modules/.cache/terrain/', import.meta.url), q = t => Buffer.from(Int16Array.from(t, v => Math.max(-32768, Math.round(v * UNIT))).buffer); mkdirSync(dir, { recursive: true });
