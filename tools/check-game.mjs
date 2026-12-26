@@ -19,6 +19,7 @@ import { couriers } from './check-couriers.mjs';
 import { knockOff } from './check-knocked.mjs';
 import { police } from './check-police.mjs';
 import { hunted } from './check-chase.mjs';
+import { wantedByPolice } from './check-wanted.mjs';
 import { onPost } from './check-guards.mjs';
 import { jumpOut } from './check-bailout.mjs';
 import { tryStarts } from './check-starts.mjs';
@@ -232,6 +233,9 @@ async function drive(vite) {
   const { GUARD, POLICEMAN, POLICEWOMAN } = await load('body');
   const officers = police({ officers: [POLICEMAN, POLICEWOMAN], need, player, car, crowd, traffic, step, Horn: (await load('game/horn')).Horn });
   const caught = hunted({ need, player, car, traffic, world, step, Chase: (await load('game/chase')).Chase });
+  every = 24; // few pictures: posing the people takes most of the time
+  const wanted = wantedByPolice({ need, player, car, crowd, traffic, world, step, Wanted: (await load('game/wanted')).Wanted });
+  every = 4;
   // bicycles, last: the car stays where the player gets out of it
   car.reset(true);
   run(1);
@@ -244,7 +248,7 @@ async function drive(vite) {
   const { Guards } = await load('guards'),
     { GUARDS, OWN } = await load('people');
   const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN, GUARD });
-  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${caught}; ${jumps}; ${seated}; ${thrown}; ${cycled}`;
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${caught}; ${wanted}; ${jumps}; ${seated}; ${thrown}; ${cycled}`;
 }
 
 // ---------- shaders ----------

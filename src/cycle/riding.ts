@@ -154,6 +154,14 @@ export class Riding {
     car.slip = car.scrape = 0;
     car.vx = car.vz = car.w = 0;
   }
+  /** The player is somewhere else at once: the bicycle stays behind on the road. */
+  drop() {
+    const b = this.last;
+    this.leave();
+    this.X.crowd.me.here = false;
+    if (b?.held) this.X.bikes.fall(b);
+    this.last = null;
+  }
   private thrown(): Tumble {
     const { car, X } = this;
     const b = this.last!;

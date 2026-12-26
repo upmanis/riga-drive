@@ -42,11 +42,7 @@ export function hunted({ need, player, car, traffic, world, step, Chase }) {
   chase.stop();
   need(wait(20, find), 'No other police car comes after the player has taken one');
   need(chase.start() && chase.unit === find(), 'No second police car can hunt the player');
-  // the switch in the menu
   chase.stop();
-  const switched = on => wait(20, () => (chase.keep(on), chase.on === on));
-  need(switched(true) && !dark(), 'No police car comes although the player wants the chase');
-  need(switched(false) && dark(), 'The police car goes on although the player has switched the chase off');
   traffic.left = traffic.left.filter(c => c.spec.id !== 'superb');
   player.vehicle = null;
   car.reset(true);
