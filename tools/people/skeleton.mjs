@@ -1,4 +1,5 @@
 // Measures the two skeletons of Microsoft Rocketbox, that of all men and that of all women, and writes src/human/rigs.json: see Rig in src/human/rig.ts.
+// Needs Node 22.18 or later, because it reads TypeScript.
 // Usage: node tools/people/skeleton.mjs <folder of Microsoft-Rocketbox>; then motion.mjs and avatars.mjs, which build on it
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';

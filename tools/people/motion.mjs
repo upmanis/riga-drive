@@ -1,15 +1,18 @@
 // Turns motion capture of Microsoft Rocketbox into src/human/motion.bin: walks, runs and ways of standing on the joints of body.ts.
-// Usage: node tools/people/motion.mjs <folder of Microsoft-Rocketbox>, after skeleton.mjs
+// Needs Node 22.18 or later, because it reads TypeScript.
+// Usage: node tools/people/motion.mjs <folder of Microsoft-Rocketbox>, after skeleton.mjs; `idle` as second word makes only idle.bin, see idle.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import './ts.mjs';
 import { load } from './fbx.mjs';
+import { idle } from './idle.mjs';
 import { add, dot, len, origin, scale, sub, unit, way } from './matrix.mjs';
 import { WOMAN } from './skeleton.mjs';
 const { DETAILS, NAMES, between, plain } = await import('../../src/human/rig.ts');
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const [box] = process.argv.slice(2);
+const [box, only] = process.argv.slice(2);
 if (!box) throw new Error('Name the folder of Microsoft-Rocketbox');
 /** name in the game: file, and for walks how it is used */
 const GAITS = {
@@ -138,7 +141,7 @@ const lay = (list, dx, dy, dz) => {
     }
 };
 
-for (const sex of ['m', 'f']) {
+for (const sex of only ? [] : ['m', 'f']) {
   for (const name of [...GAITS[sex], ...RUNS[sex]]) {
     const a = read(sex, name, 'xy');
     const T = a.end - a.start;
@@ -215,6 +218,20 @@ for (const sex of ['m', 'f']) {
     console.log(`${sex}_${name}`.padEnd(22), T.toFixed(1), 's', 'hips turned', ((turn * 180) / Math.PI).toFixed(0), feet.map(f => `${(f.x - x).toFixed(2)},${(f.z - z).toFixed(2)}`).join(' | '));
   }
 }
+idle({
+  root,
+  read,
+  take: (a, sex, t) => picture(a.world(a.start + t), sex),
+  /** as somebody who just stands was laid above: all of them begin with their feet on the same spot */
+  stand(sex) {
+    const a = read(sex, STANDS[sex][0], 'static');
+    const n = Math.round((a.end - a.start) * RATE);
+    const list = Array.from({ length: n }, (_, i) => picture(a.world(a.start + (i / n) * (a.end - a.start)), sex));
+    const mean = k => list.reduce((q, P) => q + (P.J[HI * 3 + k] + P.J[HI * 3 + 3 + k]) / 2 / n, 0);
+    return [mean(0), Math.min(sole(list[0], 0).low, sole(list[0], 1).low), mean(2)];
+  },
+});
+if (only) process.exit();
 const head = Buffer.from(JSON.stringify(clips));
 const pad = Buffer.alloc((4 - (head.length % 4)) % 4, 32);
 const size = Buffer.alloc(4);

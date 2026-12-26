@@ -2,6 +2,7 @@
 // mounting rules of the plates from Riga council regulation RD-24-289-sn of 2024, annexes 1 to 9 (https://likumi.lv/ta/id/353464): RAL 5013 blue,
 // white border and lettering, 2.5 m above ground, 0.3 to 0.5 m from the corner; the number plate also carries the street name, on the right of the front.
 import { Face } from './face.mjs'; import { M, hex, inPoly } from './geom.mjs'; import { onHero } from './fronts.mjs'; import { groundT } from './terrain.mjs'; import { cen } from './osm.mjs'; import { hash } from './shared.mjs';
+import { COLUMN, ORNATE, ROUND, ROWS, posterColumn } from './poster-column.mjs';
 import { HOUSE, PLATE, POSTERS, SCHEME, SCHEMES, business, lines, plateText, plateW, width } from './signtext.mjs';
 const BLUE = hex('#232a68'), H = .05, V0 = 1, V1 = 6.4, WALLISH = new Set([M.PLASTER, M.BRICK, M.STONE, M.GRANITE, M.MODERN, M.RUST]);
 /** the colours and posters the game paints with */
@@ -103,6 +104,21 @@ export function placeSigns(C) {
     [1, -1].forEach((s, i) => { const f = new Face(mesh, [x - ux[0] * w / 2 * s, z - ux[1] * w / 2 * s], [x + ux[0] * w / 2 * s, z + ux[1] * w / 2 * s], y + foot); f.box(-.07, -.07, w + .07, h + .07, -.09, .09, IRON, M.METAL); if (tp > 1) for (let j = 0; j < tp; j++) front(f, w * j / tp, 0, w * (j + 1) / tp, h, .1, PT[(POSTERS.length + pi + i * 3 + j) % PT.length], undefined, lit); else front(f, 0, 0, w, h, .1, T[i], undefined, lit); for (const u of [w * .18, w * .82]) f.box(u - .05, -foot - .3, u + .05, 0, -.05, .05, IRON, M.METAL); });
     addSeg([x - ux[0] * w / 2, z - ux[1] * w / 2], [x + ux[0] * w / 2, z + ux[1] * w / 2]); posts.push([x, z]); poster(k, [x, y + foot + h / 2, z], e, w, h, n, { moved, both: true }); }
   for (const e of OSM) { const a = e.tags.advertising; if (!a) continue; const p = at(e); if (!inside(p, 4) || !own(p)) continue; count('advertising on the map'); pi = hash('poster', e.id) % PT.length;
+    if (a === 'column' && e.id === ORNATE) {
+      const s = stand(p, COLUMN.foot);
+      if (!s) { count('advertising: no room'); continue; }
+      const [x, z, moved] = s,
+        y = groundH(x, z),
+        part = (2 * Math.PI) / ROUND;
+      posterColumn(mesh, [x, y, z]);
+      for (const [v0, v1] of ROWS)
+        for (let k = 0; k < ROUND; k++)
+          quads.push({ cyl: [x, y, z], R: COLUMN.r + .006, a0: k * part + .008, a1: (k + 1) * part - .008, v0, v1, t: PT[pi++ % PT.length], glow: .04 });
+      addCircle(x, z, COLUMN.foot);
+      posts.push([x, z]);
+      poster('column', [x, y + 1.6, z], e, COLUMN.foot * 2, COLUMN.top, [0, 1], { moved });
+      continue;
+    }
     if (a === 'column') { const s = stand(p, .62); if (!s) { count('advertising: no room'); continue; } const [x, z, moved] = s, y = groundH(x, z), S = 24, R = .6; mesh.lathe([x, y, z], [[.68, 0], [.68, .32], [.62, .4]], S, IRON, M.METAL); mesh.lathe([x, y, z], [[.6, .4], [.6, 2.75]], S, [.42, .41, .38], M.METAL); mesh.lathe([x, y, z], [[.62, 2.74], [.76, 2.82], [.76, 2.92], [.6, 3.02], [.36, 3.28], [.1, 3.42], [.07, 3.62], [0, 3.66]], S, IRON, M.METAL);
       for (let k = 0; k < 4; k++) { const T = PT[pi++ % PT.length]; quads.push({ cyl: [x, y, z], R: R + .012, a0: k * 1.5708 + .04, a1: (k + 1) * 1.5708 - .04, v0: .85, v1: 2.25, t: T, glow: .04 }); } addCircle(x, z, .68); posts.push([x, z]); poster('column', [x, y + 1.6, z], e, 1.36, 3.6, [0, 1], { moved }); continue; }
     if (a === 'tarp' || a === 'yes') { const b = owner(p, 6); let done = false; for (const w of ownSigns.has(b?.id) ? [] : ofB.get(b) || []) { const o = w.f.P(0, 0, 0), u = (p[0] - o[0]) * w.f.ux[0] + (p[1] - o[2]) * w.f.ux[2], d = Math.abs((p[0] - o[0]) * w.f.n[0] + (p[1] - o[2]) * w.f.n[2]); if (d > 6 || u < -1 || u > w.L + 1 || !w.sm) continue; const g = spot(w, Math.max(.8, Math.min(w.L - .8, u)), 2.6, 1.2, 1.8, { du: 8 }); if (!g) continue; sides(w.f, g.u - .6, g.v - .9, g.u + .6, g.v + .9, g.d - .02, g.d + .05, IRON); front(w.f, g.u - .6, g.v - .9, g.u + .6, g.v + .9, g.d + .05, PT[pi++ % PT.length], undefined, .04); note('wallposter', w, g.u - .6, g.v - .9, g.u + .6, g.v + .9, g.d + .05, { src: 'node ' + e.id }); done = true; break; } if (done) continue; }

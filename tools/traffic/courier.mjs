@@ -50,7 +50,7 @@ function box(s) {
   for (const y of [-1, 1]) limb(s, [at(c, [X, -W], [U, y * H], [O, D]), at(c, [X, W], [U, y * H], [O, D])], [.007], STRAP, 6);
   const top = at(c, [U, H]); limb(s, [at(top, [X, -.07]), at(top, [X, -.055], [U, .035]), at(top, [X, .055], [U, .035]), at(top, [X, .07])], [.009], STRAP, 8, [0, 0, 1]);
   // shoulder straps: over the shoulder, down the chest and back under the arm
-  for (const g of [1, -1]) { const P = [[.47, .125, .1], [.545, .06, .1], [.55, -.02, .105], [.5, -.09, .115], [.4, -.132, .125], [.28, -.128, .14], [.2, -.085, .166], [.16, .0, .176], [.14, .13, .165]].map(([u, o, x]) => at([0, 1.0, -.3], [U, u], [O, o], [X, g * x])); skin(s, P.map((p, i) => { const go = norm(sub(P[Math.min(i + 1, P.length - 1)], P[Math.max(i - 1, 0)])), side = norm(at(X, [go, -go[0]])); return [p, mul(side, i > 5 ? .013 : .025), mul(cross(go, side), .008)]; }), STRAP, 10); }
+  for (const g of [1, -1]) { const P = [[.47, .135, .115], [.555, .095, .125], [.625, .022, .13], [.612, -.068, .13], [.54, -.118, .13], [.46, -.143, .13], [.38, -.146, .135], [.27, -.14, .15], [.19, -.075, .182], [.15, .03, .186], [.14, .135, .165]].map(([u, o, x]) => at([0, 1.0, -.3], [U, u], [O, o], [X, g * x])); skin(s, P.map((p, i) => { const go = norm(sub(P[Math.min(i + 1, P.length - 1)], P[Math.max(i - 1, 0)])), side = norm(at(X, [go, -go[0]])); return [p, mul(side, i > 7 ? .013 : .025), mul(cross(go, side), .008)]; }), STRAP, 10); }
 }
 const made = f => () => { const m = new Mesh(), s = new Soup(); f(s); s.into(m, 42); return m; };
 const none = () => new Soup();

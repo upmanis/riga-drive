@@ -1,3 +1,4 @@
+import { swell } from './breath';
 /** The skeleton that is drawn: 32 bones, worked out for every picture from the 15 joints of body.ts, which walk, fall and sit.
  *  Each bone has a plain frame that follows from the joints alone. What motion capture knows beyond that (how a wrist hangs, how a back
  *  winds) is kept as a turn away from that frame, the `detail`, so that it stays right when the joints are moved: by a kerb, a car or a door. */
@@ -44,7 +45,7 @@ const HEAD = 0,
 
 type Nums = Float32Array | Float64Array | number[];
 /** three axes, x y z of each, at place k */
-function axes(o: Nums, k: number, ux: number, uy: number, uz: number, sx: number, sy: number, sz: number) {
+export function axes(o: Nums, k: number, ux: number, uy: number, uz: number, sx: number, sy: number, sz: number) {
   let l = Math.hypot(ux, uy, uz) || 1;
   ux /= l;
   uy /= l;
@@ -201,6 +202,7 @@ export interface Hold {
   scale: number;
   girth: number;
   turn: number;
+  /** how much they have breathed in, see breath.ts */ air?: number;
   /** how far the fingers are bent beyond hanging loose, left and right, rad */ grip?: [number, number];
 }
 
@@ -299,7 +301,8 @@ export function draw(rig: Rig, g: Hold, J: Nums, foot: Nums | undefined, detail:
       turned(R, o, Q, 0, R, o);
     }
   }
-  const N = rig.into;
+  const N = rig.into,
+    air = g.air ?? 0;
   for (let b = 0; b < 30; b++) {
     const i = b * 12,
       o = at + i,
@@ -307,8 +310,8 @@ export function draw(rig: Rig, g: Hold, J: Nums, foot: Nums | undefined, detail:
       wide = b <= CHEST ? g.girth : b >= THIGH && b < FOOT ? 1 + (g.girth - 1) * 0.6 : b >= ARM && b < FOREARM ? 1 + (g.girth - 1) * 0.5 : 1;
     for (let r = 0; r < 3; r++) {
       const x = R[m + r] * k,
-        y = R[m + 3 + r] * k * wide,
-        z = R[m + 6 + r] * k * wide;
+        y = R[m + 3 + r] * k * wide * (b <= CHEST ? swell(b, air, false) : 1),
+        z = R[m + 6 + r] * k * wide * (b <= CHEST ? swell(b, air, true) : 1);
       for (let c = 0; c < 4; c++) out[o + r * 4 + c] = x * N[i + c] + y * N[i + 4 + c] + z * N[i + 8 + c] + (c === 3 ? T[b * 3 + r] : 0);
     }
   }

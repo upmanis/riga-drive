@@ -1,11 +1,13 @@
 // The pictures of the people, for avatars.mjs: reads those of the avatars, finds which cloth can be dyed, and writes two files for each layer:
 // `-color.avif`, and `-relief.avif` with the slope of the surface in red and green. What blue is depends on the layer: on a body how far the cloth takes
-// a dye, on a head how much it shines, on hair how dense it is. src/human/skins.ts puts blue into the alpha of the colour.
+// a dye, on a head whether it is hair and how oily skin is (hair.mjs), on hair how dense it is. src/human/skins.ts puts blue into the alpha of the colour.
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { cpus } from 'node:os';
 import { FACE, FEET, HANDS, LEGS, TOP, CARD, GEAR } from '../../src/human/cast.ts';
 import { badge, project, word } from './finish.mjs';
+import { coat } from './hair.mjs';
+import { plumb, sewn } from './player.mjs';
 
 const SIZE = 1024;
 const clamp = q => Math.max(0, Math.min(1, q));
@@ -100,9 +102,33 @@ function areas(tris, size, around = 5) {
   return from;
 }
 
+/** The colours of one cloth, evened out over `wide` points, for one that is woven of several. */
+function blurred({ d, size }, map, slot, wide) {
+  let from = new Float32Array(size * size * 4);
+  for (let k = 0; k < size * size; k++) if (map[k] === slot) for (let c = 0; c < 4; c++) from[k * 4 + c] = c < 3 ? d[k * 4 + c] : 1;
+  for (const step of [1, size]) {
+    const to = new Float32Array(from.length);
+    for (let line = 0; line < size; line++) {
+      const o = line * (step === 1 ? size : 1);
+      const sum = [0, 0, 0, 0];
+      for (let n = -wide; n < size; n++) {
+        for (let c = 0; c < 4; c++) {
+          if (n + wide < size) sum[c] += from[(o + (n + wide) * step) * 4 + c];
+          if (n - wide - 1 >= 0) sum[c] -= from[(o + (n - wide - 1) * step) * 4 + c];
+          if (n >= 0) to[(o + n * step) * 4 + c] = sum[c];
+        }
+      }
+    }
+    from = to;
+  }
+  const o = Buffer.from(d);
+  for (let k = 0; k < size * size; k++) if (map[k] === slot && from[k * 4 + 3] > 0.5) for (let c = 0; c < 3; c++) o[k * 4 + c] = from[k * 4 + c] / from[k * 4 + 3];
+  return o;
+}
 /** How far each point takes a dye: like the cloth that there is most of. Returns the mask and how light that cloth is. */
-function dyed(p, map, slot, all) {
-  const { d, size } = p;
+function dyed(p, map, slot, all, wide = 0) {
+  const { size } = p;
+  const d = wide ? blurred(p, map, slot, wide) : p.d;
   const tone = o => {
     const s = d[o] + d[o + 1] + d[o + 2] + 1;
     return [d[o] / s, d[o + 1] / s];
@@ -241,7 +267,7 @@ export const layersOf = {
       [TOP, LEGS].forEach((slot, k) => {
         if (!(police || look.dye?.[k ? 'lower' : 'upper'])) return;
         const own = name === 'male-adult-17' && slot === TOP;
-        const m = own ? oneCloth(p, map) : dyed(p, map, slot, (police && !look.woman) || look.even?.includes(k ? 'lower' : 'upper'));
+        const m = own ? oneCloth(p, map) : dyed(p, map, slot, (police && !look.woman) || look.even?.includes(k ? 'lower' : 'upper'), name === 'female-adult-05' && !k ? 9 : 0);
         shade[k] = +m.shade.toFixed(4);
         masks.push(m.mask);
       });
@@ -262,7 +288,9 @@ export const layersOf = {
         const p = picture(files(part, 'color'));
         if (police) onCap(p, some, part);
         save(slot === CARD ? spread(p) : p, `${to}-color.avif`, COLOUR);
-        const r = slot === CARD ? relief(null, k => p.d[k * 4 + 3] / 255) : relief(picture(files(part, 'normal')), shine(picture(files(part, 'specular'))));
+        const gloss = slot === CARD ? null : shine(picture(files(part, 'specular')));
+        const blue = slot === FACE ? coat(p, gloss) : gloss;
+        const r = slot === CARD ? relief(null, k => p.d[k * 4 + 3] / 255) : relief(picture(files(part, 'normal')), blue);
         save(r, `${to}-relief.avif`, SLOPE);
       });
       for (const t of some) t.layer = l;
@@ -294,19 +322,21 @@ export const layersOf = {
         other[1].d.copy(normal.d, o, o, o + 4);
         continue;
       }
-      if (map[k] !== TOP) continue;
-      const b = blue(o);
-      if (!b) continue;
+      // beyond the edge of the vest its blue goes on, and would be seen as a dark line
+      // and its own dark line round the arms is white, too
+      const b = map[k] === TOP ? 1 : blue(o);
+      if (!b || (map[k] !== TOP && b < 0.6)) continue;
       const l = light(p.d, o);
       const near = Math.min(...[dark, pale].map(q => Math.abs(Math.log((l + 0.004) / (q + 0.004)))));
-      const f = l < Math.sqrt(dark * pale) ? l / dark : l / pale;
+      const f = Math.min(1.04, l < Math.sqrt(dark * pale) ? l / dark : l / pale); // a pale thread runs between the two shades
       const white = WHITE * (near < 0.6 ? 1 + (f - 1) * 0.25 : 0.93);
       for (let c = 0; c < 3; c++) p.d[o + c] = 255 * (line(p.d[o + c]) * (1 - b) + white * [1, 0.995, 0.975][c] * b) ** (1 / 2.2);
       mask[k] = b;
     }
     const cloth = dyed(p, map, LEGS);
-    stripes(p, map, cloth.mask, cloth.shade);
+    stripes(p, map, cloth.mask, cloth.shade, plumb(body, N));
     for (let k = 0; k < N * N; k++) if (map[k] === LEGS) mask[k] = cloth.mask[k];
+    sewn(p, normal, body, map, k => 1 - cloth.mask[k]);
 
     const parts = [
       [0, 0, 0.5],
@@ -320,7 +350,8 @@ export const layersOf = {
     share(body, 'player-body', parts, p, deep, layer);
     const face = tris.filter(t => t.slot === FACE);
     const head = kind => picture(files('head', kind), N);
-    share(face, 'player-head', [[0.25, 0.04, 0.5]], head('color'), relief(head('normal'), shine(head('specular')), N), layer);
+    const skin = head('color');
+    share(face, 'player-head', [[0.25, 0.04, 0.5]], skin, relief(head('normal'), coat(skin, shine(head('specular'))), N), layer);
     return [WHITE, +cloth.shade.toFixed(4)];
   },
 };
@@ -349,8 +380,8 @@ function share(tris, name, parts, colour, deep, layer) {
   });
   for (const t of rest) t.layer = l;
 }
-/** Three stripes down the outside of each leg, where these trousers have one thin line. */
-function stripes(p, map, mask, usual) {
+/** Three stripes down the outside of each leg, where these trousers have one thin line. `plumb`: makes a line straight on the leg, see player.mjs */
+function stripes(p, map, mask, usual, plumb) {
   const { d, size } = p;
   for (const side of [0.147, 0.857]) {
     const where = [];
@@ -376,9 +407,11 @@ function stripes(p, map, mask, usual) {
       }
       return sx / n;
     };
+    const straight = plumb(at);
     for (let y = 0; y < size * 0.45; y++) {
-      const x0 = at(y);
-      for (let x = Math.floor(x0 - 50); x < x0 + 50; x++) {
+      const old = at(y);
+      const x0 = straight(y);
+      for (let x = Math.floor(x0 - 60); x < x0 + 60; x++) {
         const k = y * size + x;
         if (map[k] !== LEGS) continue;
         const o = k * 4;
@@ -388,7 +421,7 @@ function stripes(p, map, mask, usual) {
         const on = 1 - smooth(5, 6.6, e);
         const white = 0.62 * (0.75 + 0.25 * Math.min(1.6, l / usual));
         for (let c = 0; c < 3; c++) {
-          const black = Math.abs(x + 0.5 - x0) < 9 ? l : line(d[o + c]);
+          const black = Math.abs(x + 0.5 - old) < 9 ? Math.min(l, usual * 1.3) : line(d[o + c]);
           d[o + c] = 255 * (black * (1 - on) + white * on) ** (1 / 2.2);
         }
         mask[k] = 1 - on;

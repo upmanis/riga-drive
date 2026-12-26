@@ -2,11 +2,11 @@
 // the forehead. The game dyes it.
 import { unit } from './matrix.mjs';
 
-/** turns of the cloth that can be seen, and points across each of them, from its lower edge up */ const LAYERS = 6;
+/** turns of the cloth that can be seen, and points across each of them, from its lower edge up */ const LAYERS = 8;
 const ACROSS = [0, 0.04, 0.12, 0.35, 0.65, 0.88, 0.99];
-/** how thick the edge of one is, m */ const EDGE = 0.0042;
-/** points round the head, and on the crown above the turns */ const ROUND = 120;
-const CROWN = 22;
+/** how thick the edge of one is, m */ const EDGE = 0.0026;
+/** points round the head, and on the crown above the turns */ const ROUND = 74;
+const CROWN = 17;
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -23,7 +23,7 @@ export function turban(face, bone, slot) {
   const [x0, x1, z0, z1] = [0, 2].flatMap(r => [Math.min(...ring.map(v => v.p[r])), Math.max(...ring.map(v => v.p[r]))]);
   const [cx, cz, wide, deep] = [(x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2];
   /** height of the rim: over the brows, the ears and the nape */
-  const rim = a => 1.713 - 0.012 * smooth(0.5, 1.5, Math.abs(a)) - 0.066 * smooth(1.75, 2.9, Math.abs(a));
+  const rim = a => 1.713 - 0.012 * smooth(0.5, 1.5, Math.abs(a)) - 0.088 * smooth(1.75, 2.9, Math.abs(a));
   const TOP = 1.86;
   /** how far up the turns reach: they rise from the ears, spread, and meet over the forehead and behind */
   const reach = a => 0.5 + 0.38 * Math.max(0, 1 - Math.hypot(a, 0.06) / 1.55) + 0.22 * smooth(1.6, 3.1, Math.abs(a));
@@ -32,7 +32,10 @@ export function turban(face, bone, slot) {
     const low = rim(a);
     const crown = Math.max(0, n - LAYERS);
     const part = crown ? 1 : n % 1;
-    const h = crown ? mix(reach(a), 0.999, Math.sin((crown * Math.PI) / 2)) : (n / LAYERS) * reach(a);
+    // the turns are not all as wide, and slant one way and the other, so that they cross over the forehead
+    const uneven = Math.sin(a) * 0.42 * Math.sin(n * 2.4) + 0.3 * Math.sin(n * 1.7 + 1) + 0.12 * Math.sin(a * 2 + n * 2.1);
+    const level = Math.max(0, n + uneven * Math.sin((Math.PI * Math.min(n, LAYERS)) / LAYERS));
+    const h = crown ? mix(reach(a), 0.999, Math.sin((crown * Math.PI) / 2)) : (level / LAYERS) * reach(a);
     // full above the ears, and drawn in at the rim
     const out = 0.007 + 0.016 * smooth(0, 0.35, h);
     const lip = crown ? 0 : EDGE * smooth(0, 0.04, part) * (1 - 0.8 * part);
@@ -60,7 +63,7 @@ export function turban(face, bone, slot) {
       const y = u.map((q, k) => q - d[k]);
       const N = unit([x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]);
       // it is dark under the edge of the next turn
-      const t = part < 0.02 ? 0.5 : 1 - 0.45 * smooth(0.7, 1, part);
+      const t = part < 0.02 ? 0.72 : 1 - 0.24 * smooth(0.7, 1, part);
       return { p: at(a, n), n: N, t, uv: [0, 0], j: [bone, 0, 0, 0], w: [1, 0, 0, 0] };
     }),
   );
@@ -79,8 +82,10 @@ export function turban(face, bone, slot) {
   for (const v of heads) {
     const a = Math.atan2(v.p[0] - cx, v.p[2] - cz);
     const f = smooth(rim(a) - 0.002, rim(a) + 0.02, v.p[1]);
-    if (!f) continue;
-    const s = 1 - 0.14 * f;
+    // the hair at the nape lies close, too
+    const low = 0.13 * smooth(1.7, 2.3, Math.abs(a)) * smooth(1.5, 1.56, v.p[1]) * (1 - f);
+    if (!f && !low) continue;
+    const s = 1 - 0.14 * f - low;
     v.p = [cx + (v.p[0] - cx) * s, Math.min(1.82, v.p[1]), cz + (v.p[2] - cz) * s];
   }
   return tris;
