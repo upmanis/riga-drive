@@ -13,21 +13,26 @@ fn street(p: vec2f) -> vec2f {
   let t = .5 * atan2(b, a + 1e-5); return vec2f(cos(t), sin(t)); }
 /// x: open cracks, y: cracks filled with tar. Their pattern is drawn once at the start, see crackMap in texgen.wgsl; which of them show, and how wide, differs from street to street
 fn cracks(g: vec2f, gx: vec2f, gy: vec2f) -> vec2f {
-  let old = sst(.25, .62, vnoise(g * .055 + 19.)); if (old <= 0.) { return vec2f(0.); }
-  let d = textureSampleGrad(tB, sR, g / 16., 10, gx / 32., gy / 32.).rg * .25; let p = sqrt(length(gx) * length(gy)) + .004; return vec2f(line(d.x, .012 + .022 * old * old, p), line(d.y, .075, p) * sst(0., .25, old)); }
+  let c = floor(g / 46.); // every 46 m the picture is turned another way, and fades out in between, so that it is not known again
+  let e = abs(fract(g / 46.) - .5) * 46.;
+  let old = sst(.42, .74, vnoise(g * .055 + 19.)) * sst(23., 17., max(e.x, e.y));
+  if (old <= 0.) { return vec2f(0.); }
+  let t = h21(c + 3.) * 6.283;
+  let m = mat2x2f(cos(t), sin(t), -sin(t), cos(t));
+  let d = textureSampleGrad(tB, sR, m * g / 16. + h22(c), 10, m * gx / 32., m * gy / 32.).rg * .25; let p = sqrt(length(gx) * length(gy)) + .004; return vec2f(line(d.x, .007 + .014 * old * old, p), line(d.y, .055, p) * sst(.2, .5, old)); }
 /// a patch of newer asphalt in a square of the map; reach: how far it may go from its middle. x: inside, y: tar along its edge, z: a random number
 fn patched(g: vec2f, gx: vec2f, gy: vec2f, cell: f32, reach: f32, chance: f32, trench: bool) -> vec3f {
   let c = floor(g / cell); let k = h22(c + cell); let mid = (c + .5) * cell + (k - .5) * (cell - 2. * reach); let q = g - mid; if (h21(c + 71.) > chance || dot(q, q) > reach * reach || kerbAt(mid) < .7) { return vec3f(0.); }
   let u = street(mid); let v = vec2f(-u.y, u.x); let s = h22(c + 23.); let h = select(vec2f(.6 + 1.9 * s.x, .45 + .8 * s.y), vec2f(.3 + .3 * s.x, reach), trench); let l = vec2f(dot(q, u), dot(q, v)) + (vec2f(vnoise(g * 3.), vnoise(g * 3. + 9.)) - .5) * .06;
-  let e = abs(l) - h; let side = e.x > e.y; let d = select(e.y, e.x, side); let p = along(select(v, u, side), gx, gy); return vec3f(sat(.5 - d / p), line(abs(d), .055, p), k.x); }
+  let e = abs(l) - h; let side = e.x > e.y; let d = select(e.y, e.x, side); let p = along(select(v, u, side), gx, gy); return vec3f(sat(.5 - d / p), line(abs(d), .035, p), k.x); }
 /// asph: how much of this spot is asphalt, road: how much is road of any kind, kerb: metres to the kerb
 fn roadWear(g: vec2f, gx: vec2f, gy: vec2f, asph: f32, road: f32, kerb: f32, a0: vec3f, r0: f32, n0: vec2f) -> Wear {
   var w = Wear(a0, r0, 0., n0); let px = max(length(gx), length(gy)) + .002;
   if (asph > 0.) {
     var new_ = 0.; var tar = 0.;
-    for (var k = 0; k < 2; k++) { let p = select(patched(g, gx, gy, 30., 9., .65, true), patched(g, gx, gy, 8.5, 2.9, .55, false), k == 1); if (p.x + p.y > 0.) { new_ = max(new_, p.x); tar = max(tar * (1. - p.x), p.y); let tone = select(mix(.5, .72, p.z * 1.6), mix(1.14, 1.32, p.z), p.z > .62); w.a = mix(w.a, a0 * tone, p.x * asph); w.r = mix(w.r, r0 - .06, p.x * asph); } }
+    for (var k = 0; k < 2; k++) { let p = select(patched(g, gx, gy, 34., 9., .5, true), patched(g, gx, gy, 14., 2.9, .42, false), k == 1); if (p.x + p.y > 0.) { new_ = max(new_, p.x); tar = max(tar * (1. - p.x), p.y); let tone = select(mix(.66, .84, p.z * 1.6), mix(1.08, 1.2, p.z), p.z > .62); w.a = mix(w.a, a0 * tone, p.x * asph); w.r = mix(w.r, r0 - .06, p.x * asph); } }
     let c = cracks(g, gx, gy) * (1. - new_); tar = max(tar, c.y); let seam = line(abs(kerb - 3.1), .03, px) * .6 * (1. - new_); if (seam > tar && vnoise(g * .04 + 3.) > .45) { tar = seam; } // the seam between two strips of asphalt
-    w.a *= 1. - c.x * .8 * asph; w.a = mix(w.a, vec3f(.022, .022, .024), tar * .8 * asph); w.r = mix(w.r, .84, tar * asph); w.n *= 1. - tar * .35 * asph;
+    w.a *= 1. - c.x * .8 * asph; w.a = mix(w.a, vec3f(.03, .03, .031), tar * .7 * asph); w.r = mix(w.r, .84, tar * asph); w.n *= 1. - tar * .35 * asph;
   }
   { // manhole covers
     let cell = 13.; let c = floor(g / cell); let mid = (c + .5) * cell + (h22(c + 5.) - .5) * (cell - 1.6); let q = g - mid; let d = length(q);

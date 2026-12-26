@@ -17,8 +17,11 @@ fn weather(uv: vec2f, y: f32, wet: f32) -> vec3f {
   var foot = 0.;
   if (y < 1.96) { foot = sst(1.5, .1, y + (vnoise(vec2f(uv.x * 1.9, 3.)) - .5) * .9); }
   let mot = vnoise(uv * 3.1);
-  return mix(vec3f(.93, .92, .9), vec3f(1.05), big) * mix(vec3f(1.), vec3f(.8, .775, .735), run * .7) * mix(vec3f(1.), vec3f(.74, .71, .66), foot * .7) *
-    mix(.965, 1.03, mot) * mix(1., .86, wet * sst(5., .0, y));
+  // splashes and soot of the street: darkest just above the pavement, with an edge that is never level
+  let splash = sst(.75, .0, y + (vnoise(vec2f(uv.x * 1.3, 8.)) - .5) * .5 + (vnoise(uv * 6.) - .5) * .25);
+  let mended = sst(.63, .65, vnoise(uv * vec2f(.23, .31) + 50.) + (vnoise(uv * 5.) - .5) * .03) * .5; // plaster that was laid again
+  return mix(vec3f(.93, .92, .9), vec3f(1.05), big) * mix(vec3f(1.), vec3f(.72, .69, .64), run * .75) * mix(vec3f(1.), vec3f(.74, .71, .66), foot * .7) *
+    mix(.965, 1.03, mot) * mix(vec3f(1.), vec3f(.66, .64, .6), splash * .75) * mix(vec3f(1.), vec3f(1.05, 1.045, 1.03), mended) * mix(1., .86, wet * sst(5., .0, y));
 }
 /** Rings of raindrops on standing water: how much they tilt it. Two grids, each cell with one drop at a time. */
 fn rings(p: vec2f) -> vec2f {

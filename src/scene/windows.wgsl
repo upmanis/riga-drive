@@ -1,4 +1,29 @@
 // Behind glass: rooms, the inside of cars and of trams.
+/// What hangs in a window: net curtains, drapes at the sides, a blind drawn down part of the way, or nothing. c: the room behind, lamp: its light
+fn drapes(i: VO, c0: vec3f, hs: vec2f, lamp: vec3f, facing: f32, dist: f32) -> vec3f {
+  let kind = h21(hs * 17.);
+  let k = h21(hs * 43. + 2.);
+  if (kind < .2) { return c0; }
+  let day = step(1.01, F.splits.z);
+  let p = dist * 1.2 / F.res.y / max(facing, .15); // size of a pixel on the glass, in metres
+  let light = F.horizon.rgb * mix(.12, .3, day);
+  let wave = sin(i.uv.x * 41. + sin(i.uv.x * 13. + k * 9.) * 1.6 + sin(i.uv.y * 2.1 + k * 5.) * .35);
+  let fold = 1. + .2 * wave * sat(1.5 - p * 14.);
+  let side = abs(i.uv.x - .5) * 2.;
+  if (kind < .52) { // drapes
+    let cloth = mix(vec3f(.72, .66, .56), mix(vec3f(.5, .3, .22), vec3f(.35, .42, .44), k), step(.6, h21(hs * 71.)));
+    let edge = mix(.86, .45, k) + .07 * (1. - i.uv.y) * sin(i.uv.y * 3.);
+    return mix(c0, cloth * fold * (lamp * .4 + light), band(side - edge, p * 1.5 + .01));
+  }
+  if (kind < .8) { // net curtains, seen through a little; some cover the lower half only
+    let low = step(.75, k);
+    let cover = mix(1., band(.52 - i.uv.y, p + .01), low) * mix(.62, .8, fract(k * 9.));
+    return mix(c0, vec3f(.78, .77, .74) * fold * (lamp * .5 + light * .95), cover);
+  }
+  let drawn = mix(.25, .85, k); // a blind
+  let slat = 1. - .3 * sst(.2, .5, abs(fract(i.uv.y * 34.) - .5)) * step(.5, fract(k * 7.)) * sat(1.5 - p * 50.);
+  return mix(c0, mix(vec3f(.7, .67, .6), vec3f(.55, .56, .56), fract(k * 5.)) * slat * (lamp * .35 + light), band(i.uv.y - drawn, p + .01));
+}
 fn window(i: VO, sz: vec2f, seed: f32, shop: bool, T: vec3f, B: vec3f, N: vec3f, v: vec3f, lit: f32) -> vec3f { // interior-mapped room behind the glass
   let p = vec3f(i.uv * sz, 0.); let rd = -vec3f(dot(v, T), dot(v, B), dot(v, N)); let D = vec3f(rd.x, rd.y, max(-rd.z, .05)); // into the wall
   let hs = h22(vec2f(seed * 917.3, seed * 331.7 + 5.));
@@ -34,15 +59,15 @@ fn window(i: VO, sz: vec2f, seed: f32, shop: bool, T: vec3f, B: vec3f, N: vec3f,
       }
     }
   }
-  let warm = mix(vec3f(1., .62, .3), vec3f(1., .86, .66), h21(hs * 91.));
+  var warm = mix(vec3f(1., .62, .3), vec3f(1., .86, .66), h21(hs * 91.)) * mix(.45, 1.5, h21(hs * 37.)); // no two rooms are as bright
+  if (!shop && h21(hs * 61.) > .9) { warm = vec3f(.42, .6, 1.) * .5; } // only a television
   let fall = select(1.6, .5, hall) / (1. + select(1., .04, hall) * dot(q - vec3f(sz.x * .5, sz.y + .1, 1.6), q - vec3f(sz.x * .5, sz.y + .1, 1.6)) * .55);
   var c = wall * (warm * fall * on * select(.95, 1.5, shop) + vec3f(.012, .014, .018) * F.par.w * 0. + F.horizon.rgb * .035);
-  let cu = abs(i.uv.x - .5) * 2.;
-  let day = step(1.01, F.splits.z);
-  let has = step(.35, hs.y);
-  let edge = mix(.92, mix(.5, .3, day), h21(hs * 17.)) + sin(i.uv.y * 3.) * .03;
-  let fold = .75 + .25 * sin(i.uv.x * 60.);
-  if (!shop && has > 0. && cu > edge) { c = vec3f(.72, .66, .56) * fold * (warm * on * .42 + F.horizon.rgb * mix(.12, .3, day)); }
+  if (!shop) { // a lamp under the ceiling, seen from below
+    let l = p + D * ((1.6 + hs.y) / D.z) - vec3f(sz.x * (.3 + .4 * hs.x), sz.y + .1, 0.);
+    c += warm * on * 2.2 * sst(.24, .12, length(l.xy * vec2f(1., 1.6))) * step(1.6 + hs.y, t * D.z + .01);
+    c = drapes(i, c, hs, warm * on, abs(dot(v, N)), distance(F.cam.xyz, i.w));
+  }
   return c;
 }
 fn bx(o: vec3f, d: vec3f, c: vec3f, h: vec3f) -> vec2f {

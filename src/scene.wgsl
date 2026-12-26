@@ -24,14 +24,28 @@ fn shade(i: VO, ff: bool) -> FO {
   switch mat {
     case 11u: { ground = true; s = streetGround(s, i, N, dpx, dpy, gx, gy, wet, dist, &puddle); }
     case 40u: { s.r = select(.95, mix(.85, .7, wet), i.e.x > .5); } // grass blades and fallen leaves, see grass.wgsl
-    case 23u: { t = tx(9, i.uv / 2., ux / 2., uy / 2.); s.a = vec3f(.27, .255, .24) * t.a * mix(1., .6, wet); s.r = mix(.7, .4, wet); }
+    case 23u: {
+      t = tx(9, i.uv / .9, ux / .9, uy / .9);
+      let worn = vnoise(i.w.xz * 1.1) * .6 + vnoise(i.w.xz * 5.) * .4;
+      s.a = kerbStone(i.uv.x, abs(ux.x) + abs(uy.x) + .002) * t.a * mix(1., .55, wet) * mix(.42, 1., sst(.0, .085, i.uv.y + (worn - .5) * .05));
+      s.r = mix(.7, .4, wet);
+      s.n = normalize(T * t.n.x * .4 + B * t.n.y * .4 + N + vec3f(0., rounded(.12 - i.uv.y, .02), 0.));
+    } // the stones of the kerb, dirty at the foot
     case 0u: {
       t = tx(3, i.uv / 3., ux / 3., uy / 3.);
       s.a *= t.a * weather(i.uv, hy, wet);
       s.r = t.r;
       s.n = normalize(T * t.n.x * .8 + B * t.n.y * .8 + N * t.n.z);
     }
-    case 1u: { t = tx(4, i.uv / 1.4, ux / 1.4, uy / 1.4); s.a *= t.a; s.r = .85; s.n = normalize(T * t.n.x + B * t.n.y + N * t.n.z); }
+    case 1u: {
+      t = tx(4, i.uv / 1.4, ux / 1.4, uy / 1.4);
+      let age = vnoise(i.uv * .37 + 3.) * .55 + vnoise(i.uv * 1.6 + 9.) * .45;
+      let lime = sst(.56, .84, vnoise(i.uv * vec2f(.45, .8) + 30.)) * .32;
+      s.a = mix(vec3f(dot(s.a, vec3f(.3, .55, .15))), s.a, .8) * t.a * weather(i.uv, hy, wet) * mix(.74, 1.22, age);
+      s.a = mix(s.a, vec3f(.3, .26, .22) * t.a.g, lime); // lime washed out of the joints
+      s.r = .85;
+      s.n = normalize(T * t.n.x + B * t.n.y + N * t.n.z);
+    }
     case 2u: {
       t = tx(7, i.uv / 3., ux / 3., uy / 3.);
       s.a *= t.a;

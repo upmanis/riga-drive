@@ -12,27 +12,62 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   let kR = band(f.r, px);
   let kG = band(f.g + (nz - .5) * .3, px + .08);
   let kS = band(f.a, px);
+  let kP = band(-3.5 - f.a, px) * (1. - kR); // paths of asphalt or gravel share a row with the cobbles, see settOrPath in tools/build-city.mjs
   let kerb = band(f.r + .17, px) * (1. - kR) * step(f.b, -2.);
   let ew = band(f.b + 2.9, .3);
-  var asph: Tx; var slab: Tx; var sett: Tx; var gr: Tx; let kA = kR * (1. - kS); // read only the surfaces that show here
-  if (kA > 0. || kerb > 0.) { asph = tx(0, g / 4., gx / 4., gy / 4.); }
-  if (kS < 1. && kG < 1. && kA < 1.) { slab = tx(1, g / 2., gx / 2., gy / 2.); }
-  if (kS > 0. && kG < 1.) { sett = tx(2, g / 1.55, gx / 1.55, gy / 1.55); }
+  let kA = kR * (1. - kS);
+  let u = normalize(i.xn + vec2f(1e-5, 0.)); // which way the paving is laid
+  var a = vec3f(.2);
+  var r = .8;
+  var n = vec3f(0., 0., 1.);
+  // read only the surfaces that show here
+  let foul = sat(sst(1.1, .1, f.r) * step(0., f.r) + sst(-.8, .0, f.g) * .7 + sst(.62, .8, patchy) * .4); // what the rain washes together at kerbs and lawns
+  if (kP < 1. && kS < 1. && kG < 1. && kR < 1. && kerb < 1.) {
+    let k = pavers(g, u, gx, gy, foul);
+    a = k.a;
+    r = k.r;
+    n = vec3f(k.n, 1.);
+  }
+  if (kP > 0. && kG < 1.) {
+    let t = tx(0, g / 2.7, gx / 2.7, gy / 2.7);
+    let fine = tx(9, g / .8, gx / .8, gy / .8);
+    let worn = vnoise(g * .31 + 9.) * .6 + vnoise(g * 1.4 + 2.) * .4;
+    let c = mix(t.a, fine.a, .55) * mix(vec3f(.118, .111, .101), vec3f(.158, .144, .124), worn);
+    a = mix(a, mix(c, vec3f(.085, .07, .05) * fine.a, sst(-.45, -.02, f.g + (nz - .5) * .5) * .8), kP);
+    r = mix(r, .9, kP);
+    n = mix(n, vec3f(fine.n.xy * .6 + t.n.xy * .4, 1.), kP);
+  }
+  if (kS > 0. && kG < 1.) {
+    let k = setts(g, u, gx, gy, foul);
+    a = mix(a, k.a, kS);
+    r = mix(r, k.r, kS);
+    n = mix(n, vec3f(k.n, 1.), kS);
+  }
+  var gr: Tx;
   if (kG > 0. || ew * (1. - kR) > 0.) { gr = tx(5, g / 2.5, gx / 2.5, gy / 2.5); }
-  var a = slab.a * vec3f(.285, .275, .26) * mix(.9, 1.07, nz);
-  var r = slab.r;
-  var n = slab.n;
-  a = mix(a, sett.a * vec3f(.27, .255, .24) * mix(.86, 1.1, nz) * mix(1.04, .9, patchy), kS);
-  r = mix(r, sett.r, kS);
-  n = mix(n, sett.n, kS);
   a = mix(a, gr.a * mix(vec3f(.075, .105, .03), vec3f(.12, .12, .045), nz) * mix(.78, 1.18, vnoise(g * 2.9)), kG);
   r = mix(r, .95, kG);
   n = mix(n, gr.n, kG);
-  let track = sst(.35, .65, vnoise(vec2f(f.r * 1.3, patchy * 3.)));
-  a = mix(a, asph.a * mix(vec3f(.062, .063, .066), vec3f(.092, .092, .093), patchy) * mix(1., .85, track), kR * (1. - kS));
-  r = mix(r, asph.r, kR * (1. - kS));
-  n = mix(n, asph.n, kR * (1. - kS));
-  a = mix(a, vec3f(.3, .285, .27) * asph.a, kerb);
+  if (kA > 0.) {
+    let t = tx(0, g / 4., gx / 4., gy / 4.);
+    // the same picture once more, larger and turned, so that its repeats are not seen from a car
+    let q = vec2f(g.x * .8 - g.y * .6, g.x * .6 + g.y * .8) / 11.;
+    let qx = vec2f(gx.x * .8 - gx.y * .6, gx.x * .6 + gx.y * .8) / 11.;
+    let qy = vec2f(gy.x * .8 - gy.y * .6, gy.x * .6 + gy.y * .8) / 11.;
+    let wide = textureSampleGrad(tA, sR, q, 0, qx, qy).g * 2.;
+    let wheel = sst(.55, .0, abs(f.r - .95)) + sst(.55, .0, abs(f.r - 2.5)); // tyres polish two tracks beside the kerb
+    let tone = mix(vec3f(.074, .0745, .076), vec3f(.099, .098, .096), patchy);
+    a = mix(a, t.a * mix(1., wide, .55) * tone * mix(1., .87, wheel * sst(.3, .6, vnoise(g * .07 + 11.))), kA);
+    r = mix(r, t.r - .05 * wheel, kA);
+    n = mix(n, t.n, kA);
+  }
+  if (kerb > 0.) {
+    let w = kerbWay(g, u);
+    let fine = tx(9, g / .9, gx / .9, gy / .9);
+    a = mix(a, kerbStone(dot(g - F.world.xy, w), along(w, gx, gy)) * fine.a * mix(.8, 1.08, nz), kerb);
+    r = mix(r, .62, kerb);
+    n = mix(n, vec3f(fine.n.xy * .4, 1.), kerb);
+  }
   let quay = step(.5, i.e.y) * step(i.e.x, .5);
   let course = abs(fract(i.w.y / .42) - .5);
   a = mix(a, mix(vec3f(.075, .07, .05) * gr.a, vec3f(.25, .24, .225) * (.75 + .35 * nz) * mix(1., .55, sst(.44, .5, course)) *
@@ -45,8 +80,9 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
     s.m = k.m * far;
     n = vec3f(mix(n.xy, k.n, far), n.z);
   } // see road.wgsl
-  let gut = kR * sst(.55, .0, f.r);
-  a *= 1. - gut * .35;
+  let gut = kR * sst(.6, .0, f.r + (nz - .5) * .35);
+  a = mix(a, vec3f(.062, .053, .042) * mix(.7, 1.3, vnoise(g * 9.)), gut * .62); // sand and dust along the kerb
+  r = mix(r, .95, gut * .8);
   puddle = sat(sst(.56, .72, nz + gut * .22 + (vnoise(g * 2.3) - .5) * .12) * (1. - kG) * (1. - ew)) * wet;
   let w = wet * (1. - kG * .75);
   s.a = a * mix(1., .52, w * .9);
