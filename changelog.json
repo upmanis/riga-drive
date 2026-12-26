@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.19.2",
+    "date": "2026-12-26",
+    "en": "There are now 70% fewer pedestrians on bridges.",
+    "lv": "Tagad uz tiltiem ir par 70 % mazāk gājēju."
+  },
+  {
     "version": "1.19.1",
     "date": "2026-12-26",
     "en": "Cars no longer jump onto bridge ramps when you drive into them from the side, and the road surface is smoother on Brīvības iela, Kuģu iela and 11. novembra krastmala.",
