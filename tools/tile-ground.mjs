@@ -107,19 +107,38 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
     if (own) { const cut = []; P.forEach((p, i) => { const q = P[(i + 1) % P.length], a = S(...p), b = S(...q); if (a > 0 !== b > 0) { const t = a / (a - b); cut.push([[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], a > 0]); } }); if (cut.length === 2) { const [a, b] = cut[0][1] ? [cut[0][0], cut[1][0]] : [cut[1][0], cut[0][0]], n = norm([S(a[0] + .5, a[1]) - S(a[0] - .5, a[1]), 0, S(a[0], a[1] + .5) - S(a[0], a[1] - .5)]), [q0, q1] = (b[1] - a[1]) * -n[0] + (b[0] - a[0]) * n[2] > 0 ? [a, b] : [b, a], at = (p, k) => [p[0], hk(p, k), p[1]]; mesh.quad(at(q0, 0), at(q1, 0), at(q1, KERB), at(q0, KERB), [[0, 0], [1, 0], [1, 1], [0, 1]], C, M.KERB, undefined, n); } } };
   const leaves = [], fine = new Set(), at = (x, z) => (x - X0 + 64) * 65536 + (z - Z0 + 64), rec = (x, z, S) => { const d = samp(sRoad, x + S / 2, z + S / 2); if (S > 1 && (split(x, z, S) || Math.abs(d) < S * .75 + .3 || bent(x, z, S, d))) { const h = S / 2; rec(x, z, h); rec(x + h, z, h); rec(x, z + h, h); rec(x + h, z + h, h); return; } leaves.push([x, z, S]); for (const p of [[x, z], [x + S, z], [x + S, z + S], [x, z + S]]) fine.add(at(...p)); };
   if (job.tile) for (let z = Math.max(Z0, cz - 8); z < Math.min(Z0 + WZ, cz + ch + 8); z += 8) for (let x = Math.max(X0, cx - 8); x < Math.min(X0 + WX, cx + cw + 8); x += 8) rec(x, z, 8); // a ring of the neighbours too, to meet their corners
+  /** the upright face of the kerb from a to b, turned to where the road is; its stones are cut every metre along it */
+  const kerb = (a, b, road) => {
+    const ex = b[1] - a[1], ez = a[0] - b[0], el = Math.hypot(ex, ez);
+    if (el < 1e-3) return;
+    const to = (road[0] - a[0]) * ex + (road[1] - a[1]) * ez > 0 ? 1 : -1, n = [ex / el * to, 0, ez / el * to];
+    const w = laid((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), u = Math.abs(n[0] * w[0] + n[2] * w[1]) < .7 ? w : [-w[1], w[0]];
+    const [p, q] = (b[1] - a[1]) * -n[0] + (b[0] - a[0]) * n[2] > 0 ? [a, b] : [b, a], m = p => (p[0] - X0) * u[0] + (p[1] - Z0) * u[1];
+    const at = (p, k) => [p[0], smoothH(...p) + k, p[1]];
+    mesh.quad(at(p, 0), at(q, 0), at(q, KERB), at(p, KERB), [[m(p), 0], [m(q), 0], [m(q), KERB], [m(p), KERB]], C, M.KERB, undefined, n);
+  };
   for (const [x, z, S] of leaves) {
     const own = mine(x + S / 2, z + S / 2), c = [[x, z], [x + S, z], [x + S, z + S], [x, z + S]], f = c.map(p => samp(sRoad, ...p)), s = f.map(v => v > 0);
     if (S === 1 && twoAt(x, z)) { const road = (a, b) => samp(sRoad, a, b), on = clip(c, p => deckAt(...p)), off = clip(c, p => -deckAt(...p)); // the deck, the ground beside it, and the ground below
       if (off.length > 2) lower(off, road, false, own); if (on.length < 3) continue; for (const [P, k] of [[clip(on, p => road(...p)), 0], [clip(on, p => -road(...p)), KERB]]) if (P.length > 2) poly(P, k, own); lower(on, sLow && ((a, b) => samp(sLow, a, b)), true, own); if (on.length !== 4 || off.length > 2 || s.every(v => v === s[0])) continue; }
     if (s.every(v => v === s[0])) { if (maskAt(mBld, x + S / 2, z + S / 2) && samp(sBld, x + S / 2, z + S / 2) > S) continue; const k = s[0] ? 0 : KERB, ring = []; c.forEach((p, i) => { const q = c[(i + 1) % 4]; ring.push(p); for (let t = 1; t < S; t++) { const o = [p[0] + (q[0] - p[0]) * t / S, p[1] + (q[1] - p[1]) * t / S]; if (fine.has(at(...o))) ring.push(o); } });
       if (ring.length === 4) poly(c, k, own); else ring.forEach((p, i) => tri([x + S / 2, z + S / 2], ring[(i + 1) % ring.length], p, k, own)); continue; } // smaller squares next door: take in their corners, so that no gap opens
-    const A = [], B = [], cut = []; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; (s[i] ? A : B).push(c[i]); if (s[i] !== s[j]) { const t = f[i] / (f[i] - f[j]), p = [c[i][0] + (c[j][0] - c[i][0]) * t, c[i][1] + (c[j][1] - c[i][1]) * t]; A.push(p); B.push(p); cut.push([p, s[i]]); } }
-    if (S !== 1 || !twoAt(x, z)) { poly(A, 0, own); poly(B, KERB, own); }
-    if (own && cut.length === 2) { let [a, b] = [cut[0][0], cut[1][0]]; if (!cut[0][1]) [a, b] = [b, a]; const h = p => smoothH(...p), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, ex = b[1] - a[1], ez = a[0] - b[0], el = Math.hypot(ex, ez);
-      if (el < 1e-3) continue;
-      // the face looks towards the road, straight across the cut, also where a strip of pavement is narrow
-      const to = samp(sRoad, mx + ex / el * .3, mz + ez / el * .3) > samp(sRoad, mx - ex / el * .3, mz - ez / el * .3) ? 1 : -1, n = [ex / el * to, 0, ez / el * to];
-      const q0 = [a[0], h(a), a[1]], q1 = [b[0], h(b), b[1]], up = p => [p[0], p[1] + KERB, p[2]], w = laid((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), u = Math.abs(n[0] * w[0] + n[2] * w[1]) < .7 ? w : [-w[1], w[0]] /* along the kerb: its stones are cut every metre */, m = p => (p[0] - X0) * u[0] + (p[2] - Z0) * u[1], cut2 = (p, q) => [[m(p), 0], [m(q), 0], [m(q), KERB], [m(p), KERB]]; const cr = (q1[2] - q0[2]) * -n[0] + (q1[0] - q0[0]) * n[2]; cr > 0 ? mesh.quad(q0, q1, up(q1), up(q0), cut2(q0, q1), C, M.KERB, undefined, n) : mesh.quad(q1, q0, up(q0), up(q1), cut2(q1, q0), C, M.KERB, undefined, n); }
+    // a square that two kerbs cross, where a strip of pavement is narrow, is cut as four triangles around its middle
+    const mid = [x + S / 2, z + S / 2], four = s.filter((v, i) => v !== s[(i + 1) % 4]).length === 4;
+    for (const P of four ? c.map((p, i) => [p, c[(i + 1) % 4], mid]) : [c]) {
+      const A = [], B = [], cut = [], F = P.map(p => samp(sRoad, ...p)), n = P.length;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        (F[i] > 0 ? A : B).push(P[i]);
+        if (F[i] > 0 === F[j] > 0) continue;
+        const t = F[i] / (F[i] - F[j]), p = [P[i][0] + (P[j][0] - P[i][0]) * t, P[i][1] + (P[j][1] - P[i][1]) * t];
+        A.push(p);
+        B.push(p);
+        cut.push(p);
+      }
+      if (S !== 1 || !twoAt(x, z)) { poly(A, 0, own); poly(B, KERB, own); }
+      if (own && cut.length === 2) kerb(...cut, P.find((p, i) => F[i] > 0));
+    }
   }
   for (const a of areas) if (a.tags.natural === 'water') { // water sheet, clipped by the bank itself
     const y = waterLevel(a.key); let [lx, hx, lz, hz] = [1e9, -1e9, 1e9, -1e9]; a.rings[0].forEach(p => { lx = Math.min(lx, p[0]); hx = Math.max(hx, p[0]); lz = Math.min(lz, p[1]); hz = Math.max(hz, p[1]); }); const S = Math.min(hx - lx, hz - lz) < 24 ? 1 : 2, got = new Map();
