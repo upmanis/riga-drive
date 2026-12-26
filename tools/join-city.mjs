@@ -58,7 +58,9 @@ export async function joinCity({ pool, map, built, frame, signs, about, folders,
 
   log('files of the tiles');
   const bringing = []; for (const [n, h] of folders) { const m = await load(n); if (m.meshes || m.carvings) bringing.push([n, h]); }
-  const models = (await pool.run('models', ['models'], () => ({ names, detailed: bringing }))).get('models'), designs = new Map([...signed].map(([k, r]) => [k, get(r.parts.designs)]));
+  const carJobs = new Map(jobsOf(names)), cars = await pool.run('cars', [...carJobs.keys()], k => carJobs.get(k)), madeCars = Object.fromEntries([...cars].map(([k, r]) => [k, r.parts.models]));
+  log('models of the cars');
+  const models = (await pool.run('models', ['models'], () => ({ names, detailed: bringing, cars: madeCars }))).get('models'), designs = new Map([...signed].map(([k, r]) => [k, get(r.parts.designs)]));
   log('shared models');
   const head = { origin: [X0, Z0], size: [WX, WZ], field: [WX * 2, WZ * 2], spawn: { ...spawn, sc }, spawns, tile: TILE, region: REGION, ...models.meta, signs: { ...LOOK, w: SIGNS_W, h: signRoom(designs, NX, NZ) }, names, unit: NEAR.unit, kerb: KERB, monument: PL.monument, rim: rimV, max, trams, ...world.lists() };
   // the doors keep the plain layout of their corners: laid out as in planes.mjs that file is 14% larger
