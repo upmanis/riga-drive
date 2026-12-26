@@ -2,7 +2,8 @@
 // then what depends on the neighbours, in tools/join-city.mjs. Results are kept in .cache/tiles of the main checkout, for all worktrees, so only what changed is worked out again. Builds wait for each other.
 // Usage: node tools/city.mjs [preview.ppm] [--near PLACE]   FRESH=1 ignores the cache. --near builds only the tiles around a place, for a quick look: see nearTiles below.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'; import { NEAR_ONLY } from './check-whole.mjs'; import { myTurn, watchInputs } from './shared-cache.mjs';
-await myTurn(); watchInputs(); // the rest is read only now: files may have changed while this build waited
+import { shareShapes } from './shared-shapes.mjs';
+await myTurn(); shareShapes(); watchInputs(); // the rest is read only now: files may have changed while this build waited
 const { joinCity } = await import('./join-city.mjs'), { CityMap, boxOf, joined, wider } = await import('./map-index.mjs'), { cen, isBarrier, isBuilding, mergeOsm } = await import('./osm.mjs'), { AREAS, PLACE: PL, scale } = await import('./places.mjs'), { loadBuildings } = await import('./buildings.mjs'), { FOLDERS } = await import('./detailed.mjs'), { BRIDGES, bridgeFiles, bridgeOf } = await import('./bridges.mjs'), { Pool, filesOf } = await import('./pool.mjs'), { RES, TILE, TILES, WX, WZ, X0, Z0, inside, ownerOf } = await import('./shared.mjs'), { get, prune, sha } = await import('./store.mjs');
 const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a), read = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url)));
 /** metres of map around a tile that its fields must know: signs look up to 30 m around for a kerb. A park lamp further than this from a road may face another way than it would with the whole map in view. */

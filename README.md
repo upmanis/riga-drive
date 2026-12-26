@@ -191,7 +191,7 @@ The game never holds the whole city. `base.pack` has the shared models; everythi
 
 The build is a row of steps, and each runs for one tile at a time: `base` (ground), `houses`, `tile` (streets, and the three put together), `furnish` (lamps, trees), `signs`, `lights` (traffic lights), `solid` (colliders), `lanes`, `things` (bins, bollards, bicycles), `parked` (cars), `walk` (footpaths) and `pack` (the files). A step gets the results of earlier steps for its own tile and the ones it needs around it. Where neighbours have to agree, as with the spacing of lamps or parked cars, the tiles take turns in four rounds, so that two neighbours never decide at once.
 
-Results are kept in `.cache/tiles` of the main checkout (at most about 12 GB), shared by all worktrees, under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept.
+Results are kept in `.cache/tiles` of the main checkout (at most about 40 GB), shared by all worktrees, under a hash of everything that went into them: the code of the step, the map data around the tile, the descriptions of the houses in it and the earlier results it reads. If a step gives the same result as before, the steps after it do not run again. A new colour for one house works out that tile and its neighbours again, but no lanes or footpaths. The last line of the build says how many tiles each step did. `FRESH=1 npm run city` ignores what is kept.
 
 What a change builds again:
 
@@ -202,9 +202,13 @@ What a change builds again:
 | `tools/detail.mjs`, the kit, `tools/tile-houses.mjs` | Houses, then `tile` to put them in; the ground stays |
 | `tools/build-city.mjs`, `tools/streets/` | `tile`; ground and houses stay |
 | `tools/tile-ground.mjs` | The ground, and houses only where the masks they stand on changed |
+| A tree, bench or lamp in `tools/props.mjs` or `tools/furniture.mjs` | `models`, without the cars, and what else reads that file |
+| `tools/car.mjs`, `tools/traffic/`, `tools/street-models.mjs` | The cars, side by side, and `models` |
 | `tools/geom.mjs`, `tools/shared.mjs`, `tools/tile-common.mjs` | Everything. Look at one place first, with `--near` |
 
 `npm run city -- --near alberta` builds only the tile of a place and the eight around it. The place is `monument`, an area of `tools/places.mjs`, a folder in `data/buildings/detailed/` or a point `x,z` in metres. All other tiles stay as the last build in this worktree made them, so it needs one whole build first, and beyond those tiles the city may be out of date or not fit at the edges. `npm run build` refuses such a city until a whole build has run.
+
+After the tiles come the models that all of them share: `cars` makes each car as a job of its own, side by side, because the cars take longest by far, and `models` makes the rest and puts everything together. Sculptures and carvings are kept in `.cache/shapes` (`tools/shared-shapes.mjs`).
 
 Because the cache is shared, a new worktree only works out what differs from what any other worktree has built. Two things keep this safe:
 
