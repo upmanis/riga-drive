@@ -3,6 +3,7 @@ import type { TrafficView } from '../traffic';
 import { boxVisible, norm, planes, type M4, type V3 } from '../math';
 import type { View, Lod, Cell, Draw } from './types';
 import { seenWater, type SeenWater } from './mirror';
+import { ALONE, OTHERS } from './sorted';
 import { RenderTiles } from './tiles';
 
 /** metres from which on the mirror image shows a tile in its simple version */
@@ -145,6 +146,10 @@ export class RenderPasses extends RenderTiles {
     for (const c of this.fars.values()) if (!c.spare) o.push(c);
     return o;
   }
+  /** a program for one material, or the one for all as long as that is not there */
+  private ready(name: string) {
+    return this.P[name] ?? this.P[name.replace(/Only\d+$/, '')];
+  }
   protected bundle(r: GPURenderPassEncoder, vp: M4, eye: V3, mode: 'pre' | 'main' | 'refl' | 'shadow', slot: number, reach = 1e9, models = reach) {
     const t0 = this.tris;
     const P = planes(vp),
@@ -156,11 +161,18 @@ export class RenderPasses extends RenderTiles {
     if (this.skip.has(mode)) return;
     const near = (t: number[], o: number) => Math.hypot(Math.max(t[o] - eye[0], 0, eye[0] - t[o + 3]), Math.max(t[o + 2] - eye[2], 0, eye[2] - t[o + 5]));
     const vis = (t: number[]) => boxVisible(P, t.slice(2, 5), t.slice(5, 8));
+    const colour = mode === 'main' || refl;
     r.setPipeline(this.P[a]);
     r.setVertexBuffer(1, this.order);
     let on: GPUBuffer | undefined;
-    for (const { mesh: t, hidden, part: p } of refl ? this.reflected(eye) : this.cells) {
+    const sorted: Cell[] = [];
+    for (const cell of refl ? this.reflected(eye) : this.cells) {
+      const { mesh: t, hidden, part: p, groups } = cell;
       if (!t || (hidden && !sh) || near(t, 2) > reach || !vis(t)) continue;
+      if (colour && groups) {
+        sorted.push(cell);
+        continue;
+      }
       if (on !== p.v) {
         r.setVertexBuffer(0, (on = p.v));
         r.setIndexBuffer(p.i, 'uint32');
@@ -169,16 +181,29 @@ export class RenderPasses extends RenderTiles {
       this.draws++;
       this.tris += t[1] / 3;
     }
+    for (const m of sorted.length ? [...ALONE, OTHERS] : []) {
+      r.setPipeline(this.ready(m === OTHERS ? a : a + 'Only' + m));
+      for (const { groups, part: p } of sorted)
+        for (const [of, first, n] of groups!) {
+          if (of !== m) continue;
+          if (on !== p.v) {
+            r.setVertexBuffer(0, (on = p.v));
+            r.setIndexBuffer(p.i, 'uint32');
+          }
+          r.drawIndexed(n, 1, first, 0, p.at);
+          this.draws++;
+          this.tris += n / 3;
+        }
+    }
     const list = mode === 'main' ? this.seen : this.choose(P, eye, mode, slot, models, refl ? Math.min(reach, 900) : models);
     if (mode === 'pre') this.seen = list;
     /* the colour step shows exactly what the depth step drew */ r.setVertexBuffer(0, this.models.v);
     r.setIndexBuffer(this.models.i, 'uint32');
-    const colour = mode === 'main' || refl,
-      half = sh && slot === 2;
+    const half = sh && slot === 2;
     /* the sharpest shadow map, redrawn every frame */ for (const mask of [false, true]) {
       let on = '';
       const pipe = (name: string) => {
-        if (name !== on) r.setPipeline(this.P[(on = name)]);
+        if (name !== on) r.setPipeline(this.ready((on = name)));
       };
       const draw = (l: Lod, count: number, at: number, from = 0, n = l.n) => {
         r.drawIndexed(n, count, l.i0 + from, l.v0, at);
@@ -187,7 +212,7 @@ export class RenderPasses extends RenderTiles {
       };
       for (const { k, l, at, n } of list)
         if (k.tree) {
-          pipe(!mask ? a + (colour ? k.pipe : '') : colour ? b + k.pipe : a + (half ? 'H' : 'T'));
+          pipe(!mask ? a + (colour ? k.pipe : '') : colour ? a + 'MOnly19' : a + (half ? 'H' : 'T'));
           if (mask) draw(l, n, at, l.wood, half && l === k.lods[0] ? l.half : l.n - l.wood);
           else draw(l, n, at, 0, l.wood);
         } else if (k.mask === mask) {

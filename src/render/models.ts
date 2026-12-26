@@ -2,6 +2,7 @@
 import type { World } from '../world';
 import { norm } from '../math';
 import { undo, type Lod, type Kind, INST, FARS, MODELS } from './types';
+import { ALONE } from './sorted';
 import { RenderPrograms } from './programs';
 
 export class RenderModels extends RenderPrograms {
@@ -13,6 +14,20 @@ export class RenderModels extends RenderPrograms {
       s = new Set<number>();
     for (let i = 27; i < a.length; i += 32) s.add(a[i]);
     return s.has(13) || s.has(15) ? 'Car' : s.size === 1 && s.has(33) ? 'Carved' : '';
+  }
+  /** the program for its only material, if a model has no other in any detail; of a tree, that of its wood */
+  protected only(m: { v: number; nv: number }[], u8: (o: number, n: number) => Uint8Array, tree: boolean) {
+    const s = new Set<number>();
+    for (const { v, nv } of m) {
+      const a = u8(v, nv * 32);
+      for (let i = 27; i < a.length; i += 32) s.add(a[i]);
+    }
+    if (tree) s.delete(19);
+    return s.size === 1 ? 'Only' + [...s][0] : '';
+  }
+  protected alone() {
+    const models = this.kinds.filter(k => (k.tree || !k.mask) && k.pipe.startsWith('Only')).map(k => k.pipe);
+    return [...new Set([...ALONE.map(m => 'Only' + m), 'MOnly19', ...models])];
   }
   /** Sorts a tree into solid wood, then every second spray of leaves, then the others. The sprays are squares, of which the shader would test and drop every empty pixel, so they are cut to the outline of the leaves. Near ones are also raised in the middle like a shallow bowl upside down, so that no side of them is only a line. */
   protected treeLod(v: Uint8Array, idx: Uint32Array, bowl: number) {
@@ -131,7 +146,7 @@ export class RenderModels extends RenderPrograms {
         tree,
         shadow: !k.startsWith('win') && k !== 'shop' && k !== 'door',
         facing: wall,
-        pipe: this.pipe(H.meshes[like(k)][0], u8),
+        pipe: this.pipe(H.meshes[like(k)][0], u8) || this.only(H.meshes[like(k)], u8, tree),
         pick: [],
         got: [],
         n: 0,

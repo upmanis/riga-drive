@@ -356,13 +356,16 @@ fn shade(i: VO, ff: bool) -> FO {
   var c = da * amb * aoc; // sky light and bounced sunlight; light also bounces inside corners
   let nl = sat(dot(s.n, F.sun.xyz));
   var sh = 0.;
-  if (nl > 0. || (flesh + fluff + comb.w > 0. && nl == 0. && dot(s.n, F.sun.xyz) > -.36) || mat == 19u || (s.coat > 0. && dot(N, F.sun.xyz) > 0.)) {
+  if (F.sun.w > 0. && (nl > 0. || (flesh + fluff + comb.w > 0. && nl == 0. && dot(s.n, F.sun.xyz) > -.36) || mat == 19u ||
+    (s.coat > 0. && dot(N, F.sun.xyz) > 0.))) {
     let lift = select(vec3f(0.), vec3f(0., .05, 0.) + F.sun.xyz * .05, mat == 40u); // the lawn would shade the feet of its own blades
     sh = shadow(select(i.w + lift, i.w + F.sun.xyz * .3, mat == 19u) /* a leaf is not in the shade of the one beside it */, N, i.pos.xy); }
   if (mat == 19u) { sh *= mix(.45, 1., i.e.y); }
   let sunL = F.sunCol.rgb * F.sun.w * sh;
   c += sunL * da * nl / PI * 3.14;
-  if (s.m > .0 || !glass) { c += sunL * ggx(s.n, v, F.sun.xyz, max(s.r, .12), f0); } else { c += sunL * ggx(s.n, v, F.sun.xyz, .1, vec3f(.05)) * .4; }
+  if (nl > 0. && sh * F.sun.w > 0.) {
+    if (s.m > .0 || !glass) { c += sunL * ggx(s.n, v, F.sun.xyz, max(s.r, .12), f0); } else { c += sunL * ggx(s.n, v, F.sun.xyz, .1, vec3f(.05)) * .4; }
+  }
   if (mat == 19u) { c += leafGlow(s, v, F.sunCol.rgb * F.sun.w, sh); }
   if (mat == 36u) { c += fleshLight(s, F.sun.xyz, v, sunL, 1.); } // see people.wgsl
   c = lampLight(c, i, s, mat, v, da, f0, hy, ao, glass, ground);

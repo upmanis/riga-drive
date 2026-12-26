@@ -1,6 +1,7 @@
 // What the renderer is told, and the shapes and numbers that its files share.
 import type { Text } from '../language';
 import type { M4, V3 } from '../math';
+import type { Group } from './sorted';
 export interface Mood {
   name: Text;
   sun: V3;
@@ -119,6 +120,7 @@ export interface Cell {
   b: number[];
   runs: number[][];
   mesh?: number[];
+  /** its mesh by material, see sorted.ts */ groups?: Group[];
   hidden: boolean;
   /** the simple version of a tile that is also loaded in full: only the mirror image shows it */ spare?: boolean;
   /** of a tile that the mirror image shows in its simple version now */ plain?: boolean;
