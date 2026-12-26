@@ -84,10 +84,10 @@ fn waterLight(i: VO, v: vec3f, dist: f32, gx: vec2f, gy: vec2f) -> vec3f {
   let town = mix(F.horizon.rgb * .16, F.horizon.rgb * .1 + vec3f(.05, .032, .018) * F.par.y, .5);
   var light = vec3f(0.);
   var sum = 0.;
-  // Four looks, each at a stretch of the picture as high as the distance to the next, which the sampler gathers at once. The way they lie apart is only up and
+  // Three looks, each at a stretch of the picture as high as the distance to the next, which the sampler gathers at once. The way they lie apart is only up and
   // down, so what they show becomes a streak and is not blurred sideways
-  let gap = max(2. * sd * zoomed, 1.);
-  let side = max(1., gap * .24);
+  let gap = max(2.5 * sd * zoomed, 1.);
+  let side = max(1., gap * .25);
   // How far it is to what shows here: a first look with a guess, and the mirror image tells. Where that meets the sky, what stands on the bank counts
   let r0 = reflect(-v, n);
   let guess = clamp(dist * .7, 14., 320.);
@@ -96,8 +96,8 @@ fn waterLight(i: VO, v: vec3f, dist: f32, gx: vec2f, gy: vec2f) -> vec3f {
   let reach = clamp(1. / max(mix(bank, hit, sst(.3, .7, hit / max(bank, 1e-5))), .0005) - dist, max(3., dist * .04), 900.);
   let half = min(gap * .5 / size.y, .2);
   let wide = clamp(log2(sd * 2. * 326.), 0., 7.); // the same in the picture of the sky
-  for (var k = 0; k < 4; k++) {
-    let o = f32(k) - 1.5;
+  for (var k = -1; k < 2; k++) {
+    let o = f32(k) * 1.25;
     let m = normalize(vec3f(n.x / n.y + az.x * o * sd, 1., n.z / n.y + az.y * o * sd));
     var r = reflect(-v, m);
     r = normalize(vec3f(r.x, abs(r.y) + .002, r.z));
@@ -122,7 +122,7 @@ fn waterLight(i: VO, v: vec3f, dist: f32, gx: vec2f, gy: vec2f) -> vec3f {
   let sunL = F.sunCol.rgb * F.sun.w * sh;
   let down = up + sunL * max(F.sun.y, 0.);
   // the water itself is brown from the bogs upstream; at the edge its bed shows through
-  var body = mix(vec3f(.0165, .019, .0085), vec3f(.026, .029, .019), open);
+  var body = mix(vec3f(.0165, .019, .0085), vec3f(.036, .037, .026), open);
   let shore = (1. - i.e.y) * 4.;
   if (i.e.y > 0.) {
     let q = i.w.xz + wave.slope * 1.5;
