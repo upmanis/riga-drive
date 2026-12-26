@@ -12,6 +12,8 @@ import { furniture } from './streets/furniture.mjs';
 import { fountain, paved } from './streets/fountain.mjs';
 import { apronThings } from './streets/apron-things.mjs';
 import { farTile } from './streets/far.mjs';
+import { stripTrees } from './strip-trees.mjs';
+import { farWood } from './strip-tree-models.mjs';
 const MON = PL.monument;
 
 /** job: see readJob in tile-common.mjs, and run: how far along Brīvības bulvāris its streets begin. ground: from buildGround; houses: from buildHouses; low: the models of houses that know the height of a wall; bridges: the models of the bridges.
@@ -91,7 +93,8 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
   const { zebras, crossP, lit, strip, levelOf } = markings(tile);
   airfield(tile, strip);
   /** yards are roads to drive on, but lamps, rails and signs may stand in them */ const onStreets = ground.masks.sStreet ? { ...tile, sRoad: ground.masks.sStreet } : tile;
-  const { lamps, trees, benches } = lampsAndTrees(onStreets, lit);
+  const { lamps, trees: mapped, benches } = lampsAndTrees(onStreets, lit);
+  const trees = stripTrees(onStreets, mapped, lamps);
   const { deckY } = walls(tile);
   furniture(tile, crossP, deckY);
   if (job.tile) highway(onStreets, strip, levelOf);
@@ -117,7 +120,8 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
       }
     }
 
-  const far = farTile(tile, trees);
+  const far = farTile(tile, trees.filter(t => !t.kind));
+  farWood(far, trees);
 
   // ---------- the finished tile ----------
   const fields = new Int8Array(job.core[2] * job.core[3] * 4 * 5),

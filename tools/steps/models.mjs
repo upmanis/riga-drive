@@ -1,6 +1,7 @@
 // The models that every tile shares, for base.pack.
 import * as P from '../props.mjs'; import * as U from '../furniture.mjs'; import * as e36 from '../car.mjs'; import { carving, prepare } from '../carvings.mjs'; import { load } from '../detailed.mjs'; import { M, Mesh, packV } from '../geom.mjs'; import { AIRFIELD_KINDS, airfieldCfg, airfieldModel } from '../airfield-models.mjs'; import { isKit, kitCfg, kitModel } from '../kit-models.mjs'; import { laimaClock } from '../laima.mjs'; import { monument, prepareMonument } from '../monument.mjs'; import * as SM from '../street-models.mjs'; import { CARS, MOVING, doorsOf, hung, isDoor, partsOf } from '../traffic/index.mjs'; import { tramInfo, tramParts } from '../traffic/tram.mjs'; import { Pack } from '../world-files.mjs';
 import { cfgOf, models as aircraftModels } from '../aircraft/index.mjs';
+import { isWood, woodCfg, woodModel } from '../strip-tree-models.mjs';
 /** names: every kind of thing that is placed somewhere; detailed: [folder, hash] of the buildings that bring models or carvings of their own */
 export async function run({ names, detailed }) {
   const own = {}; for (const [n] of detailed) Object.assign(own, (await load(n)).meshes?.());
@@ -14,6 +15,7 @@ export async function run({ names, detailed }) {
   for (const k of names) if (AIRFIELD_KINDS.includes(k)) { kinds[k] = airfieldModel(k); head.cfg[k] = airfieldCfg(k); } else if (isKit(k)) { kinds[k] = kitModel(k); head.cfg[k] = kitCfg(k); } else if (k.startsWith('sc_')) head.cfg[k] = { max: 240 }; // a carving further away is a pixel or two
   { const n = names.filter(k => k.startsWith('sc_')).sort(); await prepare(n.map(k => k.slice(3))); for (const k of n) kinds[k] = carving(k.slice(3)); }
   for (const k of names) if (k.startsWith('ac_')) { kinds[k] = aircraftModels(k.slice(3)); head.cfg[k] = cfgOf(k.slice(3)); } // aircraft and what serves them; the finest version comes late
+  for (const k of names) if (isWood(k)) { kinds[k] = woodModel(k); head.cfg[k] = woodCfg(k); } // trees along the road to the airport
   // carvings (sc_) and parked cars store indices as differences, which pack far better
   for (const [k, l] of Object.entries(kinds)) { const sc = k.startsWith('sc_'), late1 = k === 'monument' || (k.startsWith('ac_') && l[0].n > 1000), df = sc || late1 || k.startsWith('pk_') || isDoor(k), step = a => a.map((v, i) => v - (i > 2 ? a[i - 3] : 0)); const put = (to, list) => list.map(m => ({ v: to.add(packV(sc ? { n: m.n, v: m.v.map((v, i) => i % 14 === 6 || i % 14 === 7 ? 0 : v) } : m)), nv: m.n, i: to.add(df ? new Int32Array(step(m.i)) : new Uint32Array(m.i)), ni: m.i.length, ...(df ? { d: 1 } : {}) })); if (late1) { head.fine.meshes[k] = put(fine, l.slice(0, 1)); head.meshes[k] = put(base, l.slice(1)); } else if (isDoor(k)) head.late.meshes[k] = put(late, l); else head.meshes[k] = put(base, l); }
   return { parts: { data: Buffer.concat(base.bufs), doors: Buffer.concat(late.bufs), monument: Buffer.concat(fine.bufs) }, meta: head };
