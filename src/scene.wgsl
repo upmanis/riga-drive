@@ -370,6 +370,10 @@ fn shade(i: VO, ff: bool) -> FO {
   let blue = mix(1., .65, sunny) * mix(1., .5, sat((F.drift.w - 1.1) * 1.6) * (1. - F.par.y));
   amb = mix(vec3f(dot(amb, vec3f(.25, .6, .15))) * vec3f(1.02, 1., .97), amb, blue) * mix(1., 1.65, sunny);
   amb += gi * 1.15;
+  // late in the day the side of the sky where the sun is gives most of the light: without that, columns and cornices in the shade have no form
+  let late = sat((F.drift.w - 1.15) * 1.6) * (1. - F.par.y * .5);
+  let bright = dot(s.n, normalize(vec3f(F.sun.x, .35, F.sun.z))) * .5 + .5;
+  amb *= mix(1., .62 + .62 * bright, late * step(abs(N.y), .7));
   let aoc = max(vec3f(ao), ao * ((ao * (s.a * 2.04 - .33) - s.a * 4.79 + .64) * ao + s.a * 2.76 + .69));
   var c = da * amb * aoc; // sky light and bounced sunlight; light also bounces inside corners
   let nl = sat(dot(s.n, F.sun.xyz));
@@ -426,6 +430,7 @@ fn shade(i: VO, ff: bool) -> FO {
   }
   var spec = env * fr * mix(1., ao, .8);
   if (s.r > .5) { spec *= 1. - (s.r - .5) * 1.3; }
+  if (ground && puddle > 0.) { spec *= 1. - .35 * puddle * sst(.25, .05, nv); } // seen flat, a puddle is as bright as the sky and would look like paint
   if (ground) { spec *= mix(.35, 1., max(puddle, step(15.5, f32(mat)) * (1. - wet * .76))); }
   c += spec;
   if (s.coat > 0.) {

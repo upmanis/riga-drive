@@ -86,6 +86,7 @@ fn lampLight(c0: vec3f, i: VO, s: Sf, mat: u32, v: vec3f, da: vec3f, f0: vec3f, 
       at *= at / (d2 + select(6., 150., mast)); // no lamp is a point: a wall or a tree close to it must not burn out
       // the lamp of a mast throws more light to the sides than down, so that the road between two of them is nearly as bright as below one
       at *= select(80., 100. * sst(.12, .42, ln.y) / max(ln.y * ln.y * ln.y, .16), mast);
+      if (ground) { at *= mix(.25, 1., sst(.1, .9, s.ao)); } // the light of a lamp does not reach under a car either
       let col = select(vec3f(1., .62, .3), vec3f(1., .74, .46), mast) * at * F.par.y;
       c += col * da * sat(dot(s.n, ln)) / PI;
       if (!glass || ground) { c += col * ggx(s.n, v, ln, max(s.r, .14), f0) * .55; }
@@ -178,6 +179,9 @@ fn fog(c: vec3f, w: vec3f, d: vec3f, dist: f32) -> vec3f {
   let k = 1. - exp(-pow(dist * F.horizon.a, 1.35) * exp(-max(w.y, 0.) * .008));
   if (k < .0015) { return c; }
   // the sky at the horizon, so that the city fades into it without an edge
-  let fc = skySoft(normalize(vec3f(d.x, max(d.y, .02), d.z)), 3.);
+  var fc = skySoft(normalize(vec3f(d.x, max(d.y, .02), d.z)), 3.);
+  // at night the glow is behind the city: the haze in front of trees and banks is bluish grey
+  let far = sst(600., 1600., dist);
+  fc = mix(fc, dot(fc, vec3f(.3, .55, .15)) * vec3f(.72, .92, 1.3), F.par.y * (1. - .7 * far) * .85);
   return mix(c, fc, sat(k));
 }

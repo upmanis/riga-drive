@@ -90,7 +90,7 @@ function boughs(m, r, from, to, clumps, thick, lod) {
       const d = sub(q.c, p),
         l = Math.hypot(...d),
         // a branch rises, or at least does not fall steeply
-        cost = l * (1.5 - (0.9 * d[1]) / (l + 0.01));
+        cost = l * (1.9 - (1.45 * d[1]) / (l + 0.01));
       if (cost < least && l > 0.3) [least, at] = [cost, k];
     });
     const a = nodes[at].p,
@@ -113,13 +113,24 @@ function boughs(m, r, from, to, clumps, thick, lod) {
   for (let k = nodes.length - 1; k > 0; k--) nodes[nodes[k].up].load += nodes[k].load;
   const all = nodes[0].load,
     radius = n => Math.max(0.007, thick * Math.pow(n.load / all, 0.46));
-  for (let k = 1; k < nodes.length; k++) {
-    const n = nodes[k],
-      o = nodes[n.up],
-      R = radius(n);
-    if (lod && R < 0.022) continue;
-    // a side branch starts as thin as it is, inside the thicker one
-    stem(m, [[o.p, n.up === k - 1 ? Math.min(radius(o), R * 1.35) : R * 1.15], [n.p, R]], lod ? 3 : R > 0.07 ? 7 : R > 0.025 ? 5 : 3, BARK, k * 0.7);
+  // Each limb is one stem that runs on along the heaviest branch, so that it bends and gets thinner without a joint.
+  const next = new Map();
+  nodes.forEach((n, k) => {
+    if (k && n.load > (nodes[next.get(n.up)]?.load ?? 0)) next.set(n.up, k);
+  });
+  for (let k = 0; k < nodes.length; k++) {
+    if (k && next.get(nodes[k].up) === k) continue; // part of the limb below
+    const line = k ? [nodes[k].up, k] : [0];
+    while (next.has(line.at(-1))) line.push(next.get(line.at(-1)));
+    const thickest = radius(nodes[line[1]]),
+      points = [];
+    for (const [j, q] of line.entries()) {
+      // a side branch starts as thin as it is, inside the thicker one
+      const R = k && !j ? thickest * 1.15 : radius(nodes[q]);
+      if (lod && R < 0.022) break;
+      points.push([nodes[q].p, R]);
+    }
+    if (points.length > 1) stem(m, points, lod ? 3 : thickest > 0.07 ? 7 : thickest > 0.025 ? 5 : 3, BARK, k * 0.7);
   }
 }
 /** clumps: { c: centre, r: half sizes }. Sprays over the outside of all of them together, darker where clumps meet and underneath. */
@@ -132,6 +143,7 @@ function cover(m, r, clumps, o, lod) {
       1 / clumps.length,
     ),
     inside = (p, q) => Math.hypot((p[0] - q.c[0]) / q.r[0], (p[1] - q.c[1]) / q.r[1], (p[2] - q.c[2]) / q.r[2]);
+  const sprays = [];
   for (const q of clumps) {
     const [a, b, c] = q.r,
       area = 4.19 * (a * b + b * c + a * c),
@@ -157,8 +169,15 @@ function cover(m, r, clumps, o, lod) {
           for (const k of clumps) if (k !== q) open *= 0.45 + 0.55 * sat((inside(e, k) - 0.7) / 0.5);
           return [n, sat(open * (0.72 + 0.28 * sat(inside(e, q) * 1.6 - 0.6)))];
         };
-      spray(m, p, grow, face, s0 * (0.86 + keen * 0.3), kinds[(keen * 7.3 * kinds.length) % kinds.length | 0], [colour[0] * (tone + young), colour[1] * (tone + young * 0.5), colour[2] * tone], look);
+      sprays.push([p, grow, face, s0 * (0.86 + keen * 0.3), kinds[(keen * 7.3 * kinds.length) % kinds.length | 0], [colour[0] * (tone + young), colour[1] * (tone + young * 0.5), colour[2] * tone], look]);
     }
+  }
+  // a spray that hangs in the air with no others around it is left out
+  const near = s0 * 1.25;
+  for (const it of sprays) {
+    let n = 0;
+    for (const o of sprays) if (o !== it && Math.hypot(...sub(o[0], it[0])) < near && ++n > 2) break;
+    if (n > 2 || lod === 2) spray(m, ...it);
   }
 }
 

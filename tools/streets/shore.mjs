@@ -105,13 +105,14 @@ export function shore({ mesh, cut, water, ground, level, pond, deck }) {
   }
   /** a wall or a kerb along a line */
   function masonry(l) {
-    const P = thin(l);
+    const P = thin(l, 0.05, 2.5);
     let u = 0;
     const at = P.map((p, i) => {
       const q = p.like ?? p,
         n = inland(q),
         y = level(...q),
-        h = ground(...q),
+        // the pavement may rise behind the edge: the coping lies on top of it, not in it
+        h = Math.max(ground(...q), Math.min(ground(q[0] + n[0] * COPING, q[1] + n[1] * COPING), ground(...q) + 0.15)),
         wall = h - y > WALL,
         top = wall ? h + 0.035 : y + STANDS;
       if (i) u += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]);
