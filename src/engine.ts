@@ -1,10 +1,10 @@
 import type { EngineKind } from './vehicles';
 /** the kinds as numbers, for EngineCore.kind */
-export const KINDS: Record<EngineKind, number> = { six: 0, four: 1, diesel: 2, flat: 3, electric: 4, v8: 5 };
+export const KINDS: Record<EngineKind, number> = { six: 0, four: 1, diesel: 2, flat: 3, electric: 4, v8: 5, v12: 6 };
 /**
  * Engines, calculated sample by sample. The main one is a straight-six engine like the BMW M50 (2.5 litres, firing order 1-5-3-6-2-4), worked out from its working cycle; no recordings.
  * Each cylinder sends a pressure pulse into one of two exhaust branches (cylinders 1-3 and 4-6). The branches differ slightly in length, join, and pass a pipe and a silencer.
- * The four-cylinder petrol engine, the flat six, the V8 and the diesel are the same machine with other numbers; the diesel also knocks. The electric motor is a few tones that follow its turning.
+ * The four-cylinder petrol engine, the flat six, the V8, the V12 and the diesel are the same machine with other numbers; the diesel also knocks. The electric motor is a few tones that follow its turning.
  * A change of engine, and switching off, first fades out, so nothing clicks; every engine is built at the start, so nothing is allocated later.
  * The class must not refer to anything outside itself: its source text is loaded into the audio thread.
  */
@@ -33,6 +33,12 @@ export class EngineCore {
     this.voices[5] = { every: 90, tick: 45, order: [0, 4, 3, 1, 5, 2, 6, 7], gain: [1, .93, 1.06, .97, 1.05, .92, 1.02, .95], side: [0, 0, 0, 0, 1, 1, 1, 1], top: 7000,
       rest: .26, full: .9, rough: .1, width: 10, sway: .04, air: .9, rasp: 1.1, valves: .7, knock: 0, vol: 1.05, d: lines(.0046, .0058, .0149),
       bq: [bp(78, .9), bp(168, 1.6), bp(410, 1.8), bp(160, 1.5), bp(370, 2), bp(840, 2.2), bp(1700, .7), bp(4700, .9)] };
+    // V12 without turbochargers: a cylinder fires every 60 degrees, left and right bank in turn, so each branch hears an even straight six and both together
+    // sing an octave higher. The order of firing is 1-12-5-8-3-10-6-7-2-11-4-9, 1 to 6 on the left. Twelve small gulps of air, and four camshafts behind the seats.
+    this.voices[6] = { every: 60, tick: 30, order: [0, 11, 4, 7, 2, 9, 5, 6, 1, 10, 3, 8], gain: [1, .97, 1.03, .98, 1.02, .97, .98, 1.03, .97, 1.02, .98, 1.03],
+      side: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], top: 7600,
+      rest: .08, full: .92, rough: .05, width: 4, sway: .03, air: 1.7, rasp: .8, valves: .75, knock: 0, vol: 1,
+      d: lines(.0024, .0026, .0079), bq: [bp(168, .8), bp(385, 1.6), bp(790, 1.8), bp(310, 1.4), bp(720, 1.8), bp(1480, 2.1), bp(2700, .7), bp(6300, .9)] };
     this.v = this.voices[0]; this.d = this.v.d; this.bq = this.v.bq;
   }
   /** starts the wanted engine from rest */

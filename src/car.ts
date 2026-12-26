@@ -35,6 +35,7 @@ export class Car {
     if (!this.on) return; // nobody in it
     if (this.cycle) return ride(this, this.wld, dt, i);
     const P = this.profile, { a: A, b: B, tr: TR, wr: WR, cg: CG } = P, { mass: MASS, iz: IZ } = P.body;
+    const LA = P.ahead ? (A + B) * (1 - P.ahead) : A, LB = A + B - LA; // from the centre of mass to the axles
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); const [rideX, rideZ] = this.rides(dt, i); let u = (this.vx - rideX) * s + (this.vz - rideZ) * c, v = (this.vx - rideX) * c - (this.vz - rideZ) * s; // u forward, v towards local +x
     const au = Math.abs(u), lock = P.lock / (1 + (au / P.lockAt) ** 1.5) + P.lockLeast; this.steer += clamp(i.steer * lock - this.steer, -dt * P.lockRate, dt * P.lockRate);
     // surface grip under the car
@@ -43,17 +44,17 @@ export class Car {
     const ratios = P.gears, ratio = ratios[this.gear - 1] * P.final; this.rpm = Math.max(P.idle, Math.min(P.limit, au / WR * ratio * 9.549)) + (i.throttle && au < 4 ? P.launch * i.throttle * (1 - au / 4) : 0);
     this.shiftT -= dt; if (this.shiftT <= 0) { if (this.rpm > P.up && this.gear < ratios.length) { this.gear++; this.shiftT = P.shiftUp; } else if (this.rpm < P.down && this.gear > 1) { this.gear--; this.shiftT = P.shiftDown; } }
     const tq = P.torque(this.rpm); if (i.throttle) { if (u < -1) brake = i.throttle * 12000; else drive = i.throttle * tq * ratio * P.efficiency / WR * (this.shiftT > 0 ? .25 : 1); } if (i.brake) { if (this.reversing) drive = u > -P.reverse[1] ? -i.brake * P.reverse[0] : 0; else brake = i.brake * P.brake; }
-    const Fz = MASS * G, dl = this.ax * MASS * CG / (A + B); let Nf = Math.max(500, Fz * B / (A + B) - dl), Nr = Math.max(500, Fz * A / (A + B) + dl); const k = Math.max(au, 2.2), sg = u < -.3 ? -1 : 1;
+    const Fz = MASS * G, dl = this.ax * MASS * CG / (A + B); let Nf = Math.max(500, Fz * LB / (A + B) - dl), Nr = Math.max(500, Fz * LA / (A + B) + dl); const k = Math.max(au, 2.2), sg = u < -.3 ? -1 : 1;
     Nf = Math.max(1, Nf * this.springs.front);
     Nr = Math.max(1, Nr * this.springs.rear);
     const onRoad = this.springs.load;
     if (this.springs.air) this.rpm += (P.limit - this.rpm) * i.throttle * Math.min(1, this.springs.air * 4); // nothing holds the wheels back
-    const af = Math.atan2(v + A * this.w, k) - this.steer * sg, ar = Math.atan2(v - B * this.w, k), tyre = (a: number, N: number, m: number, C: number) => -m * N * Math.sin(1.45 * Math.atan(C * a));
+    const af = Math.atan2(v + LA * this.w, k) - this.steer * sg, ar = Math.atan2(v - LB * this.w, k), tyre = (a: number, N: number, m: number, C: number) => -m * N * Math.sin(1.45 * Math.atan(C * a));
     if (P.traction) drive = Math.min(drive, P.traction * mu * Math.min(P.front ? Nf / P.front : 1e9, P.front < 1 ? Nr / (1 - P.front) : 1e9)) * (1 - .8 * clamp((Math.abs(ar) - .12) / .15, 0, 1)); // traction control; it also takes power away while the tail slides
     const lim = (f: number, m: number) => clamp(f, -m, m), tyreRoll = au > .05 ? Math.sign(u) : 0; let Xf = -tyreRoll * brake * P.brakeFront + drive * P.front, Xr = -tyreRoll * brake * (P.id === 'e36' ? .38 : 1 - P.brakeFront) + drive * (1 - P.front); if (i.hand) Xr = -tyreRoll * mu * Nr * .8; Xf = lim(Xf, mu * Nf); Xr = lim(Xr, mu * Nr);
     const rem = (X: number, N: number) => Math.sqrt(Math.max(.06, 1 - (X / (mu * N)) ** 2)); let Yf = tyre(af, Nf, mu, P.stiff[0]) * rem(Xf, Nf), Yr = tyre(ar, Nr, mu * P.rear, P.stiff[1]) * (i.hand ? P.hand : rem(Xr, Nr));
     const fade = clamp(au / 2.2 + Math.abs(v), 0, 1); const cs = Math.cos(this.steer), sn = Math.sin(this.steer); this.slip = Math.max(Math.abs(ar) * clamp(au / 5, 0, 1), i.hand && au > 3 ? .4 : 0, brake > P.brake * .9 && au > 6 ? .2 : 0);
-    let Fu = Xf * cs - Yf * sn + Xr - P.drag * u * au - (grass ? P.rollGrass : P.roll) * tyreRoll * onRoad, Fv = Yf * cs + Xf * sn + Yr; let Mz = A * (Yf * cs + Xf * sn) - B * Yr;
+    let Fu = Xf * cs - Yf * sn + Xr - P.drag * u * au - (grass ? P.rollGrass : P.roll) * tyreRoll * onRoad, Fv = Yf * cs + Xf * sn + Yr; let Mz = LA * (Yf * cs + Xf * sn) - LB * Yr;
     { const out = i.hand || this.w * v > 0 ? 0 : clamp((Math.atan2(Math.abs(v), au) - .3) / .5, 0, 1), most = mu * G / Math.max(au, 4) * (1.15 - out * 1.15) /* with the handbrake off, a wide slide may not grow: the car straightens */, over = this.w - clamp(this.w, -most, most); Mz -= over * IZ * P.calm * onRoad; } // turning faster than the tyres could hold is a slide: calm it, so the tail steps out but does not spin round
     const g = this.wld, wheel = (lx: number, lz: number) => this.under(this.x + lx * c + lz * s, this.z - lx * s + lz * c, lx, lz, true); const hfl = wheel(-TR, A), hfr = wheel(TR, A), hrl = wheel(-TR, -B), hrr = wheel(TR, -B);
     Fu -= onRoad * MASS * G * clamp(((hfl + hfr) - (hrl + hrr)) / P.along, -.6, .6); Fv -= onRoad * MASS * G * clamp(((hfr + hrr) - (hfl + hrl)) / P.across, -.6, .6) * .6;

@@ -2,6 +2,7 @@
 import * as e36 from './car.mjs';
 import { CARS, hung } from './traffic/index.mjs';
 import * as superb from './traffic/superb.mjs';
+import * as kairosv12 from './traffic/kairosv12.mjs';
 
 /** from the wrist to the middle of a closed hand, as in src/cycle/rider.ts */ const PALM = 0.085;
 /** from this height of the floor on, they step up and the second foot leaves the road sooner, as in src/boarding.ts */ const STEP = 0.65;
@@ -11,7 +12,7 @@ import * as superb from './traffic/superb.mjs';
 export function seats({ body, wheel, board, rowOf, profile, Person, need }) {
   const G = { x: 0, y: 0, z: 0, yaw: 0 };
   const far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
-  const cars = [['e36', e36], ...[...CARS, superb].map(c => [c.SPEC.id, c])];
+  const cars = [['e36', e36], ...[...CARS, superb, kairosv12].map(c => [c.SPEC.id, c])];
   let worst = 0;
   const wear = (p, row) => {
     wheel.wearIn(p, row, G);

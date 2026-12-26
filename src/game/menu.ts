@@ -18,6 +18,7 @@ const NAMES: Record<string, [name: string, role?: Text]> = {
   vaz2106: ['VAZ-2106'],
   porsche911: ['Porsche 911 Turbo S'],
   gclass: ['Mercedes-AMG G 63'],
+  kairosv12: ['Kairos V12'],
 };
 
 /** taken by npm run car-pictures; a car without one is listed without a picture */

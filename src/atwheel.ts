@@ -8,9 +8,17 @@ import { glance } from './human/look';
 import { clamp, mix, type V3 } from './math';
 import type { Profile } from './vehicles';
 
+interface Place {
+  wheel: V3;
+  hips: number;
+  beside: number;
+  back: number;
+  /** in a car so low that they lie more than sit: how much lower the head is than above a back at .3, and the least height of the ankles, m */
+  low?: { head: number; feet: number };
+}
 /** Of each car: middle of the steering wheel; where the hips of the driver are, and of the one beside them, in z; trunk leaning back, rad.
  *  The wheels are those of `cabin` in tools/traffic/*.mjs and tools/car.mjs; hips are near the backrest, or as far from it as arms need. */
-const PLACES: Record<string, { wheel: V3; hips: number; beside: number; back: number }> = {
+const PLACES: Record<string, Place> = {
   e36: { wheel: [0.34, 0.92, 0.22], hips: 0.01, beside: 0.01, back: 0.3 },
   octavia: { wheel: [0.37, 0.86, 0.47], hips: 0.08, beside: 0.04, back: 0.3 },
   corolla: { wheel: [0.38, 0.88, 0.4], hips: 0.05, beside: 0.05, back: 0.3 },
@@ -21,6 +29,7 @@ const PLACES: Record<string, { wheel: V3; hips: number; beside: number; back: nu
   vaz2106: { wheel: [0.34, 0.86, 0.28], hips: -0.11, beside: -0.19, back: 0.3 },
   porsche911: { wheel: [0.36, 0.8, 0.24], hips: -0.15, beside: -0.16, back: 0.3 },
   gclass: { wheel: [0.4, 1.27, 0.37], hips: 0.02, beside: 0.02, back: 0.3 },
+  kairosv12: { wheel: [0.37, 0.74, 0.36], hips: 0.04, beside: 0.02, back: 0.55, low: { head: 0.055, feet: 0.2 } },
   superb: { wheel: [0.38, 0.88, 0.48], hips: 0.09, beside: 0.04, back: 0.3 },
 };
 /** how far up and how far ahead the rim goes for one metre along it, and its radius: like the models. The wheel of the van lies flatter */
@@ -91,7 +100,7 @@ export function rim(id: string, a: number, off = 0): V3 {
 }
 /** how high the ground of the rows is above that of the car: tall ones sink into the seat of a low one */
 const raised = (p: Person, P: Profile) =>
-  Math.min(P.door[2] - SEAT, P.tops.roof - CLEAR - (HIPS + SITS[+!!LOOKS[p.variant].woman]) * p.scale);
+  Math.min(P.door[2] - SEAT, P.tops.roof - CLEAR - (HIPS + SITS[+!!LOOKS[p.variant].woman] - (PLACES[P.id]?.low?.head ?? 0)) * p.scale);
 const seatOf = (P: Profile) => P.seatX ?? P.body.hw - 0.4;
 
 /** Somebody who sits in the car, as a row of cycle/rider.ts seen from it, in metres.
@@ -106,7 +115,8 @@ export function seatedIn(p: Person, P: Profile, side: number, wheel = 0, moved =
   const z = drives ? at.hips : at.beside;
   // hands of the one beside them lie on the thighs, one foot further ahead than the other
   const row = [x, y + HIPS * k, z, -at.back + moved[0], moved[1], moved[2]] as Row;
-  row.push(x + 0.12, y + 0.39 * k, z + 0.67, 0.3, x - 0.1, y + 0.39 * k, z + (drives ? 0.68 : 0.64), 0.25);
+  const feet = Math.max(y + 0.39 * k, at.low?.feet ?? 0);
+  row.push(x + 0.12, feet, z + 0.67, 0.3, x - 0.1, feet, z + (drives ? 0.68 : 0.64), 0.25);
   row.push(x + 0.12, y + 0.7 * k, z + 0.26, x - 0.11, y + 0.7 * k, z + 0.29);
   row.push(at.back * 1.75 - moved[0], drives ? 0.5 : 0.6, 0, 0, 0);
   if (drives) {

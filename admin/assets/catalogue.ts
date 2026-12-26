@@ -98,6 +98,7 @@ const ENGINES = {
   four: 'Hybrid, four cylinders',
   flat: 'Petrol, flat six, two turbochargers',
   v8: 'Petrol, V8, two turbochargers',
+  v12: 'Petrol, V12',
   diesel: 'Diesel',
   electric: 'Electric',
 };

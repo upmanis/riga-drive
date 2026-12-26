@@ -163,6 +163,28 @@ async function drive(vite) {
       sure = all.find(p => p.id === 'superb');
     // the G 63 is quick straight ahead (factory: 4.4 s, 240 km/h), but no match for the police car in a bend
     need(Math.abs(tall.sprint - 4.4) < 0.3 && Math.abs(tall.fast - 240) < 6, `The G 63 needs ${tall.sprint.toFixed(2)} s and reaches ${tall.fast.toFixed(0)} km/h`);
+    // the Kairos V12 is a fast car of the 1980s: about 5 s and 300 km/h; under power its tail steps out in a bend, but not for good
+    const twelve = all.find(p => p.id === 'kairosv12');
+    need(twelve, 'There is no Kairos V12');
+    const right = Math.abs(twelve.sprint - 5) < 0.25 && Math.abs(twelve.fast - 300) < 5;
+    need(right, `The Kairos V12 needs ${twelve.sprint.toFixed(2)} s and reaches ${twelve.fast.toFixed(0)} km/h`);
+    const K = PROFILES.kairosv12,
+      tail = new Car(wide),
+      slides = () => Math.abs(Math.atan2(tail.vx * Math.cos(tail.yaw) - tail.vz * Math.sin(tail.yaw), Math.max(tail.speed, 1)));
+    tail.take(K, null, 0, 0, 0);
+    tail.vz = 60 / 3.6;
+    let out = 0;
+    for (let k = 0; k < 180; k++) {
+      tail.step(1 / 120, { ...idle, throttle: 1, steer: 0.4 });
+      out = Math.max(out, slides());
+    }
+    for (let k = 0; k < 240; k++) tail.step(1 / 120, idle);
+    need(out > 0.2 && out < 1, `The tail of the Kairos V12 steps out by ${out.toFixed(2)} rad under power`);
+    need(slides() < 0.07, 'The Kairos V12 goes on sliding after the driver has lifted off');
+    tail.take(K, null, 0, 0, 0);
+    const [, front, , rear] = tail.matrices().map(m => m[13]);
+    const sizes = Math.abs(front - 0.318) < 0.001 && Math.abs(rear - 0.336) < 0.001;
+    need(sizes && tail.matrices().length === 7, 'The rear wheels of the Kairos V12 are not larger than those in front');
     need(tall.bend < sure.bend, `The G 63 holds ${tall.bend.toFixed(2)} g in a bend, the police car ${sure.bend.toFixed(2)}`);
     for (const p of all) {
       if (p === top) continue;
@@ -189,6 +211,13 @@ async function drive(vite) {
   car.reset(true); const cars = new Map(traffic.out.map(c => [c, [c.x, c.z]])), folk = crowd.folk.filter(p => p.here && !p.mine).map(p => [p, p.x, p.z]); need(cars.size, 'There are no other cars'); need(folk.length, 'There are no people');
   for (let k = 0; k < 6 && traffic.trams && !traffic.trams.bodies.length; k++) run(5); /* where no track is near they come after some seconds */ const trams = (traffic.trams?.bodies ?? []).map(b => [b, b.x, b.z]); if (H.trams && !place) need(trams.length, 'There are no trams'); /* elsewhere none may come near in this time */ run(10); const rode = trams.filter(([b, x, z]) => Math.hypot(b.x - x, b.z - z) > 3).length;
   need(traffic.out.some(c => c.spec.id === 'superb'), 'There is no police car');
+  // one red Kairos and one black one, and it is never parked, because parked cars come in any colour
+  const { FLEET } = await load('traffic'),
+    dark = [11, 12, 14].join(),
+    kairos = FLEET.filter(([id]) => id === 'kairosv12').map(([, colour]) => colour ?? 'red').sort().join();
+  need(kairos === '#0b0c0e,red' && FLEET.length === 20, `The Kairos V12 drives in ${kairos}, not in red and black, among ${FLEET.length} cars`);
+  for (const c of traffic.cars.filter(c => c.spec.id === 'kairosv12')) need(!c.paint || c.paint.join() === dark, `A Kairos V12 is painted ${c.paint}`);
+  need(!H.meshes.pk_kairosv12, 'A Kairos V12 is parked in the city');
   need(!traffic.view().beacons.length && !traffic.siren, 'The police car in traffic flashes or sounds its siren');
   const kept = onePerJunction([0, 30, 60].map(s => ({ s, phase: 2 }))).map(f => f.s).join();
   need(kept === '0,60', `Of tram lights at 0, 30 and 60 m those at ${kept} m stay, not 0 and 60`);

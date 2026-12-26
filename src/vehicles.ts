@@ -9,11 +9,12 @@ import { CYCLES, type Pace } from './cycle/profiles';
 export interface Shape { /** half width, half length, and how far the middle of the body lies in front of the middle of the axles */ hw: number; hl: number; zc: number; mass: number; /** resistance to turning */ iz: number }
 /** a part of the body as flat faces: outward direction (up, forwards) and distance */
 export interface Hull { hw: number; faces: number[][] }
-export type EngineKind = 'six' | 'four' | 'flat' | 'v8' | 'diesel' | 'electric';
+export type EngineKind = 'six' | 'four' | 'flat' | 'v8' | 'v12' | 'diesel' | 'electric';
 export interface Profile {
   /** as in SPEC of tools/traffic; 'e36' has a model of its own */ id: string; body: Shape;
   /** from the origin to the front and rear axle, half the track, wheel radius, height of the centre of mass */ a: number; b: number; tr: number; wr: number; cg: number;
   /** the rear axle, if its wheels are others than those in front */ back?: Axle;
+  /** share of the weight that rests on the front wheels while it stands; half if missing */ ahead?: number;
   /** torque (N m) at rpm; revs at rest and at most, to change up and down at, seconds each change takes, extra revs when pulling away */ torque: (rpm: number) => number; idle: number; limit: number; up: number; down: number; shiftUp: number; shiftDown: number; launch: number;
   /** one gear is enough for an electric car */ gears: number[]; final: number; efficiency: number; /** share of the drive that reaches the front wheels */ front: number; /** force and top speed backwards */ reverse: [number, number];
   /** force of the brakes, and their share in front */ brake: number; brakeFront: number;
@@ -150,6 +151,25 @@ const GCLASS: Profile = {
   tops: { bonnet: [.75, 1.27], roof: 1.96, boot: [-2.35, 1.95] }, door: [.87, .02, .93],
   cam: { near: [7, 2.6], far: [10.6, 3.9], bonnet: [1.05, 1.62] }, engine: 'v8',
 };
+const K = shape(2.23, 2.13, 1.94, 1490);
+/** 490 N m at 4800, 420 hp at 7000: it goes on pulling where others change up */
+const twelve = (rpm: number) => 490 * (1 - .667 * (rpm / 4800 - 1) ** 2);
+/**
+ * Kairos V12: an invented car, a two-seater of the 1980s with twelve cylinders before the rear axle, 420 hp, five gears changed by hand, rear drive, 42 : 58.
+ * No turbochargers and no traction control: it wants high revs, waits for each change of gear, and too much throttle in a bend brings the tail round.
+ * About 5.0 s to 100 km/h and 300 km/h.
+ */
+const KAIROSV12: Profile = {
+  id: 'kairosv12', seatX: .37, body: K, ...on(1.3, 1.6), wr: .318, back: { track: 1.6, wheelR: .336 }, cg: .44, ahead: .42,
+  torque: twelve, idle: 950, limit: 7600, up: 7350, down: 3300, shiftUp: .4, shiftDown: .16, launch: 2000,
+  gears: [3.1, 2.03, 1.48, 1.14, .9], final: 3.1, efficiency: .82, front: 0, reverse: [5600, 9], brake: 17500, brakeFront: .58,
+  grip: [.97, .84, .5], rear: 1.16, stiff: [11.4, 15], hand: .58, calm: 8, lock: .58, lockAt: 11, lockLeast: .035, lockRate: 2.9,
+  drag: .409, roll: 200, rollGrass: 620,
+  heave: [300, 26], pitching: [205, 19], rolling: [195, 18], dive: .0042, lean: .005,
+  hull: hull(K, [.54, 2.2, .235], .92, .68, [.95, .63, .39], 1.11, [1, -.57, 2.3]),
+  tops: { bonnet: [.85, .8], roof: 1.12, boot: [-.65, .93] }, door: [K.hw, -.02, .36],
+  cam: { near: [6, 1.75], far: [9.5, 2.9], bonnet: [1.15, 1.02] }, engine: 'v12',
+};
 /** every vehicle that can be driven, by id */
-export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, VAZ2106, PORSCHE911, GCLASS, ...CYCLES].map(p => [p.id, p]));
+export const PROFILES: Record<string, Profile> = Object.fromEntries([E36, OCTAVIA, COROLLA, BOLT, XC60, MODEL3, SPRINTER, SUPERB, VAZ2106, PORSCHE911, GCLASS, KAIROSV12, ...CYCLES].map(p => [p.id, p]));
 export const profile = (id: string): Profile => PROFILES[id] ?? E36;
