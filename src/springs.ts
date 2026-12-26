@@ -16,6 +16,7 @@ const G = 9.81;
 /** seconds over which the tyres even out bumps in the height map */ const EVEN = 0.05;
 /** in the air the nose slowly turns to where the car flies, per second twice, and turning dies down, per second */ const NOSE = 1.6;
 const CALM = 0.8;
+/** and it comes level sideways, so that it lands on its wheels, not on its doors */ const LEVEL = 5;
 /** furthest that it tips over, radians */ const TIP = 0.7;
 /** a landing slower than this is not heard or felt, m/s */ const SOFT = 1.2;
 
@@ -93,8 +94,12 @@ export class Springs {
       c.pitch = clamp(c.pitch, -TIP, TIP);
       c.vp = 0;
     }
-    c.vr += mix(-c.vr * CALM, spring(bank, c.roll, c.vr, P.rolling), Math.max(onF, onR)) * dt;
+    c.vr += mix(-c.roll * LEVEL - c.vr * CALM * 3, spring(bank, c.roll, c.vr, P.rolling), Math.max(onF, onR)) * dt;
     c.roll += c.vr * dt;
+    if (Math.abs(c.roll) > TIP) {
+      c.roll = clamp(c.roll, -TIP, TIP);
+      c.vr = 0;
+    }
     const soon = Math.min(1, dt / EVEN);
     this.front += (clamp((F * 2.5) / G, 0, 1) - this.front) * soon;
     this.rear += (clamp((R * 2.5) / G, 0, 1) - this.rear) * soon;

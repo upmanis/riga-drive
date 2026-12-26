@@ -4,10 +4,11 @@ const DT = 1 / 120;
 const G = 9.81;
 const idle = { throttle: 0, brake: 0, steer: 0, hand: false };
 
-/** `flat`: a world without height; `height`: that of the road, along z */
+/** `flat`: a world without height; `height`: that of the road along z, or at x and z if it takes two */
 export function jumps({ need, flat, Car, PROFILES }) {
   const over = (height, p, kmh, i = {}, each = () => {}, seconds = 8) => {
-    const c = new Car({ ...flat, land: (x, z) => height(z), groundH: (x, z) => height(z) });
+    const at = (x, z) => (height.length > 1 ? height(x, z) : height(z));
+    const c = new Car({ ...flat, land: at, groundH: at });
     c.take(p, null, 0, 0, 0);
     c.vz = kmh / 3.6;
     const got = { car: c, air: 0, longest: 0, high: 0, deep: 0, tilt: 0 };
@@ -18,8 +19,8 @@ export function jumps({ need, flat, Car, PROFILES }) {
       const { air } = c.springs;
       if (air) got.air += DT;
       got.longest = Math.max(got.longest, air);
-      got.high = Math.max(got.high, c.y - height(c.z));
-      got.deep = Math.max(got.deep, height(c.z) - c.y);
+      got.high = Math.max(got.high, c.y - at(c.x, c.z));
+      got.deep = Math.max(got.deep, at(c.x, c.z) - c.y);
       got.tilt = Math.max(got.tilt, Math.abs(c.pitch));
       if (air > 2 * DT) need(Math.abs((c.vy - was) / DT + G) < 0.01, `${p.id} does not fall freely`);
       was = c.vy;
@@ -65,6 +66,11 @@ export function jumps({ need, flat, Car, PROFILES }) {
   let thrown = 0;
   over(z => (z < 30 ? 0 : 3), PROFILES.e36, 60, {}, c => (thrown = Math.max(thrown, c.y - 3)));
   need(thrown < 0.5, `A wall in the height map throws a car ${thrown.toFixed(1)} m up`);
+  // a step under the wheels of one side at speed: it leans, but does not end on its doors
+  let lean = 0;
+  const step = (x, z) => (x < 0 && z > 30 && z < 45 ? 2 : 0);
+  over(step, PROFILES.e36, 80, {}, c => (lean = Math.max(lean, Math.abs(c.roll))));
+  need(lean > 0.1 && lean < 0.75, `Over a step on one side a car leans by ${lean.toFixed(2)}`);
   // off a quay: level until the edge, then down
   const quay = over(z => (z < 30 ? 2 : 0), PROFILES.e36, 60);
   need(quay.longest > 0.4 && quay.deep < 0.12, `Off an edge of 2 m a car falls for ${quay.longest.toFixed(2)} s and sinks in ${quay.deep.toFixed(2)} m`);
