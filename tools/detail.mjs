@@ -233,7 +233,11 @@ export class Kit {
         const cnt = clamp(round(o.w / 1.9), 1, 24), w = min(1.1, o.w / cnt - .35), h = min(1.4, o.h - .55), P = this.panes(S.windows.panes, w, h);
         for (let i = 0; i < cnt; i++) {
           const u = (i + .5) / cnt * o.w - o.w / 2;
-          this.put(`winY_rect_${P}`, o.x + o.n[1] * u + o.n[0] * .03, o.y + (o.h - h) / 2, o.z - o.n[0] * u + o.n[1] * .03, atan2(...o.n), [w / BW, h / BH, 1], T);
+          // under a slope: lower and smaller, or none
+          const fit = [[1, 1, .92], [1, .3, .92], [.8, .3, .92], [.65, .3, .92], [.5, .3, .8]].map(([k, low, part]) => [k, (o.h - h * k) / 2 * low, part]).find(([k, v, part]) => o.behind(u, v, w * k, h * k) >= part);
+          if (!fit) continue;
+          const [k, v] = fit;
+          this.put(`winY_rect_${P}`, o.x + o.n[1] * u + o.n[0] * .03, o.y + v, o.z - o.n[0] * u + o.n[1] * .03, atan2(...o.n), [w * k / BW, h * k / BH, 1], T);
         }
       }
     } else if (shape === 'pyramid' && A < 260 || shape === 'dome' && A < 160) { const h = S.roof_m ?? sqrt(A) * (shape === 'dome' ? .5 : .45); this.point(r, eave + .03, h, shape, col, mat); return; }
