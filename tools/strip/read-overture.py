@@ -89,6 +89,13 @@ def main():
         next_id[0] += 1
         return next_id[0]
 
+    def spans(r):
+        """the original ways of a street: number and the part of it, from 0 to 1"""
+        for s in r['sources']:
+            m = re.match(r'w(\d+)', s['record_id'] or '')
+            if s['dataset'] == 'OpenStreetMap' and m:
+                yield int(m[1]), *(s['between'] or (0, 1))
+
     def clean(tags):
         return {k: v for k, v in tags.items() if v is not None and not CONTACT.search(k) and not VALUE.search(v)}
 
@@ -165,6 +172,9 @@ def main():
         for l in ('road_flags', 'rail_flags', 'level_rules', 'road_surface', 'width_rules'):
             for v in r[l] or []:
                 cuts |= set(v['between'] or ())
+        for i, a, b in spans(r):
+            if str(i) in lanes:
+                cuts |= {a, b}
         g = shapely.from_wkb(r['geometry'])
         m = shapely.transform(g, lambda c: np.c_[(c[:, 0] - LON) * KX, -(c[:, 1] - LAT) * KZ])
         c, at = list(g.coords), [0]
@@ -219,8 +229,9 @@ def main():
             line = c[a:b + 1]
             id = first
             first = None
-            for i in ids:
-                tags.update(lanes.get(str(i), {}))
+            for i, u, v in spans(r):
+                if u <= t <= v:
+                    tags.update(lanes.get(str(i), {}))  # null takes a tag away, see clean
             way(line[::-1] if turn else line, clean(tags), id)
 
     # buildings with their numbers, then everything else that has an extent
