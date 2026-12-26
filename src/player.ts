@@ -8,6 +8,8 @@ interface Target { car?: Vehicle; parked?: ParkedCar; /** somebody sits in it */
 export class Player {
   mode: 'drive' | 'foot' | 'busy' = 'drive'; walker: Walker; focus: Focus; /** the car last driven, to which R leads back */ vehicle: Vehicle | null = null; private doing: Takeover | Mount | Dismount | Tumble | Bailout | null = null; /** what E would do on foot */ target: Target | null = null; private look = 0; private tried = false;
   /** the camera has to follow: a short way, or all at once */ moved: (cut: boolean) => void = () => {}; sound: (what: 'door' | 'open' | 'grab' | 'lift') => void = () => {};
+  /** cars the player has driven before */ private known = new WeakSet<Vehicle>();
+  /** the player drives off in a car that is not theirs */ stole: (c: Vehicle) => void = () => {};
   /** everything about bicycles */ riding: Riding;
   /** the officers in police cars */ crew: Crew;
   constructor(private W: World, private car: Car, private traffic: Traffic, private crowd: Crowd, private bikes: Bikes) { this.walker = new Walker(W, crowd, () => [...traffic.solids(), ...bikes.boxes()].filter(o => Math.abs(o.y - crowd.me.y) < 3) /* not those on the bridge overhead */); this.riding = new Riding({ W, walker: this.walker, crowd, traffic, bikes }, car, what => this.sound(what)); this.focus = new Focus(car); traffic.focus = crowd.focus = this.focus;
@@ -24,9 +26,10 @@ export class Player {
   use() { if (this.mode === 'drive') this.leave(); else if (this.mode === 'foot') { this.look = 0; this.tried = false; this.aim(); if (this.target) this.enter(this.target); } }
   private leave() {
     if (this.car.cycle) return this.riding.stop();
+    if (this.car.springs.air > 0.1 || this.car.above.perched) return; // not in the air, nor on top of another car: an empty car keeps to the road
     const c = this.car, P = c.profile; if (Math.hypot(c.vx, c.vz) > STOP) return this.bail(); this.crowd.me.y = c.y; const me = { x: c.x, z: c.z, yaw: c.yaw, ...P.body }, [hw, hl, zc] = [me.hw + .45, me.hl + .5, me.zc], ok = (a: number, b: number) => { const [x, z] = from(c, a, b); return this.walker.free(x, z, me); };
     const doors = [1, -1].filter(s => ok(s * hw, P.door[1])), spot = doors.length ? null : [[hw, hl + zc], [-hw, hl + zc], [hw, zc - hl], [-hw, zc - hl], [0, zc - hl], [0, zc + hl]].find(([a, b]) => ok(a, b)); if (!doors.length && !spot) return; // walled in on all sides
-    this.riding.last = null; const [x, z] = spot ? from(c, spot[0], spot[1]) : from(c, doors[0] * seatX(P), P.door[1]), v = this.vehicle = this.traffic.leave(); this.crowd.appear(this.crowd.me, x, z, c.yaw, c.y); this.focus.of = this.walker; this.walker.put(x, z, c.yaw); this.mode = 'foot'; this.moved(false); const side = doors.map(s => [s, this.room(v, s)]).find(q => q[1]); if (spot || !side) { if (!spot) this.walker.put(...from(c, doors[0] * hw, P.door[1]), c.yaw); this.sound('door'); return; } this.mode = 'busy'; this.doing = new Takeover(v, side[0], side[1], true, this.walker, this.crowd, this.traffic, this.sound, this.crew);
+    this.riding.last = null; const [x, z] = spot ? from(c, spot[0], spot[1]) : from(c, doors[0] * seatX(P), P.door[1]), v = this.vehicle = this.traffic.leave(); this.known.add(v); this.crowd.appear(this.crowd.me, x, z, c.yaw, c.y); this.focus.of = this.walker; this.walker.put(x, z, c.yaw); this.mode = 'foot'; this.moved(false); const side = doors.map(s => [s, this.room(v, s)]).find(q => q[1]); if (spot || !side) { if (!spot) this.walker.put(...from(c, doors[0] * hw, P.door[1]), c.yaw); this.sound('door'); return; } this.mode = 'busy'; this.doing = new Takeover(v, side[0], side[1], true, this.walker, this.crowd, this.traffic, this.sound, this.crew);
   }
   /** Out of a car that moves, see bailout.ts. */
   private bail() {
@@ -40,6 +43,7 @@ export class Player {
     }
     this.riding.last = null;
     const v = this.vehicle = this.traffic.leave();
+    this.known.add(v);
     this.crowd.appear(this.crowd.me, c.x, c.z, c.yaw, c.y);
     this.focus.of = this.walker;
     this.mode = 'busy';
@@ -76,6 +80,19 @@ export class Player {
     if (b) return this.saddle(b, 1, cut);
     this.doing = null; const v = c ?? (this.vehicle && this.traffic.left.includes(this.vehicle) ? this.vehicle : this.traffic.left.find(q => q.spec.id === 'e36')); if (!v) { this.mode = 'foot'; return; }
     this.crowd.me.here = false; this.crowd.me.act = null; this.target = null; this.vehicle = null; this.riding.last = null; this.traffic.take(v); this.focus.of = this.car; this.mode = 'drive'; this.moved(cut);
+    if (!cut && v.spec.id !== 'e36' && !this.known.has(v)) this.stole(v);
+  }
+  /** The police let the player go: at this place, in their own car. */
+  release(x: number, z: number, yaw: number) {
+    this.seat();
+    if (this.car.cycle) this.riding.drop();
+    this.traffic.alarm = false;
+    this.traffic.left = this.traffic.left.filter(c => c.spec.id !== 'e36');
+    this.vehicle = this.riding.last = null;
+    this.focus.of = this.car;
+    this.mode = 'drive';
+    this.car.take(profile('e36'), null, x, z, yaw);
+    this.moved(true);
   }
   /** Rides off on a bicycle, with this foot on the road first. */
   private saddle(b: Free, side: number, cut: boolean) {

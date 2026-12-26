@@ -42,8 +42,9 @@ const RAYS = Array.from({ length: 40 }, (_, k) => {
   const r = Math.sqrt(1 - y * y);
   return [Math.cos(a) * r, y, Math.sin(a) * r];
 });
-/** Darkens corners that lie in a fold, under an arm or in a sleeve: `t` becomes the share of the sky they see, 0 to 1. */
-export function hollows(tris, which) {
+/** Darkens corners that lie in a fold, under an arm or in a sleeve: `t` becomes the share of the sky they see, 0 to 1. `reach`: how far something
+ *  may be to take light away, m; `tell`: what else to do with that share */
+export function hollows(tris, which, reach = REACH, tell = (v, sees) => (v.t = told(sees))) {
   const cells = new Map();
   const cell = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
   for (const t of tris) {
@@ -59,7 +60,7 @@ export function hollows(tris, which) {
   }
   /** how far it is to the next surface in this direction */
   const hit = (o, d) => {
-    let best = REACH;
+    let best = reach;
     let last = -1;
     for (let s = 0; s < best + CELL; s += CELL / 2) {
       const k = cell(...o.map((q, r) => Math.floor((q + d[r] * s) / CELL)));
@@ -85,6 +86,8 @@ export function hollows(tris, which) {
     }
     return best;
   };
+  // a lid is thin: whoever begins far above the eye would look over it
+  const above = reach < REACH ? 0.0008 : 0.003;
   const known = new Map();
   for (const t of tris) {
     if (!which(t)) continue;
@@ -95,11 +98,11 @@ export function hollows(tris, which) {
         const n = unit(v.n);
         const x = unit(Math.abs(n[1]) < 0.9 ? [n[2], 0, -n[0]] : [0, -n[2], n[1]]);
         const y = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]];
-        const o = v.p.map((q, r) => q + n[r] * 0.003);
-        sees = RAYS.reduce((q, [a, b, c]) => q + hit(o, unit(n.map((m, r) => x[r] * a + m * b + y[r] * c))) / REACH, 0) / RAYS.length;
+        const o = v.p.map((q, r) => q + n[r] * above);
+        sees = RAYS.reduce((q, [a, b, c]) => q + hit(o, unit(n.map((m, r) => x[r] * a + m * b + y[r] * c))) / reach, 0) / RAYS.length;
         known.set(key, sees);
       }
-      v.t = told(sees);
+      tell(v, sees);
     }
   }
 }

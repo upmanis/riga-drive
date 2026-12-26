@@ -20,6 +20,7 @@ struct Frame {
   own: vec4f,      // 1 if somebody sits in the E36: without a driver its tail lamps are out; how much a covered sky is shaded, see dome in bounce.wgsl; how much the lens flares, see flare.wgsl; how many of the beacons are used
   beacons: array<vec4f, 4>, // police cars with their blue and red lamps on: x, y, z, yaw
   mirrorVP: mat4x4f, // vpNJ of the frame in which the mirror image was drawn, some frames ago at most
+  clock: vec4f,    // the hour of the day that clocks show
 };
 const PI = 3.14159265;
 fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }

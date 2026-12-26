@@ -1,5 +1,7 @@
 import { coast } from './coast';
+import { hangs } from './springs';
 import { calliper, partsOf, type Axle } from './axles';
+import { topsOf, type Box } from './above';
 import type { Car } from './car';
 import type { Place3 } from './focus'; import { World } from './world'; import type { Lane } from './streets';
 import { FLESH } from './impact'; import type { Trams } from './trams'; import type { CycleShape } from './cycle/cycle'; import { profile, type Profile } from './vehicles'; import { clamp, cross, mul, norm, type M4, type V3 } from './math';
@@ -11,7 +13,7 @@ const specOf = ({ id, body: B, a, b, tr, wr, tops }: Profile): Spec => ({ id, na
 /** What the renderer needs: the matrices of each car (body, then its parts), its lamps and its outline. */
 export interface TrafficView { ids: string[]; /** its first matrix */ first: number[]; /** the models, and how many of each; the body first */ parts: [string, number][][]; /** whose matrix it is */ owner: number[]; /** those with a shadow on the road, and headlights that light it */ lit: number[]; /** for each matrix, the colour of its paint or cloth, 0 to 255 each, or none for the model's own */ paint: (number[] | null)[]; mats: M4[]; /** see view() */ lamps: number[]; /** eight numbers each: x, y, z, yaw, half width, front, rear, and its state: 1 braking, 2 lights off, 4 lights on also by day */ at: number[]; /** the E36 where it stands without a driver; it has a model of its own, so it is not among the others */ e36: { mats: M4[]; pos: V3; yaw: number; brake: number; /** a door moves: drawn with open doorways */ open: boolean } | null; /** lit lamps of the traffic lights, one number per phase: 1 green, 2 amber, 4 red */ lights: number[]; /** four numbers for each police car with flashing lamps: x, y, z, yaw */ beacons: number[] }
 /** anything that can be hit: an upright box with weight; zc = middle of the box, measured from the axles */
-interface Body { x: number; y?: number; z: number; yaw: number; vx: number; vz: number; w: number; hw: number; hl: number; zc: number; mass: number; iz: number }
+interface Body { tops?: Profile['tops']; x: number; y?: number; z: number; yaw: number; vx: number; vz: number; w: number; hw: number; hl: number; zc: number; mass: number; iz: number }
 interface Point { x: number; z: number; v: number; /** direction of travel */ ux: number; uz: number; /** -1 left, 1 right, while turning off */ turn: number; /** phase of the traffic lights to stop at here */ stop?: number; /** it passes under a bridge somewhere near here */ under: boolean }
 const SPARE = 6 /* cars without a driver besides the E36: the renderer has room for one more, the one being driven */, REACH = 260 /* metres from the player before a car is moved closer */, FAR = 240 /* the furthest a car is put */, START = 170 /* the same at the start and after a jump */, JUMP = 25 /* metres in one step that only a jump covers */, CLEAR = 200 /* from here on a car is too small for its appearing to be noticed */, LOOK = 3.2 /* seconds looked ahead for crossing traffic */, ACROSS = 30 /* metres from a stop line to the far side of a large junction */, WATCH = 2.5 /* and for the player on foot */, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Whether a row of vehicles, each standing behind the next, leads back to where it began. */
@@ -20,7 +22,7 @@ export function ring(o: Body | null, own: (o: Body) => boolean) { for (let k = 0
 export function lightsAt(time: number, phase: number) { const t = (time + (phase >> 1) * 11 + (phase & 1) * 22) % 44; return t < 13 ? 1 : t < 16 ? +(t % 1 < .5) : t < 19 ? 2 : t < 43 ? 4 : 6; }
 /** The cars on the streets: model and paint. Twenty, and twenty couriers, are the most the renderer has room for (CARS there). */
 /** This one has blue and red lamps on its roof. They are off until the player drives it and switches them on. It comes first in FLEET, so the others give way to it. */ const POLICE = 'superb';
-const FLEET: [string, string?][] = [[POLICE], ['octavia'], ['corolla'], ['xc60'], ['model3'], ['sprinter'], ['corolla', '#d9dcdd'], ['porsche911'], ['sprinter', '#f0f1f1'], ['corolla', '#23436e'], ['bolt'], ['xc60', '#17181a'], ['model3', '#7d1218'], ['bolt'], ['sprinter', '#28405f'], ['octavia'], ['vaz2106'], ['model3', '#23436e'], ['xc60', '#eceeee'], ['bolt']];
+const FLEET: [string, string?][] = [[POLICE], ['octavia'], ['corolla'], ['xc60'], ['model3'], ['sprinter'], ['corolla', '#d9dcdd'], ['porsche911'], ['sprinter', '#f0f1f1'], ['corolla', '#23436e'], ['bolt'], ['xc60', '#17181a'], ['model3', '#7d1218'], ['bolt'], ['gclass'], ['octavia'], ['vaz2106'], ['model3', '#23436e'], ['xc60', '#eceeee'], ['bolt']];
 /** as many couriers on bicycles as there are cars */ const COURIERS = FLEET.length;
 /** Colours of their turbans, jackets and bicycles. No two couriers of forty have the same turban and jacket. */
 const TURBANS = ['#e8871e', '#1f3f8f', '#a3182c', '#e3b51f', '#f1ece0', '#0f6e74', '#c93a6f', '#5a2d82', '#20242b', '#7fb4d6'], JACKETS = ['#2b3038', '#8c2a24', '#23406b', '#c9b48c', '#3f5a35', '#d0d3d6', '#6b4a2e', '#c8741c'], BIKES = ['#24272b', '#b3201f', '#1f5fa8', '#e9eaea', '#d9a514', '#3c7f86', '#7a7f85'];
@@ -31,19 +33,44 @@ interface Spot { lane: Lane; s: number; x: number; z: number }
 export class Vehicle implements Body {
   /** how far its front doors are open, left and right, in radians */ open = [0, 0]; /** nobody at the wheel: it stands, can be pushed, and never drives by itself */ driverless = false; /** the driver has jumped out: it rolls on, see coast.ts */ rolling = false; /** one body of a tram: it follows the rails, whatever hits it, see trams.ts */ rails = false; /** the player has hold of its door: it stands still */ held = false;
   /** somebody else moves it, with the physics of the player's car, and its lamps flash: see game/chase.ts */ pilot: { step(dt: number): void } | null = null;
+  /** the police car's physics, while it has them: it can fly */ flies: Car | null = null;
+  /** heights of its bonnet, roof and boot, for what comes down on it */ tops: Profile['tops'];
+  /** its pitch and roll without what braking and bends add, as in springs.ts */ leans: [number, number] | null = null;
   x = 0; z = 0; yaw = 0; vx = 0; vz = 0; w = 0; hw: number; hl: number; zc: number; mass: number; iz: number;
   /** without a driver: the matrices last shown, which it keeps while the ground around it is not loaded; seconds it has not moved; how much further its rear wheels have turned than its front ones */ shown: M4[] | null = null; calm = 0; lag = 0;
   y = 0; pitch = 0; roll = 0; v = 0; acc = 0; steer = 0; spin = 0; brake = false; /** seconds left of sliding and standing after a collision */ loose = 0; /** at a red light, or behind somebody who is */ wait = false; /** who it stands behind */ after: Body | null = null; dodge = 0; dodgeTo = 0; still = 0; push = 0; back = 0; /** seconds left of making room for a tram: first it goes back, then it waits */ yield = 0; goal = 0; blink = 0; lost = false; /** not on the streets: there is no loaded lane for it at the moment */ off = true;
   /** place of the left pedal, 0 at the top */ crank = 0; /** which courier he is */ slot = 0; /** how fast it turns, rad/s, and while he rolls without pedalling, how far it still has to go until the pedals are level; -1 when pedalling */ cadence = 0; rest = -1; /** 0 riding, 1 standing with his right foot on the road */ stand = 0; /** hit too hard by the player: he stays where he fell */ dead = false; /** the hardest blow, m/s; seconds he has been bleeding on one spot; blood left to smear while he slides */ hurt = 0; pool = 0; smear = 1; /** how far he has fallen over, 0 to 1, and to which side */ tip = 0; fell = 0; /** the most he rides, m/s */ top = 99; /** metres to the right of the lane's middle */ edge = 0; /** a courier's clothes */ jacket: number[] | null = null; turban: number[] | null = null; /** the courier it is passing */ passing: Vehicle | null = null;
   path: Point[] = []; lane!: Lane; /** place on the path, in metres; points are a metre apart */ s = 0;
-  constructor(public spec: Spec, public rank: number, public paint: number[] | null = null) { this.hw = spec.width / 2; this.hl = (spec.front + spec.rear) / 2; this.zc = (spec.front - spec.rear) / 2; this.mass = spec.mass; this.iz = spec.mass * ((2 * this.hl) ** 2 + spec.width ** 2) / 12; if (spec.cycle) { this.edge = EDGE; this.top = 4.6 + rank * 7 % 10 * .16; this.crank = rank; } }
+  constructor(public spec: Spec, public rank: number, public paint: number[] | null = null) { this.hw = spec.width / 2; this.hl = (spec.front + spec.rear) / 2; this.zc = (spec.front - spec.rear) / 2; this.mass = spec.mass; this.iz = spec.mass * ((2 * this.hl) ** 2 + spec.width ** 2) / 12; this.tops = topsOf(spec.id, spec.height); if (spec.cycle) { this.edge = EDGE; this.top = 4.6 + rank * 7 % 10 * .16; this.crank = rank; } }
 }
 /** Other cars: they follow the lanes, keep their distance, give way, brake for the player and can be crashed into. */
 export class Traffic {
   cars: Vehicle[] = []; /** those on the streets */ out: Vehicle[] = []; private think = 0; private near = new Set<number>(); private time = 0;
   /** the player's car struck a courier: how hard, where, and which way he is thrown; the blood is in crowd.ts */ struck: (c: Vehicle, v: number, x: number, z: number, nx: number, nz: number) => void = () => {};
   /** none: no cars on the streets, only those the player leaves there */
-  constructor(private wld: World, private me: Car, private specs: Spec[] = [], private rnd: () => number = Math.random, none = false) { this.focus = me; if (none) return; this.cars = FLEET.flatMap(([id, c]) => { const s = specs.find(q => q.id === id); return s ? [{ s, c }] : []; }).map(({ s, c }, i) => new Vehicle(s, i, c ? rgb(c) : null)); const bike = specs.find(q => q.cycle); if (bike) for (let k = 0; k < COURIERS; k++) { const c = new Vehicle(bike, this.cars.length, rgb(BIKES[(k * 5 + (k / 10 | 0)) % BIKES.length])); c.slot = k; c.jacket = dye(JACKETS[k * 3 % JACKETS.length]); c.turban = dye(TURBANS[k % TURBANS.length]); this.cars.push(c); } for (const c of this.cars) this.place(c, true); }
+  constructor(private wld: World, private me: Car, private specs: Spec[] = [], private rnd: () => number = Math.random, none = false) { this.focus = me; me.above.others = () => this.roofs(me); if (none) return; this.cars = FLEET.flatMap(([id, c]) => { const s = specs.find(q => q.id === id); return s ? [{ s, c }] : []; }).map(({ s, c }, i) => new Vehicle(s, i, c ? rgb(c) : null)); const bike = specs.find(q => q.cycle); if (bike) for (let k = 0; k < COURIERS; k++) { const c = new Vehicle(bike, this.cars.length, rgb(BIKES[(k * 5 + (k / 10 | 0)) % BIKES.length])); c.slot = k; c.jacket = dye(JACKETS[k * 3 % JACKETS.length]); c.turban = dye(TURBANS[k % TURBANS.length]); this.cars.push(c); }
+    this.usual = this.cars.map(({ spec, paint }) => ({ spec, paint }));
+    for (const c of this.cars) this.place(c, true);
+  }
+  /** the player's car and a police car hit each other: how fast the player drove into it, m/s; less than 0 if they were driving away */
+  rammed: (c: Vehicle, v: number) => void = () => {};
+  /** what each of `cars` is when no more police than usual is about, by rank */
+  private usual: { spec: Spec; paint: number[] | null }[] = [];
+  /** Another car takes the place of this one, which nobody sees: a police car, or without `spec` the usual one. It comes onto the streets like all others. */
+  trade(c: Vehicle, spec?: Spec) {
+    const i = this.cars.indexOf(c),
+      was = this.usual[c.rank];
+    if (i < 0) return null;
+    const n = (this.cars[i] = new Vehicle(spec ?? was.spec, c.rank, spec ? null : was.paint));
+    c.off = true;
+    c.pilot = c.flies = null;
+    this.out = this.cars.filter(o => !o.off);
+    return n;
+  }
+  /** a police car that is only there because the player is wanted */
+  extra(c: Vehicle) {
+    return c.spec.id === POLICE && this.usual[c.rank]?.spec.id !== POLICE;
+  }
   /** a courier was knocked off his balance, by the player or by a car or tram: he falls off, see cycle/knocked.ts */
   felled: (c: Vehicle, player: boolean) => void = () => {};
   private set(c: Vehicle, off: boolean) { if (c.off === off) return; c.off = off; this.out = this.cars.filter(o => !o.off); }
@@ -56,7 +83,7 @@ export class Traffic {
     this.alarm = false;
     const m = this.me, c = this.idle(m.profile, m.paint, m.x, m.z, m.yaw); c.y = m.y; c.pitch = m.pitch; c.roll = m.roll; c.vx = m.vx; c.vz = m.vz; c.w = m.w; c.v = m.speed; c.steer = m.steer; c.spin = m.spin; c.lag = m.spinR - m.spin; m.on = false; m.braking = m.reversing = false; m.hit = m.scrape = 0; m.hits.length = 0; this.shape(c); this.keep(c); return c; }
   /** The driver has been pulled out: this car no longer belongs to the traffic, which gets another one out of sight. */ empty(c: Vehicle) {
-    const i = this.cars.indexOf(c); if (i < 0) return; this.cars[i] = new Vehicle(c.spec, c.rank, c.paint); this.out = this.cars.filter(o => !o.off); c.driverless = true; c.pilot = null; c.brake = c.wait = c.lost = false; c.loose = c.blink = c.goal = c.acc = c.back = c.push = c.still = c.dodge = c.dodgeTo = c.calm = 0; c.path = []; c.passing = null; this.shape(c); this.keep(c); }
+    const i = this.cars.indexOf(c); if (i < 0) return; this.cars[i] = new Vehicle(c.spec, c.rank, c.paint); this.out = this.cars.filter(o => !o.off); c.driverless = true; c.pilot = c.flies = null; c.brake = c.wait = c.lost = false; c.loose = c.blink = c.goal = c.acc = c.back = c.push = c.still = c.dodge = c.dodgeTo = c.calm = 0; c.path = []; c.passing = null; this.shape(c); this.keep(c); }
   /** A courier loses his bicycle: another in his clothes comes once he has gone, see cycle/afoot.ts. */
   unseat(c: Vehicle) {
     const i = this.cars.indexOf(c);
@@ -116,10 +143,10 @@ export class Traffic {
   /** Places on a lane, ten metres apart, where a car can be put. Worked out once for each loaded lane. */ private spots = new WeakMap<Lane, Spot[]>();
   private spread(L: Lane) { let l = this.spots.get(L); if (l) return l; this.spots.set(L, l = []); let s = 0, due = 0; for (let i = 0; i + 3 < L.p.length; i += 2) { const x = L.p[i], z = L.p[i + 1], dx = L.p[i + 2] - x, dz = L.p[i + 3] - z, len = Math.hypot(dx, dz) || 1; for (; due < s + len; due += 10) if (!L.stop || due > L.stop[0] || due < L.stop[0] - 30) /* never right in front of a red light */ l.push({ lane: L, s: due, x: x + dx * (due - s) / len, z: z + dz * (due - s) / len }); s += len; } return l; }
   /** Puts a car on a free lane: at the start anywhere around the player, later only where the player cannot see it appear, and mostly up ahead when the player is moving. False: no such place now, the car stays as it was. */
-  place(c: Vehicle, first = false) { if (this.away(c)) return false; const me = this.focus, fast = Math.hypot(me.vx, me.vz), ux = fast > 1 ? me.vx / fast : 0, uz = fast > 1 ? me.vz / fast : 0, lead = clamp((fast - 4) / 10, 0, 1), near = first ? 22 : 70 + fast, wide = first ? START : FAR; const found: { q: Spot; order: number; dx: number; dz: number; d: number }[] = [];
-    for (const L of this.wld.streets.all) for (const q of this.spread(L)) { const dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz); if (d < near || d > wide || !this.wld.here(q.x, q.z) || this.out.some(o => o !== c && Math.hypot(o.x - q.x, o.z - q.z) < (o.spec.cycle || c.spec.cycle ? 14 : 24)) || this.left.some(o => Math.hypot(o.x - q.x, o.z - q.z) < 14) || this.rail.some(o => Math.hypot(o.x - q.x, o.z - q.z) < 18)) continue; const ahead = (dx * ux + dz * uz) / d; if (!first && fast > 6 && ahead < 0) continue; /* it would be left behind at once */ found.push({ q, dx, dz, d, order: this.rnd() - lead * ahead }); }
+  place(c: Vehicle, first = false, /** metres it would drive from there to the player: the shortest way wins, also from behind them; see game/chase.ts */ soon?: (L: Lane, s: number) => number) { if (this.away(c)) return false; const me = this.focus, fast = Math.hypot(me.vx, me.vz), ux = fast > 1 ? me.vx / fast : 0, uz = fast > 1 ? me.vz / fast : 0, lead = clamp((fast - 4) / 10, 0, 1), near = first ? 22 : soon ? 55 : 70 + fast, wide = first ? START : FAR; const found: { q: Spot; order: number; dx: number; dz: number; d: number }[] = [];
+    for (const L of this.wld.streets.all) for (const q of this.spread(L)) { const dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz); if (d < near || d > wide || !this.wld.here(q.x, q.z) || this.out.some(o => o !== c && Math.hypot(o.x - q.x, o.z - q.z) < (o.spec.cycle || c.spec.cycle ? 14 : 24)) || this.left.some(o => Math.hypot(o.x - q.x, o.z - q.z) < 14) || this.rail.some(o => Math.hypot(o.x - q.x, o.z - q.z) < 18)) continue; const ahead = (dx * ux + dz * uz) / d; if (!first && !soon && fast > 6 && ahead < 0) continue; /* it would be left behind at once */ found.push({ q, dx, dz, d, order: soon ? soon(L, q.s) * (1 - lead * ahead * .3) : this.rnd() - lead * ahead }); }
     found.sort((a, b) => a.order - b.order); let left = 24; const { path, lane, s, dodge, dodgeTo, still, push, back, lost } = c; // rays cost time: try a few now, others a tenth of a second later
-    for (const { q, dx, dz, d } of found) { if (!first && d < CLEAR) { if (!left--) break; if (this.wld.ray(me.x, me.z, dx / d, dz / d, d) > d - 6) continue; }
+    for (const { q, dx, dz, d } of found) { const back = soon && fast > 8 && d > 80 && (dx * ux + dz * uz) / d < -.8; /* nobody looks there */ if (!first && d < CLEAR && !back) { if (!left--) break; if (this.wld.ray(me.x, me.z, dx / d, dz / d, d) > d - 6) continue; }
       this.start(c, q.lane, q.s); if (this.ends(c)) continue; /* the city further on is not loaded */ const p = c.path[Math.floor(c.s)]; [c.x, c.z] = this.at(c, c.s); c.yaw = Math.atan2(p.ux, p.uz); c.v = Math.min(p.v * .8, c.top); c.tip = c.fell = c.stand = c.hurt = c.pool = 0; c.dead = false; c.smear = 1; c.rest = -1; c.cadence = c.v / c.spec.wheelR / GEAR; c.vx = p.ux * c.v; c.vz = p.uz * c.v; c.w = c.loose = c.steer = c.pitch = c.roll = 0; c.y = this.wld.groundH(c.x, c.z, q.lane.under ? -1e9 : undefined); this.set(c, false); return true; } Object.assign(c, { path, lane, s, dodge, dodgeTo, still, push, back, lost }); return false; }
   /** cars that may still be moved in this tenth of a second */ private moves = 0;
   /** Left behind: too far away, or behind a player who is driving off. Such a car is needed further on. */
@@ -130,7 +157,16 @@ export class Traffic {
   /** height of the car that asks: whoever is on a bridge above it or on the street below is not in its way */ private level = 0;
   private inside(b: Body, x: number, z: number, side: number, along: number) { if (b.y !== undefined && Math.abs(b.y - this.level) > 2.5) return false; const s = Math.sin(b.yaw), k = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z; return Math.abs(dx * k - dz * s) < b.hw + side && Math.abs(dx * s + dz * k - b.zc) < b.hl + along; }
   /** the car being driven, if there is one */
-  private player(): Body | null { const m = this.me; return !m.on ? null : { x: m.x, y: m.y, z: m.z, yaw: m.yaw, vx: m.vx, vz: m.vz, w: m.w, ...m.body }; }
+  private player(): Body | null { const m = this.me; return !m.on ? null : { x: m.x, y: m.y, z: m.z, yaw: m.yaw, vx: m.vx, vz: m.vz, w: m.w, tops: m.profile.tops, ...m.body }; }
+  /** what a car that flies can come down on around it: all cars but itself, parked ones too */
+  roofs(c: Car): Box[] {
+    const parked = (this.wld.parked?.near(c.x, c.z, 9) ?? []).map(p => {
+      const { body, tops } = profile(p.id);
+      return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, vx: 0, vz: 0, hw: body.hw, hl: body.hl, zc: body.zc, tops, fixed: true };
+    });
+    const me = c === this.me ? null : this.player();
+    return [...this.solids().filter(o => o.flies !== c && !o.spec.cycle), ...(me && !this.me.cycle ? [{ ...me, real: this.me }] : []), ...parked];
+  }
   /** everything on the streets with an outline */ private all(me: Body | null): Body[] { return me ? [me, ...this.out, ...this.rail, ...this.left] : [...this.out, ...this.rail, ...this.left]; }
   private decide(c: Vehicle, me: Body | null) { this.level = c.y;
     if (this.ends(c)) { this.set(c, true); return; }
@@ -218,11 +254,57 @@ export class Traffic {
     for (let q = 0; q < 4; q++) { const d = c.zc + (c.hl - r) * (q / 1.5 - 1), x = c.x + s * d, z = c.z + k * d; this.near.clear(); for (const i of w.near(w.segGrid, x, z, r, this.near, c.y)) { const o = i * 4, dx = S[o + 2] - S[o], dz = S[o + 3] - S[o + 1], t = clamp(((x - S[o]) * dx + (z - S[o + 1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), nx = x - S[o] - dx * t, nz = z - S[o + 1] - dz * t, l = Math.hypot(nx, nz); if (l < r && l > 1e-6) hit(x - nx / l * r, z - nz / l * r, nx / l, nz / l, r - l); }
       this.near.clear(); for (const i of w.near(w.cirGrid, x, z, r, this.near, c.y)) { const o = i * 3, nx = x - C[o], nz = z - C[o + 1], l = Math.hypot(nx, nz), R = r + C[o + 2]; if (l >= R || l <= 1e-6) continue; const v = -(c.vx * nx + c.vz * nz) / l, cost = c.spec.cycle ? 0 /* a bicycle breaks nothing */ : w.loose?.strike(i, v, -nx / l, -nz / l) ?? 0; if (!cost) hit(x - nx / l * r, z - nz / l * r, nx / l, nz / l, R - l); else { /* it gives way, and slows the car */ const dv = Math.min(cost / c.mass, v * .8); c.vx += nx / l * dv; c.vz += nz / l * dv; if (c.loose <= 0) c.v = c.vx * s + c.vz * k; } } } }
   /** Two boxes: the shallowest overlap decides the direction, then both share the blow by weight. */
-  private crash(a: Vehicle, b: Body, player: boolean) { if (b.y !== undefined && Math.abs(b.y - a.y) > 2.5) return; this.level = a.y;
+  private crash(a: Vehicle, b: Body, player: boolean) {
+    const high = b.y !== undefined && Math.abs(b.y - a.y) > 2.5;
+    const up = [[player ? this.me : (b as Vehicle).flies, b, a], [a.flies, a, b]] as [Car | null, Body, Body][];
+    const aloft = up.filter(([c]) => c && !c.cycle && c.above.aloft);
+    // whoever is in the air may be above the other one, or come down on it; of two that fly, the upper one
+    const top = aloft.length > 1 && aloft[1][0]!.y > aloft[0][0]!.y ? aloft[1] : aloft[0];
+    if (top) {
+      const [c, r, o] = top as [Car, Body, Body];
+      const { on, hit } = c.above.meet(o as Box);
+      const under = o instanceof Vehicle ? o : null;
+      const rider = under ? under.spec.cycle : this.me.cycle;
+      if ((on || hit) && rider) {
+        // nobody lands on a rider: he is knocked over
+        this.bump(a, b, player);
+        if (!under) this.me.hit = Math.max(this.me.hit, -c.vy);
+        return;
+      }
+      if (on) {
+        Object.assign(c, { x: r.x, z: r.z, vx: r.vx, vz: r.vz, w: r.w });
+        const fell = c.above.press(on, o as Box);
+        Object.assign(r, { vx: c.vx, vz: c.vz, w: c.w });
+        if (under) this.startle(under, fell);
+        else Object.assign(this.me, { vx: o.vx, vz: o.vz, w: o.w });
+        if (player && r === b) Object.assign(this.me, { vx: b.vx, vz: b.vz, w: b.w });
+      }
+      else if (under && c.above.floor === o) this.startle(under, 0);
+      if (!hit) return;
+      const { hl, zc } = o;
+      const { vx, vz } = r;
+      [o.hl, o.zc] = [(hit[1] - hit[0]) / 2, (hit[1] + hit[0]) / 2];
+      this.bump(a, b, player);
+      [o.hl, o.zc] = [hl, zc];
+      c.above.trip(r.vx - vx, r.vz - vz, hit[2]);
+      return;
+    }
+    if (high) return;
+    this.bump(a, b, player);
+  }
+  /** something lies on this car: its driver stops */
+  private startle(c: Vehicle, fell: number) {
+    c.calm = 0;
+    if (!c.driverless && !c.pilot) c.loose = Math.max(c.loose, 0.6 + Math.min(2.5, fell * 0.5));
+  }
+  private bump(a: Vehicle, b: Body, player: boolean) {
+    this.level = (a.y + (b.y ?? a.y)) / 2;
     const ax = [Math.cos(a.yaw), -Math.sin(a.yaw)], az = [Math.sin(a.yaw), Math.cos(a.yaw)], bx = [Math.cos(b.yaw), -Math.sin(b.yaw)], bz = [Math.sin(b.yaw), Math.cos(b.yaw)], ca = [a.x + az[0] * a.zc, a.z + az[1] * a.zc], cb = [b.x + bz[0] * b.zc, b.z + bz[1] * b.zc], d = [ca[0] - cb[0], ca[1] - cb[1]], dot = (p: number[], q: number[]) => p[0] * q[0] + p[1] * q[1]; let deep = 1e9, n = [0, 0];
     for (const q of [ax, az, bx, bz]) { const e = Math.abs(dot(ax, q)) * a.hw + Math.abs(dot(az, q)) * a.hl + Math.abs(dot(bx, q)) * b.hw + Math.abs(dot(bz, q)) * b.hl - Math.abs(dot(d, q)); if (e <= 0) return; if (e < deep) { deep = e; const s = Math.sign(dot(d, q)) || 1; n = [q[0] * s, q[1] * s]; } } // n points from b to a
     let px = 0, pz = 0, m = 0; const corners = (c: number[], x: number[], z: number[], o: Body, t: Body) => { for (const i of [-1, 1]) for (const j of [-1, 1]) { const X = c[0] + x[0] * o.hw * i + z[0] * o.hl * j, Z = c[1] + x[1] * o.hw * i + z[1] * o.hl * j; if (this.inside(t, X, Z, .02, .02)) { px += X; pz += Z; m++; } } }; corners(ca, ax, az, a, b); corners(cb, bx, bz, b, a); if (m) { px /= m; pz /= m; } else { px = (ca[0] + cb[0]) / 2; pz = (ca[1] + cb[1]) / 2; }
+    for (const c of [player ? this.me : (b as Vehicle).flies, a.flies]) if (c) deep = c.above.aside(deep);
     const M = a.mass + b.mass, ka = b.mass / M, kb = a.mass / M; a.x += n[0] * deep * ka; a.z += n[1] * deep * ka; b.x -= n[0] * deep * kb; b.z -= n[1] * deep * kb; a.calm = 0; if (!player) (b as Vehicle).calm = 0; const ra = [px - a.x, pz - a.z], rb = [px - b.x, pz - b.z], rel = [a.vx + a.w * ra[1] - b.vx - b.w * rb[1], a.vz - a.w * ra[0] - b.vz + b.w * rb[0]], vn = dot(rel, n), T = [-n[1], n[0]], vt = dot(rel, T);
+    if (player && vn < -2 && a.spec.id === POLICE && !a.driverless) this.rammed(a, b.vx * n[0] + b.vz * n[1]);
     if (vn < 0) { const arm = (r: number[], q: number[]) => r[1] * q[0] - r[0] * q[1], eff = (q: number[]) => 1 / a.mass + 1 / b.mass + arm(ra, q) ** 2 / a.iz + arm(rb, q) ** 2 / b.iz, j = -vn * 1.18 / eff(n), jt = clamp(-vt / eff(T), -j * .35, j * .35), J = [n[0] * j + T[0] * jt, n[1] * j + T[1] * jt], hard = -vn, side = (c: Body, s: number) => Math.sign((n[0] * Math.cos(c.yaw) - n[1] * Math.sin(c.yaw)) * s) || 1; a.vx += J[0] / a.mass; a.vz += J[1] / a.mass; a.w = clamp(a.w + arm(ra, J) / a.iz, -4, 4); b.vx -= J[0] / b.mass; b.vz -= J[1] / b.mass; b.w = clamp(b.w - arm(rb, J) / b.iz, -4, 4);
       const upset = (c: Vehicle, s: number, by: Body) => { if (c.driverless || c.pilot) { c.v = c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw); return; } if (c.spec.cycle && hard > 1.2) { c.fell ||= side(c, s); c.loose = Math.max(c.loose, 4.5); if (player || !(by as Vehicle).spec.cycle) this.felled(c, player); } /* knocked off his balance */ if (player && c.spec.cycle && hard > 2.2 && !this.me.cycle /* two bicycles only fall over */) { c.hurt = Math.max(c.hurt, hard); if (hard > DEADLY) { c.dead = true; c.wait = false; c.v = 0; } this.struck(c, hard, px, pz, n[0], n[1]); } if (hard > .5) c.loose = Math.max(c.loose, 1.2 + Math.min(2.5, hard * .4)); else if (c.loose <= 0) /* a car that only leans on it does not keep it from driving on */ c.v = c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw); }; upset(a, 1, b); if (!player) upset(b as Vehicle, -1, a);
       if (!player && hard > .6 && this.me.on && (a.driverless || (b as Vehicle).driverless)) { const q = this.me, d = Math.hypot(px - q.x, pz - q.z); if (d < 25 && q.hits.length < 8) q.hits.push({ v: hard * .4 * (1 - d / 25), kind: 1, side: clamp(-((px - q.x) * Math.cos(q.yaw) - (pz - q.z) * Math.sin(q.yaw)) / 6, -1, 1) }); } // heard from the wheel, not felt
@@ -274,8 +356,13 @@ export class Traffic {
   seats(id: string) { return id === POLICE ? 2 : 1; }
   private doorsAt(c: { open: number[]; spec: { id: string } }, body: M4, out: M4[]) { const [hx, hz] = this.doors[c.spec.id].hinge; [1, -1].forEach((s, k) => { const S = Math.sin(c.open[k] * s), K = Math.cos(c.open[k] * s), x = s * hx; out.push(mul(body, new Float32Array([K, 0, S, 0, 0, 1, 0, 0, -S, 0, K, 0, x - x * K + hz * S, 0, hz - x * S - hz * K, 1]))); }); }
   /** body and four wheels, in the same order as Car.matrices */
+  /** What a wheel stands on, or how low it hangs under a police car that flies. */
+  private under(c: Vehicle, x: number, z: number, lx: number, lz: number) {
+    const h = this.wld.groundH(x, z, c.y);
+    return c.pilot && c.leans ? Math.max(h, hangs(c.y, c.leans, lx, lz)) : h;
+  }
   private models(c: Vehicle, out: M4[]) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), cp = Math.cos(c.pitch), f: V3 = [s * cp, -Math.sin(c.pitch), k * cp], r0: V3 = [k, Math.sin(c.roll), -s], up = norm(cross(f, r0)), r = cross(up, f), S = c.spec, brakes: M4[] = []; out.push(new Float32Array([...r, 0, ...up, 0, ...f, 0, c.x, c.y, c.z, 1]));
-    for (const [g, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const { track, wheelR } = z < 0 && S.back || S, lx = g * track / 2, lz = z * S.axle, x = c.x + lx * k + lz * s, q = c.z - lx * s + lz * k, y = c.yaw + (z > 0 ? c.steer : 0) + (g < 0 ? Math.PI : 0), a = (z < 0 ? (c.spin + c.lag) * S.wheelR / wheelR : c.spin) * g, sy = Math.sin(y), cy = Math.cos(y), sa = Math.sin(a), ca = Math.cos(a); out.push(new Float32Array([cy, 0, -sy, 0, sy * sa, ca, cy * sa, 0, sy * ca, -sa, cy * ca, 0, x, this.wld.groundH(x, q, c.y) + wheelR, q, 1]));
+    for (const [g, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const { track, wheelR } = z < 0 && S.back || S, lx = g * track / 2, lz = z * S.axle, x = c.x + lx * k + lz * s, q = c.z - lx * s + lz * k, y = c.yaw + (z > 0 ? c.steer : 0) + (g < 0 ? Math.PI : 0), a = (z < 0 ? (c.spin + c.lag) * S.wheelR / wheelR : c.spin) * g, sy = Math.sin(y), cy = Math.cos(y), sa = Math.sin(a), ca = Math.cos(a); out.push(new Float32Array([cy, 0, -sy, 0, sy * sa, ca, cy * sa, 0, sy * ca, -sa, cy * ca, 0, x, this.under(c, x, q, lx, lz) + wheelR, q, 1]));
       if (S.back && z > 0) brakes.push(calliper([x, out[out.length - 1][13], q], c.yaw + c.steer, g));
     }
     out.push(...brakes); }

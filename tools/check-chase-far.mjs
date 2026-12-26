@@ -1,5 +1,6 @@
 // Lets a police car hunt a player who drives fast through the real city, and measures how it does. Not part of `npm run check`: it takes minutes.
 //   node tools/check-chase-far.mjs [--seconds 90] [--runs 6] [--eager 1.25] [--skill 1] [--place alberta] [--trace out.json]
+//   node tools/check-chase-far.mjs --wanted 1 --runs 6 --seconds 90   how whole chases end
 // The player is driven by the same Pilot along random streets. skill: 1 for a good driver, 0.7 for a careful one, 1.2 for a daring one.
 // A hard blow is one that changes its speed by more than 18 km/h.
 import { existsSync, writeFileSync } from 'node:fs';
@@ -16,6 +17,8 @@ const SECONDS = +arg('seconds', 90);
 const RUNS = +arg('runs', 6);
 const SKILL = +arg('skill', 1);
 const only = arg('place');
+/** a whole chase with its rules, src/game/wanted.ts, until the player is caught or has got away; the number: how much they have done */
+const DEEDS = +arg('wanted', 0);
 const own = join(root, 'public/world');
 const city = existsSync(join(own, 'base.pack')) ? own : join(SHARED, '../public/world');
 
@@ -47,9 +50,10 @@ globalThis.self = {
   },
 };
 await load('tile-worker');
-const [{ World }, { Car }, { Traffic }, { Crowd }, { Loose }, { Player }, { Bikes }, { Chase, EAGER }, { Pilot, even }] = await Promise.all(
+const [{ World }, { Car }, { Traffic }, { Crowd }, { Loose }, { Player }, { Bikes }, { Chase, EAGER, distances, soon }, { Pilot, even }] = await Promise.all(
   ['world', 'car', 'traffic', 'crowd', 'loose', 'player', 'cycle/bikes', 'game/chase', 'game/pilot'].map(load),
 );
+const { Wanted } = await load('game/wanted');
 const { STARTS } = await load('game/start');
 const eager = +arg('eager', EAGER);
 let ids = 0;
@@ -92,7 +96,7 @@ async function run(name, seed) {
   traffic.folk = crowd.folk;
   traffic.ready = ready;
   crowd.others = () => [...traffic.solids(), ...bikes.boxes()];
-  new Player(world, car, traffic, crowd, bikes);
+  const me = new Player(world, car, traffic, crowd, bikes);
   const chase = new Chase(world, traffic, car, eager);
   const box = o => ({ ...o, x: o.x + Math.sin(o.yaw) * o.zc, z: o.z + Math.cos(o.yaw) * o.zc, r: o.hw, long: o.hl });
   const player = new Pilot(car, world, () => traffic.solids().filter(o => o !== chase.unit).map(box), 0.75 * SKILL);
@@ -125,8 +129,37 @@ async function run(name, seed) {
     for (let n = 0; n < 40 && way.length < 160 && more(); n++);
     player.follow(even(way));
   };
+  if (DEEDS) {
+    const wanted = new Wanted({ W: world, car, player: me, crowd, traffic });
+    for (let s = 0; s < 3 * 120; s++) traffic.step(1 / 120);
+    wanted.crime(DEEDS);
+    let hidden = 0,
+      cars = 0,
+      seen = 0,
+      ms = 0,
+      k = 0;
+    for (; k < SECONDS * 120 && wanted.active; k++) {
+      if (k % 120 === 0) extend();
+      const eye = [car.x, car.y + 2, car.z];
+      if (k % 12 === 0) crowd.frame(1 / 10, eye, [car.x + Math.sin(car.yaw), car.y + 2, car.z + Math.cos(car.yaw)], 14, 0);
+      car.step(1 / 120, player.step(1 / 120, 40));
+      const t = performance.now();
+      wanted.step(1 / 120);
+      ms = Math.max(ms, performance.now() - t);
+      traffic.step(1 / 120);
+      crowd.step();
+      const { x, y, z, yaw, vx, vz, w } = car;
+      world.loose.step([{ ...car.body, tops: car.profile.tops, x, y, z, yaw, vx, vz, w }, ...traffic.solids()], true);
+      hidden += wanted.state === 'hiding';
+      seen += wanted.seen;
+      cars = Math.max(cars, wanted.units.length);
+    }
+    const part = n => `${Math.round((100 * n) / k)}%`;
+    const end = wanted.active ? `level ${wanted.level}` : wanted.state;
+    return { say: `${name.padEnd(10)} ${end} after ${(k / 120).toFixed(0)} s, ${cars} cars, seen ${part(seen)}, hiding ${part(hidden)}, worst step ${ms.toFixed(1)} ms` };
+  }
   const m = { name, seed, met: null, near: 0, sight: 0, sum: 0, far: 0, blows: 0, hard: 0, jams: 0, rescues: 0, mine: 0 };
-  Object.assign(m, { ms: 0, worst: 0, top: 0, chaser: 0, path: 0, still: 0, ways: {} });
+  Object.assign(m, { ms: 0, worst: 0, top: 0, chaser: 0, path: 0, still: 0, ways: {}, all: 0, close: 0 });
   const trace = [];
   const [ox, oz] = H.origin,
     [wide, high] = H.size;
@@ -134,7 +167,9 @@ async function run(name, seed) {
     held = 0,
     t0 = 0;
   for (let s = 0; s < 3 * 120; s++) traffic.step(1 / 120);
-  for (; !chase.start() && t0 < 30 * 120; t0++) traffic.step(1 / 120);
+  // it sets off from nearby, as in game/wanted.ts
+  const cop = traffic.cars.find(c => c.spec.id === 'superb');
+  for (; !(traffic.place(cop, false, distances(world, soon(car, 1))) && chase.start(cop)) && t0 < 30 * 120; t0++) traffic.step(1 / 120);
   if (!chase.unit) throw new Error('No police car on the streets');
   const unit = chase.unit,
     step = unit.pilot.step;
@@ -167,6 +202,8 @@ async function run(name, seed) {
       held = 1;
     }
     const d = chase.far;
+    m.all += d;
+    m.close += d < 40;
     if (m.met === null && d < 30) m.met = k / 120;
     if (m.met !== null) {
       n++;
@@ -198,12 +235,16 @@ const places = only ? [only] : ['monument', 'laima', ...Object.keys((await World
 const all = [];
 const kept = [];
 for (let k = 0; k < RUNS; k++) {
-  const { m, trace, world } = await run(places[k % places.length], 100 + k);
+  const { say, m, trace, world } = await run(places[k % places.length], 100 + k);
+  if (say) {
+    console.log(say);
+    continue;
+  }
   all.push(m);
   if (k === 0) kept.push(...[...world.streets.lanes.values()].map(l => l.p.map(q => +q.toFixed(1))));
   const f = v => (v ?? NaN).toFixed(1);
   console.log(
-    `${m.name.padEnd(10)} met ${f(m.met)} s, within 30 m ${m.near}%, mean ${f(m.sum)} m, most ${f(m.far)} m, blows ${m.blows} (${m.hard} hard), ` +
+    `${m.name.padEnd(10)} on average ${f(m.all / m.seconds / 120)} m away, ${((m.close / m.seconds / 1.2) | 0)}% within 40 m, met ${f(m.met)} s, within 30 m ${m.near}%, mean ${f(m.sum)} m, most ${f(m.far)} m, blows ${m.blows} (${m.hard} hard), ` +
       `jams ${m.jams}, stood ${f(m.still)} s, moved ${m.rescues}; player ${f((m.path / m.seconds) * 3.6)} km/h, top ${f(m.top * 3.6)}, jams ${m.mine}; ` +
       `police top ${f(m.chaser * 3.6)}; ${m.ms.toFixed(3)} ms a step, worst ${f(m.worst)}; ${JSON.stringify(m.ways)}`,
   );

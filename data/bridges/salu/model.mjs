@@ -32,7 +32,7 @@ function pier(ctx, m, A, s, top, nose, mat, col) {
 function barrier(ctx, A, h, s0, s1, d) {
   const m = ctx.mesh, up = v => s => h(s) + v, st = (a, b, n) => strip(ctx, m, A, s0, s1, a, b, n, BEAM, M.METAL); st([d - .17, up(.78)], [d + .17, up(.78)], [0, 1]); st([d - .17, up(.7)], [d + .17, up(.7)], [0, -1]); for (const e of [-1, 1]) { st([d + e * .17, up(.7)], [d + e * .17, up(.78)], [e, 0]); for (const [a, b, u, v] of [[.21, .27, .38, .45], [.27, .23, .45, .52], [.23, .27, .52, .59], [.27, .21, .59, .66]]) { st([d + e * a, up(u)], [d + e * b, up(v)], [e, 0]); } st([d + e * .2, up(.38)], [d + e * .2, up(.66)], [-e, 0]); }
   const n = round((s1 - s0) / 2.5); for (let k = 0; k < n; k++) { const s = s0 + (s1 - s0) * (k + .5) / n; mass(m, A, s - .05, s + .05, d - .19, d + .19, d - .19, d + .19, h(s) - .05, h(s) + .7, BEAM.map(v => v * .8), M.METAL, false); }
-  ctx.solid(A.at(s0, d), A.at(s1, d), 1, 1, h((s0 + s1) / 2) + .12);
+  ctx.solid(A.at(s0, d), A.at(s1, d), 1, 1, h((s0 + s1) / 2) + .12, .66);
 }
 function lamp(ctx, A, s, e, y) { // mast on the upper walk, its arm over the road
   const p = v => A.at(s, e * 11.95, y + v), m = ctx.mesh, q = (d, v) => A.at(s, e * d, y + v), [x, , z] = p(0); m.lathe(p(0), [[.2, 0], [.2, .05], [.13, .06], [.13, 1.5], [.1, 1.6], [.065, 8.6]], 8, POLE, M.METAL);

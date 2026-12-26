@@ -21,6 +21,7 @@ export class Renderer extends RenderPasses {
   /** speed of the camera, for the slant of the rain */ protected drift: V3 = [0, 0, 0];
   protected seenAt = 0;
   /** seconds since the last picture */ private dt = 0;
+  /** the time of the game, for the clocks in its streets */ hour = 0;
   /** the rest, once prepare() is done and the city is there */
   init(W: World) {
     const d = this.d,
@@ -41,6 +42,7 @@ export class Renderer extends RenderPasses {
       ...Object.fromEntries(Array.from({ length: 8 }, (_, k) => ['signal' + k, { max: 260 }])),
       planter: { max: 160 },
       sgNoEntry: { max: 200 },
+      sgPedestrians: { max: 200 },
       sgNoStop: { max: 200 },
       sgOneway: { max: 200 },
       sgCross: { max: 200 },
@@ -53,6 +55,7 @@ export class Renderer extends RenderPasses {
       rail: { max: 260 },
       monument: { far: 45, mid: 190 },
       apsara: { far: 75 },
+      kolColumn: { far: 45, max: 260 },
     };
     this.setup(W, cfg, u8);
     this.G.view = d.createBindGroup({
@@ -303,6 +306,7 @@ export class Renderer extends RenderPasses {
     );
     f.set(others.beacons.slice(0, beacons * 4), O.traffic + NEAR * 8 + 28);
     f.set(this.mirrorVP, O.traffic + NEAR * 8 + 28 + BEACONS * 4);
+    f[O.traffic + NEAR * 8 + 44 + BEACONS * 4] = this.hour;
     f.set([...v.eye, car.time], O.cam);
     f.set([...sd, M.sunI], O.sun);
     f.set([...M.sunCol, M.shadow], O.sunCol);

@@ -92,7 +92,7 @@ export class Studio extends RenderModels {
       if (said++ < 5) console.error('GPU:', e.error.message);
     };
     const s = new Studio(d, library);
-    s.people.folder = '/assets/people/';
+    s.folder = '/assets/people/';
     await s.prepare(progress);
     s.furnish();
     return s;
@@ -311,7 +311,7 @@ export class Studio extends RenderModels {
     f.set([E?.lights ?? 0, E?.brake ?? 0, E?.reverse ?? 0, 0], AT.carI);
     f.set([500, 500, M.contrast ?? 1, M.colour ?? 1.28], AT.splits);
     f.set([w, h, 0, 0], AT.out);
-    f.set([0, 1, 0, 0, 0, 0, 0, 0, ...BACKDROP[this.light], 0, 0, 0, 0, 0, E ? 1 : 0, 0, 0, 0], AFTER);
+    f.set([0, 1, 0, 0, 0, 0, 0, 0, ...BACKDROP[this.light], M.fill, 0, 0, 0, 0, E ? 1 : 0, 0, 0, 0], AFTER);
     const q = this.d.queue;
     q.writeBuffer(this.ub, 0, f);
     q.writeBuffer(this.vb, 2 * 256, shade as Float32Array<ArrayBuffer>);

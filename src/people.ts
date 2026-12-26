@@ -10,6 +10,8 @@ export const OWN = RIDER + RIDERS + GUARDS;
 export interface PeopleView { /** the player looks through their own eyes: their body only casts a shadow */ eyes?: boolean; /** places in use */ n: number; /** middle of each person, x y z, and 1 if there */ at: Float32Array; variant: Uint8Array; bones: Float32Array; prev: Float32Array; /** colours and wounds, LOOK numbers each */ looks: Float32Array; drops: Float32Array; dropN: number; stains: Float32Array; blood: BloodMap }
 interface Run { variant: number; lod: number; at: number; n: number }
 const FAR = [11, 34, 150] /* metres to which each level of detail is drawn */, /** as far as bicycles are drawn, which must not ride by themselves */ ROAD = 400;
+/** share of these distances somebody has to be past them before they are drawn in another level of detail: who walks along just there would flicker */
+const SLACK = 0.07;
 /** a build: where its corners begin, and for each level of detail its triangles: solid ones, then those with holes (hair) */
 interface Build { v0: number; lods: { i0: number; n: number; holes: number }[] }
 /** corners in people.bin, 32 bytes each, as tools/people/avatars.mjs writes them: place, and what it is made of (slot * 256 + picture);
@@ -45,6 +47,7 @@ export class PeopleDraw {
   private list = new Uint32Array(FOLK * 5);
   private listN = 0;
   private seen: Run[] = [];
+  /** the level of detail each was drawn in last */ private was = new Uint8Array(FOLK);
   private view?: PeopleView;
   constructor(
     private d: GPUDevice,
@@ -180,6 +183,10 @@ export class PeopleDraw {
     put(B.stains, 0, v.stains, STAINS);
     v.blood.send(this.d, this.tex);
   }
+  private level(k: number, d: number) {
+    const far = (l: number) => FAR[l] * (this.was[k] > l ? 1 - SLACK : 1 + SLACK);
+    return (this.was[k] = d < far(0) ? 0 : d < far(1) ? 1 : 2);
+  }
   /** Who is drawn in this picture, and how finely. */
   private choose(v: PeopleView, P: number[][], eye: V3, mode: Mode, slot: number, reach: number): Run[] {
     const by: number[][] = Array.from({ length: VARIANTS * LODS }, () => []),
@@ -192,7 +199,7 @@ export class PeopleDraw {
       if (!here || (k === 0 && v.eyes && mode === 'pre') /* 'main' draws what 'pre' found */ || this.missing[v.variant[k]]?.size !== 0) continue;
       const d = Math.hypot(x - eye[0], z - eye[2]);
       if (d > Math.min(reach, mode === 'refl' ? 60 : k >= RIDER && k < RIDER + RIDERS ? ROAD : FAR[2]) || planes.some(q => q[0] * x + q[1] * y + q[2] * z + q[3] < -1.5)) continue;
-      const l = mode === 'shadow' ? (slot === 2 && d < 14 ? 1 : 2) : mode === 'refl' ? (d < 14 ? 1 : 2) : d < FAR[0] ? 0 : d < FAR[1] ? 1 : 2;
+      const l = mode === 'shadow' ? (slot === 2 && d < 14 ? 1 : 2) : mode === 'refl' ? (d < 14 ? 1 : 2) : this.level(k, d);
       by[v.variant[k] * LODS + l].push(k);
     }
     const runs: Run[] = [];

@@ -82,9 +82,11 @@ export function police({ officers, need, player, car, crowd, traffic, step: once
     horn.press();
     need(quiet(), 'The key H does not switch off the lamps and the siren');
     horn.press(); // still on when the player leaves this car, see below
-    const from = [mate.x, mate.z];
     for (let k = 0; k < 8; k++) step();
     need(crowd.me.here && crowd.me.aboard, 'Nobody is seen at the wheel of the police car');
+    // one who was thrown out lies for 2.2 s at most and needs 2 s to get up
+    need(wait(5, () => mate.state === 2), `The second officer does not get up: state ${mate.state}`);
+    const from = [mate.x, mate.z];
     wait(3, () => false);
     const ran = Math.hypot(mate.x - from[0], mate.z - from[1]);
     need(ran > 5 && mate.state === 2, `The second officer does not run away: ${ran.toFixed(1)} m in 3 s, state ${mate.state}`);

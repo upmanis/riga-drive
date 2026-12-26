@@ -4,6 +4,7 @@ import * as U from '../furniture.mjs';
 import { Face } from '../face.mjs';
 import { CAR } from '../osm.mjs';
 import { inside } from '../shared.mjs';
+import { tall } from '../tall.mjs';
 import { groundT } from '../terrain.mjs';
 import { bridgeOf } from '../bridges.mjs';
 import { PLACE as PL } from '../places.mjs';
@@ -92,6 +93,7 @@ export function furniture(tile, crossP, deckY) {
               const yaw = Math.atan2(q[0] - p[0], q[1] - p[1]) + Math.PI / 2;
               put('rail', x, deckY(x, z), z, yaw);
               circles.push(x, z, 0.5);
+              kind(circles, tall(1, 1));
             }
           }
         }
@@ -163,7 +165,7 @@ export function furniture(tile, crossP, deckY) {
       if (own(p) && samp(sRoad, ...p) < -1) {
         put('planter', p[0], groundH(...p), p[1], k, [1, 1, 1]);
         circles.push(p[0], p[1], 0.68);
-        kind(circles, 0);
+        kind(circles, tall(0, 0.8));
       }
     }
     const seg = (a, b, y, r = 0.013) =>
@@ -231,6 +233,10 @@ export function furniture(tile, crossP, deckY) {
   if (clock && own(clock.p)) {
     put('laima', clock.p[0], groundH(...clock.p), clock.p[1], 0.75);
     circles.push(clock.p[0], clock.p[1], 0.65);
+    // beside it, 3.4 m towards the restaurant Kolonāde: no entry into the pedestrian street, seen by whoever turns in from the boulevard
+    const sign = [clock.p[0] + 0.45, clock.p[1] - 3.38];
+    put('sgPedestrians', sign[0], groundH(...sign), sign[1], Math.atan2(-0.757, -0.653));
+    circles.push(...sign, 0.12);
   }
   if (own(MON)) {
     // the monument looks south-west, towards the Old Town; colliders follow its terrace: round behind, square in front (see tools/monument.mjs)

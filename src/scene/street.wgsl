@@ -105,7 +105,8 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   let sn = sin(F.car.w);
   let lc = abs(vec2f(q.x * cs - q.y * sn, q.x * sn + q.y * cs));
   let bx = length(max(lc - vec2f(.62, 1.95), vec2f(0.)));
-  s.ao = select(mix(.12, 1., sst(.0, .75, bx)), 1., abs(i.w.y - F.car.y) > 2.);
+  let lift = sst(.12, .9, F.car.y - i.w.y); // the dark under the car goes when it flies
+  s.ao = select(mix(mix(.12, 1., sst(.0, .75, bx)), 1., lift), 1., abs(i.w.y - F.car.y) > 2.);
   for (var k = 0; k < 16; k += 2) {
     let A = F.traffic[k];
     let S = F.traffic[k + 1];

@@ -164,6 +164,7 @@ abstract class Sequence {
     const w = this.X.walker;
     R.wear(this.X.crowd.me, R.grounded([...row], this.G, this.X.W), this.G);
     this.X.crowd.me.v = 0;
+    this.X.crowd.me.turn *= 0.95; // the head comes round to the bicycle
     w.vx = w.vz = 0;
   }
   /** seconds more for turning round to face this way */

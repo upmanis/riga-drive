@@ -1,5 +1,6 @@
 // Step 2: which of the places for lamps are used, at least 14 m apart, and what the trees and benches look like.
 // The tiles go in four rounds (roundOf in tools/join-city.mjs), so the lamps of a neighbour are either all known or not yet begun.
+import { tall } from '../tall.mjs';
 import { rng } from '../geom.mjs'; import { hash } from '../shared.mjs'; import { treeLook } from '../streets/greenery.mjs';
 /** job: { marks: of this tile, around: marks of the neighbours, before: the lamps of those that were done in an earlier round } */
 export function run({ marks, around, before }, get) {
@@ -11,6 +12,6 @@ export function run({ marks, around, before }, get) {
     put(kind, t.x, t.y, t.z, yaw, s, tint);
     circle(t.x, t.z, .26 * trunk, 2);
   }
-  for (const { at, x, z, y, d } of benches) { put('bench', x, y, z, d !== undefined ? Math.PI - d * Math.PI / 180 : rng(hash('bench', ...at))() * 6.28); circle(x, z, .5, 2); }
+  for (const { at, x, z, y, d } of benches) { put('bench', x, y, z, d !== undefined ? Math.PI - d * Math.PI / 180 : rng(hash('bench', ...at))() * 6.28); circle(x, z, .5, tall(2, .9)); }
   return { parts: { list: { insts, segs: new Float32Array(), segK: [], circles: new Float32Array(circles), cirK, lights }, lamps: mine }, meta: { stats: { lamps: mine.length, trees: trees.length, benches: benches.length }, kinds: Object.keys(insts) } };
 }

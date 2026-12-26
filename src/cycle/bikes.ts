@@ -153,7 +153,7 @@ export class Bikes {
         continue;
       }
       if (!this.W.here(c.x, c.z)) continue;
-      const hit = cars.find(o => Math.abs(o.y - c.y) < 2 && Math.hypot(o.vx, o.vz) > 0.15 && touches(o, c));
+      const hit = cars.find(o => o.y - c.y < 0.8 && c.y - o.y < 2 && /* no car that flies over it */ Math.hypot(o.vx, o.vz) > 0.15 && touches(o, c));
       if (!hit) continue;
       const s = Math.hypot(hit.vx, hit.vz);
       const side = Math.sign((c.x - hit.x) * hit.vz - (c.z - hit.z) * hit.vx) || 1;
