@@ -163,13 +163,20 @@ export class Crowd {
     if (walks) p.steps.hold(p, p.J, p.foot, dt, (x, z) => this.wld.groundH(x, z, p.y));
   }
   // ---------- coming and going ----------
-  private place(p: Person, k: number, first: boolean, eye: V3, look: V3) {
+  private place(p: Person, k: number, want: number, first: boolean, eye: V3, look: V3) {
     const me = this.focus; for (let n = 0; n < 24; n++) { const a = this.rnd() * 6.283, r = first ? 7 + this.rnd() ** .7 * (REACH - 10) : 35 + this.rnd() * (REACH - 40), l = this.wld.streets.near(me.x + Math.sin(a) * r, me.z + Math.cos(a) * r); if (!l) continue; const E = this.pick(l); if (E.cross || this.rnd() > [.4, .75, 1][E.busy]) continue;
       const A = this.pt(E.a), B = this.pt(E.b), t = this.rnd(), x = A[0] + (B[0] - A[0]) * t, z = A[1] + (B[1] - A[1]) * t, dx = x - eye[0], dz = z - eye[2], d = Math.hypot(dx, dz); if (Math.hypot(x - me.x, z - me.z) < 6 || Math.hypot(x - me.x, z - me.z) > REACH || !this.wld.here(x, z)) continue;
       if (!first && d < 100 && (dx * look[0] + dz * look[2]) / d > .5 && this.wld.ray(eye[0], eye[2], dx / d, dz / d, d) > d - 1) continue; // never where the player would see it happen
+      // Reserve 70% of the slots for streets, so retries cannot fill a bridge to city density.
+      const limit = this.wld.spans(x, z) ? Math.round(want * .3) : want;
+      if (k - OWN >= limit) continue;
       if (this.folk.some(o => o.here && o !== p && Math.hypot(o.x - x, o.z - z) < 1.1)) continue;
       Object.assign(p, { here: true, guise: null, state: WALK, since: 0, until: 8 + this.rnd() * 60, edge: E, v: 0, crouch: 0, limp: 0, dead: false, hurt: 0, bleeding: 0, asleep: false, calm: 0, pool: 0, wounds: 0, bump: 0, hitAt: -9, markAt: -9, smear: 1, seen: 0, stuck: 0, fresh: true, mate: null, comes: false, time: this.rnd() * 99, phase: this.rnd() }); [p.from, p.to] = this.rnd() < .5 ? [E.a, E.b] : [E.b, E.a]; p.side = this.rnd() ** 1.3 * 1.7 + .1; p.nimble = 1.05 + this.rnd() * .6; p.nerve = .3 + this.rnd() * .7; p.officer = false; p.first = null; p.variant = this.build(p, x, z); p.scale = LOOKS[p.variant].woman ? .91 + this.rnd() * .08 : .97 + this.rnd() * .1; p.girth = .94 + this.rnd() ** 2 * .24; p.turn = p.spin = p.surge = p.bank = 0; p.phone = this.rnd() < .16; p.way = Math.floor(this.rnd() * 3); p.raised = [NaN, NaN]; p.fists = 0; p.rain = this.rnd() < .65; p.umbrella = false;
-      const T = this.pt(p.to), F = this.pt(p.from), L = Math.hypot(T[0] - F[0], T[1] - F[1]) || 1, ux = (T[0] - F[0]) / L, uz = (T[1] - F[1]) / L, off = Math.min(E.half, p.side); p.x = x - uz * off; p.z = z + ux * off; p.yaw = Math.atan2(ux, uz); p.y = this.wld.groundH(p.x, p.z); p.manner = mannerOf(p); this.dress(p, k); return; } p.here = false;
+      const T = this.pt(p.to), F = this.pt(p.from), L = Math.hypot(T[0] - F[0], T[1] - F[1]) || 1, ux = (T[0] - F[0]) / L, uz = (T[1] - F[1]) / L, off = Math.min(E.half, p.side); p.x = x - uz * off; p.z = z + ux * off; p.yaw = Math.atan2(ux, uz); p.y = this.wld.groundH(p.x, p.z); p.manner = mannerOf(p); this.dress(p, k);
+      return limit;
+    }
+    p.here = false;
+    return 0;
   }
   /** Makes an officer of p, the first of two, and puts the other one beside them if that place is free. */
   private patrol(p: Person, k: number, i: number, want: number) {
@@ -211,7 +218,14 @@ export class Crowd {
     const me = this.focus, V = this.view, l = Math.hypot(at[0] - eye[0], at[2] - eye[2]) || 1, look: V3 = [(at[0] - eye[0]) / l, 0, (at[2] - eye[2]) / l], moved = !(Math.hypot(me.x - this.lastX, me.z - this.lastZ) < 25), whole = (this.empty ||= moved) && this.ready(me.x, me.z, REACH), jump = this.empty; if (whole) this.empty = false; this.lastX = me.x; this.lastZ = me.z; this.blood.follow(me.x, me.z); this.tick++;
     const day = hour >= 9 && hour < 20 ? 1 : hour >= 20 ? mix(1, .3, (hour - 20) / 4) : hour < 5 ? .15 : mix(.15, 1, (hour - 5) / 4), want = this.on ? Math.round(this.want * day * mix(1, .7, rain)) : 0; let n = 0; V.prev.set(V.bones); let quota = !jump ? 3 : whole ? FOLK : 0;
     if (!this.car.on) this.tyres.fill(0);
-    this.folk.forEach((p, k) => { const o = k * 4, i = k - OWN, wanted = i >= 0 && i < want; if (p.here && !p.mine) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (jump ? d > REACH : d > REACH + 14 || !wanted && d > 60 && !this.sees(p, eye, look)) p.here = false; } if (!p.here && wanted && quota > 0 && !(i < PATROL && i % 2)) { quota--; this.place(p, k, jump, eye, look); if (p.here && i < PATROL) this.patrol(p, k, i, want); else if (p.here) this.company(p, k, i, want); } V.at[o + 3] = +p.here; if (!p.here) return; n = k + 1;
+    this.folk.forEach((p, k) => { const o = k * 4, i = k - OWN, wanted = i >= 0 && i < want; if (p.here && !p.mine) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (jump ? d > REACH : d > REACH + 14 || !wanted && d > 60 && !this.sees(p, eye, look)) p.here = false; }
+      if (!p.here && wanted && quota > 0 && !(i < PATROL && i % 2)) {
+        quota--;
+        const limit = this.place(p, k, want, jump, eye, look);
+        if (p.here && i < PATROL) this.patrol(p, k, i, limit);
+        else if (p.here) this.company(p, k, i, limit);
+      }
+      V.at[o + 3] = +p.here; if (!p.here) return; n = k + 1;
       p.time += dt; p.since += dt; if (p.mine) this.own(p, dt); else if (p.state <= FLEE) this.walk(p, dt, rain); else if (p.state === RISE) this.rise(p, dt); else { loosen(p); this.lie(p, i < 0 ? k + FOLK : i, dt); }
       if (p.state !== DOWN) { V.at[o] = p.x; V.at[o + 1] = p.y + .9; V.at[o + 2] = p.z; } else { V.at[o] = p.x; V.at[o + 1] = (p.J[HIL * 3 + 1] + p.J[SHL * 3 + 1]) / 2; V.at[o + 2] = p.z; }
       gaze(p.scale * 90 + k * .37, p.time, p.dead || p.asleep, V.looks, k * LOOK + EYES); stare(p, V.looks, k * LOOK + EYES);

@@ -56,6 +56,11 @@ export class World {
     const [p, q, r, s] = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)].map(h => (Number.isNaN(h) ? low : h));
     return any && y < top - UNDER ? (p * (1 - a) + q * a) * (1 - b) + (r * (1 - a) + s * a) * b : undefined;
   }
+  /** The walk map excludes paths under bridges. Match its deck clearance in tools/terrain.mjs. */
+  spans(x: number, z: number) {
+    const lower = this.below(x, z, -Infinity);
+    return lower !== undefined && this.land(x, z) - lower > 1.5;
+  }
   private lowRoad(x: number, z: number) { const { origin: [X, Z] } = this.head, u = (x - X) * 2 - .5, v = (z - Z) * 2 - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, S = this.T * 2, at = (i: number, j: number) => { const t = this.low.get(Math.floor(i / S) * 65536 + Math.floor(j / S)); return t ? t.road[(j - Math.floor(j / S) * S) * S + i - Math.floor(i / S) * S] : -127; }; return ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b) * 4 / 127; }
   /** Signed distance in metres to a ground class (0 road, 1 grass, 2 water, 3 cobbles); positive inside, clamped to 4 m. y: height of whoever asks, to tell a bridge from the street under it. */
   field(ch: number, x: number, z: number, y?: number) {
