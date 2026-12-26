@@ -20,7 +20,7 @@ const flat = {
 };
 
 /** @param body src/body.ts */
-export function pavement({ body, Crowd, Car, need }) {
+export function pavement({ body, Crowd, Car, clips, need }) {
   const { LIMBS, LOOKS, PLANT, pose } = body,
     woman = LOOKS.findIndex(l => l.woman);
   /** somebody at the first of these corners, on the way to the next */
@@ -84,6 +84,8 @@ export function pavement({ body, Crowd, Car, need }) {
       }
     }
   const { swift, met } = company({ put, frame, need, LOOKS });
+  close({ put, frame, need, LOOKS });
+  lowers({ put, frame, need, LOOKS, clips });
   need(spin < 2.8, `Somebody turns by ${spin.toFixed(1)} rad/s while they walk`);
   const arms = alarms({ put, frame, need, variants: [0, woman] });
   // knocked over from all sides
@@ -163,6 +165,54 @@ function company({ put, frame, need, LOOKS }) {
   need(met > 3, `Only ${met} pairs of 20 talk with one another`);
   need(moved > 0.15, `Whoever talks raises their hands by ${(moved * 100).toFixed(0)} cm`);
   return { swift, met };
+}
+/** Somebody stops while another one comes towards them, or walks on: whoever talks stands neither in the other one nor far away. */
+function close({ put, frame, need, LOOKS }) {
+  const woman = LOOKS.findIndex(l => l.woman);
+  let met = 0;
+  for (const z of [3.2, 4.8, 5, 5.2, 5.5, 7])
+    for (const side of [0, 0.4]) {
+      const { crowd, p } = put(0, [[0, -60], [0, 60]], { scale: 1.019, girth: 1, until: 1.5, z: 0, v: 1.35 }),
+        o = Object.assign(crowd.folk[61], { ...pick(p), variant: woman, scale: 0.961, girth: 1, x: side, z, side, yaw: Math.PI, until: 99 });
+      [o.from, o.to] = [o.to, o.from];
+      for (let t = 0; t < 12; t += DT) frame(crowd);
+      if (p.mate !== o) continue;
+      met++;
+      const d = Math.hypot(o.x - p.x, o.z - p.z);
+      need(d > 0.65 && d < 1.6, `${LOOKS[0].name} and ${LOOKS[woman].name} talk ${d.toFixed(2)} m from each other`);
+    }
+  need(met > 2, `Only ${met} of 12 talk with somebody who comes towards them`);
+}
+/** Somebody has a hand at the hair or the chin, or folded arms, and walks off: the arm comes down before the chest, and the elbow does not snap round. */
+function lowers({ put, frame, need, LOOKS, clips }) {
+  const woman = LOOKS.findIndex(l => l.woman);
+  for (const variant of [0, woman])
+    for (const [kind, clip] of ['hair', 'chin', 'fold'].flatMap(k => clips(k, !!variant).map(c => [k, c])))
+      for (let from = 1.1; from < (clip.n - 1) / 5; from += 0.6) {
+        const { crowd, p } = put(variant, [[0, 0], [0, 60]], { state: 1, until: 1, girth: 1, phase: 0.5 }),
+          who = `${LOOKS[variant].name} walks off with a hand up (${kind})`;
+        frame(crowd);
+        p.idle.did = [{ clip, again: 0, t: from - 1.2, share: 1 }];
+        let old = null;
+        for (let t = 0; t < 2; t += DT) {
+          frame(crowd);
+          const J = p.J;
+          if (old && t > 0.5)
+            for (let j = 0; j < 21; j += 3) {
+              const v = Math.hypot(...[0, 1, 2].map(k => J[j + k] - old[j + k])) / DT;
+              need(v < 6.5, `${who}, and joint ${j / 3} jumps: ${v.toFixed(1)} m/s`);
+            }
+          old = J.slice();
+          if (!p.idle.still || p.idle.still === 1) continue;
+          // the hands, joints 5 and 6, against the line from between the hips, 7 and 8, to between the shoulders, 1 and 2
+          const mid = (j, k) => (J[j + k] + J[j + 3 + k]) / 2;
+          for (const h of [15, 18]) {
+            const up = (J[h + 1] - mid(21, 1)) / (mid(3, 1) - mid(21, 1)),
+              off = Math.hypot(...[0, 2].map(k => J[h + k] - mid(21, k) - (mid(3, k) - mid(21, k)) * up));
+            need(up < 0 || up > 0.95 || off > 0.07, `${who}, and it goes through the chest`);
+          }
+        }
+      }
 }
 /** what somebody else on the same path has in common with p */
 const pick = ({ here, state, since, edge, from, to, x, y, yaw, v, pace, way, time, nerve, phone, umbrella, fresh }) => ({

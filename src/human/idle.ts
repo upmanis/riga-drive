@@ -159,6 +159,20 @@ const HEAD = 0,
   EL = 9,
   HA = 15,
   HI = 21;
+type V3 = [number, number, number];
+/** The bone from joint a to joint b in W, turned `share` of the way to `to`, which is how it is in the recording. If that is far round, it goes by way of
+ *  `past`, before the chest. Joints that went straight to their new place would pass by the shoulder, and the elbow would snap round. */
+function swing(W: Float32Array, a: number, b: number, to: V3, past: V3, share: number): V3 {
+  const from: V3 = [W[b] - W[a], W[b + 1] - W[a + 1], W[b + 2] - W[a + 2]],
+    l = Math.hypot(...from) || 1e-6,
+    m = Math.hypot(...to) || 1e-6,
+    same = (from[0] * to[0] + from[1] * to[1] + from[2] * to[2]) / (l * m),
+    round = share * (1 - share) * (1 - same) * WAY,
+    way = [0, 1, 2].map(n => (from[n] / l) * (1 - share) + (to[n] / m) * share + past[n] * round) as V3,
+    long = mix(l, m, share) / (Math.hypot(...way) || 1);
+  return way.map(v => v * long) as V3;
+}
+/** how far before the chest an arm goes round */ const WAY = 2;
 /** Changes how somebody stands or walks, W: joints, feet and turns as in motion.ts, into what they do. `go`: 0 = they stand, 1 = they walk;
  *  `plant`: where their feet stand. The arms go over into the walk more slowly than the legs. */
 export function settle(I: Idle, go: number, W: Float32Array, plant: Float32Array) {
@@ -191,20 +205,29 @@ export function settle(I: Idle, go: number, W: Float32Array, plant: Float32Array
     plain(W, undefined, 0, FB);
     const chest = CHEST * 9,
       mid = (J: Float32Array, n: number) => (J[SH + n] + J[SH + 3 + n]) / 2;
-    for (const [j, share] of [
-      [HEAD, phone],
-      [EL, arm],
-      [HA, arm],
-      [EL + 3, phone],
-      [HA + 3, phone],
-    ]) {
+    /** the way (x, y, z), seen from the chest of the recording, as their own chest is turned */
+    const seen = (x: number, y: number, z: number) => {
+      const at = (r: number) => x * FA[chest + r] + y * FA[chest + r + 1] + z * FA[chest + r + 2],
+        [p, q, r] = [at(0), at(3), at(6)];
+      return [0, 1, 2].map(n => p * FB[chest + n] + q * FB[chest + 3 + n] + r * FB[chest + 6 + n]) as V3;
+    };
+    if (phone) {
+      const to = seen(C[HEAD] - mid(C, 0), C[HEAD + 1] - mid(C, 1), C[HEAD + 2] - mid(C, 2));
+      for (let n = 0; n < 3; n++) W[HEAD + n] = mix(W[HEAD + n], mid(W, n) + to[n], phone);
+    }
+    for (const s of [0, 3]) {
+      const share = s ? phone : arm,
+        [a, b, c] = [SH + s, EL + s, HA + s],
+        side = s ? -0.4 : 0.4,
+        past = [0, 1, 2].map(n => FB[chest + 6 + n] + side * FB[chest + n]) as V3,
+        bone = (from: number, to: number) => swing(W, from, to, seen(C[to] - C[from], C[to + 1] - C[from + 1], C[to + 2] - C[from + 2]), past, share);
       if (!share) continue;
-      const x = C[j] - mid(C, 0),
-        y = C[j + 1] - mid(C, 1),
-        z = C[j + 2] - mid(C, 2),
-        a = (r: number) => x * FA[chest + r] + y * FA[chest + r + 1] + z * FA[chest + r + 2],
-        [p, q, r] = [a(0), a(3), a(6)];
-      for (let n = 0; n < 3; n++) W[j + n] = mix(W[j + n], mid(W, n) + p * FB[chest + n] + q * FB[chest + 3 + n] + r * FB[chest + 6 + n], share);
+      const upper = bone(a, b),
+        fore = bone(b, c);
+      for (let n = 0; n < 3; n++) {
+        W[b + n] = W[a + n] + upper[n];
+        W[c + n] = W[b + n] + fore[n];
+      }
     }
     for (let b = 0; b < 20; b++) {
       const right = b === SKULL || b === ARM + 1 || b === FOREARM + 1 || b === HAND + 1,
