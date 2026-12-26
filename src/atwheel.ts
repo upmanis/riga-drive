@@ -20,6 +20,7 @@ const PLACES: Record<string, { wheel: V3; hips: number; beside: number; back: nu
   sprinter: { wheel: [0.58, 1.33, 1.1], hips: 0.69, beside: 0.66, back: 0.14 },
   vaz2106: { wheel: [0.34, 0.86, 0.28], hips: -0.11, beside: -0.19, back: 0.3 },
   porsche911: { wheel: [0.36, 0.8, 0.24], hips: -0.15, beside: -0.16, back: 0.3 },
+  gclass: { wheel: [0.4, 1.27, 0.37], hips: 0.02, beside: 0.02, back: 0.3 },
   superb: { wheel: [0.38, 0.88, 0.48], hips: 0.09, beside: 0.04, back: 0.3 },
 };
 /** how far up and how far ahead the rim goes for one metre along it, and its radius: like the models. The wheel of the van lies flatter */

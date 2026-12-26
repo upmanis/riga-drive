@@ -16,9 +16,9 @@ Metres, real size. x = the car's left (+x), y = up, z = forwards (+z). The origi
 - `front`, `rear`: distance from the origin to the front and rear bumper, both positive; `front + rear = length`.
 - `width`: without mirrors. `height`: without a roof sign. `track`: distance between the wheel centres. `mass`: kg.
 - Wheel: centred on its axle, axle along x, outer face towards +x. Build it with `lathe` around y and pass it through `wheelFrom`.
-- Body limit 30,000 triangles, wheel 5,000. Aim for about 15,000 and 3,000. Nothing lower than 0.1 m. Only the Porsche, the best car of the game, has more:
-  about 36,000 in the body.
-- Other wheels behind than in front (the Porsche): `back: { track, wheelR }` in SPEC, and `PARTS` names the models: `trw_` front wheel, `trb_` rear wheel,
+- Body limit 30,000 triangles, wheel 5,000. Aim for about 15,000 and 3,000. Nothing lower than 0.1 m. Only two cars have more:
+  the Porsche, the best car of the game, about 36,000 in the body, and the G 63 about 32,000.
+- Other wheels behind than in front, or brake callipers that do not turn with the wheel (the Porsche, the G 63): `back: { track, wheelR }` in SPEC, and `PARTS` names the models: `trw_` front wheel, `trb_` rear wheel,
   `trk_` front brake calliper, which steers but does not turn. The rear callipers are part of the body. The game reads the same sizes from `back` in
   `src/vehicles.ts`; which models a car has is in `src/axles.ts`.
 - A cabin of its own in place of the plain seats and dashboard: `furnish(mesh, cabin)` in the cabin given to `openDoors`, see `porsche-cabin.mjs`.

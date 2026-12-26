@@ -5561,5 +5561,35 @@
 "shape": "lv"
 }
 ]
+},
+{
+"id": "plate_gclass",
+"rect": [
+1724,
+508,
+320,
+69
+],
+"bg": "#f4f4f2",
+"inks": [
+"#1b3f94",
+"#141414",
+"#ffffff"
+],
+"items": [
+{
+"t": "GG-63",
+"s": 60,
+"c": "#141414",
+"x": 0.55,
+"y": 0.5,
+"f": "700 {}px 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+},
+{
+"shape": "lv"
+}
+]
 }
 ]
