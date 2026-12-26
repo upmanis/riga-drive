@@ -5,6 +5,7 @@ import type { World } from './world';
 import { SignStore } from './signstore';
 import { invert, lookAt, mul, norm, ortho, persp, type M4, type V3 } from './math';
 import { BEACONS, type Mood, type View, type CarState, HDR, type Kind, D, SH, NEAR, DYN, OWN, INST, DROPS, SPLASHES, STREAK, LENS, MODELS } from './render/types';
+import { cutBelow } from './render/mirror';
 import { RenderPasses } from './render/passes';
 export type { CarState, Geometry, Mood, View } from './render/types';
 
@@ -227,7 +228,7 @@ export class Renderer extends RenderPasses {
       sd = norm(M.sun),
       top: V3 = M.sunI > 0 ? sd : norm([0.05, 1, 0.03]); /* without sun the maps look at the sky overhead */
     const mirror = this.mirrorDue(vpNJ, v.eye);
-    if (mirror) this.plane = this.level(v);
+    if (mirror) this.plane = this.level(v, invert(vpNJ));
     const [nx, ny, nz, nd] = this.plane,
       mir = new Float32Array([
         1 - 2 * nx * nx,
@@ -247,7 +248,8 @@ export class Renderer extends RenderPasses {
         -2 * nd * nz,
         1,
       ]),
-      rvp = mul(vpNJ, mir),
+      flat = mul(vpNJ, mir),
+      rvp = this.seenWater ? cutBelow(flat, this.seenWater.y + 0.01) : flat,
       floor = this.W.land(v.eye[0], v.eye[2]);
     const fwd = norm([v.at[0] - v.eye[0], v.at[1] - v.eye[1], v.at[2] - v.eye[2]]),
       every = [1, 3, 15] /* with the mirror on frames 0, 3, 6…, no two of the slow steps share a frame */,
@@ -371,7 +373,7 @@ export class Renderer extends RenderPasses {
         timestampWrites: this.time('mirror'),
       });
       if (this.P.refl) {
-        this.bundle(r, rvp, v.eye, 'refl', 1, 260);
+        this.bundle(r, rvp, v.eye, 'refl', 1, this.seenWater?.wide ? 700 : 260, 260);
         this.sky.behind(r, true);
       }
       r.end();

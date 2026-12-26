@@ -7,6 +7,26 @@ const MON = PL.monument;
 
 /** tile: what the parts of a tile share, see buildTile in ../build-city.mjs */
 export function farTile(tile, trees) {
+  /** Squares that are all water shine like water from afar too. They lie a hand above the coloured ground, in strips. */
+  function openWater(x0, z0, nx, nz, S) {
+    const inside = (x, z) => [0, 1].every(a => [0, 1].every(b => samp(sWet, x + a * S, z + b * S) > 0));
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        const z = z0 + j * S,
+          from = i;
+        while (i < nx && inside(x0 + i * S, z)) i++;
+        if (i === from) continue;
+        const [a, b] = [x0 + from * S, x0 + i * S],
+          of = areas.filter(w => w.tags.natural === 'water' && inPoly(w.rings[0], (a + b) / 2, z + S / 2)),
+          y = Math.max(...of.map(w => waterLevel(w.key))) + 0.1,
+          e = [of.some(w => w.tags.water === 'river') ? 1 : 0, 0, 0, 0];
+        if (!of.length) continue;
+        const n = far.n;
+        for (const [u, v] of [[a, z + S], [b, z + S], [b, z], [a, z]]) far.vert([u, y, v], [0, 1, 0], [u, v], [0.05, 0.07, 0.06], M.WATER, e);
+        far.tri(n, n + 1, n + 2);
+        far.tri(n, n + 2, n + 3);
+      }
+  }
   const { areas, own, samp, sRoad, sGrass, sSett, sWet, smoothH, groundH, farMesh, job, houses } = tile;
   const far = farMesh;
   if (job.tile) {
@@ -46,6 +66,7 @@ export function farTile(tile, trees) {
         far.tri(a, c, b);
         far.tri(a, d, c);
       }
+    openWater(cx, cz, nx, nz, S);
     for (const { r, y0, y1, top, wall, roof, point } of houses.rest.shells) {
       const n = r.length,
         c = r.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]),

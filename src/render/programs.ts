@@ -8,6 +8,7 @@ import lettersSrc from '../scene/letters.wgsl?raw';
 import carSrc from '../scene/car.wgsl?raw';
 import streetSrc from '../scene/street.wgsl?raw';
 import pavingSrc from '../scene/paving.wgsl?raw';
+import waterSrc from '../scene/water.wgsl?raw';
 import sceneSrc from '../scene.wgsl?raw';
 import { SkyDraw } from './sky';
 import texSrc from '../texgen.wgsl?raw';
@@ -110,6 +111,7 @@ export class RenderPrograms extends RenderBase {
           carSrc,
           pavingSrc,
           streetSrc,
+          waterSrc,
           sceneSrc,
           roadSrc,
           wallSrc,
