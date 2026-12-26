@@ -353,7 +353,7 @@ fn shade(i: VO, ff: bool) -> FO {
   let sunL = F.sunCol.rgb * F.sun.w * sh;
   c += sunL * da * nl / PI * 3.14;
   if (s.m > .0 || !glass) { c += sunL * ggx(s.n, v, F.sun.xyz, max(s.r, .12), f0); } else { c += sunL * ggx(s.n, v, F.sun.xyz, .1, vec3f(.05)) * .4; }
-  if (mat == 19u) { c += leafGlow(s, v, sunL); }
+  if (mat == 19u) { c += leafGlow(s, v, F.sunCol.rgb * F.sun.w, sh); }
   if (mat == 36u) { c += fleshLight(s, F.sun.xyz, v, sunL, 1.); } // see people.wgsl
   c = lampLight(c, i, s, mat, v, da, f0, hy, ao, glass, ground);
   // reflections: planar for the ground, sky plus an assumed skyline elsewhere

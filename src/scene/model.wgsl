@@ -83,7 +83,7 @@ struct MO {
 @vertex fn vsMask(i: VI) -> MO { return MO(place(i), i.uv, u32(i.c.a * 255. + .5), i.e.x, i.p); }
 fn ign(p: vec2f) -> f32 { return .06 + .9 * fract(52.9829189 * fract(dot(p + 5.588238 * (F.carI.w % 64.), vec2f(.06711056, .00583715)))); }
 fn arch(mat: u32, l: vec3f, e: f32) -> bool { return mat == 13u && e > .5 && abs(l.x) > .5 && l.y < .8 && length(vec2f(abs(l.z) - 1.35, l.y - .316)) < .364; }
-// leaves of trees; BOOST: how much larger the leaves are drawn where half of the sprays stand in for all
+// leaves of trees; BOOST: how much larger the leaves are drawn, where half of the sprays stand in for all, or below 0 how much smaller, so that shadows are dappled
 override BOOST: f32 = 0.; struct TO { @builtin(position) @invariant pos: vec4f, @location(0) uv: vec2f, @location(1) edge: f32 };
 override EDGES: bool = false; // leave out the sprays that the camera sees from their edge, where they look like blades
 @vertex fn vsTwig(i: VI) -> TO {

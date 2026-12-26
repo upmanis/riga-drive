@@ -3,7 +3,7 @@
 // All levels of detail share the clumps and differ in how many sprays cover them and how large those are: 0 near, 1 from some 40 m, 2 in the distance.
 import { Mesh, M, add, cross, mul, norm, rng, sub } from './geom.mjs';
 
-const BARK = [0.075, 0.062, 0.05],
+const BARK = [0.052, 0.044, 0.036],
   UP = [0, 1, 0],
   mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t),
   sat = v => Math.max(0, Math.min(1, v)),
@@ -65,8 +65,8 @@ function cover(m, r, clumps, o, lod) {
       n = Math.max(lod === 2 ? 3 : 5, Math.round((area * share * [1, 0.8, 0.75][lod]) / (s0 * s0 * 0.5)));
     for (const d0 of ball(n, r() * 6)) {
       const d = norm(add(d0, [(r() - 0.5) * 0.4, (r() - 0.5) * 0.4, (r() - 0.5) * 0.4])),
-        stray = r() < 0.12 ? 0.08 : 0,
-        t = [0.95, 0.82, 0.7][lod] - r() * 0.3 - s0 * 0.04 + stray * (1 + r()),
+        stray = !hang && r() < 0.12 ? 0.08 : 0,
+        t = [0.95, 0.82, 0.7][lod] - (hang ? 0.15 : 0) - r() * 0.3 - s0 * 0.04 + stray * (1 + r()),
         p = [q.c[0] + d[0] * a * t, q.c[1] + d[1] * b * t, q.c[2] + d[2] * c * t],
         keen = r(),
         tone = 0.86 + r() * 0.28,
@@ -87,14 +87,13 @@ function cover(m, r, clumps, o, lod) {
     }
   }
 }
-const LEAF = [0.112, 0.178, 0.034];
 
 /** Parks and wide streets: four crowns, of a lime, a maple, an old oak and an ash. */
 const BROAD = [
-  { h: 14.2, w: 4.7, low: 3.4, n: 20, lump: 1.8, leaf: [0.106, 0.176, 0.035] },
-  { h: 15.8, w: 4.1, low: 3.4, n: 20, lump: 1.65, leaf: [0.094, 0.162, 0.036] },
-  { h: 13.4, w: 5.6, low: 3.5, n: 22, lump: 1.95, leaf: [0.115, 0.168, 0.036] },
-  { h: 15.2, w: 4.9, low: 3.8, n: 18, lump: 1.75, leaf: [0.098, 0.158, 0.04] },
+  { h: 14.2, w: 4.7, low: 3.4, n: 20, lump: 1.8, leaf: [0.094, 0.178, 0.034] },
+  { h: 15.8, w: 4.1, low: 3.4, n: 20, lump: 1.65, leaf: [0.082, 0.164, 0.036] },
+  { h: 13.4, w: 5.6, low: 3.5, n: 22, lump: 1.95, leaf: [0.1, 0.17, 0.034] },
+  { h: 15.2, w: 4.9, low: 3.8, n: 18, lump: 1.75, leaf: [0.086, 0.162, 0.038] },
 ];
 export function broadTree(k, lod) {
   const r = rng(k * 977 + 5),
@@ -131,7 +130,7 @@ export function broadTree(k, lod) {
         }
     });
   }
-  cover(m, r, clumps, { colour: B.leaf, kinds: [0, 0, 1], size: 1.75, share: 0.92 }, lod);
+  cover(m, r, clumps, { colour: B.leaf, kinds: [0, 0, 1], size: 1.5, share: 0.8 }, lod);
   return m;
 }
 
@@ -148,7 +147,7 @@ export function limeTree(k, lod) {
     mid = (h + low) / 2,
     half = (h - low) / 2,
     n = [10, 5, 3][lod],
-    LIME = [0.104, 0.172, 0.034];
+    LIME = [0.092, 0.174, 0.034];
   if (!lod) m.lathe([0, 0, 0], [[0.38, -0.25], [0.27, 0.1], [0.23, 0.45]], n, BARK, M.BARK);
   m.tube([0, lod ? -0.2 : 0.43, 0], [0.03, low + 0.25, 0.02], 0.23, 0.19, n, BARK, M.BARK, [0, 0, 0, 0], 0.5);
   if (lod < 2)
@@ -215,7 +214,7 @@ export function birchTree(k, lod) {
     p = q;
   }
   if (lod < 2) for (const q of clumps) limb(m, [Math.sin(q.c[1] * 0.2) * 0.2, q.c[1] - 1.5, 0], add(q.c, [0, 0.5, 0]), 0.045, 0.015, 3, lod ? 1 : 3, 0.25, [0.1, 0.08, 0.07]);
-  cover(m, r, clumps, { colour: [0.125, 0.19, 0.04], kinds: [2], size: 1.7, share: 1.05, lean: 0.45, hang: 1 }, lod);
+  cover(m, r, clumps, { colour: [0.094, 0.182, 0.036], kinds: [2], size: 1.7, share: 1.05, lean: 0.45, hang: 1 }, lod);
   return m;
 }
 
@@ -231,18 +230,18 @@ export function firTree(k, lod) {
     rows = [16, 11][lod];
   m.tube([0, -0.2, 0], [0, h * 0.96, 0], 0.21, 0.03, [7, 4, 3][lod], [0.07, 0.05, 0.04], M.BARK);
   if (lod === 2) {
-    // from afar the picture of one branch passes for the whole tree
+    // from afar the picture of one branch, its stem up, passes for the whole tree
     for (let j = 0; j < 3; j++) {
       const a = j * 1.047 + 0.3,
         look = q => [norm([q[0] * 0.5, 0.55, q[2] * 0.5]), 0.35 + 0.65 * sat(Math.hypot(q[0], q[2]) / w)];
-      spray(m, [0, (h + low) / 2, 0], UP, [Math.cos(a), 0, Math.sin(a)], (h - low) * 1.04, 3, [0.036, 0.062, 0.022], look, w * 2.5);
+      spray(m, [0, (h + low) / 2 - 0.4, 0], [0, -1, 0], [Math.cos(a), 0, Math.sin(a)], (h - low) * 1.12, 3, [0.036, 0.062, 0.022], look, w * 2.35);
     }
     return m;
   }
   for (let j = 0; j < rows; j++) {
     const t = Math.pow((j + 0.3) / rows, 0.8),
       y = low + 0.45 + (h - low - 0.9) * t,
-      L = w * Math.pow(1 - t, 0.82) + 0.3,
+      L = w * 1.12 * Math.pow(1 - t, 0.9) + 0.32,
       n = Math.max(lod ? 3 : 4, Math.round([9, 6][lod] * (1 - t * 0.55)));
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.283 + j * 1.1 + r() * 0.35,
@@ -254,7 +253,7 @@ export function firTree(k, lod) {
         grow = norm(add(d, [0, drop, 0])),
         tone = 0.8 + r() * 0.4,
         c = [0.036 * tone, 0.062 * tone, 0.022 * tone],
-        p = add([0, y + 0.25, 0], mul(grow, s * 0.5)),
+        p = add([0, y + 0.25, 0], mul(grow, s * (0.3 + 0.08 * (1 - t)))),
         look = q => {
           const R = Math.hypot(q[0], q[2]),
             edge = w * Math.pow(sat(1 - (q[1] - low) / (h - low)), 0.82) + 0.3;
@@ -265,8 +264,8 @@ export function firTree(k, lod) {
       spray(m, add(p, [0, -s * 0.1, 0]), grow, norm(add(side, [0, (r() - 0.5) * 0.9, 0])), s * 0.92, 3, mul(c, 0.85), look);
     }
   }
-  spray(m, [0, h - 0.55, 0], UP, [1, 0, 0.2], 1.3, 3, [0.042, 0.07, 0.024], () => [norm([0, 0.8, 0.3]), 1]);
-  spray(m, [0, h - 0.55, 0], UP, [-0.2, 0, 1], 1.3, 3, [0.042, 0.07, 0.024], () => [norm([0.3, 0.8, 0]), 1]);
+  spray(m, [0, h - 0.75, 0], [0, -1, 0], [1, 0, 0.2], 2.3, 3, [0.042, 0.07, 0.024], () => [norm([0, 0.8, 0.3]), 1], 1.2);
+  spray(m, [0, h - 0.75, 0], [0, -1, 0], [-0.2, 0, 1], 2.3, 3, [0.042, 0.07, 0.024], () => [norm([0.3, 0.8, 0]), 1], 1.2);
   return m;
 }
 

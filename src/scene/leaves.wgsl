@@ -20,11 +20,12 @@ fn foliage(s0: Sf, i: VO, N: vec3f, T: vec3f, t: vec4f, wet: f32) -> Sf {
   return s;
 }
 /** What the sun adds to leaves besides its light on their upper side: it reaches round the crown, and shines yellow-green through those between it and the eye. */
-fn leafGlow(s: Sf, v: vec3f, sunL: vec3f) -> vec3f {
+fn leafGlow(s: Sf, v: vec3f, sun: vec3f, sh: f32) -> vec3f {
+  let sunL = sun * mix(.22 * s.ao, 1., sh); // light also finds its way from leaf to leaf
   let nl = dot(s.n, F.sun.xyz);
   let round = sat((nl + .35) / 1.35) - sat(nl);
   let through = (.16 + .95 * pow(sat(-dot(v, F.sun.xyz)), 3.)) * (1. - .55 * sat(nl));
-  return sunL * s.a * (round * .7 + vec3f(1.35, 1.3, .4) * through);
+  return sunL * s.a * (round * .7 + vec3f(1.05, 1.35, .35) * through);
 }
 /** uv: metres round the stem and up. A pale colour means a birch. */
 fn bark(s0: Sf, uv: vec2f, N: vec3f, T: vec3f, px: f32, wet: f32) -> Sf {
