@@ -129,7 +129,8 @@ function dash(s, m, C) {
   }
   for (let i = 0; i + 1 < X.length; i++) { // up to the lower edge of the glass
     const [a, b] = [X[i], X[i + 1]];
-    face(s, [[a, .79, end(a)], [b, .79, end(b)], [b, .815, end(b) + .004], [a, .815, end(a) + .004]], [0, .2, -1], BLACK);
+    const strip = [[a, .79, end(a)], [b, .79, end(b)], [b, .815, end(b) + .004], [a, .815, end(a) + .004]];
+    for (const e of [1, -1]) face(s, strip.map(([x, y, z]) => [x, y, z - e * .0006]), [0, .2 * e, -e], BLACK); // also seen through the windscreen
   }
   for (const g of [1, -1]) for (let k = 1; k + 1 < SEC.length; k++) face(s, [at(g * H, SEC[0]), at(g * H, SEC[k]), at(g * H, SEC[k + 1])], [g, 0, 0], BLACK);
   bar(s, [[-H + .01, .731, .537], [-.45, .731, .499], [.45, .731, .499], [H - .01, .731, .537]], .0032, SATIN, { n: 5 }); // the line between black and tan

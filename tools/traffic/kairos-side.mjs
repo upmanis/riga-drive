@@ -1,5 +1,5 @@
 // The sides of the Kairos V12: wheel arches, the hourglass pressed into the flank, windows, doors, handles, sills, mirrors and the ear that feeds the engine.
-import { MAT, cross, mix, norm, smooth, sub } from './kit.mjs';
+import { MAT, cross, mix, norm, sat, smooth, sub } from './kit.mjs';
 import { parts } from './doors.mjs';
 import { AX, BLACK, CHROME, DARK, LOOP, PAINT, PLASTIC, SATIN, area, beside, flank, flow, grow, pane, rect, sill, soft, xz, zy } from './kairos-lines.mjs';
 
@@ -25,13 +25,12 @@ const arch = ([z, y, r], more = 0, n = 30) => {
  *  deepest a little above its middle, shallow in the waist, and runs out before the wheel arches. */
 const HIGH = flow([[-1, .735], [-.8, .7], [-.45, .575], [-.03, .468], [.4, .553], [.75, .656], [1, .69]]);
 const LOW = flow([[-1, .235], [-.8, .24], [-.45, .305], [-.03, .388], [.4, .315], [.75, .25], [1, .245]]);
-const DEEP = flow([[-1, 0], [-.93, .0008], [-.8, .012], [-.6, .034], [-.42, .037], [-.03, .014], [.36, .034], [.55, .033], [.78, .012], [.92, .0008], [1, 0]]);
-const ENDS = [y => Math.max(-.93, -1.3 + Math.sqrt(Math.max(.05, .45 ** 2 - (y - .336) ** 2))), y => Math.min(.95, 1.3 - Math.sqrt(Math.max(.05,
-  .43 ** 2 - (y - .318) ** 2)))];
+const ENDS = [-.885, .9], ease = t => t * t * t * (10 + t * (6 * t - 15));
+const DEEP = z => .038 * ease(sat((z - ENDS[0]) / .5)) * ease(sat((ENDS[1] - z) / .5)) * (1 - .62 * Math.exp(-(((z + .03) / .2) ** 2)));
 /** u from the rear (0) to the front (1), v from the lower to the upper edge: [z, y, how deep] */
 const hollow = (u, v) => {
-  const [a, b] = [-.9, .9].map((z, i) => ENDS[i](mix(LOW(z), HIGH(z), v))), z = mix(a, b, u), y = mix(LOW(z), HIGH(z), v), t = v ** 1.25;
-  return [z, y, Math.max(0, DEEP(mix(-1, 1, u))) * Math.sin(Math.PI * t) ** .85];
+  const z = mix(...ENDS, u), y = mix(LOW(z), HIGH(z), v);
+  return [z, y, DEEP(z) * Math.sin(Math.PI * v ** 1.25) ** .85];
 };
 
 export function cuts({ k, c, V }) {
@@ -43,11 +42,11 @@ export function cuts({ k, c, V }) {
   c.fill(xz, [...wide.map(low), ...[...wide].reverse().map(up)].map(p => [p[0], p[2]]), MAT.glass, n => n[2] > .2 && n[1] > .3);
   c.f.push(...rim);
   // ---- the hourglass ----
-  const U = Array.from({ length: 23 }, (_, i) => i / 22), W = [0, .06, .18, .34, .5, .66, .82, .94, 1];
+  const U = Array.from({ length: 29 }, (_, i) => i / 28), W = [0, .06, .18, .34, .5, .66, .82, .94, 1];
   const at = (u, v) => { const [z, y, d] = hollow(u, v); return [flank(z, y)[0] - d, y, z]; };
   const grid = W.map(v => U.map(u => {
-    const e = 2e-3, a = sub(at(u, Math.min(1, v + e)), at(u, Math.max(0, v - e))), b = sub(at(Math.min(1, u + e), v), at(Math.max(0, u - e), v)), [z,
-      y] = hollow(u, v);
+    const e = 2e-3, a = sub(at(u, Math.min(1, v + e)), at(u, Math.max(0, v - e))), b = sub(at(Math.min(1, u + e), v), at(Math.max(0, u - e), v));
+    const [z, y] = hollow(u, v);
     const rim = u === 0 || u === 1 || v === 0 || v === 1, p = rim ? V.side.find([z, y]) : at(u, v);
     return [...p.slice(0, 3), ...(u === 0 || u === 1 ? p.slice(3) : norm(cross(a, b)))];
   }));
@@ -91,7 +90,7 @@ export function flanks({ m, s, c, V, both, pit, slab, loft }) {
     const [a, b] = [.046, .024].map(w => arch(A, w).map(q => [flank(q[0], Math.max(q[1], .2))[0] - .004, q[1], q[0]]));
     for (let i = 0; i + 1 < a.length; i++) s.both(a[i], b[i], b[i + 1], a[i + 1], PAINT);
   }
-  for (const z of [-.93, .95]) { // and behind the ends of the hourglass
+  for (const z of ENDS) { // and behind the ends of the hourglass
     const at = (y, d) => [flank(z + d, y)[0] - .004, y, z + d];
     for (const [y, Y] of [[.22, .4], [.4, .6], [.6, .74]]) s.both(at(y, .02), at(y, -.02), at(Y, -.02), at(Y, .02), PAINT);
   }
@@ -142,5 +141,5 @@ export function flanks({ m, s, c, V, both, pit, slab, loft }) {
   const face = soft([[.835, .882], [.968, .89], [.976, .905], [.974, .947], [.962, .955], [.835, .952]], .01);
   for (const t of parts(face)) both(...t.map(([x, y]) => [x, y, .309]), CHROME, true);
   const foot = [[.7, .868, .43, .33, .012], [.76, .882, .42, .335, .011], [.81, .9, .405, .34, .011]];
-  loft(foot.map(([x, y, a, b, h]) => soft([[a, y - h], [a, y + h], [b, y + h], [b, y - h]], .008).map(([z, Y]) => [x, Y, z]).reverse()), PLASTIC, { ends: 0 });
+  loft(foot.map(([x, y, a, b, h]) => soft([[a, y - h], [a, y + h], [b, y + h], [b, y - h]], .008).map(([z, Y]) => [x, Y, z]).reverse()), PLASTIC, { ends: 1 });
 }

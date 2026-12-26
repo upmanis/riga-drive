@@ -41,6 +41,7 @@ export function engine({ m, s, V, both, turned }, clear) {
   s.both([W, L, B], [W, L, F], [W, under(W, F), F], [W, under(W, B), B], BAY);
   s.both([0, L, B], [W, L, B], [W, under(W, B), B], [0, under(0, B), B], BAY);
   s.both([W, L, F], [0, L, F], [0, under(0, F), F], [W, under(W, F), F], BAY);
+  s.both([W, under(W, F), F + .002], [0, under(0, F), F + .002], [0, L, F + .002], [W, L, F + .002], BAY); // and from the cabin
   s.both([0, .82, -1.64], [.7, .82, -1.64], [.7, .82, -2.04], [0, .82, -2.04], DARK); // below the vents
   // ---- block, heads and cam covers, one bank on each side leaning out ----
   const z0 = -1.44, z1 = -.8, c = Math.cos(.5), e = Math.sin(.5), lie = (u, v, z) => [.21 + u * c + v * e, .735 - u * e + v * c, z];
