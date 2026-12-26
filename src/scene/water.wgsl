@@ -20,7 +20,7 @@ fn ripples(p: vec2f, gx: vec2f, gy: vec2f, open: f32) -> Ripple {
   // waves a metre long and more, and how steep each size is on the river and on the canal
   const SIZE = array<f32, 6>(11., 4.6, 2.1, .95, .43, .2);
   const RIVER = array<f32, 6>(.012, .026, .040, .050, .052, .045);
-  const CALM = array<f32, 6>(0., .0015, .0035, .0055, .0055, .004);
+  const CALM = array<f32, 6>(0., .0008, .0018, .0030, .0034, .0028);
   let t = F.cam.w;
   let across = vec2f(-WIND.y, WIND.x);
   let far = vec2f(dot(p, WIND), dot(p, across));
@@ -137,7 +137,7 @@ fn bankSide(a: ptr<function, vec3f>, r: ptr<function, f32>, n: ptr<function, vec
     *n = mix(*n, vec3f(0., 0., 1.), steep);
   }
   // bare, wet earth just above the water
-  let bare = sst(.2, .05, up - rough * .12) * (1. - steep);
+  let bare = sst(.13, .03, up - rough * .1) * (1. - steep);
   *a = mix(*a, soil * mix(vec3f(.05, .042, .026), vec3f(.085, .07, .043), rough), bare * .8);
   let damp = sst(.45, .08, up - rough * .1);
   *a *= mix(1., .55, damp);

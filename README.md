@@ -93,7 +93,8 @@ Every height in the game is in metres above sea level (LAS-2000.5). The ground c
 - A house stands level at the height of the pavement in front of it, and its walls go down to the lowest ground around it. Models made by hand are lifted the same way.
 - Under a bridge there are two heights, that of the deck and that of the ground or street below it; see [Bridges](#bridges).
 - Not in the scan, so worked out: ground under houses, the bed of canal and ponds. Stairwells and other pits narrower than 6 m are closed, outdoor stairs are ramps. Roof heights come from the building records, see [Roofs](#roofs), and from the map.
-- Wet roads and water are reflected in one plane, laid along the road in front of the camera (`level` in `src/render/passes.ts`). Where the ground lies far from it, the reflection fades into the sky.
+- There is one mirror image. If enough water is in view it is made for the surface of that water (`src/render/mirror.ts` looks for it), otherwise for the wet road in front of the camera (`level` in `src/render/passes.ts`). Where the ground lies far from its plane, the reflection fades into the sky.
+- `tools/banks.mjs` gives the banks their shape as the last step of `tools/fetch-terrain.mjs`: slopes that a gardener could mow, and level ground behind quays. The city build cuts the ground off at the water and sets a wall, a kerb or boulders there (`tools/streets/shore.mjs`). `src/scene/water.wgsl` paints the water.
 - `node tools/check-terrain.mjs points.json` compares the built city with points of the scan that were left out of the grid.
 
 Ground heights © Latvian Geospatial Information Agency, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [source](https://www.lgia.gov.lv/en/atvertie-dati), evened out and filled in. Keep the on-screen credit when publishing.

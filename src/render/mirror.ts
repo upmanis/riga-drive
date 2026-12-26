@@ -49,7 +49,7 @@ export function seenWater(W: World, waters: Waters, ivp: M4, eye: V3): SeenWater
 
 /** Changes how a projection counts depth, so that nothing below a level plane is drawn: what lies under the water would stand in front of what it mirrors. m: from the city, already mirrored, to the picture. */
 export function cutBelow(m: M4, y: number): M4 {
-  const K = 0.12 /* what is seen steeper than 1 : 8 above the surface is lost */,
+  const K = 0.12 /* only what rises above the surface eight times as high as it is far away is lost */,
     o = new Float32Array(m);
   // depth is 1 at the surface and becomes less above it: 1 - K * height / distance
   for (let c = 0; c < 4; c++) o[c * 4 + 2] = m[c * 4 + 3];
