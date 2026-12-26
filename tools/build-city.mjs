@@ -4,6 +4,7 @@ import { PLACE as PL } from './places.mjs';
 import { RES, TILE, X0, Z0, heights, packWorld } from './shared.mjs';
 import { collect, layOf, readJob } from './tile-common.mjs';
 import { markings } from './streets/markings.mjs';
+import { highway } from './streets/highway.mjs';
 import { lampsAndTrees } from './streets/lamps.mjs';
 import { walls } from './streets/walls.mjs';
 import { furniture } from './streets/furniture.mjs';
@@ -85,10 +86,11 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
     bridges,
     houses,
   };
-  const { zebras, crossP, lit } = markings(tile);
+  const { zebras, crossP, lit, strip, levelOf } = markings(tile);
   const { lamps, trees, benches } = lampsAndTrees(tile, lit);
   const { deckY } = walls(tile);
   furniture(tile, crossP, deckY);
+  if (job.tile) highway(tile, strip, levelOf);
   fountain(tile);
 
   // ---------- spawn: Brīvības bulvāris / Raiņa bulvāris, facing the monument ----------

@@ -57,6 +57,11 @@ export function guardRail({ mesh, own, solid, height }, line, { side = 0, raise 
           else mesh.quad(c[0], c[1], c[2], c[3], null, ZINC, M.METAL);
         }
       }
+      if (!side) {
+        // two bands back to back: closed on top
+        const T = (c, h, s) => [c[0] + v[0] * s * 0.05, h + BAND + 0.31, c[1] + v[1] * s * 0.05];
+        mesh.quad(T(a, ha, 1), T(b, hb, 1), T(b, hb, -1), T(a, ha, -1), null, ZINC, M.METAL);
+      }
       const count = Math.max(1, Math.round(l / posts));
       for (let j = 0; j < count; j++) {
         const c = at((j + 0.5) / count);
