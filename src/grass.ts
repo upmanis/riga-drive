@@ -22,8 +22,12 @@ export class GrassDraw {
   reset() { this.known.clear(); }
   private look(x: number, z: number) {
     const W = this.W;
-    return W.here(x, z) && W.field(2, x + .5, z + .5) <= .3 && W.field(1, x + .5, z + .5) > -.9 && W.field(0, x + .5, z + .5) < .9;
+    if (!W.here(x, z) || W.field(2, x + .5, z + .5) > .3) return false;
+    const green = W.field(1, x + .5, z + .5);
+    return (green > -.9 || this.rim(x, z)) && (W.field(0, x + .5, z + .5) < .9 || green > .1); // on the airfield grass grows on what counts as road
   }
+  /** In the strip to the airport the field falls off four times as fast beside the grass, see tools/cover.mjs: there the corners of the square say more. */
+  private rim(x: number, z: number) { return (z >= 2244 || x < -1496) && [0, 1].some(a => [0, 1].some(b => this.W.field(1, x + a, z + b) > 0)); }
   /** Chooses the square metres in view and draws them; the main step draws what the depth step chose. */
   draw(r: GPURenderPassEncoder, P: number[][], [ex, ey, ez]: V3, main: boolean, count: (tris: number) => void) {
     if (!main) { if (ey - this.W.land(ex, ez) > 40) { this.runs = []; return; } if (this.known.size > 40000) this.known.clear();

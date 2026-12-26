@@ -5795,5 +5795,254 @@
 "shape": "platerim"
 }
 ]
+},
+{
+"id": "airport_departures",
+"rect": [
+980,
+4036,
+300,
+60
+],
+"bg": "#121212",
+"inks": [
+"#f6c51c"
+],
+"items": [
+{
+"t": "Izlidošana / Departure",
+"s": 27,
+"c": "#f6c51c",
+"x": 0.5,
+"y": 0.5,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.92
+}
+]
+},
+{
+"id": "hw_ventspils",
+"rect": [
+2003,
+3930,
+42,
+210
+],
+"turn": true,
+"bg": "#0b4c96",
+"inks": [
+"#ffffff"
+],
+"items": [
+{
+"t": "Ventspils",
+"s": 33,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.53,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "hw_lidosta",
+"rect": [
+2003,
+4150,
+42,
+300
+],
+"turn": true,
+"bg": "#0b4c96",
+"inks": [
+"#ffffff"
+],
+"items": [
+{
+"t": "Lidosta \"Rīga\"",
+"s": 33,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.53,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "hw_jurkalnes",
+"rect": [
+2003,
+4460,
+42,
+300
+],
+"turn": true,
+"bg": "#0b4c96",
+"inks": [
+"#ffffff"
+],
+"items": [
+{
+"t": "Jūrkalnes iela",
+"s": 33,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.53,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "hw_centrs",
+"rect": [
+2003,
+4770,
+42,
+150
+],
+"turn": true,
+"bg": "#0b4c96",
+"inks": [
+"#ffffff"
+],
+"items": [
+{
+"t": "centrs",
+"s": 33,
+"c": "#ffffff",
+"x": 0.5,
+"y": 0.53,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "rs_limit30",
+"rect": [
+1912,
+836,
+92,
+92
+],
+"bg": "#f3f3f0",
+"inks": [
+"#c1121f",
+"#ffffff",
+"#141414"
+],
+"items": [
+{
+"shape": "limit"
+},
+{
+"t": "30",
+"s": 50,
+"c": "#141414",
+"x": 0.5,
+"y": 0.53,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "rs_limit50",
+"rect": [
+330,
+1446,
+92,
+92
+],
+"bg": "#f3f3f0",
+"inks": [
+"#c1121f",
+"#ffffff",
+"#141414"
+],
+"items": [
+{
+"shape": "limit"
+},
+{
+"t": "50",
+"s": 50,
+"c": "#141414",
+"x": 0.5,
+"y": 0.53,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "rs_limit70",
+"rect": [
+330,
+1544,
+92,
+92
+],
+"bg": "#f3f3f0",
+"inks": [
+"#c1121f",
+"#ffffff",
+"#141414"
+],
+"items": [
+{
+"shape": "limit"
+},
+{
+"t": "70",
+"s": 50,
+"c": "#141414",
+"x": 0.5,
+"y": 0.53,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
+},
+{
+"id": "rs_limit90",
+"rect": [
+818,
+1950,
+92,
+92
+],
+"bg": "#f3f3f0",
+"inks": [
+"#c1121f",
+"#ffffff",
+"#141414"
+],
+"items": [
+{
+"shape": "limit"
+},
+{
+"t": "90",
+"s": 50,
+"c": "#141414",
+"x": 0.5,
+"y": 0.53,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": null
+}
+]
 }
 ]

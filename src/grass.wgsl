@@ -9,7 +9,7 @@ fn clearOfCar(p: vec2f) -> bool { let q = p - F.car.xz; let c = cos(F.car.w); le
 struct Bit { w: vec3f, n: vec3f, c: vec3f, on: bool };
 fn blade(v: u32, inst: u32) -> Bit {
   var o: Bit; let id = v / 5u; let k = v % 5u; let P = patches[inst].at; let h = rnd(P, id); let g = P + h.xy; let d = distance(g, F.cam.xz); let f = ground(g); let nz = vnoise(g * .23) * .6 + vnoise(g * .9 + 7.) * .4;
-  let many = 520. * exp(-d / 11.) * sst(FAR, FAR * .6, d); let grow = sat((many - f32(id)) / (many * .25 + 1.)) * sst(.02, .22, min(f.g + (nz - .5) * .3, -f.r)); if (grow <= .02 || f.b > -.4 || !clearOfCar(g)) { return o; }
+  let many = 520. * exp(-d / 11.) * sst(FAR, FAR * .6, d); let grow = sat((many - f32(id)) / (many * .25 + 1.)) * sst(.02, .22, min(f.g + (nz - .5) * .3, max(-f.r, f.r - 1.))); if (grow <= .02 || f.b > -.4 || !clearOfCar(g)) { return o; }
   let h2 = rnd(P, id + 5000u);
   let tall = mix(.04, .085, h.z) * mix(.75, 1.4, vnoise(g * 1.7 + 3.)) * grow;
   let a = h.w * 6.2832;
@@ -27,6 +27,10 @@ fn blade(v: u32, inst: u32) -> Bit {
   let hill = (vec2f(floorAt(g + vec2f(1.5, 0.), f.r), floorAt(g + vec2f(0., 1.5), f.r)) - low) / 1.5;
   o.n = normalize(vec3f((-side.y * .35 + side.x * s * .3) * bent - hill.x, 1., (side.x * .35 + side.y * s * .3) * bent - hill.y)); // mostly the light of the lawn itself, so that blades and ground melt into each other
   o.c = lawn(g, nz) * mix(.72, mix(1.3, 1.12, sat(d / 12.)), t) * mix(.82, 1.18, h2.w) * mix(vec3f(1.), vec3f(1.18, 1.04, .8), h2.z);
+  if (inStrip(g)) {
+    o.c = meadow(g, nz) * mix(.72, mix(1.3, 1.12, sat(d / 12.)), t) * mix(.82, 1.18, h2.w) * mix(vec3f(1.), vec3f(1.18, 1.04, .8), h2.z);
+    if (f.a > -2. && h.w > .22) { return o; } // few blades in a wood
+  }
   o.on = true;
   return o;
 }

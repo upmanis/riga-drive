@@ -8,6 +8,12 @@ import { PLACE as PL } from '../places.mjs';
 import { species } from './greenery.mjs';
 
 const MON = PL.monument;
+const STRIP = -984; // west of here is the strip to the airport, see tools/places.mjs
+const toLine = (a, b, x, z) => {
+  const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+  const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z);
+};
 
 /** tile: what the parts of a tile share, see buildTile in ../build-city.mjs */
 export function lampsAndTrees(tile, lit) {
@@ -21,11 +27,17 @@ export function lampsAndTrees(tile, lit) {
     const e = 1;
     return Math.atan2(samp(sRoad, x + e, z) - samp(sRoad, x - e, z), samp(sRoad, x, z + e) - samp(sRoad, x, z - e));
   };
+  // the main road to the airport has lamps of its own on the map, on tall masts: none are invented where the map has some, and those beside it are taller
+  const onMap = [...N.values()].filter(n => n.tags.highway === 'street_lamp' && n.p[0] < STRIP).map(n => n.p);
+  const main = roads.filter(w => /^trunk/.test(w.tags.highway || '')).map(w => pts(w));
+  const close = (l, x, z, r) => l.some((b, i) => i && toLine(l[i - 1], b, x, z) < r);
+  const tall = (x, z) => x < STRIP && main.some(l => close(l, x, z, 14));
   function lamp(x, z, ...at) {
+    if (at[0] && x < STRIP && onMap.some(p => Math.hypot(p[0] - x, p[1] - z) < 45)) return;
     if ((at[0] && decks.length && under(Wy.get(at[1]), x, z)) || (lit.some(r => inRing(r, x, z) > 0) && spans(x, z))) return;
     if (!own([x, z]) || !free(x, z, 0.4) || Math.hypot(x - MON[0], z - MON[1]) < 15) return;
     const d = samp(sRoad, x, z);
-    lamps.push({ at, x, z, y: groundH(x, z), near: d > -4, yaw: roadDir(x, z) });
+    lamps.push({ at, x, z, y: groundH(x, z), near: d > -4 || tall(x, z), yaw: roadDir(x, z), ...(tall(x, z) ? { tall: 1.25 } : {}) });
   }
   for (const n of N.values()) if (n.tags.highway === 'street_lamp') lamp(...n.p, 0, n.id, 0);
   for (const w of roads)

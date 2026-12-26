@@ -5,6 +5,7 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   var f = textureSampleLevel(tField, sR, (i.w.xz - F.world.xy) / 1536., 0.) * 4.;
   if (i.e.x > .5) { f = vec4f(i.e.y * 8. - 4., -4., -4., -4.); }
   /* the street under a bridge brings its own distance to the kerb */
+  let air = i.e.x > .125 && i.e.x < .5; // on the airfield, see airfield.wgsl
   let px = max(length(dpx.xz), length(dpy.xz)) * .7 + .004;
   let g = i.w.xz;
   let W = mottle(g, gx, gy, 67.);
@@ -17,8 +18,10 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   let bank = i.c.g < .995 && i.e.x < .5; // close to water, see bankSide in water.wgsl
   if (bank) { kG = max(kG, sst(4.5, 3., i.c.g * 12.) * sst(.985, .95, N.y) * (1. - kR) * sst(1.1, .6, i.c.r * 8. - i.c.g * 7.5)); } // slopes down to the water are green, also where the map says nothing; the top of a quay is not
   let kS = band(f.a, px);
-  let kP = band(-3.5 - f.a, px) * (1. - kR); // paths of asphalt or gravel share a row with the cobbles, see settOrPath in tools/build-city.mjs
-  let kerb = band(f.r + .17, px) * (1. - kR) * step(f.b, -2.);
+  let strip = !air && i.e.x < .5 && inStrip(g); // see strip.wgsl
+  let here = !air && !strip; // the city: beyond it the numbers below zero mean something else
+  let kP = select(0., band(-3.5 - f.a, px) * (1. - kR), here); // paths of asphalt or gravel share a row with the cobbles, see settOrPath in tools/build-city.mjs
+  let kerb = band(f.r + .17, px) * (1. - kR) * step(f.b, -2.) * select(1., step(f.g, -3.2), strip);
   let kA = kR * (1. - kS);
   let way = wayLaid(i.uv, i.xn, ux, uy, gx, gy); // which way the paving is laid
   let u = way.xy;
@@ -73,21 +76,34 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
     r = mix(r, .62, kerb);
     n = mix(n, vec3f(fine.n.xy * .4, 1.), kerb);
   }
-  { // dirt and shade at the foot of houses, walls and trees: far from water its channel says how close one is, see tools/streets/foot.mjs
+  var firm = 1.;
+  if (strip) {
+    let k = stripGround(f, g, gx, gy, px, nz, N.y < .5, kR, kS, a, r, n);
+    a = mix(k.a, a, kerb);
+    r = k.r;
+    n = k.n;
+    firm = k.firm;
+  }
+  if (here) { // dirt and shade at the foot of houses, walls and trees: far from water its channel says how close one is, see tools/streets/foot.mjs
     let foot = sst(-3.3, -3.9, f.b + (V.y - .5) * .16) * step(i.e.x, .5);
     a *= mix(vec3f(1.), vec3f(.6, .575, .53), foot * mix(.75, 1., nz));
     r = mix(r, .95, foot * .6);
   }
   if (bank && kR < .5) { bankSide(&a, &r, &n, i, N, dpx, dpy, gr.a); }
-  if (!REFL && kR > 0. && dist < 80.) {
-    let k = roadWear(g, gx, gy, kA, kR, f.r, a, r, n.xy);
+  if (air) {
+    let k = airGround(f, g, gx, gy, px, dist);
+    a = k.a;
+    r = k.r;
+    n = k.n;
+  } else if (!REFL && kR > 0. && dist < 80.) {
+    let k = roadWear(g, gx, gy, kA * firm, kR * firm, f.r, a, r, n.xy);
     let far = sst(80., 55., dist);
     a = mix(a, k.a, far);
     r = mix(r, k.r, far);
     s.m = k.m * far;
     n = vec3f(mix(n.xy, k.n, far), n.z);
   } // see road.wgsl
-  let gut = kR * sst(.6, .0, f.r + (nz - .5) * .35);
+  let gut = select(kR * sst(.6, .0, f.r + (nz - .5) * .35), 0., air);
   a = mix(a, vec3f(.062, .053, .042) * mix(.7, 1.3, vnoise(g * 9.)), gut * .62); // sand and dust along the kerb
   r = mix(r, .95, gut * .8);
   let w = wet * (1. - kG * .75);

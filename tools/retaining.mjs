@@ -14,6 +14,8 @@ const LEAST = 0.5 /* a lower step needs no wall */,
   SPLIT = 1.8 /* whoever stands below must be more than UNDER (src/world.ts) lower than the top */,
   RAMP = 14 /* so far from a wall to the street that it holds up the ground is evened out */,
   AROUND = 130 /* only walls this close to a road bridge: they hold up its ramps */,
+  BUMP = 7 /* metres: what is narrower is no pavement */,
+  RAMPS = 45 /* so far from a bridge its ramp is looked at for them */,
   GAP = 17; /* so wide is a street that comes out between two walls */
 const mix = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
 const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
@@ -25,6 +27,46 @@ function toLine(p, a, b) {
   return [t, Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1])];
 }
 
+/** The scan still holds the parapets beside the ramps of the bridges, as bumps in the pavement up to a metre high:
+ *  whatever stands up there and is narrower than BUMP goes. Slopes and broad ground stay as they are. */
+function level(T, { X, Z, W, D, decks, keep }) {
+  const r = BUMP >> 1;
+  let n = 0;
+  for (const l of decks) {
+    const xs = l.map(p => p[0]),
+      zs = l.map(p => p[1]),
+      x0 = Math.max(r, Math.floor(Math.min(...xs) - X - RAMPS)),
+      x1 = Math.min(W - 1 - r, Math.ceil(Math.max(...xs) - X + RAMPS)),
+      z0 = Math.max(r, Math.floor(Math.min(...zs) - Z - RAMPS)),
+      z1 = Math.min(D - 1 - r, Math.ceil(Math.max(...zs) - Z + RAMPS)),
+      w = x1 - x0 + 1,
+      d = z1 - z0 + 1;
+    /** the least or the most of the BUMP values around each, along one line of the box and then across */
+    const over = (from, pick) => {
+      const line = (a, step, stop, k, at) => {
+        let v = a[k];
+        for (let q = Math.max(0, at - r); q <= Math.min(stop - 1, at + r); q++) v = pick(v, a[k + (q - at) * step]);
+        return v;
+      };
+      const across = from.map((_, k) => line(from, 1, w, k, k % w));
+      return across.map((_, k) => line(across, w, d, k, Math.floor(k / w)));
+    };
+    const ground = new Float64Array(w * d).map((_, k) => T[(z0 + Math.floor(k / w)) * W + x0 + (k % w)]),
+      open = over(over(ground, Math.min), Math.max);
+    ground.forEach((h, k) => {
+      const x = x0 + (k % w),
+        z = z0 + Math.floor(k / w),
+        p = [x + X, z + Z];
+      if (keep?.has(z * W + x)) return;
+      if (h - open[k] < 0.2 || h < 0.6 || inPoly(l, p[0], p[1])) return;
+      if (!l.some((a, i) => toLine(p, a, l[(i + 1) % l.length])[1] < RAMPS)) return;
+      T[z * W + x] = open[k];
+      n++;
+    });
+  }
+  return n;
+}
+
 /** T: the ground; low: what lies under and beside road bridges, NONE elsewhere. Both are grids of W x D metres from X, Z, and are changed.
  *  osm: see readOsm. two: keys of bridges with a level below.
  *  Returns the walls: [{ p, hi, lo, split, gate }]. p: points; seen from the first to the last the low side is on the right.
@@ -32,8 +74,9 @@ function toLine(p, a, b) {
  *  split: is the ground cut from this point to the next. gate: width of a street that goes into the wall. */
 export function retain({ T, low, NONE, X, Z, W, D, osm: { areas, roads, Wy, pts }, two }) {
   const cell = (x, z) => Math.min(D - 1, Math.max(0, Math.round(z - Z))) * W + Math.min(W - 1, Math.max(0, Math.round(x - X))),
-    was = Float64Array.from(T),
     decks = areas.filter(a => two.has(a.key)).map(a => a.rings[0]),
+    bumps = level(T, { X, Z, W, D, decks }),
+    was = Float64Array.from(T),
     nearDeck = (p, r) => decks.some(l => l.some((a, i) => toLine(p, a, l[(i + 1) % l.length])[1] < r)),
     ways = [...Wy.values()]
       .filter(w => w.tags.barrier === 'retaining_wall')
@@ -44,6 +87,7 @@ export function retain({ T, low, NONE, X, Z, W, D, osm: { areas, roads, Wy, pts 
       .filter(w => CAR.has(w.tags.highway) && w.tags.highway !== 'service')
       .map(w => ({ l: pts(w), r: roadW(w.tags) / 2, tunnel: !!w.tags.tunnel }))
       .filter(s => ways.some(({ l }) => s.l.some((a, i) => i && toLine(l[0], s.l[i - 1], a)[1] < 60)));
+
   const steps = roads.filter(w => w.tags.highway === 'steps').map(w => pts(w)),
     onSteps = p => steps.some(l => l.some((a, i) => i && toLine(p, l[i - 1], a)[1] < 2.5)),
     onDeck = p => decks.some(l => inPoly(l, p[0], p[1]));
@@ -100,11 +144,11 @@ export function retain({ T, low, NONE, X, Z, W, D, osm: { areas, roads, Wy, pts 
       for (let k = 1; k <= n; k++) p.push([mix(l[i - 1][0], l[i][0], k / n), mix(l[i - 1][1], l[i][1], k / n)]);
     }
     /** Heights beside the wall, 1.5 to 3.5 metres from it; further where a street runs into it, as it climbs the slope there. to: 1 on the low side */
-    const beside = (i, to, part) => {
+    const beside = (i, to, part, reach) => {
       const a = p[Math.max(0, i - 1)],
         b = p[Math.min(p.length - 1, i + 1)],
         L = dist(a, b) || 1,
-        out = gate ? [5, 6, 7, 8, 9] : [1.5, 2, 2.5, 3, 3.5],
+        out = reach ?? (gate ? [5, 6, 7, 8, 9] : [1.5, 2, 2.5, 3, 3.5]),
         h = out.map(d => was[cell(p[i][0] - ((b[1] - a[1]) / L) * d * to, p[i][1] + ((b[0] - a[0]) / L) * d * to)]);
       return h.sort((u, v) => u - v)[part];
     };
@@ -121,7 +165,8 @@ export function retain({ T, low, NONE, X, Z, W, D, osm: { areas, roads, Wy, pts 
         }),
       hi = even(
         p.map((q, i) => {
-          const h = beside(i, -1, 3),
+          const inner = beside(i, -1, 2, [4, 5, 6, 7, 8]) + 0.3 /* no higher than the pavement a few metres in, whatever stands at its edge */,
+            h = Math.min(beside(i, -1, 3), inner),
             by = streetBy(q, p[Math.max(0, i - 1)], p[Math.min(p.length - 1, i + 1)]);
           return by && Math.abs(by[1] - h) < 2.5 ? Math.min(by[1] + 0.2, Math.max(by[1] - 0.3, h)) : h; // as high as the street that it holds up
         }),
@@ -198,6 +243,19 @@ export function retain({ T, low, NONE, X, Z, W, D, osm: { areas, roads, Wy, pts 
         } else T[q] = mix(e.lo, was[q], w.gate ? (e.d - 4) / 4 : (e.d - 1.5) / 4);
       }
   }
+  // Where two walls meet, one can leave a ridge in the pavement of the other. It goes too, and the walls come down to the ground they hold.
+  level(T, { X, Z, W, D, decks, keep: taken });
+  for (const w of walls) {
+    const top = w.p.map((p, i) => {
+      const a = w.p[Math.max(0, i - 1)],
+        b = w.p[Math.min(w.p.length - 1, i + 1)],
+        L = dist(a, b) || 1,
+        inside = [2, 3, 4].map(d => T[cell(p[0] + ((b[1] - a[1]) / L) * d, p[1] - ((b[0] - a[0]) / L) * d)]).sort((u, v) => u - v)[1];
+      return Math.max(w.lo[i] + 0.1, Math.min(w.hi[i], inside + 0.12));
+    });
+    w.hi = top.map((h, i) => (top[Math.max(0, i - 1)] + h * 2 + top[Math.min(top.length - 1, i + 1)]) / 4);
+  }
+  for (const [q, w] of taken) T[q] = Math.min(T[q], at(w, [(q % W) + X, Math.floor(q / W) + Z]).hi);
   const short = v => Math.round(v * 100) / 100;
   return walls.map(({ p, hi, lo, split, gate }) => {
     const w = { p: p.map(q => q.map(short)), hi: hi.map(short), lo: lo.map(short), split };

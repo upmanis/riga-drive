@@ -407,6 +407,8 @@ const GROWN: { of: string; name: string; about: string; turned: string; sizes: n
   { of: 'treeLime', name: 'Clipped lime', about: 'In the rows along the streets', turned: 'Along the street', sizes: [[0.58, 0.95], [0.86, 1], [1, 1.05]] },
   { of: 'treeBirch', name: 'Birch', about: 'In parks', turned: 'Any way, by chance', sizes: [[0.8, 0.92], [0.95, 1.02], [1.1, 1.12]] },
   { of: 'treeFir', name: 'Spruce', about: 'Where the map has conifers', turned: 'Any way, by chance', sizes: [[0.72, 0.9], [0.93, 1.02], [1.14, 1.15]] },
+  { of: 'treePine', name: 'Pine', about: 'Along the road to the airport', turned: 'Any way, by chance', sizes: [[0.4, 0.4], [0.9, 0.9], [1.3, 1.3]] },
+  { of: 'treeBush', name: 'Bush', about: 'Along the road to the airport', turned: 'Any way, by chance', sizes: [[0.5, 0.6], [1, 1], [1.6, 1.6]] },
   { of: 'tree', name: 'Broad tree', about: 'In parks and streets', turned: 'Any way, by chance', sizes: [[0.75, 0.92], [1, 1.02], [1.25, 1.12]] },
 ];
 function tree(list: Listed, id: string): Card {

@@ -369,6 +369,47 @@ export function firTree(k, lod) {
   return m;
 }
 
+/** Pines of the dry woods: a bare trunk, reddish towards the top, and a flat open crown of a few tufts high up. */
+const PINE = [
+  { h: 20, w: 2.5, low: 11.5, n: 13 },
+  { h: 18.5, w: 2.8, low: 9, n: 15 },
+];
+export function pineTree(k, lod) {
+  const r = rng(k * 353 + 19),
+    m = new Mesh(),
+    { h, w, low, n } = PINE[k],
+    red = [0.23, 0.115, 0.06],
+    clumps = [];
+  for (let j = 0; j < n; j++) {
+    const t = (j + 0.4) / n,
+      a = j * 2.4 + r() * 0.7,
+      R = w * Math.sin(Math.PI * (0.22 + 0.7 * t)) * (0.45 + r() * 0.4),
+      s = (1.15 - 0.35 * t) * (0.85 + r() * 0.4);
+    clumps.push({ c: [Math.cos(a) * R, low + (h - low - 0.9) * t, Math.sin(a) * R], r: [s * 1.25, s * 0.72, s * 1.25] });
+  }
+  const sides = [8, 5, 3][lod],
+    bend = (r() - 0.5) * 0.5,
+    at = y => [Math.sin((y / h) * 2.6) * bend, y, Math.sin((y / h) * 3.4) * bend * 0.6];
+  stem(m, [[at(-0.25), 0.27], [at(low * 0.45), 0.2]], sides, [0.12, 0.088, 0.07]);
+  stem(m, [[at(low * 0.45), 0.2], [at(low), 0.155], [at(h * 0.8), 0.085], [at(h * 0.96), 0.03]], sides, red, low * 0.45);
+  if (!lod) for (const q of clumps) limb(m, at(q.c[1] - 0.5), q.c, 0.05, 0.018, 4, 2, 0.12, red);
+  cover(m, r, clumps, { low: low - 1.5, colour: [0.05, 0.078, 0.034], kinds: [3], size: 1.15, share: 0.85, lean: 0.9 }, lod);
+  return m;
+}
+/** A bush of the verges, 2 m high */
+export function bush(k, lod) {
+  const r = rng(k * 193 + 3),
+    m = new Mesh(),
+    clumps = Array.from({ length: 6 }, (_, j) => {
+      const a = j * 2.4 + r(),
+        R = j ? 0.55 + r() * 0.2 : 0,
+        s = 0.6 + r() * 0.2;
+      return { c: [Math.cos(a) * R, 0.75 + r() * 0.5, Math.sin(a) * R], r: [s, s * 1.05, s] };
+    });
+  cover(m, r, clumps, { colour: [0.086, 0.13, 0.042], kinds: [0, 1], size: 0.62, share: 0.7 }, lod);
+  return m;
+}
+
 /** every kind of tree with its levels of detail */
 export function trees() {
   const all = {},
@@ -379,5 +420,7 @@ export function trees() {
   put('treeLime', 3, limeTree);
   put('treeBirch', 1, birchTree);
   put('treeFir', 2, firTree);
+  put('treePine', 2, pineTree);
+  put('treeBush', 2, bush);
   return all;
 }

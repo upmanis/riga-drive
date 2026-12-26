@@ -4,13 +4,18 @@ import { PLACE as PL } from './places.mjs';
 import { RES, TILE, X0, Z0, heights, packWorld } from './shared.mjs';
 import { collect, layOf, readJob } from './tile-common.mjs';
 import { markings } from './streets/markings.mjs';
+import { highway } from './streets/highway.mjs';
 import { lampsAndTrees } from './streets/lamps.mjs';
+import { airfield } from './streets/airfield.mjs';
 import { walls } from './streets/walls.mjs';
 import { retaining } from './streets/retaining.mjs';
 import { footOf } from './streets/foot.mjs';
 import { furniture } from './streets/furniture.mjs';
 import { fountain, paved } from './streets/fountain.mjs';
+import { apronThings } from './streets/apron-things.mjs';
 import { farTile } from './streets/far.mjs';
+import { stripTrees } from './strip-trees.mjs';
+import { farWood } from './strip-tree-models.mjs';
 const MON = PL.monument;
 
 /** job: see readJob in tile-common.mjs, and run: how far along Brīvības bulvāris its streets begin. ground: from buildGround; houses: from buildHouses; low: the models of houses that know the height of a wall; bridges: the models of the bridges.
@@ -87,12 +92,17 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
     bridges,
     houses,
   };
-  const { zebras, crossP, lit } = markings(tile);
-  const { lamps, trees, benches } = lampsAndTrees(tile, lit);
+  const { zebras, crossP, lit, strip, levelOf } = markings(tile);
+  airfield(tile, strip);
+  /** yards are roads to drive on, but lamps, rails and signs may stand in them */ const onStreets = ground.masks.sStreet ? { ...tile, sRoad: ground.masks.sStreet } : tile;
+  const { lamps, trees: mapped, benches } = lampsAndTrees(onStreets, lit);
+  const trees = stripTrees(onStreets, mapped, lamps);
   const { deckY } = walls(tile);
   retaining(tile);
   furniture(tile, crossP, deckY);
+  if (job.tile) highway(onStreets, strip, levelOf);
   fountain(tile);
+  apronThings(tile);
 
   // ---------- spawn: Brīvības bulvāris / Raiņa bulvāris, facing the monument ----------
   const spawnAt = [];
@@ -113,12 +123,13 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
       }
     }
 
-  const far = farTile(tile, trees);
+  const far = farTile(tile, trees.filter(t => !t.kind));
+  farWood(far, trees);
 
   // ---------- the finished tile ----------
   const fields = new Int8Array(job.core[2] * job.core[3] * 4 * 5),
     /** Cobbles share their row with paths, which lie where no cobbles are near: down to -3 metres to the cobbles, from -3 to -4 half a metre outside to half a metre inside a path */
-    settOrPath = i => (sSett[i] > -3 ? sSett[i] : -3.5 - Math.max(-0.5, Math.min(0.5, sPath[i]))),
+    settOrPath = i => (!sPath || sSett[i] > -3 ? sSett[i] : -3.5 - Math.max(-0.5, Math.min(0.5, sPath[i]))),
     q8 = v => Math.max(-127, Math.min(127, Math.round((v * 127) / 4))); // road, grass, water, cobbles in 4 m steps, and whether there is a building
   {
     const [cx, cz, cw, ch] = job.core,
@@ -135,7 +146,7 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
         fields[o + 4] = sBld[i] > 0 ? 1 : 0;
       }
   }
-  footOf(tile, trees, fields, sWater);
+  if (sPath) footOf(tile, trees, fields, sWater); // elsewhere the numbers below zero say what the ground is, see cover.mjs
   /** for the steps that follow: distance to roads, water and buildings in metres, as far as a tile can know it (MARGIN in city.mjs), and the 0.25 m building mask */
   const exact = [sRoad, sWater, sBld].map(f => {
     const [cx, cz, cw, ch] = job.core,

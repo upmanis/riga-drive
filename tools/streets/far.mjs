@@ -1,4 +1,6 @@
 // The tile as seen from more than half a kilometre away.
+import { nearAirfield } from '../airfield.mjs';
+import { inStrip } from '../cover.mjs';
 import { M, inPoly } from '../geom.mjs';
 import { lowT, spans, waterLevel } from '../terrain.mjs';
 import { PLACE as PL } from '../places.mjs';
@@ -42,8 +44,10 @@ export function farTile(tile, trees) {
         [0.07, 0.095, 0.11],
         [0.25, 0.235, 0.21],
         [0.27, 0.26, 0.24],
+        [0.2, 0.165, 0.115], // gravel and soil in the strip
       ],
-      at = (x, z) => (samp(sWet, x, z) > 0 ? 2 : samp(sGrass, x, z) > 0 ? 1 : samp(sRoad, x, z) > 0 ? 0 : samp(sSett, x, z) > 0 ? 3 : 4),
+      bare = (x, z) => samp(sGrass, x, z) > -1.6 && inStrip(job.tile) && !nearAirfield(x, z, 0, 0),
+      at = (x, z) => (samp(sWet, x, z) > 0 ? 2 : samp(sGrass, x, z) > 0 ? 1 : bare(x, z) ? 5 : samp(sRoad, x, z) > 0 ? (nearAirfield(x, z, 0, 0) && samp(sSett, x, z) > -2 ? 3 : 0) /* concrete there */ : samp(sSett, x, z) > 0 ? 3 : inStrip(job.tile) && samp(sSett, x, z) < -2 ? 0 : 4),
       nx = Math.ceil(cw / S),
       nz = Math.ceil(ch / S);
     for (let j = 0; j <= nz; j++)
@@ -68,7 +72,7 @@ export function farTile(tile, trees) {
         far.tri(a, d, c);
       }
     openWater(cx, cz, nx, nz, S);
-    for (const { r, y0, y1, top, wall, roof, point } of houses.rest.shells) {
+    for (const { r, y0, y1, top, wall, roof, point, plain } of houses.rest.shells) {
       const n = r.length,
         c = r.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]),
         bulge = r.every((p, i) => {
@@ -97,7 +101,7 @@ export function farTile(tile, trees) {
             [u + L, y1 - y0],
           ],
           wall,
-          M.FARWALL,
+          plain ? M.FAR : M.FARWALL, // plain: a hall without rows of windows
         );
         u += L;
         if (up) {

@@ -6,6 +6,7 @@ import { roadW } from '../roads-width.mjs';
 import { forCars } from '../traffic/open.mjs';
 import { tall } from '../tall.mjs';
 import { groundT, spans } from '../terrain.mjs';
+import { AIRFIELD } from '../airfield.mjs';
 
 /** tile: what the parts of a tile share, see buildTile in ../build-city.mjs */
 export function walls(tile) {
@@ -58,7 +59,7 @@ export function walls(tile) {
     return k < 0.35 ? null : [(s[0] + t[0]) / k, (s[1] + t[1]) / k];
   }
   for (const w of Wy.values())
-    if (isBarrier(w)) {
+    if (isBarrier(w) && !AIRFIELD.fenceWays.includes(w.id) /* see streets/airfield.mjs */) {
       const l = pts(w);
       let way = 0;
       for (let i = 0; i + 1 < l.length; i++) {

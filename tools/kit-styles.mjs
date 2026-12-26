@@ -1,6 +1,7 @@
 // What a building looks like when nobody has described it: a style from the map (date, use, height, place) and the usual details of that style.
 // Everything is picked with the building's own random numbers, so a rebuild gives the same city. A record (docs/building-format.md) overrides any of it.
 import { hex, mul } from './geom.mjs'; import { dress, lookOf } from './kit-more.mjs';
+import { HALL_STYLES } from './kit-halls.mjs';
 const C = l => l.split(' ').map(c => '#' + c);
 const EARTH = C('d9c7a0 cdb98f d6b583 c9a57a d8cdb8 c8c3b2 bfae92 d2a98a e0d3b4 b9b9a8 c4b59c d9bf94'), PALE = C('e3dac4 e6e0d2 d9d6c8 e2cf9f d6cba9 cfd2c6 e0c7a8 d9c4b4'), ART = C('d8d3c4 c9c4b6 b9c2b4 d6c49c c2a98c cdb7a4 b7bcc0 dcd0b4 a9b3a2 cfa88a'), GREY = C('a9a59b b4aea2 9b978d bcb5a6 a39a88'), BRICKS = C('8e4a33 96543a 7d4030 a05f42'), ROOF_T = C('7a3f2c 8a4a33 6f3a2b 944f38'), ROOF_M = C('4a4d50 3d4245 54585a 5d3a30 4b5a54 63676a 44403c');
 export const pick = (R, l) => l[(R() * l.length) | 0], between = (R, a, b) => a + R() * (b - a), chance = (R, p) => R() < p;
@@ -21,7 +22,8 @@ export const STYLES = {
   glass: R => ({ fh: 3.5, gf: 4.4, wall: pick(R, C('4d565b 3f474b 596066')), material: 'glass', base_material: 'glass', windows: win(R, 1.42, 2.75, 1.52, [1, 1], 'none'), cornice: 'none', roof: { shape: 'flat', material: 'bitumen' }, entrance: 'canopy', ornament: 'none', frame: '#3a4043', tight: 1 }),
   wooden: R => ({ fh: 3, gf: 3.3, wall: pick(R, C('b59a62 8d8a72 a7805a 7f8f86 c2b48c 9c5f45')), trim: '#e6dfcc', material: 'wood', base_material: 'wood', windows: win(R, 1, 1.55, 2.2, [2, 3], pick(R, ['frame', 'lintel', 'pediment'])), cornice: 'string', roof: { shape: 'gabled', material: pick(R, ['tile', 'metal']), dormers: chance(R, .3) ? 1 : 0 }, entrance: 'plain', ornament: 'none', frame: '#efe9da' }),
   church: R => ({ fh: 9, gf: 9, wall: pick(R, [...BRICKS, ...PALE]), material: 'plaster', base_material: 'stone', windows: win(R, 1.5, 6, 4.2, [2, 4], 'frame', pick(R, ['pointed', 'arch'])), cornice: 'band', roof: { shape: 'gabled', material: 'tile', steep: 1 }, entrance: 'portal', ornament: 'light', motifs: ['wreath'], buttress: 1, frame: '#3a3a38' }),
-  utility: R => ({ fh: 3, gf: 3, wall: pick(R, C('b9ae98 a8a294 c2b496 8d8676 9b5a42 a39a88')), material: pick(R, ['plaster', 'brick', 'plaster', 'wood']), windows: win(R, .9, 1.05, 3, [2, 1], 'none'), cornice: 'none', roof: { shape: 'gabled', material: pick(R, ['metal', 'metal', 'tile']), dormers: 0 }, entrance: 'plain', ornament: 'none', frame: '#8d8a80' })
+  utility: R => ({ fh: 3, gf: 3, wall: pick(R, C('b9ae98 a8a294 c2b496 8d8676 9b5a42 a39a88')), material: pick(R, ['plaster', 'brick', 'plaster', 'wood']), windows: win(R, .9, 1.05, 3, [2, 1], 'none'), cornice: 'none', roof: { shape: 'gabled', material: pick(R, ['metal', 'metal', 'tile']), dormers: 0 }, entrance: 'plain', ornament: 'none', frame: '#8d8a80' }),
+  ...HALL_STYLES,
 };
 const NEW = /office|commercial|retail|hotel|government/;
 /** A likely style from the map tags. i: street (has a street front), old (Old Town), north, A (floor area). */

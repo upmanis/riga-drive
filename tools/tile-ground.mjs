@@ -1,9 +1,12 @@
 // The first step of the city build: map data around one tile -> its ground. Which places are road, grass, water, cobbles or building, and the surface with its kerbs and water.
 // Houses are in tile-houses.mjs, everything on the streets in build-city.mjs; neither is built again if only the other changes. The ground is built again only for a change here.
-import { M, norm } from './geom.mjs'; import { PLACE as PL } from './places.mjs'; import { CAR, cen } from './osm.mjs'; import { KERB, RES, WX, WZ, X0, Z0, heights, inside } from './shared.mjs'; import { roadW } from './roads-width.mjs'; import { groundT, lowT, spans, waterLevel } from './terrain.mjs'; import { BRIDGES, bridgeOf, clip, deckTails, inRing } from './bridges.mjs'; import { inPoly } from './geom.mjs'; import { collect, plainMesh, readJob, rimT } from './tile-common.mjs';
+import { M, norm } from './geom.mjs'; import { PLACE as PL } from './places.mjs'; import { CAR, cen } from './osm.mjs'; import { KERB, RES, WX, WZ, X0, Z0, heights, inside } from './shared.mjs'; import { roadW } from './roads-width.mjs'; import { landAround } from './around.mjs'; import { groundT, lowT, spans, waterLevel } from './terrain.mjs'; import { BRIDGES, bridgeOf, clip, deckTails, inRing } from './bridges.mjs'; import { inPoly } from './geom.mjs'; import { collect, plainMesh, readJob, rimT } from './tile-common.mjs';
+import { tracksOf } from './tramway.mjs';
+import { landColour } from './open-land.mjs';
+import { codeCover, inStrip, paintCover, softEdge } from './cover.mjs';
+import { AIR_EXT, concreteCode, nearAirfield, paintAirfield } from './airfield.mjs';
 import { shore } from './streets/shore.mjs';
 import { cutBeside } from './streets/retaining.mjs';
-import { tracksOf } from './tramway.mjs';
 import { corners, exactEdge } from './streets/kerbline.mjs';
 import { laidAlong } from './streets/laid.mjs';
 const MON = PL.monument, SHORE = .3; /* so far beyond the edge of the water the ground ends */
@@ -69,8 +72,10 @@ if (decks.length) { const beside = mask(), [ground, top] = layers; for (const [a
 /** The boulevards of the centre are asphalt, whatever stands on the map beside them. */ const plain = (x, z) => x > -200 && x < 528 && z > -460 && z < 330;
 for (let i = 0; i < GW * GH; i++) { if (mWet[i] && (mBld[i] || mBridge[i] && !mDeck[i] || mRoad[i] && !mDeck[i])) mWet[i] = 0; if (mWater[i] && (mBridge[i] || mBld[i])) mWater[i] = 0; if (mRoad[i]) { mWater[i] = 0; if (plain(X0 + (IX + i % GW + .5) / RES, Z0 + (IZ + (i / GW | 0) + .5) / RES)) mSett[i] = 0; /* the boulevards are asphalt */ } if (mBld[i]) mRoad[i] = 0; if (mRoad[i] || mFoot[i] || mBld[i] || mWater[i]) mGrass[i] = 0; }
 /** Between and beside the rails the street is paved with setts. */ const paved = mask(); for (const l of tracksOf(Wy.values(), pts).values()) stroke(paved, l, 2.5); for (let i = 0; i < GW * GH; i++) if (paved[i] && mRoad[i]) mSett[i] = 1;
+/** the strip to the airport: what its ground really is, see cover.mjs */
+const cover = inStrip(job.tile) ? paintCover({ areas, roads, pts, decks, IX, IZ, GW, GH }, { mRoad, mSett, mGrass, mWater, mBld, mFoot, mBridge, mDeck }, { mask, fill, stroke, wide: roadW }) : null;
 /** metres to the nearest retaining wall and the heights on both sides, see tools/streets/retaining.mjs */ const cutNear = cutBeside(job.core);
-{ // nobody paves a slope: ground steeper than 1 to 4 is a lawn, unless a street or a path runs over it or close by
+if (!cover) { // nobody paves a slope: ground steeper than 1 to 4 is a lawn, unless a street or a path runs over it or close by
   const ways = mask();
   for (let i = 0; i < GW * GH; i++) ways[i] = mRoad[i] || mFoot[i] ? 1 : 0;
   const far = edt(ways, 0), steep = new Map();
@@ -90,7 +95,7 @@ for (let i = 0; i < GW * GH; i++) { if (mWet[i] && (mBld[i] || mBridge[i] && !mD
 }
 const mStill = mask(); // the banks of the canal and of the ponds are green down to the water, wherever nothing else is on the map
 for (const a of areas) if (a.tags.natural === 'water' && !/river|basin/.test(a.tags.water ?? '')) fill(mStill, a.rings);
-if (mStill.includes(1)) {
+if (!cover && mStill.includes(1)) {
   const far = edt(mStill, 0);
   for (let i = 0; i < GW * GH; i++) if (far[i] < (5 * RES) ** 2 && !(mRoad[i] || mFoot[i] || mBld[i] || mWater[i] || mBridge[i])) mGrass[i] = 1;
 }
@@ -109,9 +114,15 @@ function edt(src, inv) { // squared distance transform (Felzenszwalb)
 function sdf(m) { if (!m.includes(1)) return new Float32Array(FW * FH).fill(-1e4); /* most tiles have no water or no cobbles */ const o = edt(m, 0), i = edt(m, 1), full = new Float32Array(GW * GH); for (let k = 0; k < full.length; k++) full[k] = (Math.sqrt(i[k]) - Math.sqrt(o[k])) / RES;
   const out = new Float32Array(FW * FH); for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) { let s = 0, w = 0; for (let j = -1; j <= 2; j++) for (let k = -1; k <= 2; k++) { const X = x * 2 + k, Y = y * 2 + j; if (X < 0 || Y < 0 || X >= GW || Y >= GH) continue; const q = (j === 0 || j === 1 ? 3 : 1) * (k === 0 || k === 1 ? 3 : 1); s += full[Y * GW + X] * q; w += q; } out[y * FW + x] = s / w; } return smooth(smooth(out)); }
 function smooth(a) { const o = new Float32Array(a.length), b = new Float32Array(a.length), K = [1, 4, 6, 4, 1]; for (const [src, dst, st] of [[a, b, 1], [b, o, FW]]) for (let i = 0; i < a.length; i++) { const x = i % FW, at = st === 1 ? x : (i - x) / FW, end = st === 1 ? FW : FH; let s = 0; for (let k = 0; k < 5; k++) s += src[i + (Math.min(end - 1, Math.max(0, at + k - 2)) - at) * st] * K[k]; dst[i] = s / 16; } return o; } // removes raster stair-steps so kerbs run smoothly
+/** the airfield: road without kerbs all over, with grass on it where nothing is paved, see airfield.mjs */
+const air = nearAirfield(X0 + IX / RES, Z0 + IZ / RES, GW / RES, GH / RES) ? [mask(), mask(), mask()] : null;
+if (air) {
+  paintAirfield(fill, ...air);
+  for (let i = 0; i < GW * GH; i++) if (air[0][i]) { mSett[i] = mFoot[i] = 0; mRoad[i] = mBld[i] || mWater[i] ? 0 : 1; mGrass[i] = mRoad[i] && !air[1][i] ? 1 : 0; }
+}
 /** A strip of pavement less than a metre wide between two roads is road too, and a road does not end in a sliver narrower than that: nobody lays a kerb around either. odd: where this changed something */
-const odd = mask();
-{
+const odd = mask(), plainStreets = !cover && !air; // in yards and on the airfield roads end otherwise
+if (plainStreets) {
   const r = (.5 * RES) ** 2;
   const grown = Uint8Array.from(edt(mRoad, 0), d => +(d <= r));
   const shut = Uint8Array.from(edt(grown, 1), (d, i) => +(mRoad[i] || d > r && !mBld[i] && !mWater[i] && !mDeck[i] && !mBridge[i]));
@@ -125,7 +136,7 @@ const odd = mask();
     odd[i] = 1;
   }
 }
-{ // a patch of road that no street leads to is a yard or a bay cut off from it: a kerb all round makes a pit of it
+if (plainStreets) { // a patch of road that no street leads to is a yard or a bay cut off from it: a kerb all round makes a pit of it
   const seen = mask(),
     least = 60 * RES * RES;
   for (let s = 0; s < GW * GH; s++) {
@@ -155,7 +166,7 @@ const odd = mask();
 const nearOdd = odd.includes(1) && edt(odd, 0);
 const sRoad = sdf(mRoad), sGrass = sdf(mGrass), sWater = sdf(mWater), sSett = sdf(mSett), sBld = sdf(mBld), sWet = decks.length ? sdf(mWet) : sWater, sLow = mLow && sdf(mLow);
 const sPath = sdf(mPath);
-{ // near its edge the road is measured from the lines of the map, not from the raster
+if (!air) { // near its edge the road is measured from the lines of the map, not from the raster
   const edge = exactEdge(roads, pts, arcs);
   for (let y = 0, k = 0; y < FH; y++) {
     for (let x = 0; x < FW; x++, k++) {
@@ -168,6 +179,11 @@ const sPath = sdf(mPath);
     }
   }
 }
+const sAir = air && sdf(air[0]), airAt = (x, z) => air !== null && samp(sAir, x, z) > -1.2;
+if (air) { const c = sdf(air[2]); for (let i = 0; i < c.length; i++) if (sAir[i] > -1.2) sSett[i] = concreteCode(c[i]); }
+const sStreet = cover && sdf(cover.mStreet), coded = cover && codeCover(sGrass, sSett, sdf(cover.mBare), sdf(cover.mSlab), i => sAir !== null && sAir[i] > -1.2);
+/** Is this the middle of a yard? There the ground may be a little less exact than on a street. */ const inYard = (x, z) => cover !== null && samp(sStreet, x, z) < -2;
+/** what the edge of a road is made of here */ const edgeOf = (x, z) => (cover && softEdge(samp(coded.grass, x, z)) ? M.GROUND : M.KERB);
 const { smoothH: scanH } = heights(samp, sRoad);
 const boxes = waters.map(a => ({ y: waterLevel(a.key), r: a.rings[0], pond: !/canal|river|moat|basin/.test(a.tags.water ?? ''), b: [0, 1].flatMap(k => [Math.min(...a.rings[0].map(p => p[k])), Math.max(...a.rings[0].map(p => p[k]))]) }));
 /** the water that this place lies in or closest to */
@@ -220,7 +236,7 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
     const w = [wallAt(x, z), wallAt(x + 1, z), wallAt(x + 1, z + 1), wallAt(x, z + 1)];
     return w.every(Boolean) && (w.some(v => v.d > 0) && w.some(v => v.d < 0) || w.some((v, i) => lowT(x + (i === 1 || i === 2), z + (i > 1)) !== undefined));
   };
-  const G = M.GROUND, C = [1, 1, 1], seen = new Map(), [cx, cz, cw, ch] = job.core, lowSeen = new Map(), inDeck = new Map(), deckAt = (x, z) => { const k = x * 65536 + z; let v = inDeck.get(k); if (v === undefined) inDeck.set(k, v = deckIn(x, z)); return v; }, gap = (x, z) => { const l = lowT(x, z); return l === undefined ? 0 : groundT(x, z) - l; }, twoAt = decks.length || cutNear ? (x, z) => gap(x, z) > .05 || gap(x + 1, z) > .05 || gap(x, z + 1) > .05 || gap(x + 1, z + 1) > .05 : () => false, V = (x, z, k) => { const key = Math.round((x - X0) * 512) * 1e7 + Math.round((z - Z0) * 512) * 2 + (k ? 1 : 0); let i = seen.get(key); if (i === undefined) seen.set(key, i = mesh.vert([x, smoothH(x, z) + k, z], hillN(x, z), laid(x, z), paved(bank(x, z, smoothH(x, z)), x, z), G)); return i; },
+  const G = M.GROUND, C = [1, 1, 1], seen = new Map(), [cx, cz, cw, ch] = job.core, lowSeen = new Map(), inDeck = new Map(), deckAt = (x, z) => { const k = x * 65536 + z; let v = inDeck.get(k); if (v === undefined) inDeck.set(k, v = deckIn(x, z)); return v; }, gap = (x, z) => { const l = lowT(x, z); return l === undefined ? 0 : groundT(x, z) - l; }, twoAt = decks.length || cutNear ? (x, z) => gap(x, z) > .05 || gap(x + 1, z) > .05 || gap(x, z + 1) > .05 || gap(x + 1, z + 1) > .05 : () => false, V = (x, z, k) => { const key = Math.round((x - X0) * 512) * 1e7 + Math.round((z - Z0) * 512) * 2 + (k ? 1 : 0); let i = seen.get(key); if (i === undefined) seen.set(key, i = mesh.vert([x, smoothH(x, z) + k, z], hillN(x, z), laid(x, z), paved(bank(x, z, smoothH(x, z)), x, z), G, !k && airAt(x, z) ? [AIR_EXT, 0] : undefined)); return i; },
   /** the blue of the ground says whether it is laid with slabs, see pavers in src/scene/paving.wgsl */ paved = (c, x, z) => (laid(x, z).slabs ? [c[0], c[1], 0] : c);
   /** The ground tells the game with its colour how it lies to the water, see `bankSide` in src/scene/water.wgsl: metres above it / 8, metres from its edge / 12. White: no water near. */
   const bank = (x, z, y) => {
@@ -229,11 +245,18 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
     return d < 12 ? [Math.min(1, Math.max(0, w.pond ? y - w.y : Math.max(.3, y + KERB - w.y)) / 8), Math.min(1, Math.max(0, d / 12)), 1] : C;
   };
   /** the ground ends a little way out from the edge of the water */ const out = p => samp(sWet, ...p) - SHORE, edge = [];
-  function hillN(x, z) { const e = .8, wall = cutNear && cutNear(x, z), H = wall ? (a, b) => (wall.d < 0 ? under : above)([a, b]) : smoothH, a = H(x + e, z) - H(x - e, z), b = H(x, z + e) - H(x, z - e); return norm([-a / (2 * e), 1, -b / (2 * e)]); }
+  /** how much a height rises over 1.6 m; beside the edge of a deck only the side without the edge counts, or the ground there would be lit like a wall */
+  const rise = (h, x, z, dx, dz) => {
+    const [p, q] = [h(x + dx, z + dz), h(x - dx, z - dz)];
+    if (!decks.length || Math.abs(p - q) < 1) return p - q;
+    const m = h(x, z);
+    return 2 * (Math.abs(p - m) < Math.abs(m - q) ? p - m : m - q);
+  };
+  function hillN(x, z) { const e = .8, wall = cutNear && cutNear(x, z), H = wall ? (a, b) => (wall.d < 0 ? under : above)([a, b]) : smoothH, a = rise(H, x, z, e, 0), b = rise(H, x, z, 0, e); return norm([-a / (2 * e), 1, -b / (2 * e)]); }
   const mine = (x, z) => x > cx && z > cz && x < cx + cw && z < cz + ch, tri = (a, b, c, k, own) => { const P = [a, b, c].map(p => [p[0], smoothH(p[0], p[1]) + k, p[1]]); keep(P, 0); if (own) mesh.tri(V(...a, k), V(...b, k), V(...c, k)); };
   const poly = (p, k, own) => { for (let i = 1; i + 1 < p.length; i++) tri(p[0], p[i + 1], p[i], k, own); };
   /** whether two triangles over this square would miss the ground by more than a few centimetres; least on and beside roads, where wheels and feet show it */
-  const bent = (x, z, S, d) => { const t = d > -3 ? .018 : d > -12 ? .035 : .06, a = smoothH(x, z), b = smoothH(x + S, z), c = smoothH(x + S, z + S), e = smoothH(x, z + S); for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) { const u = i / S, v = j / S; if (Math.abs(smoothH(x + i, z + j) - (u >= v ? a + u * (b - a) + v * (c - b) : a + v * (e - a) + u * (c - e))) > t) return true; } return false; };
+  const bent = (x, z, S, d) => { const t = d > -3 && !(air && samp(sGrass, x + S / 2, z + S / 2) > S) && !inYard(x + S / 2, z + S / 2) ? .018 : d > -12 ? .035 : .06, a = smoothH(x, z), b = smoothH(x + S, z), c = smoothH(x + S, z + S), e = smoothH(x, z + S); for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) { const u = i / S, v = j / S; if (Math.abs(smoothH(x + i, z + j) - (u >= v ? a + u * (b - a) + v * (c - b) : a + v * (e - a) + u * (c - e))) > t) return true; } return false; };
   /** is any of this square near a bridge that has a level below */ const split = (x, z, S) => { if (cutNear && walled(x, z, S)) return true; if (decks.length) for (let j = 0; j <= S; j += 2) for (let i = 0; i <= S; i += 2) if (gap(x + i, z + j) > 0) return true; return false; };
   /** A piece of ground beside a bridge (e = [0, 0]) or under it, at the lower height, with a kerb where its road ends. */
   const lower = (P, f, e, own, cut) => { const h = cut ?? (p => lowT(...p) ?? groundT(...p)), /** with the kerb, but always a little below the deck, where the ground comes up to it */ hk = (p, k) => e ? Math.min(h(p) + k, groundT(...p) - .05) : h(p) + k, S = f ?? (() => -4), lv = (p, k) => { const key = Math.round((p[0] - X0) * 512) * 1e7 + Math.round((p[1] - Z0) * 512) * 8 + (k ? 1 : 0) + (e ? 2 : 0) + (cut === above ? 4 : 0); let i = lowSeen.get(key); if (i === undefined) { const s = .8, a = h([p[0] + s, p[1]]) - h([p[0] - s, p[1]]), b = h([p[0], p[1] + s]) - h([p[0], p[1] - s]); lowSeen.set(key, i = mesh.vert([p[0], hk(p, k), p[1]], norm([-a / 1.6, 1, -b / 1.6]), laid(...p), paved(bank(...p, h(p)), ...p), G, e ? [1, Math.min(1, Math.max(0, S(...p) / 8 + .5)), 0, 0] : undefined)); } return i; };
@@ -250,7 +273,7 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
     const w = laid((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), u = Math.abs(n[0] * w[0] + n[2] * w[1]) < .7 ? w : [-w[1], w[0]];
     const [p, q] = (b[1] - a[1]) * -n[0] + (b[0] - a[0]) * n[2] > 0 ? [a, b] : [b, a], m = p => (p[0] - X0) * u[0] + (p[1] - Z0) * u[1];
     const at = (p, k) => [p[0], smoothH(...p) + k, p[1]];
-    mesh.quad(at(p, 0), at(q, 0), at(q, KERB), at(p, KERB), [[m(p), 0], [m(q), 0], [m(q), KERB], [m(p), KERB]], C, M.KERB, undefined, n);
+    mesh.quad(at(p, 0), at(q, 0), at(q, KERB), at(p, KERB), [[m(p), 0], [m(q), 0], [m(q), KERB], [m(p), KERB]], C, edgeOf(...a), undefined, n);
   };
   for (const [x, z, S] of leaves) {
     const own = mine(x + S / 2, z + S / 2), c = [[x, z], [x + S, z], [x + S, z + S], [x, z + S]], f = c.map(p => samp(sRoad, ...p)), s = f.map(v => v > 0);
@@ -259,8 +282,8 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
       for (const [P, h] of [[clip(c, p => -side(p)), under], [clip(c, side), above]]) if (P.length > 2) lower(P, road, false, own, h);
       continue;
     }
-    if (S === 1 && twoAt(x, z)) { const road = (a, b) => samp(sRoad, a, b), on = clip(c, p => deckAt(...p)), off = clip(c, p => -deckAt(...p)); // the deck, the ground beside it, and the ground below
-      if (off.length > 2) lower(off, road, false, own); if (on.length < 3) continue; for (const [P, k] of [[clip(on, p => road(...p)), 0], [clip(on, p => -road(...p)), KERB]]) if (P.length > 2) poly(P, k, own); lower(on, sLow && ((a, b) => samp(sLow, a, b)), true, own); if (on.length !== 4 || off.length > 2 || s.every(v => v === s[0])) continue; }
+    if (S === 1 && twoAt(x, z)) { const road = (a, b) => samp(sRoad, a, b), beside = (a, b) => Math.max(road(a, b), sLow ? samp(sLow, a, b) : -1e4), /* the road below goes on beside the deck */ on = clip(c, p => deckAt(...p)), off = clip(c, p => -deckAt(...p)); // the deck, the ground beside it, and the ground below
+      if (off.length > 2) lower(off, beside, false, own); if (on.length < 3) continue; for (const [P, k] of [[clip(on, p => road(...p)), 0], [clip(on, p => -road(...p)), KERB]]) if (P.length > 2) poly(P, k, own); lower(on, sLow && ((a, b) => samp(sLow, a, b)), true, own); if (on.length !== 4 || off.length > 2 || s.every(v => v === s[0])) continue; }
     // where the ground has come up to the deck there is a street, although the map has water under it: it is not cut
     const w = S === 1 && (twoAt(x, z) || (decks.length && c.some(p => deckAt(...p) > 0))) ? [-1, -1, -1, -1] : c.map(out), dry = S === 1 && w.some(v => v > 0) ? P => clip(P, p => -out(p)) : P => P;
     if (w.every(v => v > 0)) continue; // open water: nobody sees its bed
@@ -297,10 +320,10 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
     if (job.tile) for (let z = Math.max(Math.floor(lz / 4) * 4 - S, cz); z < Math.min(hz + S, cz + ch); z += S) for (let x = Math.max(Math.floor(lx / 4) * 4 - S, cx); x < Math.min(hx + S, cx + cw); x += S) { if (big.has(far(x, cx) + ',' + far(z, cz)) || samp(sWet, x + S / 2, z + S / 2) < -S - .6) continue; const c = [[x, z + S], [x + S, z + S], [x + S, z], [x, z]], f = c.map(p => deep(...p)), P = []; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; if (f[i] > 0) P.push(c[i]); if (f[i] > 0 !== f[j] > 0) { const t = f[i] / (f[i] - f[j]); P.push([c[i][0] + (c[j][0] - c[i][0]) * t, c[i][1] + (c[j][1] - c[i][1]) * t]); } }
       if (P.length > 2) sheet(P); } }
   if (!job.tile) { // the land around the map, coarser and coarser, so the horizon is never empty
-    const wetT = (x, z) => { const y = waterAt(x, z); return y === undefined ? rimT(x, z) : Math.min(rimT(x, z), y - 1.2); }, out = [1, 2, 4, 8, 14, 22, 32, 48, 64, 80, 96, 112, 128, 144, 160, 176, 192, 208, 224, 240, 256, 272, 288, 304, 320, 336, 600, 1500, 7000], line = (o, L, s) => [...out.toReversed().map(d => o - d), ...Array.from({ length: L / s + 1 }, (_, i) => o + i * s), ...out.map(d => o + L + d)], xs = line(X0, WX, 4), zs = line(Z0, WZ, 4), ids = new Map(), D = [.12, .12, .12];
-    const at = (i, j) => { const k = j * 65536 + i; let v = ids.get(k); if (v === undefined) { const x = xs[i], z = zs[j], e = 8, a = rimT(x + e, z) - rimT(x - e, z), b = rimT(x, z + e) - rimT(x, z - e); ids.set(k, v = mesh.vert([x, wetT(x, z) + .05, z], norm([-a / (2 * e), 1, -b / (2 * e)]), [x, z], D, M.ROOF_FLAT)); } return v; };
-    for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < xs.length; i++) { if (inside([(xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2])) continue; const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); mesh.tri(a, c, b); mesh.tri(a, d, c); const wet = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1], [i + .5, j + .5]].map(([u, v]) => u % 1 ? waterAt((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2) : waterAt(xs[u], zs[v])).filter(v => v !== undefined); if (wet.length) { const y = Math.max(...wet), n0 = mesh.n; for (const [u, v] of [[xs[i], zs[j + 1]], [xs[i + 1], zs[j + 1]], [xs[i + 1], zs[j]], [xs[i], zs[j]]]) mesh.vert([u, y, v], [0, 1, 0], [u, v], [.05, .07, .06], M.WATER, [1, 0, 0, 0]); mesh.tri(n0, n0 + 1, n0 + 2); mesh.tri(n0, n0 + 2, n0 + 3); } }
-    const skirt = (a, b, n) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) / 4; for (let k = 0; k < L; k++) { const [p, q] = [k / L, (k + 1) / L].map(t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]), h = r => wetT(...r) + .05; for (const [u, v] of [[p, q], [q, p]]) mesh.quad([u[0], h(u) - 1.5, u[1]], [v[0], h(v) - 1.5, v[1]], [v[0], h(v), v[1]], [u[0], h(u), u[1]], null, D, M.ROOF_FLAT); } }; skirt([X0, Z0], [X0 + WX, Z0]); skirt([X0, Z0 + WZ], [X0 + WX, Z0 + WZ]); skirt([X0, Z0], [X0, Z0 + WZ]); skirt([X0 + WX, Z0], [X0 + WX, Z0 + WZ]); }
+    const wetT = (x, z) => { const y = waterAt(x, z); return y === undefined ? rimT(x, z) : Math.min(rimT(x, z), y - 1.2); }, D = [.12, .12, .12];
+    const vert = (x, z) => { const e = 8, a = rimT(x + e, z) - rimT(x - e, z), b = rimT(x, z + e) - rimT(x, z - e); return mesh.vert([x, wetT(x, z) + .05, z], norm([-a / (2 * e), 1, -b / (2 * e)]), [x, z], landColour(x, z), M.ROOF_FLAT); };
+    const water = (c, mid) => { const wet = [...c, mid].map(p => waterAt(...p)).filter(v => v !== undefined); if (!wet.length) return; const y = Math.max(...wet), n0 = mesh.n; for (const [u, v] of [c[3], c[2], c[1], c[0]]) mesh.vert([u, y, v], [0, 1, 0], [u, v], [.05, .07, .06], M.WATER); mesh.tri(n0, n0 + 1, n0 + 2); mesh.tri(n0, n0 + 2, n0 + 3); };
+    const skirt = (a, b, n) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) / 4; for (let k = 0; k < L; k++) { const [p, q] = [k / L, (k + 1) / L].map(t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]), h = r => wetT(...r) + .05; for (const [u, v] of [[p, q], [q, p]]) mesh.quad([u[0], h(u) - 1.5, u[1]], [v[0], h(v) - 1.5, v[1]], [v[0], h(v), v[1]], [u[0], h(u), u[1]], null, D, M.ROOF_FLAT); } }; landAround({ vert, tri: (a, b, c) => mesh.tri(a, b, c), water, wall: skirt }); }
 }
-return { masks: { mBld, mRoad, mFoot, sRoad }, fields: { mBridge, sGrass, sWater, sSett, sPath, sBld, sWet: decks.length ? sWet : null, sLow }, mesh: plainMesh(mesh), lay: { tris: new Float64Array(tris), how: new Uint8Array(how) } };
+return { masks: { mBld, mRoad, mFoot, sRoad, ...(cover && { ...cover.before, sStreet }) }, fields: { mBridge, sGrass: coded?.grass ?? sGrass, sWater, sSett: coded?.sett ?? sSett, sPath: cover || air ? null : sPath, sBld, sWet: decks.length ? sWet : null, sLow }, mesh: plainMesh(mesh), lay: { tris: new Float64Array(tris), how: new Uint8Array(how) } };
 }

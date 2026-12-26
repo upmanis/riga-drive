@@ -248,5 +248,5 @@ export function markings(tile) {
       },
     });
   /** bridges whose model brings its own lamps */ const lit = areas.filter(a => bridges[bridgeOf(a.key)]?.lamps === false).map(a => a.rings[0]);
-  return { zebras, crossP, lit };
+  return { zebras, crossP, lit, strip, levelOf };
 }
