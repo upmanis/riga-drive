@@ -10,15 +10,16 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   let patchy = vnoise(g * .11 + 40.);
   let nz = vnoise(g * .23) * .6 + vnoise(g * .9 + 7.) * .4;
   let kR = band(f.r, px);
-  let kG = band(f.g + (nz - .5) * .3, px + .08);
+  var kG = band(f.g + (nz - .5) * .3, px + .08);
+  let bank = i.c.g < .995 && i.e.x < .5; // close to water, see bankSide in water.wgsl
+  if (bank) { kG = max(kG, sst(4.5, 3., i.c.g * 12.) * sst(.985, .95, N.y) * (1. - kR)); } // slopes down to the water are green, also where the map says nothing
   let kS = band(f.a, px);
   let kerb = band(f.r + .17, px) * (1. - kR) * step(f.b, -2.);
-  let ew = band(f.b + 2.9, .3);
   var asph: Tx; var slab: Tx; var sett: Tx; var gr: Tx; let kA = kR * (1. - kS); // read only the surfaces that show here
   if (kA > 0. || kerb > 0.) { asph = tx(0, g / 4., gx / 4., gy / 4.); }
   if (kS < 1. && kG < 1. && kA < 1.) { slab = tx(1, g / 2., gx / 2., gy / 2.); }
   if (kS > 0. && kG < 1.) { sett = tx(2, g / 1.55, gx / 1.55, gy / 1.55); }
-  if (kG > 0. || ew * (1. - kR) > 0.) { gr = tx(5, g / 2.5, gx / 2.5, gy / 2.5); }
+  if (kG > 0. || bank) { gr = tx(5, g / 2.5, gx / 2.5, gy / 2.5); }
   var a = slab.a * vec3f(.285, .275, .26) * mix(.9, 1.07, nz);
   var r = slab.r;
   var n = slab.n;
@@ -33,10 +34,7 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   r = mix(r, asph.r, kR * (1. - kS));
   n = mix(n, asph.n, kR * (1. - kS));
   a = mix(a, vec3f(.3, .285, .27) * asph.a, kerb);
-  let quay = step(.5, i.e.y) * step(i.e.x, .5);
-  let course = abs(fract(i.w.y / .42) - .5);
-  a = mix(a, mix(vec3f(.075, .07, .05) * gr.a, vec3f(.25, .24, .225) * (.75 + .35 * nz) * mix(1., .55, sst(.44, .5, course)) *
-    mix(.55, 1., sst(.45, 1.1, i.w.y)), quay) /* the river has walls of stone, darker where it is wet */, ew * (1. - kR)); // bank
+  if (bank && kR < .5) { bankSide(&a, &r, &n, i, N, dpx, dpy, gr.a); }
   if (!REFL && kR > 0. && dist < 110.) {
     let k = roadWear(g, gx, gy, kA, kR, f.r, a, r, n.xy);
     let far = sst(110., 80., dist);
@@ -47,7 +45,7 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   } // see road.wgsl
   let gut = kR * sst(.55, .0, f.r);
   a *= 1. - gut * .35;
-  puddle = sat(sst(.56, .72, nz + gut * .22 + (vnoise(g * 2.3) - .5) * .12) * (1. - kG) * (1. - ew)) * wet;
+  puddle = sat(sst(.56, .72, nz + gut * .22 + (vnoise(g * 2.3) - .5) * .12) * (1. - kG)) * wet;
   let w = wet * (1. - kG * .75);
   s.a = a * mix(1., .52, w * .9);
   s.r = mix(r, mix(.36, .24, kR), w);

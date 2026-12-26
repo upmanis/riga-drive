@@ -21,6 +21,12 @@ fn shade(i: VO, ff: bool) -> FO {
   if (abs(N.y) < .95) { T = normalize(cross(vec3f(0, 1, 0), N)); }
   let B = cross(N, T);
   var s = Sf(i.c, .8, 0., N, vec3f(0.), 1., 0.); var ground = false; var glass = false; var puddle = 0.; var t: Tx;
+  if (mat == 16u) { // see scene/water.wgsl
+    var o: FO;
+    o.c = vec4f(max(fog(waterLight(i, v, dist, gx, gy), i.w, -v, dist), vec3f(0.)), 1.);
+    o.v = (i.cur.xy / i.cur.z - i.prev.xy / i.prev.z) * vec2f(.5, -.5);
+    return o;
+  }
   switch mat {
     case 11u: { ground = true; s = streetGround(s, i, N, dpx, dpy, gx, gy, wet, dist, &puddle); }
     case 40u: { s.r = select(.95, mix(.85, .7, wet), i.e.x > .5); } // grass blades and fallen leaves, see grass.wgsl
@@ -215,18 +221,6 @@ fn shade(i: VO, ff: bool) -> FO {
     case 21u: { t = tx(9, i.uv * vec2f(.6, 4.), ux * .6, uy * 4.); s.a *= mix(vec3f(1.), t.a, .4); s.r = .5; }
     case 12u: { s.em = i.c * F.par.y * 9. + i.c * .1; }
     case 14u: { s.a = i.c * .6; s.r = .75; }
-    case 16u: {
-      glass = true;
-      let tt = F.cam.w;
-      let q = i.w.xz;
-      let a = vec2f(vnoise(q * 1.3 + tt * .35) - vnoise(q * 1.3 + vec2f(.2, 0.) + tt * .35), vnoise(q * 1.3 + tt * .35) -
-        vnoise(q * 1.3 + vec2f(0., .2) + tt * .35));
-      let b = vec2f(vnoise(q * 4. - tt * .5) - vnoise(q * 4. + vec2f(.2, 0.) - tt * .5), vnoise(q * 4. - tt * .5) - vnoise(q * 4. + vec2f(0., .2) - tt * .5));
-      s.n = normalize(vec3f((a * .22 + b * .05) * sat(1.5 - dist / 120.), 1.).xzy);
-      s.a = i.c * .5;
-      s.r = .05;
-      ground = true;
-    }
     case 13u: { if (CAR) { s = carBody(s, i, v, dpx, dpy); } }
     case 15u: { if (CAR) { glass = true; s = carGlass(s, i, v, dpx, dpy); } }
     case 37u: {
@@ -400,7 +394,7 @@ fn shade(i: VO, ff: bool) -> FO {
     }
     c = c * (1. - fc) + e2 * fc * 1.1 * ao + sunL * ggx(N, v, F.sun.xyz, .12, vec3f(.04));
   }
-  if (glass && mat != 16u) {
+  if (glass) {
     let fg = .05 + .95 * pow(1. - sat(dot(N, v)), 5.);
     c = s.em * (1. - fg) + env * (fg + select(mix(.1, .17, step(1.01, F.splits.z)), 0., mat == 15u || mat == 34u || mat == 35u) +
       select(0., i.e.x * .5, mat == 31u) /* e.x: coated office glass mirrors more */) + sunL * ggx(s.n, v, F.sun.xyz, .08, vec3f(.05));
