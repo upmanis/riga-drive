@@ -81,3 +81,50 @@ export function levelShoulders({ T, W, D, deck, road }) {
   }
   return count;
 }
+
+/**
+ * Where a road runs from its bank onto a bridge, or from one deck onto the next, the scan has a ridge. A car leaps over it.
+ * There every point of the road takes the height of the plane that fits the road around it best, so that slope and camber stay.
+ */
+export function smoothJoints({ T, W, D, deck, road }) {
+  const NEAR = 7, REACH = 12 /* metres to the joint: all of it, and none */, R = 8, MOST = .6, STEP = .15 /* of height in one metre, on a deck */;
+  const NOISE = .05; // metres from the plane: what lies further off, like the ridge itself, counts for little
+  const was = T.slice(), share = new Map();
+  for (let q = W; q < T.length - W; q++) {
+    if (!deck(q) || !road(q)) continue;
+    const joint = [-1, 1, -W, W].some(d => {
+      const h = Math.abs(was[q + d] - was[q]);
+      return road(q + d) && h < MOST && (!deck(q + d) || h > STEP);
+    });
+    if (!joint) continue;
+    for (let b = -REACH; b <= REACH; b++) for (let a = -REACH; a <= REACH; a++) {
+      const i = q % W + a, p = q + b * W + a;
+      if (i < 0 || i >= W || p < 0 || p >= T.length || !road(p) || Math.abs(was[p] - was[q]) > 2 * MOST) continue;
+      const s = Math.min(1, (REACH - Math.hypot(a, b)) / (REACH - NEAR));
+      if (s > (share.get(p) ?? 0)) share.set(p, s);
+    }
+  }
+  for (const [q, s] of share) {
+    const i = q % W, j = Math.floor(q / W), around = [];
+    for (let b = Math.max(-R, -j); b <= Math.min(R, D - 1 - j); b++) for (let a = Math.max(-R, -i); a <= Math.min(R, W - 1 - i); a++) {
+      const p = q + b * W + a, h = was[p] - was[q];
+      if (road(p) && Math.abs(h) < MOST) around.push([a, b, h, Math.exp(-(a * a + b * b) / 40)]);
+    }
+    let c = [0, 0, 0];
+    for (let n = 0; n < 5 && c; n++) c = plane(around, n ? c : null, NOISE) ?? (n ? c : null);
+    if (c) T[q] += s * c[0];
+  }
+  return share.size;
+}
+
+/** h = c0 + c1 a + c2 b through points [a, b, h, weight], by least squares; last: the plane before, points far from it count less */
+function plane(points, last, noise) {
+  let n = 0, x = 0, z = 0, xx = 0, xz = 0, zz = 0, h0 = 0, hx = 0, hz = 0;
+  for (const [a, b, h, weight] of points) {
+    const off = last ? (h - last[0] - last[1] * a - last[2] * b) / noise : 0, w = weight / (1 + off * off);
+    n += w; x += w * a; z += w * b; xx += w * a * a; xz += w * a * b; zz += w * b * b; h0 += w * h; hx += w * h * a; hz += w * h * b;
+  }
+  const A = xx * zz - xz * xz, B = xz * z - x * zz, C = x * xz - xx * z, det = n * A + x * B + z * C;
+  if (points.length < 12 || Math.abs(det) < 1e-3) return null;
+  return [(h0 * A + hx * B + hz * C) / det, (h0 * B + hx * (n * zz - z * z) + hz * (x * z - n * xz)) / det, (h0 * C + hx * (x * z - n * xz) + hz * (n * xx - x * x)) / det];
+}
