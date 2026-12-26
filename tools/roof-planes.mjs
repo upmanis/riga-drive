@@ -38,6 +38,15 @@ function levels(flats) {
   return out;
 }
 
+/** Whether a point lies in a flat triangle, or less than 5 cm outside. */
+function covers(t, u, y) {
+  const turn = Math.sign((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]));
+  return t.every(([au, ay], i) => {
+    const [bu, by] = t[(i + 1) % 3];
+    return turn * ((bu - au) * (y - ay) - (by - ay) * (u - au)) >= -0.05 * hypot(bu - au, by - ay);
+  });
+}
+
 /** The upright triangles of one plane, as separate faces with their size. full: how much of its rectangle a face fills. */
 function split(list) {
   const { N } = list[0];
@@ -49,21 +58,27 @@ function split(list) {
     const u = p.map(along);
     const y = p.map(q => q[1]);
     const size = abs((u[1] - u[0]) * (y[2] - y[0]) - (u[2] - u[0]) * (y[1] - y[0])) / 2;
-    parts.push({ u0: min(...u), u1: max(...u), y0: min(...y), y1: max(...y), size, d: p[0][0] * n[0] + p[0][2] * n[1] });
+    const tris = [u.map((v, i) => [v, y[i]])];
+    parts.push({ u0: min(...u), u1: max(...u), y0: min(...y), y1: max(...y), size, d: p[0][0] * n[0] + p[0][2] * n[1], tris });
   }
   parts.sort((a, b) => a.u0 - b.u0);
   const out = [];
   for (const q of parts) {
     const o = out.at(-1);
     if (o && q.u0 < o.u1 + 0.05) {
-      Object.assign(o, { u1: max(o.u1, q.u1), y0: min(o.y0, q.y0), y1: max(o.y1, q.y1), size: o.size + q.size });
+      Object.assign(o, { u1: max(o.u1, q.u1), y0: min(o.y0, q.y0), y1: max(o.y1, q.y1), size: o.size + q.size, tris: [...o.tris, ...q.tris] });
     } else out.push({ ...q });
   }
   return out.map(o => {
     const u = (o.u0 + o.u1) / 2;
     const w = o.u1 - o.u0;
     const h = o.y1 - o.y0;
-    return { x: u * n[1] + o.d * n[0], y: o.y0, z: -u * n[0] + o.d * n[1], n, w, h, full: o.size / (w * h || 1) };
+    // how much of a window has wall behind it, 0 to 1: its middle and its height are measured from the middle of the lower edge
+    const grid = [0.1, 0.3, 0.5, 0.7, 0.9];
+    const hit = (x, y) => o.tris.some(t => covers(t, x, y));
+    const behind = (c, v, width, height) =>
+      grid.flatMap(a => grid.filter(b => hit(u + c + (a - 0.5) * width, o.y0 + v + b * height))).length / 25;
+    return { x: u * n[1] + o.d * n[0], y: o.y0, z: -u * n[0] + o.d * n[1], n, w, h, full: o.size / (w * h || 1), behind };
   });
 }
 

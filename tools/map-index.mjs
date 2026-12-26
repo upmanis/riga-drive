@@ -1,5 +1,5 @@
 // The whole map, and a quick way to get the piece of it that a tile needs.
-import { NX, NZ, TILE, X0, Z0 } from './shared.mjs'; import { readOsm } from './osm.mjs';
+import { NX, NZ, TILE, X0, Z0, has } from './shared.mjs'; import { readOsm } from './osm.mjs';
 export const boxOf = l => { const b = [1e9, 1e9, -1e9, -1e9]; for (const p of l) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); } return b; }, joined = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], wider = (b, m) => [b[0] - m, b[1] - m, b[2] + m, b[3] + m];
 /** things sorted by where they are: add(box, id), and find(box) gives the ids whose boxes touch it */
 class Places {
@@ -24,5 +24,5 @@ export class CityMap {
 }
 /** The tiles that lines pass, `m` metres to either side. */
 export function passed(lines, m, out = new Set()) {
-  const c = (v, o, n) => Math.min(n - 1, Math.max(0, Math.floor((v - o) / TILE))); for (const l of lines) for (let i = 0; i + 1 < l.length; i++) { const [a, b] = [l[i], l[i + 1]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 64)); for (let k = 0; k < n; k++) { const q = wider(boxOf([k, k + 1].map(t => [0, 1].map(j => a[j] + (b[j] - a[j]) * t / n))), m); for (let x = c(q[0], X0, NX); x <= c(q[2], X0, NX); x++) for (let z = c(q[1], Z0, NZ); z <= c(q[3], Z0, NZ); z++) out.add(x + ',' + z); } } return out;
+  const c = (v, o, n) => Math.min(n - 1, Math.max(0, Math.floor((v - o) / TILE))); for (const l of lines) for (let i = 0; i + 1 < l.length; i++) { const [a, b] = [l[i], l[i + 1]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 64)); for (let k = 0; k < n; k++) { const q = wider(boxOf([k, k + 1].map(t => [0, 1].map(j => a[j] + (b[j] - a[j]) * t / n))), m); for (let x = c(q[0], X0, NX); x <= c(q[2], X0, NX); x++) for (let z = c(q[1], Z0, NZ); z <= c(q[3], Z0, NZ); z++) if (has(x, z)) out.add(x + ',' + z); } } return out;
 }

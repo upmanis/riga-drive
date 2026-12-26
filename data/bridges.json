@@ -10,6 +10,7 @@
  "viaduct-station-east": { "name": "Railway over Dzirnavu and Elizabetes iela", "rail": true, "areas": ["w1070691332", "w1204470542"], "under":[155650172,155650293,155650368], "thick": 1.2 },
  "viaduct-lacplesa": { "name": "Railway over Lāčplēša iela", "rail": true, "areas": ["w1574294473"], "thick": 1.2 },
  "railway-mukusala": { "name": "Railway over Mūkusalas iela and the park", "rail": true, "areas": ["w395293942"], "thick": 1 },
+ "airport-viaduct": { "name": "Rail Baltica at the airport, north of the station", "rail": true, "areas": ["w1563538491"], "under": [8000000002708, 8000000002939], "thick": 3.35 },
  "krastmala": { "name": "Ģenerāļa Radziņa krastmalas tilts", "areas": ["w1070592036"], "thick": 0.9 },
  "lastadijas": { "name": "Lastādijas ielas tilts", "areas": ["w379715652"], "thick": 0.7 },
  "pragas": { "name": "Prāgas ielas tilts", "areas": ["w156043109"], "thick": 0.8 },
@@ -28,5 +29,17 @@
  "library-footbridge": { "name": "Footbridge at the National Library", "areas": ["w1157058819"], "thick": 0.35 },
  "kileveina": { "name": "Kīleveina tilts", "areas": ["w1204377765"], "thick": 0.35 },
   "bastejkalns": {"name":"Footbridge over the canal at Bastejkalns","areas":["w84973932"],"width":3.6,"thick":0.7},
-  "bastejkalns-stream": {"name":"Small footbridge in the park at Bastejkalns","areas":["w39236604"],"width":3.6,"thick":0.35}
+  "bastejkalns-stream": {"name":"Small footbridge in the park at Bastejkalns","areas":["w39236604"],"width":3.6,"thick":0.35},
+ "ulmana-railway": { "name": "Kārļa Ulmaņa gatve over the railway", "areas": ["w390213895"], "thick": 1.5 },
+ "ulmana-marupite": { "name": "Kārļa Ulmaņa gatve over the Mārupīte", "areas": ["w384988447"], "thick": 1.1 },
+ "tornakalna": { "name": "Torņakalna iela over the railway", "areas": ["w385124996"], "thick": 1 },
+ "brivzemnieka": { "name": "Friča Brīvzemnieka iela over the railway", "areas": ["w392602176"], "thick": 1 },
+ "marupite-railway": { "name": "Railway over the Mārupīte", "areas": ["w905537349"], "rail": true, "thick": 0.9 },
+ "marupite-path": { "name": "Path over the Mārupīte", "areas": ["w875177043"], "thick": 0.5, "heights": { "8000000010280": [[0, 6.3], [11.3, 6.3]] } },
+ "airport-road": { "name": "Road to the airport over Kārļa Ulmaņa gatve", "areas": ["w901246538", "w901246537"], "thick": 1.4 },
+ "jurkalnes": { "name": "Jūrkalnes iela over Zolitūdes iela", "areas": ["w872221766", "w1010741767"], "thick": 1.2 },
+ "ulmana-footbridge": { "name": "Footbridge over Kārļa Ulmaņa gatve", "areas": ["w134807802", "w296643027"], "width": 3.4, "thick": 0.6,
+  "heights": {
+   "134807802": [[0, 13], [7, 13.98], [34.8, 15.67], [38.4, 15.67], [85.3, 18.43], [94.3, 18.97], [100.3, 19.44], [106.3, 19.78], [112.3, 20.02], [118.3, 20.18], [124.3, 20.23], [130.3, 20.16], [136.3, 20], [142.3, 19.75], [148.3, 19.41], [154.3, 18.94], [163.2, 18.48], [187.1, 17.1], [190.2, 17.1]],
+   "296643027": [[0, 17.1], [0.5, 17.1], [49.8, 14.18], [53.3, 14.18], [59, 13.85], [65.8, 12.85]] } }
 }

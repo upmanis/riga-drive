@@ -45,7 +45,7 @@ fn shade(i: VO, ff: bool) -> FO {
       s.a *= t.a;
       if (mat == 22u) { s.a = mix(s.a, vec3f(.25, .42, .35), .5) * t.a; }
       s.r = mix(t.r, .3, wet * .6);
-      s.m = select(.5, .15, mat == 22u);
+      s.m = select(.5, .15, mat == 22u || i.e.y > .5); // e.y = 1: painted sheet on a wall
       s.n = normalize(T * t.n.x * .8 + B * t.n.y * .8 + N * t.n.z);
     }
     case 4u: { t = tx(8, i.uv / 2., ux / 2., uy / 2.); s.a *= t.a; s.r = mix(.8, .45, wet); s.n = normalize(T * t.n.x + B * t.n.y + N * t.n.z); }
@@ -200,6 +200,7 @@ fn shade(i: VO, ff: bool) -> FO {
       let q = i.w.xz;
       var wear = sst(.3, .62, vnoise(q * 5.) * .5 + t.a.x * .42 - sst(.45, .8, vnoise(q * .31 + 8.)) * .2);
       if (!REFL && dist < 60.) { wear *= 1. - sat(dot(cracks(q, gx, gy), vec2f(1.))) * .9; }
+      if (i.e.x > .1) { wear = max(wear, .7); } // markings of the airfield are less worn than those of streets
       s.a = mix(vec3f(.09), i.c * .75, wear * .85) * mix(1., .72, wet);
       s.r = mix(.7, .2, wet);
       ground = true;
@@ -363,7 +364,8 @@ fn shade(i: VO, ff: bool) -> FO {
   let sk = mix(town, sky(R, s.r * 7.5), sst(hz * .45, hz + .06, R.y + s.r * .15));
   var env = sk;
   if (glass && !ground && mat != 15u && mat != 34u) {
-    let dn = sat(den * 1.6);
+    var dn = sat(den * 1.6);
+    if (mat == 31u && i.e.x > 0.) { dn = min(dn, sat(dense(i.w + N * 70., 0.) * 1.6)); } // coated glass over an open field, as at the airport: no street opposite
     let gap = mix(60., 17., dn);
     let t = gap / max(dot(R, N), .02);
     let hit = i.w + R * t;
