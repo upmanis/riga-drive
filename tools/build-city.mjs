@@ -19,7 +19,7 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
   const { N, Wy, areas, roads, pts, own, midOf, IX, IZ, GW, FW, samp, maskAt, decks, under, waterAt } = readJob(job);
 
   const { mBld, mRoad, sRoad } = ground.masks,
-    { mBridge, sGrass, sWater, sSett, sBld, sLow } = ground.fields,
+    { mBridge, sGrass, sWater, sSett, sPath, sBld, sLow } = ground.fields,
     sWet = ground.fields.sWet ?? sWater,
     { smoothH, groundH } = heights(samp, sRoad);
   const { lay, layLow } = layOf(ground.lay),
@@ -114,6 +114,8 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
 
   // ---------- the finished tile ----------
   const fields = new Int8Array(job.core[2] * job.core[3] * 4 * 5),
+    /** Cobbles share their row with paths, which lie where no cobbles are near: down to -3 metres to the cobbles, from -3 to -4 half a metre outside to half a metre inside a path */
+    settOrPath = i => (sSett[i] > -3 ? sSett[i] : -3.5 - Math.max(-0.5, Math.min(0.5, sPath[i]))),
     q8 = v => Math.max(-127, Math.min(127, Math.round((v * 127) / 4))); // road, grass, water, cobbles in 4 m steps, and whether there is a building
   {
     const [cx, cz, cw, ch] = job.core,
@@ -126,7 +128,7 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
         const at = [cx + (x + 0.5) / 2, cz + (y + 0.5) / 2];
         fields[o + 1] = paved(at, 1.5) ? -127 : q8(sGrass[i]);
         fields[o + 2] = maskAt(mBridge, ...at) || paved(at, 6) ? -127 : q8(sWater[i]);
-        /* no bank on a bridge or round the fountain */ fields[o + 3] = q8(sSett[i]);
+        /* no bank on a bridge or round the fountain */ fields[o + 3] = q8(settOrPath(i));
         fields[o + 4] = sBld[i] > 0 ? 1 : 0;
       }
   }

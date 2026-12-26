@@ -2,6 +2,8 @@
 // Houses are in tile-houses.mjs, everything on the streets in build-city.mjs; neither is built again if only the other changes. The ground is built again only for a change here.
 import { M, norm } from './geom.mjs'; import { PLACE as PL } from './places.mjs'; import { CAR, cen } from './osm.mjs'; import { KERB, RES, WX, WZ, X0, Z0, heights, inside } from './shared.mjs'; import { roadW } from './roads-width.mjs'; import { groundT, lowT, spans, waterLevel } from './terrain.mjs'; import { BRIDGES, bridgeOf, clip, deckTails, inRing } from './bridges.mjs'; import { inPoly } from './geom.mjs'; import { collect, plainMesh, readJob, rimT } from './tile-common.mjs';
 import { tracksOf } from './tramway.mjs';
+import { corners, exactEdge } from './streets/kerbline.mjs';
+import { laidAlong } from './streets/laid.mjs';
 const MON = PL.monument;
 /** job: see readJob. It may use only the job and the files that this one imports, or the cache would go stale. */
 export function buildGround(job) {
@@ -37,6 +39,19 @@ for (const w of roads) { const t = w.tags, l = pts(w), [mRoad, mSett, mFoot] = l
   if (CAR.has(t.highway)) { if (t.highway === 'living_street' || t.highway === 'service' && isSett(t)) { stroke(mSett, l, roadW(t)); stroke(mFoot, l, roadW(t)); } else { stroke(mRoad, l, roadW(t)); if (isSett(t)) stroke(mSett, l, roadW(t)); } if (t.bridge) stroke(mBridge, l, roadW(t) + 6, 1, false); }
   else if (/footway|path|pedestrian|cycleway|steps/.test(t.highway || '')) { const W = +t.width || (t.highway === 'pedestrian' ? 5 : t.footway === 'crossing' ? 0 : 2.6); if (W) stroke(mFoot, l, W); if (t.bridge) stroke(mBridge, l, W + 1, 1, false); if (isSett(t) && W) stroke(mSett, l, W); }
 }
+// Where two streets meet the kerb goes round the corner, as far as houses leave room for it.
+const arcs = corners(roads, pts, (x, z) => !maskAt(mBld, x, z));
+for (const c of arcs) fill(mRoad, [c.poly]);
+// Paths of asphalt or trodden gravel; everything else is paved.
+const mPath = mask();
+const loose = t => /asphalt|gravel|compacted|ground|dirt|earth|unpaved/.test(t.surface || '');
+for (const own of [true, false]) {
+  for (const w of roads) {
+    if (!/footway|path|pedestrian|cycleway/.test(w.tags.highway || '') || w.tags.footway === 'crossing' || loose(w.tags) !== own) continue;
+    const l = pts(w);
+    if (l.length > 1) stroke(mPath, l, (+w.tags.width || 2.6) + (own ? 4 : 1), own ? 1 : 0);
+  }
+}
 for (const [x, z, r] of [[0, 0, 17], [6.1, -7.1, 17]]) fill(mFoot, [Array.from({ length: 40 }, (_, k) => [MON[0] + x + Math.cos(k / 40 * 6.283) * r, MON[1] + z + Math.sin(k / 40 * 6.283) * r])]);
 if (decks.length) { const beside = mask(), [ground, top] = layers; for (const [a, b, w] of tails.onward) stroke(top[0], [a, b], w); for (const r of decks) stroke(beside, [...r, r[0]], 7); mLow = mask();
   for (let i = 0; i < GW * GH; i++) { if (!mDeck[i] && !beside[i]) { if (top[0][i]) mRoad[i] = 1; if (top[1][i]) mSett[i] = 1; if (top[2][i]) mFoot[i] = 1; continue; }
@@ -58,14 +73,28 @@ function sdf(m) { if (!m.includes(1)) return new Float32Array(FW * FH).fill(-1e4
   const out = new Float32Array(FW * FH); for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) { let s = 0, w = 0; for (let j = -1; j <= 2; j++) for (let k = -1; k <= 2; k++) { const X = x * 2 + k, Y = y * 2 + j; if (X < 0 || Y < 0 || X >= GW || Y >= GH) continue; const q = (j === 0 || j === 1 ? 3 : 1) * (k === 0 || k === 1 ? 3 : 1); s += full[Y * GW + X] * q; w += q; } out[y * FW + x] = s / w; } return smooth(smooth(out)); }
 function smooth(a) { const o = new Float32Array(a.length), b = new Float32Array(a.length), K = [1, 4, 6, 4, 1]; for (const [src, dst, st] of [[a, b, 1], [b, o, FW]]) for (let i = 0; i < a.length; i++) { const x = i % FW, at = st === 1 ? x : (i - x) / FW, end = st === 1 ? FW : FH; let s = 0; for (let k = 0; k < 5; k++) s += src[i + (Math.min(end - 1, Math.max(0, at + k - 2)) - at) * st] * K[k]; dst[i] = s / 16; } return o; } // removes raster stair-steps so kerbs run smoothly
 const sRoad = sdf(mRoad), sGrass = sdf(mGrass), sWater = sdf(mWater), sSett = sdf(mSett), sBld = sdf(mBld), sWet = decks.length ? sdf(mWet) : sWater, sLow = mLow && sdf(mLow);
+const sPath = sdf(mPath);
+{ // near its edge the road is measured from the lines of the map, not from the raster
+  const edge = exactEdge(roads, pts, arcs);
+  for (let y = 0, k = 0; y < FH; y++) {
+    for (let x = 0; x < FW; x++, k++) {
+      if (Math.abs(sRoad[k]) > 2.5) continue;
+      const e = edge(X0 + IX / RES + (x + .5) / 2, Z0 + IZ / RES + (y + .5) / 2);
+      if (e === undefined) continue;
+      const t = Math.min(1, Math.max(0, (.55 - Math.abs(e - sRoad[k])) / .2)) * Math.min(1, 2.5 - Math.abs(sRoad[k]));
+      sRoad[k] += (e - sRoad[k]) * t;
+    }
+  }
+}
 const { smoothH } = heights(samp, sRoad);
+/** the uv of the ground says which way its paving is laid */ const laid = laidAlong(roads, pts);
 const { mesh } = collect();
 
 // ---------- ground: marching squares along kerbs, quadtree elsewhere ----------
 /** every triangle of the ground near this tile, for layOf in tile-common.mjs; how: 0 by all squares it touches, 1 by its middle, 2 by its middle and under a bridge */
 const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2]); how.push(k); };
 {
-  const G = M.GROUND, C = [1, 1, 1], seen = new Map(), [cx, cz, cw, ch] = job.core, lowSeen = new Map(), /** the banks of the river are stone, those of the canal and the ponds earth */ rivers = waters.filter(a => a.tags.water === 'river'), quay = (x, z) => [0, samp(sWet, x, z) > -7 && rivers.some(a => inRing(a.rings[0], x, z) > -7.5 && !a.rings.slice(1).some(r => inRing(r, x, z) > 7.5)) ? 1 : 0, 0, 0], inDeck = new Map(), deckAt = (x, z) => { const k = x * 65536 + z; let v = inDeck.get(k); if (v === undefined) inDeck.set(k, v = deckIn(x, z)); return v; }, gap = (x, z) => { const l = lowT(x, z); return l === undefined ? 0 : groundT(x, z) - l; }, twoAt = decks.length ? (x, z) => gap(x, z) > .05 || gap(x + 1, z) > .05 || gap(x, z + 1) > .05 || gap(x + 1, z + 1) > .05 : () => false, V = (x, z, k) => { const key = Math.round((x - X0) * 512) * 1e7 + Math.round((z - Z0) * 512) * 2 + (k ? 1 : 0); let i = seen.get(key); if (i === undefined) seen.set(key, i = mesh.vert([x, smoothH(x, z) + k, z], hillN(x, z), [x, z], C, G, quay(x, z))); return i; };
+  const G = M.GROUND, C = [1, 1, 1], seen = new Map(), [cx, cz, cw, ch] = job.core, lowSeen = new Map(), /** the banks of the river are stone, those of the canal and the ponds earth */ rivers = waters.filter(a => a.tags.water === 'river'), quay = (x, z) => [0, samp(sWet, x, z) > -7 && rivers.some(a => inRing(a.rings[0], x, z) > -7.5 && !a.rings.slice(1).some(r => inRing(r, x, z) > 7.5)) ? 1 : 0, 0, 0], inDeck = new Map(), deckAt = (x, z) => { const k = x * 65536 + z; let v = inDeck.get(k); if (v === undefined) inDeck.set(k, v = deckIn(x, z)); return v; }, gap = (x, z) => { const l = lowT(x, z); return l === undefined ? 0 : groundT(x, z) - l; }, twoAt = decks.length ? (x, z) => gap(x, z) > .05 || gap(x + 1, z) > .05 || gap(x, z + 1) > .05 || gap(x + 1, z + 1) > .05 : () => false, V = (x, z, k) => { const key = Math.round((x - X0) * 512) * 1e7 + Math.round((z - Z0) * 512) * 2 + (k ? 1 : 0); let i = seen.get(key); if (i === undefined) seen.set(key, i = mesh.vert([x, smoothH(x, z) + k, z], hillN(x, z), laid(x, z), C, G, quay(x, z))); return i; };
   function hillN(x, z) { const e = .8, a = smoothH(x + e, z) - smoothH(x - e, z), b = smoothH(x, z + e) - smoothH(x, z - e); return norm([-a / (2 * e), 1, -b / (2 * e)]); }
   const mine = (x, z) => x > cx && z > cz && x < cx + cw && z < cz + ch, tri = (a, b, c, k, own) => { const P = [a, b, c].map(p => [p[0], smoothH(p[0], p[1]) + k, p[1]]); keep(P, 0); if (own) mesh.tri(V(...a, k), V(...b, k), V(...c, k)); };
   const poly = (p, k, own) => { for (let i = 1; i + 1 < p.length; i++) tri(p[0], p[i + 1], p[i], k, own); };
@@ -73,21 +102,43 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
   const bent = (x, z, S, d) => { const t = d > -3 ? .018 : d > -12 ? .035 : .06, a = smoothH(x, z), b = smoothH(x + S, z), c = smoothH(x + S, z + S), e = smoothH(x, z + S); for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) { const u = i / S, v = j / S; if (Math.abs(smoothH(x + i, z + j) - (u >= v ? a + u * (b - a) + v * (c - b) : a + v * (e - a) + u * (c - e))) > t) return true; } return false; };
   /** is any of this square near a bridge that has a level below */ const split = (x, z, S) => { if (decks.length) for (let j = 0; j <= S; j += 2) for (let i = 0; i <= S; i += 2) if (gap(x + i, z + j) > 0) return true; return false; };
   /** A piece of ground beside a bridge (e = [0, 0]) or under it, at the lower height, with a kerb where its road ends. */
-  const lower = (P, f, e, own) => { const h = p => lowT(...p) ?? groundT(...p), /** with the kerb, but always a little below the deck, where the ground comes up to it */ hk = (p, k) => e ? Math.min(h(p) + k, groundT(...p) - .05) : h(p) + k, S = f ?? (() => -4), col = C, lv = (p, k) => { const key = Math.round((p[0] - X0) * 512) * 1e7 + Math.round((p[1] - Z0) * 512) * 4 + (k ? 1 : 0) + (e ? 2 : 0); let i = lowSeen.get(key); if (i === undefined) { const s = .8, a = h([p[0] + s, p[1]]) - h([p[0] - s, p[1]]), b = h([p[0], p[1] + s]) - h([p[0], p[1] - s]); lowSeen.set(key, i = mesh.vert([p[0], hk(p, k), p[1]], norm([-a / 1.6, 1, -b / 1.6]), p, col, G, e ? [1, Math.min(1, Math.max(0, S(...p) / 8 + .5)), 0, 0] : quay(...p))); } return i; };
+  const lower = (P, f, e, own) => { const h = p => lowT(...p) ?? groundT(...p), /** with the kerb, but always a little below the deck, where the ground comes up to it */ hk = (p, k) => e ? Math.min(h(p) + k, groundT(...p) - .05) : h(p) + k, S = f ?? (() => -4), col = C, lv = (p, k) => { const key = Math.round((p[0] - X0) * 512) * 1e7 + Math.round((p[1] - Z0) * 512) * 4 + (k ? 1 : 0) + (e ? 2 : 0); let i = lowSeen.get(key); if (i === undefined) { const s = .8, a = h([p[0] + s, p[1]]) - h([p[0] - s, p[1]]), b = h([p[0], p[1] + s]) - h([p[0], p[1] - s]); lowSeen.set(key, i = mesh.vert([p[0], hk(p, k), p[1]], norm([-a / 1.6, 1, -b / 1.6]), laid(...p), col, G, e ? [1, Math.min(1, Math.max(0, S(...p) / 8 + .5)), 0, 0] : quay(...p))); } return i; };
     for (const [Q, k] of [[clip(P, p => S(...p)), 0], [clip(P, p => -S(...p)), KERB]]) for (let i = 1; i + 1 < Q.length; i++) { const T = [Q[0], Q[i + 1], Q[i]]; if (e && T.every(p => gap(...p) < .05)) continue; /* it has come up to the deck: two surfaces in one place would show through each other */ const t = T.map(p => [p[0], hk(p, k), p[1]]); keep(t, e ? 2 : 1); if (own) mesh.tri(lv(T[0], k), lv(T[1], k), lv(T[2], k)); }
     if (own) { const cut = []; P.forEach((p, i) => { const q = P[(i + 1) % P.length], a = S(...p), b = S(...q); if (a > 0 !== b > 0) { const t = a / (a - b); cut.push([[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], a > 0]); } }); if (cut.length === 2) { const [a, b] = cut[0][1] ? [cut[0][0], cut[1][0]] : [cut[1][0], cut[0][0]], n = norm([S(a[0] + .5, a[1]) - S(a[0] - .5, a[1]), 0, S(a[0], a[1] + .5) - S(a[0], a[1] - .5)]), [q0, q1] = (b[1] - a[1]) * -n[0] + (b[0] - a[0]) * n[2] > 0 ? [a, b] : [b, a], at = (p, k) => [p[0], hk(p, k), p[1]]; mesh.quad(at(q0, 0), at(q1, 0), at(q1, KERB), at(q0, KERB), [[0, 0], [1, 0], [1, 1], [0, 1]], C, M.KERB, undefined, n); } } };
   const leaves = [], fine = new Set(), at = (x, z) => (x - X0 + 64) * 65536 + (z - Z0 + 64), rec = (x, z, S) => { const d = samp(sRoad, x + S / 2, z + S / 2); if (S > 1 && (split(x, z, S) || Math.abs(d) < S * .75 + .3 || bent(x, z, S, d))) { const h = S / 2; rec(x, z, h); rec(x + h, z, h); rec(x, z + h, h); rec(x + h, z + h, h); return; } leaves.push([x, z, S]); for (const p of [[x, z], [x + S, z], [x + S, z + S], [x, z + S]]) fine.add(at(...p)); };
   if (job.tile) for (let z = Math.max(Z0, cz - 8); z < Math.min(Z0 + WZ, cz + ch + 8); z += 8) for (let x = Math.max(X0, cx - 8); x < Math.min(X0 + WX, cx + cw + 8); x += 8) rec(x, z, 8); // a ring of the neighbours too, to meet their corners
+  /** the upright face of the kerb from a to b, turned to where the road is; its stones are cut every metre along it */
+  const kerb = (a, b, road) => {
+    const ex = b[1] - a[1], ez = a[0] - b[0], el = Math.hypot(ex, ez);
+    if (el < 1e-3) return;
+    const to = (road[0] - a[0]) * ex + (road[1] - a[1]) * ez > 0 ? 1 : -1, n = [ex / el * to, 0, ez / el * to];
+    const w = laid((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), u = Math.abs(n[0] * w[0] + n[2] * w[1]) < .7 ? w : [-w[1], w[0]];
+    const [p, q] = (b[1] - a[1]) * -n[0] + (b[0] - a[0]) * n[2] > 0 ? [a, b] : [b, a], m = p => (p[0] - X0) * u[0] + (p[1] - Z0) * u[1];
+    const at = (p, k) => [p[0], smoothH(...p) + k, p[1]];
+    mesh.quad(at(p, 0), at(q, 0), at(q, KERB), at(p, KERB), [[m(p), 0], [m(q), 0], [m(q), KERB], [m(p), KERB]], C, M.KERB, undefined, n);
+  };
   for (const [x, z, S] of leaves) {
     const own = mine(x + S / 2, z + S / 2), c = [[x, z], [x + S, z], [x + S, z + S], [x, z + S]], f = c.map(p => samp(sRoad, ...p)), s = f.map(v => v > 0);
     if (S === 1 && twoAt(x, z)) { const road = (a, b) => samp(sRoad, a, b), on = clip(c, p => deckAt(...p)), off = clip(c, p => -deckAt(...p)); // the deck, the ground beside it, and the ground below
       if (off.length > 2) lower(off, road, false, own); if (on.length < 3) continue; for (const [P, k] of [[clip(on, p => road(...p)), 0], [clip(on, p => -road(...p)), KERB]]) if (P.length > 2) poly(P, k, own); lower(on, sLow && ((a, b) => samp(sLow, a, b)), true, own); if (on.length !== 4 || off.length > 2 || s.every(v => v === s[0])) continue; }
     if (s.every(v => v === s[0])) { if (maskAt(mBld, x + S / 2, z + S / 2) && samp(sBld, x + S / 2, z + S / 2) > S) continue; const k = s[0] ? 0 : KERB, ring = []; c.forEach((p, i) => { const q = c[(i + 1) % 4]; ring.push(p); for (let t = 1; t < S; t++) { const o = [p[0] + (q[0] - p[0]) * t / S, p[1] + (q[1] - p[1]) * t / S]; if (fine.has(at(...o))) ring.push(o); } });
       if (ring.length === 4) poly(c, k, own); else ring.forEach((p, i) => tri([x + S / 2, z + S / 2], ring[(i + 1) % ring.length], p, k, own)); continue; } // smaller squares next door: take in their corners, so that no gap opens
-    const A = [], B = [], cut = []; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; (s[i] ? A : B).push(c[i]); if (s[i] !== s[j]) { const t = f[i] / (f[i] - f[j]), p = [c[i][0] + (c[j][0] - c[i][0]) * t, c[i][1] + (c[j][1] - c[i][1]) * t]; A.push(p); B.push(p); cut.push([p, s[i]]); } }
-    if (S !== 1 || !twoAt(x, z)) { poly(A, 0, own); poly(B, KERB, own); }
-    if (own && cut.length === 2) { let [a, b] = [cut[0][0], cut[1][0]]; if (!cut[0][1]) [a, b] = [b, a]; const h = p => smoothH(...p), n = norm([samp(sRoad, x + 1, z) - samp(sRoad, x, z), 0, samp(sRoad, x, z + 1) - samp(sRoad, x, z)]); // face looks towards the road
-      const q0 = [a[0], h(a), a[1]], q1 = [b[0], h(b), b[1]], up = p => [p[0], p[1] + KERB, p[2]]; const cr = (q1[2] - q0[2]) * -n[0] + (q1[0] - q0[0]) * n[2]; cr > 0 ? mesh.quad(q0, q1, up(q1), up(q0), [[0, 0], [1, 0], [1, 1], [0, 1]], C, M.KERB, undefined, n) : mesh.quad(q1, q0, up(q0), up(q1), [[0, 0], [1, 0], [1, 1], [0, 1]], C, M.KERB, undefined, n); }
+    // a square that two kerbs cross, where a strip of pavement is narrow, is cut as four triangles around its middle
+    const mid = [x + S / 2, z + S / 2], four = s.filter((v, i) => v !== s[(i + 1) % 4]).length === 4;
+    for (const P of four ? c.map((p, i) => [p, c[(i + 1) % 4], mid]) : [c]) {
+      const A = [], B = [], cut = [], F = P.map(p => samp(sRoad, ...p)), n = P.length;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        (F[i] > 0 ? A : B).push(P[i]);
+        if (F[i] > 0 === F[j] > 0) continue;
+        const t = F[i] / (F[i] - F[j]), p = [P[i][0] + (P[j][0] - P[i][0]) * t, P[i][1] + (P[j][1] - P[i][1]) * t];
+        A.push(p);
+        B.push(p);
+        cut.push(p);
+      }
+      if (S !== 1 || !twoAt(x, z)) { poly(A, 0, own); poly(B, KERB, own); }
+      if (own && cut.length === 2) kerb(...cut, P.find((p, i) => F[i] > 0));
+    }
   }
   for (const a of areas) if (a.tags.natural === 'water') { // water sheet, clipped by the bank itself
     const y = waterLevel(a.key); let [lx, hx, lz, hz] = [1e9, -1e9, 1e9, -1e9]; a.rings[0].forEach(p => { lx = Math.min(lx, p[0]); hx = Math.max(hx, p[0]); lz = Math.min(lz, p[1]); hz = Math.max(hz, p[1]); }); const S = Math.min(hx - lx, hz - lz) < 24 ? 1 : 2, got = new Map();
@@ -102,5 +153,5 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
     for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < xs.length; i++) { if (inside([(xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2])) continue; const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); mesh.tri(a, c, b); mesh.tri(a, d, c); const wet = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1], [i + .5, j + .5]].map(([u, v]) => u % 1 ? waterAt((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2) : waterAt(xs[u], zs[v])).filter(v => v !== undefined); if (wet.length) { const y = Math.max(...wet), n0 = mesh.n; for (const [u, v] of [[xs[i], zs[j + 1]], [xs[i + 1], zs[j + 1]], [xs[i + 1], zs[j]], [xs[i], zs[j]]]) mesh.vert([u, y, v], [0, 1, 0], [u, v], [.05, .07, .06], M.WATER); mesh.tri(n0, n0 + 1, n0 + 2); mesh.tri(n0, n0 + 2, n0 + 3); } }
     const skirt = (a, b, n) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) / 4; for (let k = 0; k < L; k++) { const [p, q] = [k / L, (k + 1) / L].map(t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]), h = r => wetT(...r) + .05; for (const [u, v] of [[p, q], [q, p]]) mesh.quad([u[0], h(u) - 1.5, u[1]], [v[0], h(v) - 1.5, v[1]], [v[0], h(v), v[1]], [u[0], h(u), u[1]], null, D, M.ROOF_FLAT); } }; skirt([X0, Z0], [X0 + WX, Z0]); skirt([X0, Z0 + WZ], [X0 + WX, Z0 + WZ]); skirt([X0, Z0], [X0, Z0 + WZ]); skirt([X0 + WX, Z0], [X0 + WX, Z0 + WZ]); }
 }
-return { masks: { mBld, mRoad, mFoot, sRoad }, fields: { mBridge, sGrass, sWater, sSett, sBld, sWet: decks.length ? sWet : null, sLow }, mesh: plainMesh(mesh), lay: { tris: new Float64Array(tris), how: new Uint8Array(how) } };
+return { masks: { mBld, mRoad, mFoot, sRoad }, fields: { mBridge, sGrass, sWater, sSett, sPath, sBld, sWet: decks.length ? sWet : null, sLow }, mesh: plainMesh(mesh), lay: { tris: new Float64Array(tris), how: new Uint8Array(how) } };
 }

@@ -59,7 +59,7 @@ struct VO {
   o.seed = s.seed;
   o.l = i.p;
   o.mine = u32(s.moving > .5 && s.moving < 6.5);
-  o.xn = vec2f(s.r0.x, s.r2.x); o.scl = vec2f(length(vec3f(s.r0.x, s.r1.x, s.r2.x)), length(vec3f(s.r0.y, s.r1.y, s.r2.y)));
+  o.xn = select(vec2f(s.r0.x, s.r2.x), i.uv, o.mat == 11u) /* the ground: which way its paving is laid */; o.scl = vec2f(length(vec3f(s.r0.x, s.r1.x, s.r2.x)), length(vec3f(s.r0.y, s.r1.y, s.r2.y)));
   let c = F.vpNJ * vec4f(w, 1.);
   var wp = vec4f(w, 1.);
   if (s.moving > .5) { wp = F.dynPrev[u32(s.moving - .5)] * p; }
