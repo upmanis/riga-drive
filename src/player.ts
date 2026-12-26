@@ -84,6 +84,7 @@ export class Player {
   /** The police let the player go: at this place, in their own car. */
   release(x: number, z: number, yaw: number) {
     this.seat();
+    if (this.car.cycle) this.riding.drop();
     this.traffic.alarm = false;
     this.traffic.left = this.traffic.left.filter(c => c.spec.id !== 'e36');
     this.vehicle = this.riding.last = null;

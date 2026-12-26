@@ -345,7 +345,7 @@ export class Chase {
       const dx = c.x - o.x,
         dz = c.z - o.z,
         d = Math.hypot(dx, dz);
-      if (o === c || o.pilot || o.driverless || o.spec.cycle || o.back > 0 || d > 7) continue;
+      if (o === c || o.pilot || o.driverless || o.spec.cycle || o.back > 0 || d > 7 || Math.abs(o.y - c.y) > 2.5) continue;
       if (dx * Math.sin(o.yaw) + dz * Math.cos(o.yaw) > d * 0.4) o.back = 1.8;
     }
   }

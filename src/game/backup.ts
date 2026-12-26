@@ -36,6 +36,6 @@ export class Backup {
       dx = c.x - p.x,
       dz = c.z - p.z,
       d = Math.hypot(dx, dz);
-    return d > SMALL || (d > 30 && this.W.ray(p.x, p.z, dx / d, dz / d, d) < d - 6);
+    return d > SMALL || (d > 30 && this.W.ray(p.x, p.z, dx / d, dz / d, d, p.y) < d - 6);
   }
 }

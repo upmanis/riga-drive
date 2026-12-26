@@ -155,7 +155,11 @@ export class Wanted {
   }
   /** Can anybody in this police car, or on foot beside it, see the player? */
   private sees(u: Unit, p: Place3) {
-    return [u.car, ...u.squad.afoot].some(o => this.clear(o, p, EYES));
+    return this.eyes(u).some(o => this.clear(o, p, EYES));
+  }
+  /** where the officers of this police car are: an empty car sees nobody */
+  private eyes(u: Unit) {
+    return u.car.driverless ? u.squad.afoot : [u.car, ...u.squad.afoot];
   }
   private clear(o: { x: number; y: number; z: number }, p: Place3, far: number) {
     const dx = p.x - o.x,
@@ -253,7 +257,8 @@ export class Wanted {
       slow = !box || Math.hypot(this.X.car.vx, this.X.car.vz) < STANDS;
     let held = false;
     for (const { car: c, chase, squad } of this.units) {
-      if (!chase.on || Math.abs(c.y - me.y) > 3) continue;
+      // not through a wall
+      if (!chase.on || Math.abs(c.y - me.y) > 3 || ![c, ...squad.afoot].some(o => this.clear(o, me, 12))) continue;
       if (box) held ||= slow && (gap(box, c) < BOXED || squad.near(me, box) < DOOR);
       else held ||= squad.near(me, null) < ARM;
     }

@@ -70,6 +70,8 @@ export function wantedByPolice({ need, player, car, crowd, traffic, world, step,
   wait(6, () => player.mode === 'foot');
   wanted.crime(1);
   need(wait(60, () => wanted.units[0]?.squad.afoot.length), 'The officers do not get out a second time');
+  const empty = wanted.units[0];
+  need(empty.car.driverless && !wanted.eyes(empty).includes(empty.car), 'The empty police car sees the player');
   wanted.end('escaped');
   need(wait(25, () => !wanted.units.length), 'The officers do not drive on when the player got away');
   need(!traffic.view().beacons.length, 'A police car still flashes its lamps when nobody is wanted');
@@ -129,6 +131,19 @@ export function wantedByPolice({ need, player, car, crowd, traffic, world, step,
   start();
   player.stole(cop);
   need(wanted.level === 2, 'Nobody minds that the player steals a police car');
+  start();
+
+  // caught on a bicycle: it stays behind, and somebody can take it again
+  const { bikes } = player.riding.X,
+    bike = bikes.adopt('bikeTown', null, { o: [car.x + 1.5, car.y, car.z], R: [1, 0, 0, 0, 1, 0, 0, 0, 1] });
+  need(bike, 'There is no bicycle for the check');
+  player.saddle(bike, 1, true);
+  need(car.cycle && bike.held, 'The player does not ride the bicycle');
+  start();
+  need(!car.cycle && !bike.held, 'The bicycle does not stay behind when the police let the player go');
+  world.loose?.drop(bike.body);
+  bikes.list = bikes.list.filter(b => b !== bike);
+
   start();
   traffic.rammed = player.stole = () => {};
   // the street is as empty as before for whatever comes next
