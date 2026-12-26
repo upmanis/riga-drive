@@ -218,6 +218,14 @@ About 4,170 buildings, in the districts `vienibas`, `ulmana-bierini`, `ulmana-pl
 - Houses newer than both sources have a height worked out from the floors on the map or guessed from use and size; `confidence` is 0.15 instead of 0.3, and `notes` says so.
 - Halls, hangars and greenhouses are built by `tools/kit-halls.mjs`, not by the building kit.
 
+## Roads to the airport
+
+Kārļa Ulmaņa gatve, Vienības gatve and the road to the airport lie in the strip west of the city. The map has few lane counts there, so they are kept apart from it:
+
+- `data/strip-roads.json`: lanes, widths, turning lanes and speed limits by number of the original way of OpenStreetMap. `null` takes a tag away; `"source:width": "typical"` marks a width that is a guess. The others were measured in the laser scan of 2016. `tools/strip/roads.mjs` puts them on the streets whenever the map is read, so `data/osm.json` itself is not changed.
+- `data/strip-highway.json`: guard rails that the laser scan shows, and beams with direction signs. The signs say what the map gives as destinations; how the boards share a beam is a guess. `tools/streets/highway.mjs` draws them, and also guard rails from the map, lines at the edges, turning arrows and speed limits.
+- `data/bridges/highway-kit.mjs`: the parts of the concrete bridges there. `heights` in `data/bridges.json` gives the measured height along a footbridge whose ramps are folded.
+
 ## Building models
 
 Read this before adding or changing a building. Models are made in code from descriptions and measurements: no downloaded models, no mesh files in git. Photo textures are welcome; the shared ones are under [Surfaces](#surfaces).

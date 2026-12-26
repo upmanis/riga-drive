@@ -3,6 +3,7 @@
 // Scan of 2016, at least 1.5 ground points per m², 12 cm vertical accuracy (95 %), coordinates LKS-92 (EPSG:3059), heights LAS-2000.5.
 // One box of tools/places.mjs at a time: BOX=0 is the city, and writes data/terrain.bin afresh with that box alone; BOX=1, 2, … write node_modules/.cache/terrain/N, which
 // tools/join-terrain.mjs adds to it. Reads twenty files for the city, 3.2 GB, and four to twenty for another box. Downloads each once, to node_modules/.cache/lidar or the folder in LIDAR. HOLD=file.json leaves out every tenth point and keeps some of them there, for tools/check-terrain.mjs.
+import { deckHeights } from './folded.mjs';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'; import { Readable } from 'node:stream'; import { pipeline } from 'node:stream/promises'; import { fileURLToPath } from 'node:url'; import { deflateRawSync } from 'node:zlib';
 import { PLACE as PL } from './places.mjs'; import { CAR, mergeOsm, readOsm } from './osm.mjs'; import { roadW } from './roads-width.mjs'; import { closeAbutments, closeRoads } from './abutments.mjs';
 const BOX = +(process.env.BOX ?? 0), [BX, BZ, BW, BH] = PL.boxes[BOX], WEB = 'https://s3.storage.pub.lvdc.gov.lv/lgia-opendata/las/', DIR = process.env.LIDAR || fileURLToPath(new URL('../node_modules/.cache/lidar', import.meta.url)), UNIT = 256, KERB = .12;
@@ -33,12 +34,15 @@ function fill(m, rings, v = 1) { let lo = 1e9, hi = -1e9; for (const p of rings[
 function stroke(m, l, w, cap = true) { for (let i = 0; i + 1 < l.length; i++) { const [p, q] = [l[i], l[i + 1]], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, a = -(q[1] - p[1]) / d * w / 2, b = (q[0] - p[0]) / d * w / 2; fill(m, [[[p[0] + a, p[1] + b], [q[0] + a, q[1] + b], [q[0] - a, q[1] - b], [p[0] - a, p[1] - b]]]); } if (cap) for (const c of l) fill(m, [Array.from({ length: 16 }, (_, k) => [c[0] + Math.cos(k * .3927) * w / 2, c[1] + Math.sin(k * .3927) * w / 2])]); }
 // Bridges of data/bridges.json have two levels. Road: the deck is the ground of the map, `low` what lies under it. Rail: the street below is the ground, `over` the deck.
 const SPANS = Object.values(JSON.parse(readFileSync(new URL('../data/bridges.json', import.meta.url)))), RAIL = new Set(SPANS.filter(b => b.rail).flatMap(b => b.areas)), TWO = new Set(SPANS.filter(b => !b.rail).flatMap(b => b.areas));
+const lineOf = id => (Wy.has(id) ? pts(Wy.get(id)) : undefined), folded = deckHeights(SPANS, lineOf);
+const winding = deckHeights(SPANS.filter(b => b.width), lineOf); // these stand on columns to their very ends: no earth is heaped up to them
 const span = mask(), rail = mask(), under = mask(), road = mask(), deck = mask(), water = mask(), wet = areas.filter(a => a.tags.natural === 'water'); wet.forEach((a, k) => fill(water, a.rings, k + 1));
 for (const a of areas) if (RAIL.has(a.key)) fill(rail, a.rings); else if (a.tags.man_made === 'bridge') { fill(deck, a.rings); if (TWO.has(a.key)) fill(span, a.rings); } else if (a.tags.building && a.tags.building !== 'no') fill(water, a.rings, 0);
 for (const w of roads) { const t = w.tags, l = pts(w); if (l.length < 2 || t.tunnel) continue; const car = CAR.has(t.highway); if (car && t.highway !== 'living_street' && !(t.highway === 'service' && /sett|cobble/.test(t.surface || ''))) { stroke(road, l, roadW(t)); if (!t.bridge) stroke(under, l, roadW(t)); } if (t.bridge) stroke(deck, l, car ? roadW(t) + 6 : (+t.width || (t.highway === 'pedestrian' ? 5 : 2.6)) + 1, false); }
 const wetAll = water.slice(); { let any = 0; for (let i = 0; i < deck.length; i++) { if (deck[i] || road[i]) { if (deck[i] && water[i]) any++; water[i] = 0; } } if (!any && !BOX) throw new Error('no bridge over water'); }
 
 // ---------- read the scan ----------
+const ramp = [];
 const S = new Float64Array(W * D), C = new Float32Array(W * D), low = wet.map(() => []), decks = new Map(), rails = new Map(), hold = [], step = 16, R = 340, F = { x: PL.x0 - R, z: PL.z0 - R, step, w: Math.ceil((PL.w + 2 * R) / step) + 1, h: Math.ceil((PL.h + 2 * R) / step) + 1 }, fs = new Float64Array(F.w * F.h), fc = new Float32Array(F.w * F.h); let used = 0;
 for (const f of FILES) {
   const b = readFileSync(`${DIR}/${f}`), v = new DataView(b.buffer, b.byteOffset, b.length); if (b.toString('latin1', 0, 4) !== 'LASF' || b[104] !== 1) throw new Error(f + ' is not the kind of file expected');
@@ -46,10 +50,13 @@ for (const f of FILES) {
   for (let k = 0, o = from; k < n; k++, o += size) { const c = b[o + 15] & 31; if (c !== 2 && c !== 3 && c !== 9 && c !== 11) continue; const h = v.getInt32(o + 8, true) * sz + oz; if (h < -1 || h > 25) continue; const [x, z] = back(v.getInt32(o, true) * sx + ox, v.getInt32(o + 4, true) * sy + oy);
     if (c === 2) { const i = Math.round((x - F.x) / step), j = Math.round((z - F.z) / step); if (i >= 0 && j >= 0 && i < F.w && j < F.h) { fs[j * F.w + i] += h; fc[j * F.w + i]++; } }
     const u = x - X, w = z - Z; if (u < 0 || w < 0 || u > W - 1 || w > D - 1) continue; if (inMask(rail, x, z) && c !== 2) { const q = Math.round(w) * W + Math.round(u); rails.has(q) ? rails.get(q).push(h, c) : rails.set(q, [h, c]); continue; } if (inMask(deck, x, z)) { const q = Math.round(w) * W + Math.round(u); decks.has(q) ? decks.get(q).push(h, c) : decks.set(q, [h, c]); continue; } const p = inMask(water, x, z); if (p) { low[p - 1].push(h); continue; }
+    if (c === 9 && BOX && inMask(road, x, z)) ramp.push([Math.round(w) * W + Math.round(u), h]);
     if (c !== 2) continue; used++; const g = h - (inMask(road, x, z) ? 0 : KERB); if (process.env.HOLD && used % 10 === 0) { if (used % 70 === 0) hold.push([+x.toFixed(2), +z.toFixed(2), +h.toFixed(2)]); continue; }
     for (let j = Math.max(0, Math.ceil(w - 1.5)); j <= Math.min(D - 1, w + 1.5); j++) for (let i = Math.max(0, Math.ceil(u - 1.5)); i <= Math.min(W - 1, u + 1.5); i++) { const e = Math.exp(-((i - u) ** 2 + (j - w) ** 2) / .72), q = j * W + i; S[q] += g * e; C[q] += e; } }
   console.log(f, n, 'points');
 }
+// The scan sometimes counts the ramp of a bridge as its deck, up to where it reaches the ground (Torņakalna iela): there is no other ground on that road.
+for (const [q, h] of ramp.filter(p => C[p[0]] <= .25)) { S[q] += h; C[q]++; }
 const mid = (l, p = .5) => l.sort((a, b) => a - b)[Math.min(l.length - 1, l.length * p | 0)];
 
 // ---------- the grid ----------
@@ -99,15 +106,16 @@ const NONE = -128, lowG = new Float32Array(T.length).fill(NONE), over = new Floa
     { const was = T.slice(); for (let q = 12 * W; q < T.length - 12 * W; q++) if (two[q]) { const l = []; for (let b = -12; b <= 12; b += 3) for (let a = -12; a <= 12; a += 3) if (a * a + b * b <= 150 && two[q + b * W + a]) l.push(was[q + b * W + a]); const m = mid(l, .6); if (m - was[q] > .8) T[q] = m; } } // stairs, bushes and the like at the edge of a deck are not the deck
     { const was = T.slice(); let flat = 0; for (let q = 7 * W; q < T.length - 7 * W; q++) if (two[q]) { const l = []; for (let b = -6; b <= 6; b += 2) for (let a = -6; a <= 6; a += 2) if (two[q + b * W + a]) l.push(was[q + b * W + a]); const m = mid(l, .5); if (Math.abs(was[q] - m) > .4) { T[q] = m; flat++; } } console.log('bumps and holes taken off decks', flat, 'm²'); } // vehicles that the scan caught
     { const core = Uint8Array.from(near(Uint8Array.from(two, v => v ? 0 : 1), 3), (v, q) => two[q] && !v ? 1 : 0), was = T.slice(); for (let q = 5 * W; q < T.length - 5 * W; q++) if (two[q] && !core[q]) { let s = 0, n = 0; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) if (core[q + b * W + a]) { const w = 1 / (a * a + b * b) ** 2; s += was[q + b * W + a] * w; n += w; } if (n && Math.abs(s / n - T[q]) > .3) T[q] = s / n; } } // the edge of the deck is as high as the deck, not half way down
+    for (let q = 0; q < wide.length; q++) if (wide[q]) T[q] = folded(X + q % W, Z + Math.floor(q / W)) ?? T[q]; // ramps too narrow and too close to each other for all this
     for (const [q, l] of decks) if (spill[q]) { const c = l.filter((_, k) => k % 2 === 0 && l[k + 1] === 2); if (c.length) { t[q] = mid(c); o[q] = 1; } }
     for (const [q, l] of decks) if (two[q]) { const c = l.filter((_, k) => k % 2 === 0 && l[k + 1] === 2 && l[k] < T[q] - 2.5); if (c.length) { t[q] = mid(c); o[q] = 1; } } for (let q = 0; q < wide.length; q++) if ((wide[q] || spill[q]) && isWetAll[q]) { t[q] = bed(q); o[q] = 1; }
     for (const [q, h] of streets(t, wide, q => T[q])) { t[q] = h; o[q] = 1; } close(t, o, W, D);
     const deckT = T.slice(); for (let q = 0; q < spill.length; q++) if (spill[q]) T[q] = t[q]; for (let q = W; q < T.length - W; q++) if (wide[q] && !two[q]) { let s = 0, c = 0; for (const d of [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1]) if (two[q + d]) { s += deckT[q + d]; c++; } if (c) T[q] = s / c; } // the deck reaches a metre past its edge, so that wheels at the parapet stand level
     for (let q = 0; q < ring.length; q++) if (ring[q]) lowG[q] = Math.min(t[q], T[q]);
     const seen = q => { if (!isDeck[q]) return C[q] > .25 ? S[q] / C[q] : undefined; const c = (decks.get(q) || []).filter((_, k, l) => k % 2 === 0 && l[k + 1] === 2); return c.length ? mid(c) : undefined; };
-    console.log('ground closed up to decks', closeAbutments({ T, low: lowG, NONE, X, Z, W, D, rings: areas.filter(a => TWO.has(a.key)).map(a => a.rings[0]), two: q => two[q], wet: q => isWetAll[q], street: q => isUnder[q] && T[q] - lowG[q] > 2.6, seen }), 'm²');
+    console.log('ground closed up to decks', closeAbutments({ T, low: lowG, NONE, X, Z, W, D, rings: areas.filter(a => TWO.has(a.key) && !SPANS.some(b => b.heights && b.width && b.areas.includes(a.key))).map(a => a.rings[0]), two: q => two[q], wet: q => isWetAll[q], street: q => isUnder[q] && T[q] - lowG[q] > 2.6, seen }), 'm²');
     const lines = roads.filter(w => w.tags.highway && !w.tags.tunnel && !/proposed|construction|steps/.test(w.tags.highway)).map(w => ({ l: pts(w), w: CAR.has(w.tags.highway) ? roadW(w.tags) : +w.tags.width || 3, up: !!w.tags.bridge && w.tags.bridge !== 'no' }));
-    console.log('and along the roads', closeRoads({ T, low: lowG, NONE, X, Z, W, D, two: q => two[q], wet: q => isWetAll[q], lines }), 'm²'); }
+    console.log('and along the roads', closeRoads({ T, low: lowG, NONE, X, Z, W, D, two: q => two[q] && winding(X + q % W, Z + Math.floor(q / W)) === undefined, wet: q => isWetAll[q], lines }), 'm²'); }
 }
 if (BOX) { // for tools/join-terrain.mjs
   const dir = new URL('../node_modules/.cache/terrain/', import.meta.url), q = t => Buffer.from(Int16Array.from(t, v => Math.max(-32768, Math.round(v * UNIT))).buffer); mkdirSync(dir, { recursive: true });
