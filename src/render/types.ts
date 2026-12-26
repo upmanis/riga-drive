@@ -23,6 +23,7 @@ export interface Mood {
   lit: number;
   /** how much the light of a covered sky is shaded by what stands around, 0 to 1; only without sun */ dome: number;
   exposure: number;
+  /** how much the light of the sky on the ground is raised, 1 for not at all */ fill: number;
   contrast?: number;
   colour?: number;
 }

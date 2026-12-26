@@ -15,7 +15,7 @@ struct Frame {
   lights: array<vec4f, 2>, // traffic lights: lit lamps of each phase, 1 green, 2 amber, 4 red
   mirror: vec4f,   // plane of the mirror image, laid along the road in front of the camera: normal, minus its distance from the origin
   rain: vec4f,     // how hard it rains, wind x, z, and how long a drop is seen as a streak, in seconds
-  drift: vec4f,    // speed of the camera
+  drift: vec4f,    // speed of the camera; how much the light of the sky is raised, see fill in daytime.ts
   focus: vec4f,    // where the player is, driving or on foot; 1 if one of the other cars has its headlights on by day
   own: vec4f,      // 1 if somebody sits in the E36: without a driver its tail lamps are out; how much a covered sky is shaded, see dome in bounce.wgsl; how much the lens flares, see flare.wgsl; how many of the beacons are used
   beacons: array<vec4f, 4>, // police cars with their blue and red lamps on: x, y, z, yaw

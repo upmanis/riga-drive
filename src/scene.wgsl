@@ -336,13 +336,13 @@ fn shade(i: VO, ff: bool) -> FO {
   var ao = s.ao; if (!REFL && mat != 19u) { ao *= textureSampleLevel(tAO, sC, uv, 0.).r; }
   let up = s.n.y * .5 + .5;
   let vis = mix(1., .38, den);
-  var amb = mix(skySoft(vec3f(s.n.x, .25, s.n.z), 7.) * .55, skySoft(vec3f(s.n.x * .4, .9, s.n.z * .4), 7.), up) * vis * mix(.5, 1., up);
-  amb += F.par.y * vec3f(1., .68, .42) * .05 * exp(-hy * .12) * (1.2 - .5 * up) * (.3 + den); // light bounced from lamps
+  var amb = mix(skySoft(vec3f(s.n.x, .25, s.n.z), 7.) * .55, skySoft(vec3f(s.n.x * .4, .9, s.n.z * .4), 7.), up) * vis * mix(.5, 1., up) * F.drift.w;
+  amb += F.par.y * vec3f(1., .7, .46) * .11 * exp(-hy * .12) * (1.2 - .5 * up) * (.3 + den); // light bounced from lamps
   var gi = vec3f(0.);
   if (REFL) { gi = F.sunCol.rgb * F.sun.w * F.sunCol.a * .035 * vis; } else {
     gi = textureSampleLevel(tBounce, sC, uv, 0.).rgb;
     if (F.sun.w == 0.) { // no sun: how much of the sky is seen from here
-      amb *= mix(1., select(mix(.22, 1., gi.r) * select(1., .72, mat == 10u), .5, mat ==
+      amb *= mix(1., select(mix(.22, 1., gi.r) * select(1., .72, mat == 10u), .74, mat ==
         19u) /* branches are seen from their shaded side; leaves are too fine for a value of their own */, F.own.y * select(sst(200., 150., dist), 1., mat ==
         19u));
       gi = vec3f(0.);
