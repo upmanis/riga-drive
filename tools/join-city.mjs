@@ -2,6 +2,7 @@
 // tools/steps/ gets one tile, and the results of earlier steps for the tiles around it. Here is only the order of the steps, who needs what, and the few things that belong to the whole city:
 // which junctions have lights, which lanes and paths lead somewhere, the list of all kinds of models, and the largest numbers that the game must make room for.
 import { REGION, SIGNS_W, World, signRoom } from './world-files.mjs'; import { AREAS, PLACE as PL, areaAt } from './places.mjs'; import { KERB, NX, NZ, TILE, WX, WZ, X0, Z0, atEnd, inside, ownerOf } from './shared.mjs'; import { load } from './detailed.mjs'; import { boxOf, passed, wider } from './map-index.mjs'; import { LOOK } from './signage.mjs'; import { get } from './store.mjs'; import { UNIT, spans } from './terrain.mjs';
+import { jobsOf } from './steps/cars.mjs';
 import { SIDE, WIDE, isHouse, walkKind } from './steps/walk.mjs'; import { networks, strongest } from './streets.mjs'; import { forCars } from './traffic/open.mjs'; import { junctionsOf } from './traffic/signals.mjs'; import { tramLines } from './trams.mjs';
 const ij = k => k.split(',').map(Number), add = (to, from) => { for (const [k, v] of Object.entries(from ?? {})) to[k] = (to[k] ?? 0) + v; return to; }, sum = results => [...results.values()].reduce((s, r) => add(s, r.meta.stats), {});
 /** Tiles of the same round are never next to each other. */
@@ -58,7 +59,9 @@ export async function joinCity({ pool, map, built, frame, signs, about, folders,
 
   log('files of the tiles');
   const bringing = []; for (const [n, h] of folders) { const m = await load(n); if (m.meshes || m.carvings) bringing.push([n, h]); }
-  const models = (await pool.run('models', ['models'], () => ({ names, detailed: bringing }))).get('models'), designs = new Map([...signed].map(([k, r]) => [k, get(r.parts.designs)]));
+  const carJobs = new Map(jobsOf(names)), cars = await pool.run('cars', [...carJobs.keys()], k => carJobs.get(k)), madeCars = Object.fromEntries([...cars].map(([k, r]) => [k, r.parts.models]));
+  log('models of the cars');
+  const models = (await pool.run('models', ['models'], () => ({ names, detailed: bringing, cars: madeCars }))).get('models'), designs = new Map([...signed].map(([k, r]) => [k, get(r.parts.designs)]));
   log('shared models');
   const head = { origin: [X0, Z0], size: [WX, WZ], boxes: PL.boxes, field: [WX * 2, WZ * 2], spawn: { ...spawn, sc }, spawns, tile: TILE, region: REGION, ...models.meta, signs: { ...LOOK, w: SIGNS_W, h: signRoom(designs, NX, NZ) }, names, unit: UNIT, kerb: KERB, monument: PL.monument, rim: rimV, max, trams, ...world.lists() };
   // the doors keep the plain layout of their corners: laid out as in planes.mjs that file is 14% larger
