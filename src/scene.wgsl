@@ -32,7 +32,7 @@ fn shade(i: VO, ff: bool) -> FO {
     return o;
   }
   switch mat {
-    case 11u: { ground = true; s = streetGround(s, i, N, dpx, dpy, gx, gy, wet, dist, &puddle); }
+    case 11u: { ground = true; s = streetGround(s, i, N, dpx, dpy, gx, gy, ux, uy, wet, dist, &puddle); }
     case 40u: { s.r = select(.95, .8, i.e.x > .5); } // grass blades and flowers, see grass.wgsl
     case 23u: {
       t = tx(9, i.uv / .9, ux / .9, uy / .9);
@@ -222,9 +222,9 @@ fn shade(i: VO, ff: bool) -> FO {
     case 17u: {
       t = tx(0, i.w.xz / 4., gx / 4., gy / 4.);
       let q = i.w.xz;
-      var wear = sst(.3, .62, vnoise(q * 9.) * .3 + vnoise(q * 31.) * .2 + t.a.x * .42 - sst(.45, .8, vnoise(q * .31 + 8.)) * .2);
-      if (!REFL && dist < 60.) { wear *= 1. - sat(dot(cracks(q, gx, gy), vec2f(1.))) * .9; }
-      s.a = mix(vec3f(.09), i.c * .75, wear * .85) * mix(1., .72, wet);
+      var wear = .8;
+      if (!REFL) { wear = paintLeft(q, gx, gy, t.a.x, min(i.uv.y, .5 - i.uv.y), dist); } // see road.wgsl
+      s.a = mix(t.a * .085, i.c * mix(.66, .8, wear) * mix(.9, 1.05, t.a.x), wear) * mix(1., .72, wet);
       s.r = mix(.7, .2, wet);
       ground = true;
     }

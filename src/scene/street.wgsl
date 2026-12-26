@@ -1,46 +1,51 @@
 // The ground of the streets (material 11): asphalt, setts, pavements, kerbs, dirt and puddles; its close-up is in ../road.wgsl.
 /** puddle: how much of this spot is standing water */
-fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: vec2f, wet: f32, dist: f32, puddle0: ptr<function, f32>) -> Sf {
+fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: vec2f, ux: vec2f, uy: vec2f, wet: f32, dist: f32, puddle0: ptr<function, f32>) -> Sf {
   var s = s0; var puddle = *puddle0;
   var f = textureSampleLevel(tField, sR, (i.w.xz - F.world.xy) / 1536., 0.) * 4.;
   if (i.e.x > .5) { f = vec4f(i.e.y * 8. - 4., -4., -4., -4.); }
   /* the street under a bridge brings its own distance to the kerb */
   let px = max(length(dpx.xz), length(dpy.xz)) * .7 + .004;
   let g = i.w.xz;
-  let patchy = vnoise(g * .11 + 40.);
-  let nz = vnoise(g * .23) * .6 + vnoise(g * .9 + 7.) * .4;
+  let W = mottle(g, gx, gy, 67.);
+  let turned = mat2x2f(.8, .6, -.6, .8);
+  let V = mottle(turned * g, turned * gx, turned * gy, 9.3);
+  let patchy = W.w;
+  let nz = W.z * .6 + V.x * .4;
   let kR = band(f.r, px);
-  var kG = band(f.g + (nz - .5) * .3, px + .08);
+  var kG = band(f.g + (nz - .5) * .12 + (V.w - .5) * .16, px + .03); // a clean edge, frayed by a hand's breadth
   let bank = i.c.g < .995 && i.e.x < .5; // close to water, see bankSide in water.wgsl
-  if (bank) { kG = max(kG, sst(4.5, 3., i.c.g * 12.) * sst(.985, .95, N.y) * (1. - kR)); } // slopes down to the water are green, also where the map says nothing
+  if (bank) { kG = max(kG, sst(4.5, 3., i.c.g * 12.) * sst(.985, .95, N.y) * (1. - kR) * sst(1.1, .6, i.c.r * 8. - i.c.g * 7.5)); } // slopes down to the water are green, also where the map says nothing; the top of a quay is not
   let kS = band(f.a, px);
   let kP = band(-3.5 - f.a, px) * (1. - kR); // paths of asphalt or gravel share a row with the cobbles, see settOrPath in tools/build-city.mjs
   let kerb = band(f.r + .17, px) * (1. - kR) * step(f.b, -2.);
   let kA = kR * (1. - kS);
-  let u = normalize(i.xn + vec2f(1e-5, 0.)); // which way the paving is laid
+  let way = wayLaid(i.uv, i.xn, ux, uy, gx, gy); // which way the paving is laid
+  let u = way.xy;
+  let meet = line(way.z, .012, px) * .6; // two pieces of paving meet
   var a = vec3f(.2);
   var r = .8;
   var n = vec3f(0., 0., 1.);
   // read only the surfaces that show here
   let foul = sat(sst(1.1, .1, f.r) * step(0., f.r) + sst(-.8, .0, f.g) * .7 + sst(.62, .8, patchy) * .4); // what the rain washes together at kerbs and lawns
   if (kP < 1. && kS < 1. && kG < 1. && kR < 1. && kerb < 1.) {
-    let k = pavers(g, u, gx, gy, foul);
-    a = k.a;
+    let k = pavers(g, u, gx, gy, foul, f.r, i.c.b < .5, W, V);
+    a = k.a * (1. - meet);
     r = k.r;
     n = vec3f(k.n, 1.);
   }
   if (kP > 0. && kG < 1.) {
     let t = tx(0, g / 2.7, gx / 2.7, gy / 2.7);
     let fine = tx(9, g / .8, gx / .8, gy / .8);
-    let worn = vnoise(g * .31 + 9.) * .6 + vnoise(g * 1.4 + 2.) * .4;
-    let c = mix(t.a, fine.a, .55) * mix(vec3f(.118, .111, .101), vec3f(.158, .144, .124), worn);
-    a = mix(a, mix(c, vec3f(.085, .07, .05) * fine.a, sst(-.45, -.02, f.g + (nz - .5) * .5) * .8), kP);
+    let worn = W.y * .6 + V.y * .4;
+    let c = mix(t.a, fine.a, .55) * mix(vec3f(.112, .109, .104), vec3f(.146, .14, .13), worn);
+    a = mix(a, mix(c, vec3f(.085, .07, .05) * fine.a, sst(-.2, -.03, f.g + (V.y - .5) * .24) * .6), kP);
     r = mix(r, .9, kP);
     n = mix(n, vec3f(fine.n.xy * .6 + t.n.xy * .4, 1.), kP);
   }
   if (kS > 0. && kG < 1.) {
-    let k = setts(g, u, gx, gy, foul);
-    a = mix(a, k.a, kS);
+    let k = setts(g, u, gx, gy, foul, step(f.r, -3.7), W, V);
+    a = mix(a, k.a * (1. - meet), kS);
     r = mix(r, k.r, kS);
     n = mix(n, vec3f(k.n, 1.), kS);
   }
@@ -50,13 +55,14 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   r = mix(r, .95, kG);
   n = mix(n, gr.n, kG);
   if (kA > 0.) {
-    let t = tx(0, g / 4., gx / 4., gy / 4.);
+    var t: Tx;
+    if (px < .06) { t = tx(0, g / 4., gx / 4., gy / 4.); } else { t = txFar(0, g / 4., gx / 4., gy / 4.); }
     // the same picture once more, larger and turned, so that its repeats are not seen from a car
     let q = vec2f(g.x * .8 - g.y * .6, g.x * .6 + g.y * .8) / 11.;
     let wide = textureSampleLevel(tA, sR, q, 0, max(5.5, log2(px * 190.))).g * 2.; // only its larger spots
-    let wheel = sst(.55, .0, abs(f.r - .95)) + sst(.55, .0, abs(f.r - 2.5)); // tyres polish two tracks beside the kerb
-    let tone = mix(vec3f(.074, .0745, .076), vec3f(.099, .098, .096), patchy);
-    a = mix(a, mix(vec3f(1.), t.a, .62) * mix(1., wide, .6) * tone * mix(1., .87, wheel * sst(.3, .6, vnoise(g * .07 + 11.))), kA);
+    let wheel = tracks(g, f.r); // tyres polish the road
+    let tone = mix(vec3f(.078, .0785, .08), vec3f(.095, .094, .092), patchy);
+    a = mix(a, mix(vec3f(1.), t.a, .62) * mix(1., wide, .34) * tone * mix(1.02, .86, wheel * mix(.4, 1., W.x)), kA);
     r = mix(r, t.r - .05 * wheel, kA);
     n = mix(n, vec3f(t.n.xy * .7, t.n.z), kA);
   }
@@ -68,9 +74,9 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
     n = mix(n, vec3f(fine.n.xy * .4, 1.), kerb);
   }
   if (bank && kR < .5) { bankSide(&a, &r, &n, i, N, dpx, dpy, gr.a); }
-  if (!REFL && kR > 0. && dist < 110.) {
+  if (!REFL && kR > 0. && dist < 80.) {
     let k = roadWear(g, gx, gy, kA, kR, f.r, a, r, n.xy);
-    let far = sst(110., 80., dist);
+    let far = sst(80., 55., dist);
     a = mix(a, k.a, far);
     r = mix(r, k.r, far);
     s.m = k.m * far;

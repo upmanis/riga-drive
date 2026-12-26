@@ -82,7 +82,7 @@ export function shapeBanks({ T, low, NONE, X, Z, W, D, osm: { areas, roads, pts 
   for (const w of roads) {
     const t = w.tags,
       l = pts(w);
-    if (l.length < 2 || t.tunnel) continue;
+    if (l.length < 2 || t.tunnel || (t.surface === 'wood' && !t.bridge)) continue; // boards along the water lie on the slope
     const car = CAR.has(t.highway),
       wide = car ? roadW(t) + (t.bridge ? 6 : 1) : (+t.width || (t.highway === 'pedestrian' ? 5 : 2.6)) + (t.bridge ? 1 : 0.4);
     if (!t.bridge || !l.every(p => deck[Math.floor(gz(p[1])) * FW + Math.floor(gx(p[0]))])) stroke(hard, l, wide);
@@ -107,16 +107,37 @@ export function shapeBanks({ T, low, NONE, X, Z, W, D, osm: { areas, roads, pts 
     }
   for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) if (open((j * FINE + 1) * FW + i * FINE + 1)) S[j * W + i] = 99;
   const best = new Float32Array(W * D).fill(REACH);
-  for (const [x, z, k] of edge)
+  /** is this cell on a deck, with another level below? */ const above = q => low[q] !== NONE && T[q] - low[q] > 0.3;
+  // The street or square that meets a deck is as high as the deck. It is no bank, however close the water below is, and stays as it is; the lawn beside it is one.
+  const way = (i, j) => {
+    const q = (j * FINE + 1) * FW + i * FINE + 1;
+    return hard[q] || deck[q];
+  },
+    /** not at its very edge: there the ground may drop behind the face of the abutment, but not in front of it */ within = (i, j) => way(i, j) && way(i - 1, j) && way(i + 1, j) && way(i, j - 1) && way(i, j + 1);
+  const held = new Uint8Array(W * D);
+  for (let j = 5; j < D - 5; j++)
+    for (let i = 5; i < W - 5; i++) {
+      const q = j * W + i;
+      if (!above(q)) continue;
+      for (let b = -5; b <= 5; b++)
+        for (let a = -5; a <= 5; a++) {
+          const k = q + b * W + a;
+          if (a * a + b * b < 30 && !above(k) && Math.abs(T[k] - T[q]) < 0.7 && within(i + a, j + b)) held[k] = 1;
+        }
+    }
+  for (const [x, z, k] of edge) {
+    // the edge of the water under a deck shapes only what lies under it too
+    const under = above(Math.round(z) * W + Math.round(x));
     for (let j = Math.max(0, Math.ceil(z - REACH)); j <= Math.min(D - 1, z + REACH); j++)
       for (let i = Math.max(0, Math.ceil(x - REACH)); i <= Math.min(W - 1, x + REACH); i++) {
         const d = Math.hypot(i - x, j - z),
           q = j * W + i;
-        if (d < best[q]) {
+        if (d < best[q] && (!under || above(q))) {
           best[q] = d;
           of[q] = k;
         }
       }
+  }
   for (let q = 0; q < S.length; q++) if (S[q] > 0 && !of[q]) of[q] = wet[(Math.floor(q / W) * FINE + 1) * FW + (q % W) * FINE + 1];
   for (let q = 0; q < S.length; q++) if (best[q] < REACH) S[q] = S[q] > 0 ? best[q] : -best[q];
   const levels = waters.map(a => level[a.key]),
@@ -163,7 +184,7 @@ export function shapeBanks({ T, low, NONE, X, Z, W, D, osm: { areas, roads, pts 
       }
   }
   for (const q of list) {
-    if (!land(q) || stays(q)) continue;
+    if (!land(q) || stays(q) || held[q]) continue;
     const s = -S[q],
       y = Y(q),
       even = was[q] + (calm(q) - was[q]) * ss(11, 5, s),
@@ -177,7 +198,7 @@ export function shapeBanks({ T, low, NONE, X, Z, W, D, osm: { areas, roads, pts 
   // behind a wall the ground goes on level for two metres over the water, where nobody sees it: so it is as high as its edge right up to the wall
   const shore = G.slice();
   for (const q of list) {
-    if (land(q)) continue;
+    if (land(q) || held[q]) continue;
     const d = S[q],
       y = Y(q),
       bed = y - 0.42 * Math.min(d, 1) - 0.68 * Math.min(1, Math.max(0, d - 1) / 3);
@@ -199,6 +220,7 @@ export function shapeBanks({ T, low, NONE, X, Z, W, D, osm: { areas, roads, pts 
 
   let count = 0;
   for (const q of list) {
+    if (held[q]) continue;
     if (Math.abs(G[q] - was[q]) > 0.02) count++;
     if (low[q] !== NONE) {
       if (Math.abs(T[q] - was[q]) < 0.3) T[q] = G[q];

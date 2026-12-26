@@ -91,7 +91,7 @@ export class Renderer extends RenderPasses {
   }
   /** photos in place of the painted surfaces, once they are here; see materials.ts */
   async photos() {
-    const t = await photos(this.d, this.paint, 12),
+    const t = await photos(this.d, this.paint, 13),
       old = [this.T.A, this.T.B],
       V = (k: string) => this.T[k].createView();
     this.T.A = t.A;

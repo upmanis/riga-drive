@@ -18,6 +18,7 @@ import { hunted } from './check-chase.mjs';
 import { onPost } from './check-guards.mjs';
 import { jumpOut } from './check-bailout.mjs';
 import { tryStarts } from './check-starts.mjs';
+import { bridgeEnds } from './check-bridges.mjs';
 import { onePerJunction } from './trams.mjs';
 import { lay, pieces } from './planes.mjs';
 
@@ -231,11 +232,12 @@ async function drive(vite) {
   sound();
   const { STARTS } = await load('game/start'), empty = await World.load('world/base.pack', () => {});
   empty.loose = new Loose(empty);
+  const bridged = await bridgeEnds({ tiles: all, fetchTile, T, origin: H.origin });
   const starts = await tryStarts({ STARTS, world: empty, Car, all, fetchTile, need });
   const { Guards } = await load('guards'),
     { GUARDS, OWN } = await load('people');
   const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN, GUARD });
-  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${caught}; ${jumps}; ${seated}; ${thrown}; ${cycled}`;
+  return `${starts} starts, ${bridged}, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${caught}; ${jumps}; ${seated}; ${thrown}; ${cycled}`;
 }
 
 // ---------- shaders ----------

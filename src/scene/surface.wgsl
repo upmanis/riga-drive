@@ -9,6 +9,12 @@ fn tx(layer: i32, uv: vec2f, dx0: vec2f, dy0: vec2f) -> Tx {
   let B = textureSampleGrad(tB, sR, uv, layer, dx, dy).xy * 2. - 1.;
   return Tx(A.rgb * 2., A.a, vec3f(B, sqrt(max(0., 1. - dot(B, B)))));
 }
+/// the same without its slopes, for what is far enough away
+fn txFar(layer: i32, uv: vec2f, dx: vec2f, dy: vec2f) -> Tx {
+  let fine = F.res.x / F.out.x;
+  let A = textureSampleGrad(tA, sR, uv, layer, dx * fine, dy * fine);
+  return Tx(A.rgb * 2., A.a, vec3f(0., 0., 1.));
+}
 fn weather(uv: vec2f, y: f32, wet: f32) -> vec3f {
   let big = sat(vnoise(uv * .16 + .3) * .7 + vnoise(uv * .61 + 9.) * .5);
   let zone = sst(.5, .74, vnoise(uv * vec2f(.31, .07) + 11.));

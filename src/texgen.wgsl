@@ -59,14 +59,18 @@ fn surf(uv: vec2f) -> S {
 struct O { @location(0) a: vec4f, @location(1) b: vec4f };
 /// layer 10, in the picture of slopes, 16 m wide: metres to the nearest open crack (r) and to the nearest one filled with tar (g), a quarter of a metre at most; read by cracks in road.wgsl
 fn crackMap(uv: vec2f) -> vec2f {
-  let N = 6.; let q = uv * N + (vec2f(np(uv * 18., vec2f(18.)), np(uv * 18. + 5.5, vec2f(18.))) - .5) * .2 + (vec2f(np(uv * 96., vec2f(96.)), np(uv * 96. + 31.5, vec2f(96.))) - .5) * .06; let c = floor(q); let f = q - c;
+  let N = 5.; let q = uv * N + (vec2f(np(uv * 9., vec2f(9.)), np(uv * 9. + 3.5, vec2f(9.))) - .5) * .5 + (vec2f(np(uv * 31., vec2f(31.)), np(uv * 31. + 5.5, vec2f(31.))) - .5) * .17 + (vec2f(np(uv * 96., vec2f(96.)), np(uv * 96. + 31.5, vec2f(96.))) - .5) * .06; let c = floor(q); let f = q - c;
   var a = vec2f(9.); var b = vec2f(9.); var ia = 0.; var ib = 0.; var da = 99.; var db = 99.;
   for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) { let o = vec2f(f32(x), f32(y)); let w = c + o; let k = h22(w - N * floor(w / N) + 3.7); let v = o + k - f; let d = dot(v, v); if (d < da) { db = da; b = a; ib = ia; da = d; a = v; ia = k.x; } else if (d < db) { db = d; b = v; ib = k.x; } } }
-  let d = sat(dot(a + b, normalize(b - a)) * .5 * 16. / N * 4.); let id = fract((ia + ib) * 7.31); return vec2f(select(1., d, id >= .16 && id < .72), select(1., d, id < .16)); }
+  let d = sat(dot(a + b, normalize(b - a)) * .5 * 16. / N * 4.); let id = fract((ia + ib) * 7.31);
+  let gone = sat((fp(uv + .41, 13., 3) - .5) * 5.); // no crack runs on for ever: each gets thinner and ends
+  return vec2f(select(1., max(d, gone), id >= .14 && id < .5), select(1., max(d, gone * .7), id < .14)); }
+/// layer 10, in the picture of colours: four soft noises around .5 for the ground, see mottle in scene/paving.wgsl
+fn mottleMap(uv: vec2f) -> vec4f { let n = vec4f(fp(uv, 8., 4), fp(uv + .29, 9., 4), fp(uv + .53, 10., 4), fp(uv + .77, 11., 4)); return clamp((n - .5) * 1.8 + .5, vec4f(0.), vec4f(1.)); }
 /// layer 11, 1.5 m wide: the finest grain of walls, read by wallNear in wall.wgsl. r: brightness of the grain, half is average; b: noise whose peaks are chips; the other picture holds its slopes
 fn wallMap(uv: vec2f) -> vec4f { let sand = vor(uv + .004 * vec2f(np(uv * 60., vec2f(60.)), np(uv * 60. + 9.5, vec2f(60.))), 330.); let grit = vor(uv + .41, 97.); let n = fp(uv, 24., 5); let lump = fp(uv + .23, 9., 3); let pit = sst(.3, .12, grit.x) * step(.9, grit.y); let h = (1. - sand.x) * .22 + n * 1.3 + lump * .6 - pit * .4;
   return vec4f(sat(.5 * mix(.86, 1.14, sand.y) * mix(.84, 1.16, n) * (1. - .3 * pit)), h * .3, sat((fp(uv + .67, 11., 6) - .5) * 1.9 + .5), 1.); }
-/// layer 10, in the picture of colours: a square of water with many small waves of all directions around that of the wind, read by ripples in scene/water.wgsl.
+/// layer 12: a square of water with many small waves of all directions around that of the wind, read by ripples in scene/water.wgsl.
 /// r, g: how the surface is tilted along the wind and across; b: the square of that, whose mean in the smaller copies tells how rough the water is that has
 /// become too small to see
 fn waveMap(uv: vec2f) -> vec4f {
@@ -84,4 +88,5 @@ fn waveMap(uv: vec2f) -> vec4f {
   s *= sqrt(2. / f32(MANY)); // together their variance is 1
   return vec4f(s / 6. + .5, dot(s, s) / 9., 1.);
 }
-@fragment fn fs(@builtin(position) p: vec4f) -> O { let uv = p.xy * U.px; if (U.layer == 10u) { return O(waveMap(uv), vec4f(crackMap(uv), 0., 1.)); } if (U.layer == 11u) { let e = U.px; let c = wallMap(uv); let d = vec2f(wallMap(uv + vec2f(e, 0.)).g, wallMap(uv + vec2f(0., e)).g) - c.g; return O(c, vec4f(normalize(vec3f(-d * 5. / (e * 1024.), 1.)).xy * .5 + .5, 0., 1.)); } let s = surf(uv); let e = U.px; let k = 1.6; let dx = surf(uv + vec2f(e, 0)).h - s.h; let dy = surf(uv + vec2f(0, e)).h - s.h; let n = normalize(vec3f(-dx * k, -dy * k, 1.)); return O(vec4f(s.c * .5, s.r), vec4f(n.xy * .5 + .5, s.h * .3, 1.)); }
+@fragment fn fs(@builtin(position) p: vec4f) -> O { let uv = p.xy * U.px; if (U.layer == 10u) { return O(mottleMap(uv), vec4f(crackMap(uv), 0., 1.)); } if (U.layer == 12u) { return O(waveMap(uv), vec4f(0.)); }
+  if (U.layer == 11u) { let e = U.px; let c = wallMap(uv); let d = vec2f(wallMap(uv + vec2f(e, 0.)).g, wallMap(uv + vec2f(0., e)).g) - c.g; return O(c, vec4f(normalize(vec3f(-d * 5. / (e * 1024.), 1.)).xy * .5 + .5, 0., 1.)); } let s = surf(uv); let e = U.px; let k = 1.6; let dx = surf(uv + vec2f(e, 0)).h - s.h; let dy = surf(uv + vec2f(0, e)).h - s.h; let n = normalize(vec3f(-dx * k, -dy * k, 1.)); return O(vec4f(s.c * .5, s.r), vec4f(n.xy * .5 + .5, s.h * .3, 1.)); }

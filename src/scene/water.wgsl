@@ -34,7 +34,7 @@ fn ripples(p: vec2f, gx: vec2f, gy: vec2f, open: f32) -> Ripple {
     let ax = vec2f(WIND.x * c - WIND.y * s, WIND.x * s + WIND.y * c) / SIZE[k];
     let ay = vec2f(-ax.y, ax.x);
     let q = vec2f(dot(p, ax), dot(p, ay)) - vec2f(t * .42 / sqrt(SIZE[k]), f32(k) * .37);
-    let c4 = textureSampleGrad(tA, sR, q, 10, vec2f(dot(fx, ax), dot(fx, ay)), vec2f(dot(fy, ax), dot(fy, ay)));
+    let c4 = textureSampleGrad(tA, sR, q, 12, vec2f(dot(fx, ax), dot(fx, ay)), vec2f(dot(fy, ax), dot(fy, ay)));
     let w = vec3f(c4.rg * 6. - 3., c4.b * 9.);
     o.slope += (ax * w.x + ay * w.y) * SIZE[k] * steep;
     o.rest += max(w.z - dot(w.xy, w.xy), 0.) * .5 * steep * steep;

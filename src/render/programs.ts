@@ -311,8 +311,8 @@ export class RenderPrograms extends RenderBase {
     this.T.dummy = this.tex(1, 1, 'rgba8unorm', 1, 1, 0x16);
     d.queue.writeTexture({ texture: this.T.dummy }, new Uint8Array([255, 255, 255, 255]), {}, [1, 1]);
     // procedural surface textures
-    this.T.A = this.tex(1024, 1024, 'rgba8unorm', 11, 12);
-    this.T.B = this.tex(1024, 1024, 'rgba8unorm', 11, 12);
+    this.T.A = this.tex(1024, 1024, 'rgba8unorm', 11, 13);
+    this.T.B = this.tex(1024, 1024, 'rgba8unorm', 11, 13);
     {
       const p = d.createRenderPipeline({
         layout: 'auto',
@@ -329,14 +329,14 @@ export class RenderPrograms extends RenderBase {
         this.quad(e, p, d.createBindGroup({ layout: p.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: b } }] }), to);
         d.queue.submit([e.finish()]);
       };
-      for (let l = 0; l < 12; l++)
+      for (let l = 0; l < 13; l++)
         this.paint(
           l,
           1024,
           [this.T.A, this.T.B].map(t => t.createView({ dimension: '2d', baseArrayLayer: l, arrayLayerCount: 1, mipLevelCount: 1 })),
         );
-      this.mips(this.T.A, 12);
-      this.mips(this.T.B, 12);
+      this.mips(this.T.A, 13);
+      this.mips(this.T.B, 13);
     }
     this.T.sign = this.tex(2048, TALL, 'rgba8unorm', 9, 1, 0x16);
     d.queue.copyExternalImageToTexture({ source: paintSigns() }, { texture: this.T.sign }, [2048, TALL]);
