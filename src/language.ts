@@ -8,7 +8,8 @@ const LV = {
   'After the rain': 'Pēc lietus', 'Overcast': 'Apmācies', 'Rain': 'Lietus', 'Rain and fog': 'Lietus un migla', 'Bright cloud': 'Gaiši mākoņi', 'Clear': 'Skaidrs', 'Fog': 'Migla', 'Snow': 'Sniegs',
   'Time and weather': 'Laiks un laikapstākļi', 'Custom': 'Pielāgots', 'Real time': 'Reāllaiks', 'Riga now': 'Rīgā tagad', 'No weather data': 'Nav laikapstākļu datu',
   'Map data ©': 'Kartes dati ©', 'Ground heights ©': 'Zemes augstums ©', 'roof heights ©': 'jumtu augstums ©', 'OpenStreetMap contributors': 'OpenStreetMap līdzautori', 'You can drive inside this line': 'Braukt var šīs līnijas iekšpusē', 'Close (M)': 'Aizvērt (M)', 'Click on the map to teleport': 'Noklikšķiniet kartē, lai teleportētos', 'Teleport?': 'Teleportēties?', 'Teleport': 'Teleportēties', 'Cancel': 'Atcelt', 'N': 'Z',
-  'Driving view of central Riga': 'Brauciena skats Rīgas centrā', 'Map of the streets around you. Click for the big map.': 'Apkārtējo ielu karte. Noklikšķiniet, lai atvērtu lielo karti.', 'Open the big map (M)': 'Atvērt lielo karti (M)', 'Map of the whole area': 'Visas teritorijas karte', 'Language (G)': 'Valoda (G)',
+  'Driving view of central Riga': 'Brauciena skats Rīgas centrā', 'Map of the streets around you. Click for the big map.': 'Apkārtējo ielu karte. Noklikšķiniet, lai atvērtu lielo karti.', 'Open the big map (M)': 'Atvērt lielo karti (M)', 'Map of the whole area': 'Visas teritorijas karte', 'Cars': 'Auto', 'Map': 'Karte', 'Zoom in': 'Tuvināt', 'Zoom out': 'Tālināt', 'Reset zoom': 'Atiestatīt mērogu',
+  'Loading map…': 'Ielādē karti…', 'Map unavailable': 'Karte nav pieejama',
   'Menu': 'Izvēlne', 'Continue': 'Turpināt', 'Cars in the game': 'Auto spēlē', 'Your car': 'Tavs auto', 'Police': 'Policija', 'Taxi': 'Taksometrs', 'Bolt taxi': 'Bolt taksometrs', 'hp': 'ZS', 'Esc': 'Esc',
   'Wanted': 'Policija dzenas pakaļ', 'Escaping': 'Policija tevi neredz', 'You got away': 'Tu aizbēgi', 'Caught': 'Tevi noķēra', 'Stopped by the police': 'Policija tevi aiztur',
   'Settings': 'Iestatījumi', 'Police chase': 'Policijas pakaļdzīšanās',
@@ -58,15 +59,10 @@ for (let n = walk.nextNode(); n; n = walk.nextNode()) {
 }
 for (const e of document.querySelectorAll('[aria-label],[title]')) for (const a of ['aria-label', 'title']) { const s = e.getAttribute(a); if (s) fixed.push(put => e.setAttribute(a, put(s))); }
 
-// the menu: works from the loading screen on, by mouse or keyboard (G)
-const box = document.getElementById('langbox')!, button = document.getElementById('langbutton')!, menu = document.getElementById('langmenu')!, items = [...menu.querySelectorAll<HTMLElement>('[data-lang]')];
-const open = (on: boolean) => { menu.hidden = !on; button.setAttribute('aria-expanded', String(on)); if (on) (items.find(i => i.dataset.lang === current) ?? items[0]).focus(); else if (box.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); }; // give the keys back to the car
-button.addEventListener('click', () => open(!!menu.hidden)); for (const i of items) i.addEventListener('click', () => { setLanguage(i.dataset.lang as Language); open(false); });
-box.addEventListener('keydown', e => {
-  if (menu.hidden) { if (e.code === 'Enter' || e.code === 'Space') e.stopPropagation(); return; } // these press the button, everything else still drives
-  if (e.metaKey || e.ctrlKey) return; e.stopPropagation(); const at = items.indexOf(document.activeElement as HTMLElement), step = e.code === 'ArrowDown' ? 1 : e.code === 'ArrowUp' ? -1 : 0;
-  if (step) { e.preventDefault(); items[(at + step + items.length) % items.length].focus(); } else if (e.code === 'Escape' || e.code === 'Tab' || e.code === 'KeyG' && !e.repeat) { e.preventDefault(); open(false); }
+const selector = document.getElementById('langbox') as HTMLSelectElement;
+selector.addEventListener('change', () => setLanguage(selector.value as Language));
+onLanguage(() => {
+  document.documentElement.lang = current;
+  for (const f of fixed) f(look);
+  selector.value = current;
 });
-addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !e.metaKey && !e.ctrlKey && document.getElementById('atlas')!.hidden) open(!!menu.hidden); });
-addEventListener('pointerdown', e => { if (!menu.hidden && !box.contains(e.target as Node)) open(false); });
-onLanguage(() => { document.documentElement.lang = current; for (const f of fixed) f(look); for (const i of items) { const on = i.dataset.lang === current; i.setAttribute('aria-checked', String(on)); if (on) document.getElementById('langname')!.textContent = i.textContent; } });

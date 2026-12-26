@@ -179,7 +179,7 @@ async function start() {
       snd.hush(on);
     },
   });
-  const menu = new Menu(world.head.traffic?.cars ?? [], on => {
+  const menu = new Menu(world.head.traffic?.cars ?? [], atlas, on => {
     controls.clear();
     snd.hush(on || document.hidden);
   });
