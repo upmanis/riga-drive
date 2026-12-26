@@ -64,8 +64,10 @@ export function paintSprays() {
         );
       }
   };
+  /** deep and shallow notches, so that no crown ends in a smooth edge */
+  const ragged = (a: number) => 0.78 + 0.11 * Math.sin(a * 7) + 0.09 * Math.sin(a * 13 + 1.3) + 0.05 * Math.sin(a * 23 + 4);
   /** leaves and twigs keep within a round shape, so that its corners can be cut off */
-  const within = (x: number, y: number) => Math.hypot(x / T - 0.5, y / T - 0.5) < 0.46 * (0.9 + 0.1 * Math.sin(Math.atan2(y - T / 2, x - T / 2) * 7));
+  const within = (x: number, y: number) => Math.hypot(x / T - 0.5, y / T - 0.5) < 0.46 * ragged(Math.atan2(y - T / 2, x - T / 2));
   const twig = (x0: number, y0: number, x1: number, y1: number, w0: number, w1: number) => {
     const L = Math.hypot(x1 - x0, y1 - y0) || 1,
       n = Math.ceil(L * 1.5);
@@ -89,23 +91,24 @@ export function paintSprays() {
       a += spread(0.13) + bend;
       const X = x + (Math.cos(a) * long) / n,
         Y = y + (Math.sin(a) * long) / n;
-      twig(x, y, X, Y, w * (1 - i / n) + 1, w * (1 - (i + 1) / n) + 1);
+      if (w > 2.6) twig(x, y, X, Y, w * (1 - i / n) + 1, w * (1 - (i + 1) / n) + 1);
       x = X;
       y = Y;
       at(x, y, a, k);
       if (k && i) for (const q of [-1, 1]) if (r() < 0.9) branch(x, y, a + q * (0.55 + r() * 0.45), long * (0.56 - (0.3 * i) / n) * (0.8 + r() * 0.4), w * 0.5, k - 1, bend, at);
     }
   };
-  /** Paints tufts of leaves one over the other, each dark at its bottom and light on top, so that they stand apart also where a single leaf is too small to be seen. n: how many tufts */
-  const lay = (l: Leaf[], n: number) => {
+  /** Paints tufts of leaves one over the other, each dark at its bottom and light on top, so that they stand apart also where a single leaf is too small to be seen. n: how many tufts, bare: how many of them are left out, for the light to come through */
+  const lay = (l: Leaf[], n: number, bare = 0) => {
     const tufts = Array.from({ length: n }, () => l[Math.floor(r() * l.length)]).map(q => ({ x: q.x, y: q.y, l: [] as Leaf[] }));
     for (const q of l) tufts.reduce((m, t) => (Math.hypot(t.x - q.x, t.y - q.y) < Math.hypot(m.x - q.x, m.y - q.y) ? t : m)).l.push(q);
     tufts.forEach((t, j) => {
+      if (r() < bare) return;
       const high = 0.62 + (0.5 * j) / n + spread(0.1);
       // the outer leaves of a tuft lie lowest
       t.l.sort((p, q) => Math.hypot(q.x - t.x, q.y - t.y) - Math.hypot(p.x - t.x, p.y - t.y) + spread(24));
       t.l.forEach((q, k) => {
-        q.shade *= high * (0.3 + (0.95 * k) / t.l.length) + 0.06;
+        q.shade *= high * (0.36 + (0.88 * k) / t.l.length) + 0.06;
         leaf(q);
       });
     });
@@ -120,10 +123,10 @@ export function paintSprays() {
       for (const q of k === 2 ? [] : r() < 0.15 ? [-1, 1] : r() < 0.22 ? [] : [r() < 0.5 ? -1 : 1]) {
         const b = a + q * (0.7 + r() * 0.7),
           s = 23 + r() * 13;
-        l.push({ x: x + Math.cos(b) * s * 0.6, y: y + Math.sin(b) * s * 0.6, a: b + spread(0.5), long: s, wide: s * (0.62 + r() * 0.24), heart: 1, shade: 0.43 + r() * 0.17, tx: tilt(), ty: tilt() });
+        l.push({ x: x + Math.cos(b) * s * 0.6, y: y + Math.sin(b) * s * 0.6, a: b + spread(0.5), long: s, wide: s * (0.62 + r() * 0.24), heart: 1, shade: 0.33 + r() * 0.36, tx: tilt(), ty: tilt() });
       }
     });
-    lay(round(l), 17);
+    lay(round(l), 46, 0.3);
   }
   // 1: a thick tuft, as on clipped limes
   ox = T;
@@ -135,10 +138,10 @@ export function paintSprays() {
         if (r() < 0.2) return;
         const b = a + spread(2.2),
           s = 21 + r() * 13;
-        l.push({ x: x + Math.cos(b) * s * 0.5, y: y + Math.sin(b) * s * 0.5, a: b, long: s, wide: s * (0.68 + r() * 0.24), heart: 1, shade: 0.42 + r() * 0.18, tx: tilt(), ty: tilt() });
+        l.push({ x: x + Math.cos(b) * s * 0.5, y: y + Math.sin(b) * s * 0.5, a: b, long: s, wide: s * (0.68 + r() * 0.24), heart: 1, shade: 0.33 + r() * 0.36, tx: tilt(), ty: tilt() });
       });
     }
-    lay(round(l), 19);
+    lay(round(l), 46, 0.2);
   }
   // 2: birch: small leaves on thin shoots that hang; up in the picture is down on the tree
   ox = 0;
@@ -147,7 +150,7 @@ export function paintSprays() {
     const l: Leaf[] = [];
     for (let k = 0; k < 24; k++) {
       const x = T * (0.5 + ((k / 23) * 2 - 1) * 0.42 + spread(0.03));
-      branch(T / 2 + (x - T / 2) * 0.75, T * (0.97 - 0.3 * r()), -Math.PI / 2 + ((x / T) * 2 - 1) * 0.22, T * (0.45 + 0.4 * r()), 2.4, 0, 0, (x, y, a) => {
+      branch(T / 2 + (x - T / 2) * 0.75, T * (0.97 - 0.3 * r()), -Math.PI / 2 + ((x / T) * 2 - 1) * 0.22, T * (0.45 + 0.4 * r()), 2.7, 0, 0, (x, y, a) => {
         for (const q of [-1, 1]) {
           const b = a + q * (0.6 + r() * 0.8),
             s = 17 + r() * 9;
@@ -155,7 +158,7 @@ export function paintSprays() {
         }
       });
     }
-    lay(round(l), 26);
+    lay(round(l), 44);
   }
   // 3: spruce: a flat branch with needles all along it
   ox = T;

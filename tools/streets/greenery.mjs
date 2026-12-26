@@ -29,7 +29,7 @@ export function treeLook({ at, x, z, sort, road, wall, along }) {
     tall = R(),
     hue = R(),
     light = R(),
-    tint = [0.8 + 0.2 * hue, 0.86 + 0.14 * light, 0.72 + 0.28 * (1 - hue)].map(v => v * (0.88 + 0.12 * light));
+    tint = [0.68 + 0.32 * hue, 0.84 + 0.16 * light, 0.7 + 0.3 * (1 - hue)].map(v => v * (0.76 + 0.24 * light));
   if (sort === 'fir') {
     const s = (0.72 + chance * 0.42) * Math.sqrt(area);
     return { kind: 'treeFir' + (tall < 0.6 ? 0 : 1), trunk, yaw: any, s: [s, s * (0.9 + light * 0.25), s], tint };
@@ -47,13 +47,13 @@ export function treeLook({ at, x, z, sort, road, wall, along }) {
     return { kind: 'treeLime' + (tall < 0.86 ? kind : (kind + 2) % 3), trunk, yaw: along + (light - 0.5) * 0.14 + (hue < 0.5 ? Math.PI : 0), s: [s, s * (0.95 + tall * 0.1), s], tint };
   }
   const s = Math.min(trunk, wall < 5 ? 0.85 : 1.25);
-  return { kind: 'tree' + Math.floor(chance * 3.999), trunk, yaw: any, s: [s, Math.max(0.88, s) * (0.92 + tall * 0.2), s], tint };
+  return { kind: 'tree' + Math.floor(chance * 3.999), trunk, yaw: any, s: [s, Math.max(0.86, s) * (0.8 + tall * 0.42), s], tint };
 }
 /** The simple version of a tree for the distance: a rounded shape of a few sides. */
 const SHAPES = {
-  tree: { low: 2.9, wide: 7.2, top: 14.2, w: 4.6, up: 0.72, c: [0.052, 0.088, 0.021] },
-  treeLime: { low: 2.8, wide: 4.6, top: 9.9, w: 2.9, up: 0.92, c: [0.052, 0.088, 0.021] },
-  treeBirch: { low: 3.2, wide: 6.2, top: 14.4, w: 2.4, up: 0.7, c: [0.062, 0.096, 0.027] },
+  tree: { low: 2.9, wide: 7.2, top: 14.2, w: 4.6, up: 0.72, c: [0.052, 0.082, 0.027] },
+  treeLime: { low: 2.8, wide: 4.6, top: 9.9, w: 2.9, up: 0.92, c: [0.052, 0.082, 0.027] },
+  treeBirch: { low: 3.2, wide: 6.2, top: 14.4, w: 2.4, up: 0.7, c: [0.062, 0.092, 0.032] },
   treeFir: { low: 0.9, wide: 1.9, top: 12.8, w: 2.6, up: 0.55, c: [0.02, 0.034, 0.014] },
 };
 export function farTree(mesh, material, tree) {

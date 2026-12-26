@@ -92,11 +92,11 @@ override EDGES: bool = false; // leave out the sprays that the camera sees from 
   if (EDGES) {
     let f = i.e.zw * 2. - 1.;
     let l = vec3f(f.x, sqrt(max(0., 1. - dot(f, f))), f.y);
-    edge = sst(.08, .34, abs(dot(normalize(vec3f(dot(s.r0.xyz, l), dot(s.r1.xyz, l), dot(s.r2.xyz, l))), normalize(F.cam.xyz - w))));
+    edge = sst(.1, .55, abs(dot(normalize(vec3f(dot(s.r0.xyz, l), dot(s.r1.xyz, l), dot(s.r2.xyz, l))), normalize(F.cam.xyz - w))));
   }
   return TO(V.m * vec4f(w, 1.), i.uv, edge);
 }
-@fragment fn fsTwig(i: TO) { let a = textureSample(tTwig, sR, i.uv).a; if (gap(a, fwidth(a), .5 - BOOST * .4, i.pos.xy) || i.edge < ign(i.pos.yx + 7.)) { discard; } }
+@fragment fn fsTwig(i: TO) { let a = textureSample(tTwig, sR, i.uv).a; if (gap(a, fwidth(a), .5 - BOOST * .4 + (1. - i.edge) * .5, i.pos.xy)) { discard; } }
 @fragment fn fsMask(i: MO) {
   let lens = i.mat == 15u && i.l.z < -1.1 && abs(i.l.x) < .12 && abs(i.l.y - 1.082) < .01; // the brake lamp behind the E36's back window, see carGlass
   if ((i.mat == 34u || i.mat == 15u) && i.e > 0. && ign(i.pos.xy) > i.e && !lens) { discard; } // clear windows: only this share of their points is drawn, and the temporal filter blends them

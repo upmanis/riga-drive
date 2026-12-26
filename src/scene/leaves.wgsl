@@ -25,7 +25,7 @@ fn leafGlow(s: Sf, v: vec3f, sun: vec3f, sh: f32) -> vec3f {
   let nl = dot(s.n, F.sun.xyz);
   let round = sat((nl + .35) / 1.35) - sat(nl);
   let through = (.16 + .95 * pow(sat(-dot(v, F.sun.xyz)), 3.)) * (1. - .55 * sat(nl));
-  return sunL * s.a * (round * .7 + vec3f(1.05, 1.35, .35) * through);
+  return sunL * s.a * (round * .7 + vec3f(1.05, 1.25, .5) * through);
 }
 /** uv: metres round the stem and up. A pale colour means a birch. */
 fn bark(s0: Sf, uv: vec2f, N: vec3f, T: vec3f, px: f32, wet: f32) -> Sf {
@@ -51,13 +51,13 @@ fn bark(s0: Sf, uv: vec2f, N: vec3f, T: vec3f, px: f32, wet: f32) -> Sf {
   s.n = normalize(N - T * tilt * .8 * near);
   return s;
 }
-/** A clipped hedge: three layers of tufts over the dark inside. uv: metres */
+/** A clipped hedge: five layers of tufts over the dark inside. uv: metres */
 fn hedge(s0: Sf, uv: vec2f, ux: vec2f, uy: vec2f, N: vec3f, T: vec3f, B: vec3f, wet: f32) -> Sf {
   var s = s0;
-  var a = vec3f(.012, .017, .006);
+  var a = s0.a * .3;
   var n = vec2f(0.);
-  var deep = .35;
-  for (var k = 0; k < 4; k++) {
+  var deep = .5;
+  for (var k = 0; k < 5; k++) {
     let f = f32(k);
     let size = .62 - f * .05;
     let p = uv / size + vec2f(.37, .59) * f;
@@ -69,9 +69,9 @@ fn hedge(s0: Sf, uv: vec2f, ux: vec2f, uy: vec2f, N: vec3f, T: vec3f, B: vec3f, 
     if (any(q < vec2f(.02)) || any(q > vec2f(.98))) { continue; }
     let t = textureSampleGrad(tTwig, sR, (q + vec2f(f32(k & 1), 0.)) * .5, r * ux / size * .5, r * uy / size * .5);
     let on = sst(.35, .65, t.a);
-    a = mix(a, s0.a * t.r * 2. * mix(.55, 1.15, f / 3.) * mix(.85, 1.15, h.y), on);
+    a = mix(a, s0.a * t.r * 2. * mix(.55, 1.15, f / 4.) * mix(.85, 1.15, h.y), on);
     n = mix(n, t.gb - .5, on);
-    deep = mix(deep, mix(.55, 1., f / 3.), on);
+    deep = mix(deep, mix(.6, 1., f / 4.), on);
   }
   s.a = a * mix(.85, 1.15, vnoise(uv * 1.3)) * mix(1., .72, wet);
   s.r = .75;
@@ -82,6 +82,6 @@ fn hedge(s0: Sf, uv: vec2f, ux: vec2f, uy: vec2f, N: vec3f, T: vec3f, B: vec3f, 
 /** colour of a lawn in May at a place; nz: the noise that also shapes its edge */
 fn lawn(g: vec2f, nz: f32) -> vec3f {
   let wide = vnoise(g * .043 + 3.);
-  let young = mix(vec3f(.062, .108, .023), vec3f(.098, .14, .031), nz);
+  let young = mix(vec3f(.08, .122, .038), vec3f(.114, .15, .05), nz);
   return young * mix(.86, 1.14, wide) * mix(.84, 1.14, vnoise(g * 2.9));
 }

@@ -14,7 +14,7 @@ fn blocks(uv: vec2f, n: vec2f, gap: f32, round: f32, jit: f32) -> vec3f { // hei
 /// short grass seen from above: five layers of blades, the lowest in the shade of the others
 fn turf(uv: vec2f) -> S {
   var h = 0.;
-  var c = vec3f(.3, .3, .24) * mix(.6, 1.2, fp(uv, 40., 3));
+  var c = vec3f(.42, .42, .34) * mix(.6, 1.2, fp(uv, 40., 3));
   for (var k = 0; k < 5; k++) {
     let f = 58. + f32(k) * 7.;
     let q = uv * f;
@@ -37,7 +37,7 @@ fn turf(uv: vec2f) -> S {
       if (on > best) { best = on; id = z; }
     } }
     let up = f32(k) / 4.;
-    c = mix(c, mix(vec3f(.86, .98, .72), vec3f(1.2, 1.05, .95), id.y) * mix(.5, 1.32, up) * mix(.84, 1.16, id.x), best);
+    c = mix(c, mix(vec3f(.86, .98, .72), vec3f(1.2, 1.05, .95), id.y) * mix(.6, 1.25, up) * mix(.84, 1.16, id.x), best);
     h = mix(h, .4 + up * .9, best);
   }
   return S(h, c * mix(.9, 1.1, fp(uv, 5., 3)), .9);
