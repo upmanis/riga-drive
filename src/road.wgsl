@@ -11,13 +11,15 @@ fn along(n: vec2f, gx: vec2f, gy: vec2f) -> f32 { return length(vec2f(dot(n, gx)
 fn street(p: vec2f) -> vec2f {
   let r = select(4.5, 9., kerbAt(p) > 3.4); let d = r * .7071; let a = kerbAt(p + vec2f(r, 0.)) + kerbAt(p - vec2f(r, 0.)) - kerbAt(p + vec2f(0., r)) - kerbAt(p - vec2f(0., r)); let b = kerbAt(p + vec2f(d, d)) + kerbAt(p - vec2f(d, d)) - kerbAt(p + vec2f(d, -d)) - kerbAt(p - vec2f(d, -d));
   let t = .5 * atan2(b, a + 1e-5); return vec2f(cos(t), sin(t)); }
+/// 0 on the streets of the city, 1 on the main road to the airport and all around it, which is kept in better repair
+fn kept(g: vec2f) -> f32 { return 1. - sst(-2500., -2100., g.x); }
 /// x: open cracks, y: cracks filled with tar. Their pattern is drawn once at the start, see crackMap in texgen.wgsl; which of them show, and how wide, differs from street to street
 fn cracks(g: vec2f, gx: vec2f, gy: vec2f) -> vec2f {
-  let old = sst(.25, .62, vnoise(g * .055 + 19.)); if (old <= 0.) { return vec2f(0.); }
+  let old = sst(.25, .62, vnoise(g * .055 + 19.) - .4 * kept(g)); if (old <= 0.) { return vec2f(0.); }
   let d = textureSampleGrad(tB, sR, g / 16., 10, gx / 32., gy / 32.).rg * .25; let p = sqrt(length(gx) * length(gy)) + .004; return vec2f(line(d.x, .012 + .022 * old * old, p), line(d.y, .075, p) * sst(0., .25, old)); }
 /// a patch of newer asphalt in a square of the map; reach: how far it may go from its middle. x: inside, y: tar along its edge, z: a random number
 fn patched(g: vec2f, gx: vec2f, gy: vec2f, cell: f32, reach: f32, chance: f32, trench: bool) -> vec3f {
-  let c = floor(g / cell); let k = h22(c + cell); let mid = (c + .5) * cell + (k - .5) * (cell - 2. * reach); let q = g - mid; if (h21(c + 71.) > chance || dot(q, q) > reach * reach || kerbAt(mid) < .7) { return vec3f(0.); }
+  let c = floor(g / cell); let k = h22(c + cell); let mid = (c + .5) * cell + (k - .5) * (cell - 2. * reach); let q = g - mid; if (h21(c + 71.) > chance * (1. - .88 * kept(mid)) || dot(q, q) > reach * reach || kerbAt(mid) < .7) { return vec3f(0.); }
   let u = street(mid); let v = vec2f(-u.y, u.x); let s = h22(c + 23.); let h = select(vec2f(.6 + 1.9 * s.x, .45 + .8 * s.y), vec2f(.3 + .3 * s.x, reach), trench); let l = vec2f(dot(q, u), dot(q, v)) + (vec2f(vnoise(g * 3.), vnoise(g * 3. + 9.)) - .5) * .06;
   let e = abs(l) - h; let side = e.x > e.y; let d = select(e.y, e.x, side); let p = along(select(v, u, side), gx, gy); return vec3f(sat(.5 - d / p), line(abs(d), .055, p), k.x); }
 /// asph: how much of this spot is asphalt, road: how much is road of any kind, kerb: metres to the kerb
@@ -31,7 +33,7 @@ fn roadWear(g: vec2f, gx: vec2f, gy: vec2f, asph: f32, road: f32, kerb: f32, a0:
   }
   { // manhole covers
     let cell = 13.; let c = floor(g / cell); let mid = (c + .5) * cell + (h22(c + 5.) - .5) * (cell - 1.6); let q = g - mid; let d = length(q);
-    if (d < .75 && h21(c + 13.) < .8 && kerbAt(mid) > .95) { let p = along(q / max(d, .001), gx, gy); let near = sat(1.6 - px * 28.); let t = h21(c + 41.) * 6.28; let u = vec2f(cos(t), sin(t)); let l = vec2f(dot(q, u), dot(q, vec2f(-u.y, u.x)));
+    if (d < .75 && h21(c + 13.) < .8 - .68 * kept(mid) && kerbAt(mid) > .95) { let p = along(q / max(d, .001), gx, gy); let near = sat(1.6 - px * 28.); let t = h21(c + 41.) * 6.28; let u = vec2f(cos(t), sin(t)); let l = vec2f(dot(q, u), dot(q, vec2f(-u.y, u.x)));
       let collar = sat(.5 - (d - .5 - .03 * vnoise(g * 5.)) / p) * asph; w.a = mix(w.a, a0 * .68, collar); // asphalt laid again around the frame
       let iron = sat(.5 - (d - .36) / p) * road; let gap = line(abs(d - .3), .014, p); let studs = fract(l / .062) - .5; let stud = max(abs(studs.x), abs(studs.y)); let top = sst(.4, .3, stud) * step(d, .255); let up = mix(.5, top, near) * step(d, .255) + step(.255, d) * .8;
       var tilt = vec2f(0.); if (top > .02 && top < .98) { let s = select(vec2f(0., sign(studs.y)), vec2f(sign(studs.x), 0.), abs(studs.x) > abs(studs.y)); tilt = (u * s.x + vec2f(-u.y, u.x) * s.y) * .45 * near; }
