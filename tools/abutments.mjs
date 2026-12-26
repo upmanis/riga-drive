@@ -25,10 +25,21 @@ export function closeRoads({ T, low, NONE, X, Z, W, D, two, wet, lines }) {
     const on = (a, b, m) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [b[0] + (b[0] - a[0]) / L * m, b[1] + (b[1] - a[1]) / L * m]; }, line = [on(l[1], l[0], 13), ...l, on(l.at(-2), l.at(-1), 13)], P = []; // a way often ends right at the edge of the deck
     for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .01) continue; for (let s = 0; s < L; s += STEP) P.push([a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L, -(b[1] - a[1]) / L, (b[0] - a[0]) / L]); }
     /** the middle of the road leaves the deck near here; its edge alone may only hang over the side of a bridge */ const mid = P.map(p => at(p[0], p[1])), leaves = mid.map((q, i) => q >= 0 && mid[i + 1] >= 0 && two(q) !== two(mid[i + 1])), joint = i => { for (let k = -14; k <= 14; k++) if (leaves[i + k]) return true; return false; };
+    /** Does the line only run along the edge of the deck here, a little outside it? Then the deck is beside it all the way, and nothing leaves the bridge. */
+    const skims = (P, i, dir, end, o) => {
+      for (const s of [-2, 2]) {
+        let k = 1;
+        const beside = p => at(p[0] + p[2] * (o + s), p[1] + p[3] * (o + s));
+        while (k < end && P[i + dir * k] && two(beside(P[i + dir * k]))) k++;
+        if (k >= end && end > 1) return true;
+      }
+      return false;
+    };
     const side = w / 2 + 5 /* with its pavements */; for (let o = -side; o <= side; o += STEP) { const Q = P.map(p => at(p[0] + p[2] * o, p[1] + p[3] * o));
       for (const dir of [1, -1]) for (let i = 0; i < Q.length; i++) { const n = i + dir; if (n < 0 || n >= Q.length || Q[i] < 0 || Q[n] < 0 || !two(Q[i]) || two(Q[n]) || !joint(i)) continue;
         const from = T[Q[i]]; let best = -1e9, end = 0; for (let k = 1; k <= FAR; k++) { const q = Q[i + dir * k]; if (q === undefined || q < 0 || wet(q)) break; if (two(q) && !up) break; const s = (height(q) - from) / k; if (s >= best) { best = s; end = k; } if (two(q)) break; }
         if (!end || best < -STEEP * STEP) continue;
+        if (skims(P, i, dir, end, o)) continue;
         for (let k = 1; k < end; k++) { const q = Q[i + dir * k], y = from + best * k; if (y > (fill.get(q) ?? -1e9)) fill.set(q, y); if (Math.abs(o) <= w / 2 + 1) road.add(q); }
         for (const [e, back] of [[i, -dir], [i + dir * end, dir]]) for (let k = 0; k <= 5; k++) { const q = Q[e + back * k]; if (q !== undefined && q >= 0 && two(q) && !wet(q)) under.add(q); } } } }
   /** Up to 13 m of the street that goes on from the end b of a piece that comes from a, the straightest one: the map often has a piece of its own for the few metres below a bridge. */

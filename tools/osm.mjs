@@ -1,5 +1,5 @@
 // Reads OpenStreetMap elements into lookup tables in metres of the map. Used for the whole map (city.mjs) and for the part one tile needs (build-city.mjs).
-import { readFileSync } from 'node:fs'; import { inPoly } from './geom.mjs'; import { PLACE as PL } from './places.mjs'; import { stripRoads } from './strip/roads.mjs';
+import { readFileSync } from 'node:fs'; import { inPoly } from './geom.mjs'; import { PLACE as PL } from './places.mjs'; import { stripRoads } from './strip/roads.mjs'; import { runs } from './folded.mjs';
 const KX = 111320 * Math.cos(PL.lat * Math.PI / 180), KZ = 111132;
 export const CAR = new Set(['trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'residential', 'service', 'unclassified', 'living_street', 'busway']);
 export const cen = r => { let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); return [x / r.length, z / r.length]; };
@@ -29,7 +29,7 @@ export function readOsm(osm) {
   }
   const areas = []; // {rings:[outer,...inner], tags}; key names one of them, as a relation can have several outlines
   for (const w of Wy.values()) if (closed(w) && pts(w).length === w.nodes.length) areas.push({ key: 'w' + w.id, id: w.id, tags: w.tags, rings: [ring(w)] });
-  for (const w of Wy.values()) if (LINES.has(w.id)) { const l = pts(w), r = LINES.get(w.id) / 2, side = s => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / L * r * s, p[1] + (b[0] - a[0]) / L * r * s]; }); if (l.length > 1) areas.push({ key: 'w' + w.id, id: w.id, tags: { man_made: 'bridge' }, rings: [[...side(1), ...side(-1).reverse()]] }); }
+  for (const w of Wy.values()) if (LINES.has(w.id)) for (const l of runs(pts(w), LINES.get(w.id) / 2)) { const r = LINES.get(w.id) / 2, side = s => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / L * r * s, p[1] + (b[0] - a[0]) / L * r * s]; }); if (l.length > 1) areas.push({ key: 'w' + w.id, id: w.id, tags: { man_made: 'bridge' }, rings: [[...side(1), ...side(-1).reverse()]] }); }
   for (const r of Rel) { const q = relRings(r); q.outer.forEach((o, k) => areas.push({ key: 'r' + r.id + '/' + k, id: r.id, tags: r.tags || {}, rings: [o, ...q.inner.filter(h => inPoly(o, h[0][0], h[0][1]))] })); }
   const roads = [...Wy.values()].filter(w => w.tags.highway && !closed(w) || (w.tags.highway && !['pedestrian', 'footway'].includes(w.tags.highway) && w.tags.area !== 'yes'));
   return { N, Wy, Rel, areas, roads, pts };

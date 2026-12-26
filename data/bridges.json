@@ -34,8 +34,11 @@
  "tornakalna": { "name": "Torņakalna iela over the railway", "areas": ["w385124996"], "thick": 1 },
  "brivzemnieka": { "name": "Friča Brīvzemnieka iela over the railway", "areas": ["w392602176"], "thick": 1 },
  "marupite-railway": { "name": "Railway over the Mārupīte", "areas": ["w905537349"], "rail": true, "thick": 0.9 },
- "marupite-path": { "name": "Path over the Mārupīte", "areas": ["w875177043"], "thick": 0.5 },
+ "marupite-path": { "name": "Path over the Mārupīte", "areas": ["w875177043"], "thick": 0.5, "heights": { "8000000010280": [[0, 6.3], [11.3, 6.3]] } },
  "airport-road": { "name": "Road to the airport over Kārļa Ulmaņa gatve", "areas": ["w901246538", "w901246537"], "thick": 1.4 },
- "jurkalnes": { "name": "Jūrkalnes iela over Kārļa Ulmaņa gatve", "areas": ["w872221766", "w1010741767"], "thick": 1.2 },
- "ulmana-footbridge": { "name": "Footbridge over Kārļa Ulmaņa gatve", "areas": ["w134807802", "w296643027"], "width": 3.4, "thick": 0.6 }
+ "jurkalnes": { "name": "Jūrkalnes iela over Zolitūdes iela", "areas": ["w872221766", "w1010741767"], "thick": 1.2 },
+ "ulmana-footbridge": { "name": "Footbridge over Kārļa Ulmaņa gatve", "areas": ["w134807802", "w296643027"], "width": 3.4, "thick": 0.6,
+  "heights": {
+   "134807802": [[0, 13], [7, 13.98], [34.8, 15.67], [38.4, 15.67], [85.3, 18.43], [94.3, 18.97], [100.3, 19.44], [106.3, 19.78], [112.3, 20.02], [118.3, 20.18], [124.3, 20.23], [130.3, 20.16], [136.3, 20], [142.3, 19.75], [148.3, 19.41], [154.3, 18.94], [163.2, 18.48], [187.1, 17.1], [190.2, 17.1]],
+   "296643027": [[0, 17.1], [0.5, 17.1], [49.8, 14.18], [53.3, 14.18], [59, 13.85], [65.8, 12.85]] } }
 }
