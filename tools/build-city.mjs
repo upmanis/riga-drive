@@ -6,6 +6,7 @@ import { collect, layOf, readJob } from './tile-common.mjs';
 import { markings } from './streets/markings.mjs';
 import { lampsAndTrees } from './streets/lamps.mjs';
 import { walls } from './streets/walls.mjs';
+import { drops } from './streets/drops.mjs';
 import { furniture } from './streets/furniture.mjs';
 import { fountain, paved } from './streets/fountain.mjs';
 import { farTile } from './streets/far.mjs';
@@ -90,6 +91,7 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
   const { deckY } = walls(tile);
   furniture(tile, crossP, deckY);
   fountain(tile);
+  drops(tile);
 
   // ---------- spawn: Brīvības bulvāris / Raiņa bulvāris, facing the monument ----------
   const spawnAt = [];

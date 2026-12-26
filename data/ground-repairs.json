@@ -1,0 +1,9 @@
+[
+ { "where": "Brīvības iela 93 to 95A, a building pit", "what": "pit", "box": [1106, -1064, 1144, -1025], "under": 7.95 },
+ { "where": "Kuģu iela at Akmens tilts, over a covered footpath", "what": "road", "left": 5, "right": 3.5,
+   "line": [[-927.5, 992, 4.7], [-931.5, 976, null], [-932.5, 967, null], [-931, 957, 4.25]] },
+ { "where": "Kuģu iela, the loop west of Akmens tilts, over a covered footpath", "what": "road", "left": 4.5, "right": 4.5,
+   "line": [[-985, 960.2, 4.5], [-994, 962, null], [-1004, 962, 4.0]] },
+ { "where": "11. novembra krastmala, a hole at the corner of Akmens tilts", "what": "road", "left": 1.6, "right": 1.6,
+   "line": [[-532.5, 597, 5.65], [-527, 597.5, 5.65]] }
+]
