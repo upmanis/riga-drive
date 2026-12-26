@@ -288,6 +288,7 @@ export class RenderPrograms extends RenderBase {
         ] as [string, GPUTextureFormat, GPUBindGroupLayout?][]
       ).map(([k, f, l]) => later(k + f, this.post(k, f, l))),
       later('upAdd', this.post('up', HDR, this.L.post, { color: { srcFactor: 'constant', dstFactor: 'one-minus-constant' }, alpha: {} })),
+      later('adapt', this.post('copy', HDR, this.L.post, { color: { srcFactor: 'constant', dstFactor: 'one-minus-constant' }, alpha: {} })),
     ]);
     programs.catch(() => {}); // reported below
     this.mirrors = async () => {
