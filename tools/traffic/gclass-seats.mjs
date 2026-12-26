@@ -7,7 +7,7 @@ import { emblem, flat } from './badges.mjs';
 const R = M.RUBBER, tone = (...c) => [R, c, [0, 0]];
 export const HIDE = tone(.026, .026, .028), SOFT = tone(.042, .043, .047), CARPET = tone(.014, .013, .014), PALE = tone(.37, .38, .39);
 const BUTTON = [[-.012, -.018], [.012, -.018], [.012, .018], [-.012, .018]], LOCK = tone(.4, .03, .03); // of the belts
-export const SKY = tone(.12, .33, .43), GLOW = [M.TLAMP, [.02, .3, .4], [0, 0]], GLOSSY = [M.TLAMP, [.012, .013, .015], [0, 0]];
+export const SKY = tone(.12, .33, .43), GLOW = [M.TLAMP, [.02, .3, .4], [0, .7]], GLOSSY = [M.TLAMP, [.012, .013, .015], [0, 0]];
 export const SILVER = [M.METAL, [.25, .255, .265], [0, 0]], SATIN = [M.CHROME, [.34, .34, .35], [0, 0]];
 
 /** a closed body from rings of points, one after another; it is turned so that its outside is seen. ends: which of the two to close; cap: their triangles,

@@ -146,7 +146,7 @@ const GCLASS: Profile = {
   grip: [.92, .82, .66], rear: 1.16, stiff: [7.6, 11], hand: .74, calm: 9, traction: .97, lock: .56, lockAt: 10, lockLeast: .032, lockRate: 2.3,
   drag: 1.24, roll: 330, rollGrass: 620,
   heave: [170, 17], pitching: [105, 12.5], rolling: [88, 11], dive: .0082, lean: .0125,
-  hull: hull(G, [1, 2.28, .05], 1.25, .8, [1.3, .72, .33], 1.95, [1.3, -2.3, .12]),
+  hull: hull(G, [1.14, 2.2, .15], 1.32, .8, [1.33, .76, 1.6], 1.95, [1.3, -2.28, 6]),
   tops: { bonnet: [.75, 1.27], roof: 1.96, boot: [-2.35, 1.95] }, door: [.87, .02, .93],
   cam: { near: [7, 2.6], far: [10.6, 3.9], bonnet: [1.05, 1.62] }, engine: 'v8',
 };

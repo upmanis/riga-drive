@@ -142,7 +142,7 @@ const lamps = ({ s }) => {
     // housing: smoked red, rounded at its outer end
     const U = [...knots(A, Z - .024), Z - .014, Z - .006, Z - .0015, Z];
     const side = (h, g) => U.map(u => {
-      const c = Z - .024, t = Math.max(0, u - c) / .024, r = .024 - g;
+      const c = Z - .024, t = Math.min(1, Math.max(0, u - c) / .024), r = .024 - g;
       return [u === A ? A + g : t ? c + t * r : u, M + h * ((T - B) / 2 - .024 + r * Math.sqrt(1 - t * t))];
     });
     const [lo, hi, LO, HI] = [side(-1, 0), side(1, 0), side(-1, .004), side(1, .004)];
