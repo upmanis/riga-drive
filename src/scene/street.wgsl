@@ -85,12 +85,18 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   let gut = kR * sst(.6, .0, f.r + (nz - .5) * .35);
   a = mix(a, vec3f(.062, .053, .042) * mix(.7, 1.3, vnoise(g * 9.)), gut * .62); // sand and dust along the kerb
   r = mix(r, .95, gut * .8);
-  puddle = sat(sst(.56, .72, nz + gut * .22 + (vnoise(g * 2.3) - .5) * .12) * (1. - kG)) * wet;
   let w = wet * (1. - kG * .75);
-  s.a = a * mix(1., .52, w * .9);
-  s.r = mix(r, mix(.36, .24, kR), w);
+  puddle = 0.;
+  s.a = a;
+  s.r = r;
+  if (wet > 0.) { // stone soaks up water and turns dark; water stands only in low spots, and first of all in the joints
+    let joint = min(length(n.xy), .6) * .16 * (1. - kA);
+    puddle = sat(sst(.65, .76, nz + gut * .16 + joint + (vnoise(g * 2.3) - .5) * .1) * (1. - kG)) * wet * (1. - .45 * kS); // rounded setts stand out of the water
+    s.a = a * mix(1., .54, w);
+    s.r = mix(r, mix(.5, .4, kA), w);
+  }
   s.r = mix(s.r, .04, puddle);
-  n = normalize(vec3f(n.xy * mix(1., .55, w) * (1. - puddle * .97) * mix(1., .4, sat(dist / 70.)), n.z));
+  n = normalize(vec3f(n.xy * mix(1., .75, w) * (1. - puddle * .97) * mix(1., .4, sat(dist / 70.)), n.z));
   if (!REFL && F.rain.x > 0. && dist < 26. && puddle > 0.) { n = normalize(n + vec3f(rings(g) * .25 * puddle * w * sst(26., 8., dist), 0.)); }
   s.n = normalize(vec3f(n.x + N.x, N.y, n.y + N.z));
   let q = i.w.xz - F.car.xz;

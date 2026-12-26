@@ -119,15 +119,17 @@ fn waterLight(i: VO, v: vec3f, dist: f32, gx: vec2f, gy: vec2f) -> vec3f {
   let nv = clamp(dot(n, v), .02, 1.);
   let fr = .02 + .98 * pow(1. - nv, 5. * exp(-2.69 * total)) / (1. + 22.7 * pow(total, 1.5));
   let sh = shadeOn(i.w, i.pos.xy);
-  let sunL = F.sunCol.rgb * F.sun.w * sh;
-  let down = up + sunL * max(F.sun.y, 0.);
+  let bright = F.sunCol.rgb * F.sun.w;
+  let sunL = bright * mix(.5, 1., sh); // waves carry the glitter past the edge of a shadow
+  // light from all around gets into deep water, so a shadow hardly shows there; on the bed near the edge it does
+  let down = up + bright * max(F.sun.y, 0.) * mix(.75, .82, sh);
   // the water itself is brown from the bogs upstream; at the edge its bed shows through
   var body = mix(vec3f(.0165, .019, .0085), vec3f(.036, .037, .026), open);
   let shore = (1. - i.e.y) * 4.;
   if (i.e.y > 0.) {
     let q = i.w.xz + wave.slope * 1.5;
     let bed = mix(vec3f(.085, .07, .04), vec3f(.17, .15, .10), vnoise(q * 2.3) * .5 + vnoise(q * 9.) * .5);
-    body += bed * exp(-(shore * .5 + .1) * (1. + 1. / (.35 + v.y)) * vec3f(1.5, 1.45, 2.4));
+    body += mix(.45, 1., sh) * bed * exp(-(shore * .5 + .1) * (1. + 1. / (.35 + v.y)) * vec3f(1.5, 1.45, 2.4));
   }
   var c = body * down * (1. - fr) + light * fr;
   // the sun: how many of the small waves are tilted so that they mirror it to here

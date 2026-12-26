@@ -277,6 +277,14 @@ fn shade(i: VO, ff: bool) -> FO {
       s.em = i.c * g;
     }
     case 27u: { s.em = i.c * 3.2; }
+    case 38u: { // far away. A crown there is a plain body: here it gets clumps of leaves, and light between them, to match the trees close by
+      if (N.y < .97 && i.c.g > i.c.r * 1.25 && i.c.g > i.c.b * 1.6) {
+        let k = vnoise(i.w.xz * .9 + i.w.y * vec2f(.7, -.8)) * .6 + vnoise(i.w.xz * 2.1 - i.w.y * vec2f(1.7, 1.3)) * .4;
+        s.a = i.c * mix(vec3f(1.1, 1.05, 1.2), vec3f(2.9, 2.6, 2.), sst(.25, .75, k));
+        s.n = normalize(N + vec3f(k - .5, .45, .5 - k));
+        s.r = .95;
+      }
+    }
     case 36u: { if (dot(N, v) < 0. && !REFL) { s.n = -N; } s = person(s, i, N, T, B, wet, max(length(dpx), length(dpy))); } // see people.wgsl
     case 41u: { s = plumage(s, i, N, v, wet, max(length(dpx), length(dpy))); } // see birds.wgsl
     default: {}
@@ -337,7 +345,7 @@ fn shade(i: VO, ff: bool) -> FO {
   let up = s.n.y * .5 + .5;
   let vis = mix(1., .38, den);
   var amb = mix(skySoft(vec3f(s.n.x, .25, s.n.z), 7.) * .55, skySoft(vec3f(s.n.x * .4, .9, s.n.z * .4), 7.), up) * vis * mix(.5, 1., up) * F.drift.w;
-  amb += F.par.y * vec3f(1., .7, .46) * .11 * exp(-hy * .12) * (1.2 - .5 * up) * (.3 + den); // light bounced from lamps
+  amb += F.par.y * vec3f(1., .7, .46) * .11 * exp(-hy * .12) * (1.2 - .5 * up) * (1.3 + .1 * den); // light bounced from lamps
   var gi = vec3f(0.);
   if (REFL) { gi = F.sunCol.rgb * F.sun.w * F.sunCol.a * .035 * vis; } else {
     gi = textureSampleLevel(tBounce, sC, uv, 0.).rgb;
@@ -349,8 +357,10 @@ fn shade(i: VO, ff: bool) -> FO {
     }
   }
   let sunny = sat(F.sun.w * 4.) * F.sunCol.a * sst(.8, .2, F.par.x);
-  // in the sun the blue of the sky counts two thirds, and shade is lighter; bounced sunlight fills it with the colour of what is around
-  amb = mix(vec3f(dot(amb, vec3f(.25, .6, .15))) * vec3f(1.02, 1., .97), amb, mix(1., .65, sunny)) * mix(1., 1.65, sunny);
+  // in the sun the blue of the sky counts two thirds, in the evening half, as eyes get used to it, and shade is lighter;
+  // bounced sunlight fills it with the colour of what is around
+  let blue = mix(1., .65, sunny) * mix(1., .5, sat((F.drift.w - 1.1) * 1.6) * (1. - F.par.y));
+  amb = mix(vec3f(dot(amb, vec3f(.25, .6, .15))) * vec3f(1.02, 1., .97), amb, blue) * mix(1., 1.65, sunny);
   amb += gi * 1.15;
   let aoc = max(vec3f(ao), ao * ((ao * (s.a * 2.04 - .33) - s.a * 4.79 + .64) * ao + s.a * 2.76 + .69));
   var c = da * amb * aoc; // sky light and bounced sunlight; light also bounces inside corners
@@ -393,10 +403,15 @@ fn shade(i: VO, ff: bool) -> FO {
     let lod = clamp(s.r * 9. - .3, 0., 5.);
     let ru = mirrored(i.w, N, v, uv) + vec2f(dot(s.n - N, normalize(cross(vec3f(0, 1, 0), v))), (s.n - N).x + (s.n - N).z) * vec2f(.12, .1) *
       sat(6. / dist + .15);
-    let P = textureSampleLevel(tRefl, sC, ru, lod);
-    env = mix(P.rgb, sk, sst(5., 10., abs(dot(F.mirror.xyz, i.w) + F.mirror.w)) * step(dist, 400.));
+    var P: vec3f;
+    if (wet > .02 && puddle < .98) { // uneven wet stone draws what it mirrors out into streaks: a stretch of the picture, up and down
+      let tall = .3 * s.r * (1. - puddle);
+      P = textureSampleGrad(tRefl, sR, vec2f(ru.x, clamp(ru.y, tall, 1. - tall)), vec2f(tall * .16, 0.), vec2f(0., tall * 1.2)).rgb;
+      P = mix(vec3f(dot(P, vec3f(.3, .55, .15))), P, .4 + .3 * puddle);
+    } else { P = textureSampleLevel(tRefl, sC, ru, lod).rgb; }
+    env = mix(P, sk, sst(5., 10., abs(dot(F.mirror.xyz, i.w) + F.mirror.w)) * step(dist, 400.));
   }
-  var spec = env * fr * mix(1., ao, .8); if (s.r > .5) { spec *= 1. - (s.r - .5) * 1.3; } if (ground) { spec *= mix(.35, 1., max(wet, step(15.5, f32(mat)))); }
+  var spec = env * fr * mix(1., ao, .8); if (s.r > .5) { spec *= 1. - (s.r - .5) * 1.3; } if (ground) { spec *= mix(.35, 1., max(puddle, step(15.5, f32(mat)) * (1. - wet * .67))); }
   c += spec;
   if (s.coat > 0.) {
     let paint = CAR && mat == 13u;
