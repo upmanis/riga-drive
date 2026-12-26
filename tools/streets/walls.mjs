@@ -6,6 +6,7 @@ import { roadW } from '../roads-width.mjs';
 import { forCars } from '../traffic/open.mjs';
 import { tall } from '../tall.mjs';
 import { groundT, spans } from '../terrain.mjs';
+import { AIRFIELD } from '../airfield.mjs';
 
 /** tile: what the parts of a tile share, see buildTile in ../build-city.mjs */
 export function walls(tile) {
@@ -41,7 +42,7 @@ export function walls(tile) {
     return out;
   };
   for (const w of Wy.values())
-    if (isBarrier(w)) {
+    if (isBarrier(w) && !AIRFIELD.fenceWays.includes(w.id) /* see streets/airfield.mjs */) {
       const l = pts(w);
       for (let i = 0; i + 1 < l.length; i++) {
         if (!own(midOf(l[i], l[i + 1])) || !inside(l[i]) || !inside(l[i + 1]) || spans(...midOf(l[i], l[i + 1])) /* a bridge has its own railing */) continue;

@@ -91,7 +91,7 @@ export class RenderPasses extends RenderTiles {
       const o = c.id * 6;
       if (Math.hypot(Math.max(B[o] - eye[0], 0, eye[0] - B[o + 3]), Math.max(B[o + 2] - eye[2], 0, eye[2] - B[o + 5])) < 4) continue;
       const s = B.subarray(o, o + 6);
-      if (boxVisible(P, s as unknown as number[], s.subarray(3) as unknown as number[])) asked.push(c);
+      if (asked.length < A.q.count && boxVisible(P, s as unknown as number[], s.subarray(3) as unknown as number[])) asked.push(c);
     }
     const r = e.beginRenderPass({
       colorAttachments: [],
@@ -103,14 +103,14 @@ export class RenderPasses extends RenderTiles {
     r.setBindGroup(0, this.G.depth);
     r.setBindGroup(1, this.G.view, [0]);
     r.setVertexBuffer(0, A.box);
-    for (const { id: k } of asked) {
+    asked.forEach(({ id }, k) => {
       r.beginOcclusionQuery(k);
-      r.draw(14, 1, 0, k);
+      r.draw(14, 1, 0, id);
       r.endOcclusionQuery();
-    }
+    });
     r.end();
-    e.resolveQuerySet(A.q, 0, this.asks, A.r, 0);
-    e.copyBufferToBuffer(A.r, 0, A.m, 0, this.asks * 8);
+    e.resolveQuerySet(A.q, 0, asked.length, A.r, 0);
+    e.copyBufferToBuffer(A.r, 0, A.m, 0, asked.length * 8);
     A.busy = true;
     const cut = A.cut;
     return () =>
@@ -119,7 +119,9 @@ export class RenderPasses extends RenderTiles {
           const q = new Uint32Array(A.m.getMappedRange());
           if (cut === A.cut) {
             for (const c of this.cells) c.hidden = false;
-            for (const c of asked) c.hidden = !q[c.id * 2] && !q[c.id * 2 + 1];
+            asked.forEach((c, k) => {
+              c.hidden = !q[k * 2] && !q[k * 2 + 1];
+            });
           }
           A.m.unmap();
           A.busy = false;

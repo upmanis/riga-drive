@@ -1,8 +1,8 @@
 // What the three steps that build a tile have in common (steps/base.mjs, steps/houses.mjs, steps/tile.mjs): reading the job, and collecting what they build. Everything here
 // concerns all three: a change in this file builds the ground and the houses of every tile again.
-import { Mesh, inPoly } from './geom.mjs'; import { BRIDGES, bridgeOf } from './bridges.mjs'; import { readOsm } from './osm.mjs'; import { RES, WX, WZ, X0, Z0, ownerOf, sampler, ss } from './shared.mjs'; import { farT, groundT, spans, waterLevel } from './terrain.mjs';
+import { Mesh, inPoly } from './geom.mjs'; import { BRIDGES, bridgeOf } from './bridges.mjs'; import { readOsm } from './osm.mjs'; import { RES, X0, Z0, beyond, ownerOf, sampler, ss } from './shared.mjs'; import { farT, groundT, spans, waterLevel } from './terrain.mjs';
 /** Height of the land beyond the edge: the fine heights at the edge itself, the coarse ones from 30 m on. */
-export const rimT = (x, z) => { const d = Math.max(X0 - x, x - X0 - WX, Z0 - z, z - Z0 - WZ), t = ss(6, 30, d); return groundT(x, z) * (1 - t) + farT(x, z) * t; };
+export const rimT = (x, z) => { const t = ss(6, 30, beyond(x, z)); return groundT(x, z) * (1 - t) + farT(x, z) * t; };
 /** job: { tile: [i, j] or null for the rim around the map, win: raster window [x, z, w, h] in cells, core: [x, z, w, h] in metres, osm } */
 export function readJob(job) {
 const { N, Wy, areas, roads, pts } = readOsm(job.osm);

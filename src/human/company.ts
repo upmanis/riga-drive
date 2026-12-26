@@ -38,15 +38,23 @@ function choose(p: Person, list: [Kind, number][]): Clip | null {
 
 // ---------- two who talk ----------
 /** m between two who talk */ const NEAR = 1.12;
+/** m, closer than this nobody stops to talk: they would stand in each other */ const CLOSE = 0.75;
+/** where somebody who stops now comes to stand; gather() in stroll.ts slows them down */
+const halt = (p: Person) => {
+  const far = (p.v * p.v) / 4.4;
+  return [p.x + Math.sin(p.yaw) * far, p.z + Math.cos(p.yaw) * far];
+};
 /** Whoever stops looks for somebody near to talk to: that one stops, too. */
 export function meet(p: Person, folk: Person[]) {
   if (p.officer || p.phone || p.mate || chance(p) < 0.6) return;
+  const [x, z] = halt(p);
   let best: Person | null = null,
     far = 5;
   for (const o of folk) {
     if (o === p || !o.here || o.mine || o.officer || o.guise || o.mate || o.phone || o.state > WAIT || o.edge !== p.edge || o.limp > 0.1) continue;
-    const d = Math.hypot(o.x - p.x, o.z - p.z);
-    if (d > 0.7 && d < far && Math.abs(o.y - p.y) < 1) [best, far] = [o, d];
+    const [ox, oz] = halt(o),
+      d = Math.hypot(ox - x, oz - z);
+    if (d > CLOSE && d < far && Math.abs(o.y - p.y) < 1) [best, far] = [o, d];
   }
   if (!best) return;
   pair(p, best);
@@ -70,7 +78,8 @@ export function converse(p: Person, dt: number, ux: number, uz: number): [number
   const dx = o.x - p.x,
     dz = o.z - p.z,
     d = Math.hypot(dx, dz) || 1;
-  if (p.comes && d > NEAR && p.since < 9) return [dx / d, dz / d, Math.min(p.pace, 0.25 + (d - NEAR) * 1.3)];
+  // as long as the other one still rolls to a stop, they have not arrived
+  if (p.comes && (d > NEAR || o.v > 0.05) && p.since < 9) return [dx / d, dz / d, clamp(0.25 + (d - NEAR) * 1.3, 0, p.pace)];
   p.comes = false;
   if (d > (o.comes ? 9 : 2)) {
     p.mate = null;

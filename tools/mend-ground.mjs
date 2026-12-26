@@ -1,8 +1,11 @@
-// Puts right what the laser scan of 2016 got wrong in the ground: a building pit that has been closed since, and roads over covered footpaths, whose floor it took for the road.
+// Puts right what the laser scan of 2016 got wrong in the ground: a building pit that has been closed since, and roads over covered footpaths, whose
+// floor it took for the road.
 // The places are in data/ground-repairs.json:
 //   { what: 'pit', box: [x0, z0, x1, z1], under }: ground lower than `under` in this box is filled up from what lies around it
-//   { what: 'road', line: [[x, z, height or null], …], left, right }: a road that runs evenly between the heights given, so many metres to both sides of the line, seen along it
-// tools/fetch-terrain.mjs mends the ground before it writes it. After a change of the list alone, `node tools/mend-ground.mjs` mends data/terrain.bin as it is, without the scan.
+//   { what: 'road', line: [[x, z, height or null], …], left, right }: a road that runs evenly between the heights given, so many metres to both sides
+//   of the line, seen along it
+// tools/fetch-terrain.mjs mends the ground before it writes it. After a change of the list alone, `node tools/mend-ground.mjs` mends data/terrain.bin as
+// it is, without the scan.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -63,9 +66,9 @@ export function mend({ T, X, Z, W, D }) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { NEAR, repack } = await import('./terrain.mjs');
-  const T = Float64Array.from(NEAR.data, v => v / NEAR.unit),
-    n = mend({ T, X: NEAR.x, Z: NEAR.z, W: NEAR.w, D: NEAR.h });
+  const { CITY, UNIT, repack } = await import('./terrain.mjs');
+  const T = Float64Array.from(CITY.ground(), v => v / UNIT),
+    n = mend({ T, X: CITY.x, Z: CITY.z, W: CITY.w, D: CITY.h });
   writeFileSync(new URL('../data/terrain.bin', import.meta.url), deflateRawSync(repack(T), { level: 9 }));
   console.log('ground mended', n, 'm²');
 }
