@@ -26,7 +26,7 @@ fn land(p: vec2f) -> f32 {
 // another slope, the mirrored ray is followed for some metres to find the shift
 fn mirrored(w: vec3f, n: vec3f, v: vec3f, uv: vec2f) -> vec2f {
   let q = w + reflect(-v, n) * 18.;
-  let c = F.vpNJ * vec4f(q - 2. * (dot(F.mirror.xyz, q) + F.mirror.w) * F.mirror.xyz, 1.);
+  let c = F.mirrorVP * vec4f(q - 2. * (dot(F.mirror.xyz, q) + F.mirror.w) * F.mirror.xyz, 1.);
   if (c.w < .1) { return uv; }
   return uv + clamp(c.xy / c.w * vec2f(.5, -.5) + .5 - uv, vec2f(-.25), vec2f(.25));
 }

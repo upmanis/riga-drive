@@ -22,6 +22,9 @@ fn ripples(p: vec2f, gx: vec2f, gy: vec2f, open: f32) -> Ripple {
   const CALM = array<f32, 3>(0., .0036, .0046);
   let t = F.cam.w;
   let blow = mix(mix(.55, .3, open), 1.25, gusts(p, max(length(gx), length(gy))));
+  // a pixel far away covers a long thin strip of water; the sampler need not go along it in more than four steps
+  let fx = normalize(gx + vec2f(1e-9, 0.)) * max(length(gx), length(gy) * .25);
+  let fy = normalize(gy + vec2f(0., 1e-9)) * max(length(gy), length(gx) * .25);
   var o = Ripple(vec2f(0.), 0.);
   for (var k = 0; k < 3; k++) {
     let steep = mix(CALM[k], RIVER[k], open) * blow;
@@ -31,7 +34,7 @@ fn ripples(p: vec2f, gx: vec2f, gy: vec2f, open: f32) -> Ripple {
     let ax = vec2f(WIND.x * c - WIND.y * s, WIND.x * s + WIND.y * c) / SIZE[k];
     let ay = vec2f(-ax.y, ax.x);
     let q = vec2f(dot(p, ax), dot(p, ay)) - vec2f(t * .42 / sqrt(SIZE[k]), f32(k) * .37);
-    let c4 = textureSampleGrad(tA, sR, q, 10, vec2f(dot(gx, ax), dot(gx, ay)), vec2f(dot(gy, ax), dot(gy, ay)));
+    let c4 = textureSampleGrad(tA, sR, q, 10, vec2f(dot(fx, ax), dot(fx, ay)), vec2f(dot(fy, ax), dot(fy, ay)));
     let w = vec3f(c4.rg * 6. - 3., c4.b * 9.);
     o.slope += (ax * w.x + ay * w.y) * SIZE[k] * steep;
     o.rest += max(w.z - dot(w.xy, w.xy), 0.) * .5 * steep * steep;
@@ -41,11 +44,11 @@ fn ripples(p: vec2f, gx: vec2f, gy: vec2f, open: f32) -> Ripple {
 /// where the mirror image shows what is seen from w in direction r; z: 1 inside the picture, 0 outside
 fn mirrorAt(w: vec3f, r: vec3f, reach: f32) -> vec3f {
   let q = w + r * reach;
-  let c = F.vpNJ * vec4f(q - 2. * (dot(F.mirror.xyz, q) + F.mirror.w) * F.mirror.xyz, 1.);
+  let c = F.mirrorVP * vec4f(q - 2. * (dot(F.mirror.xyz, q) + F.mirror.w) * F.mirror.xyz, 1.);
   if (c.w < .1) { return vec3f(0.); }
   let uv = c.xy / c.w * vec2f(.5, -.5) + .5;
   let e = min(uv, 1. - uv);
-  return vec3f(uv, sst(0., .05, min(e.x, e.y)));
+  return vec3f(clamp(uv, vec2f(.002), vec2f(.998)), sst(-.04, .0, min(e.x, e.y))); // a little past its edge what is at the edge will do: the camera may have turned since
 }
 /// is this spot in the sun? One look for each picture, which is enough for a surface that shows its own colour so little
 fn shadeOn(w: vec3f, fp: vec2f) -> f32 {
@@ -84,7 +87,7 @@ fn waterLight(i: VO, v: vec3f, dist: f32, gx: vec2f, gy: vec2f) -> vec3f {
   // Four looks, each at a stretch of the picture as high as the distance to the next, which the sampler gathers at once. The way they lie apart is only up and
   // down, so what they show becomes a streak and is not blurred sideways
   let gap = max(2. * sd * zoomed, 1.);
-  let side = max(1., gap * .13);
+  let side = max(1., gap * .24);
   // How far it is to what shows here: a first look with a guess, and the mirror image tells. Where that meets the sky, what stands on the bank counts
   let r0 = reflect(-v, n);
   let guess = clamp(dist * .7, 14., 320.);

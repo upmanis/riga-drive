@@ -64,7 +64,7 @@ export const HDR: GPUTextureFormat = 'rgba16float',
     CARS /* places kept for things that move: 0 is the city, 1 to 6 the player's car, then the body and the wheels, or other moving parts, of each other car */,
   OWN = 7 + DYN - 1 /* matrices at the start of the uniforms */,
   BEACONS = 4 /* police cars with flashing lamps, at most */,
-  FU = 16 * 4 * OWN + 16 * (20 + NEAR * 2 + BEACONS),
+  FU = 16 * 4 * OWN + 16 * (20 + NEAR * 2 + BEACONS + 4),
   INST = 64,
   DROPS = 16000 /* in the heaviest rain */,
   SPLASHES = 2200,
@@ -119,6 +119,8 @@ export interface Cell {
   runs: number[][];
   mesh?: number[];
   hidden: boolean;
+  /** the simple version of a tile that is also loaded in full: only the mirror image shows it */ spare?: boolean;
+  /** of a tile that the mirror image shows in its simple version now */ plain?: boolean;
   part: Part;
   /** its number among the boxes that are asked for */ id: number;
 }

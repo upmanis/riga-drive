@@ -228,8 +228,11 @@ export class Renderer extends RenderPasses {
     const vp = mul(pj, view),
       sd = norm(M.sun),
       top: V3 = M.sunI > 0 ? sd : norm([0.05, 1, 0.03]); /* without sun the maps look at the sky overhead */
-    const mirror = this.mirrorDue(vpNJ, v.eye);
-    if (mirror) this.plane = this.level(v, invert(vpNJ));
+    const mirror = this.mirrorDue(vpNJ);
+    if (mirror) {
+      this.plane = this.level(v, invert(vpNJ));
+      this.mirrorVP = vpNJ;
+    }
     const [nx, ny, nz, nd] = this.plane,
       mir = new Float32Array([
         1 - 2 * nx * nx,
@@ -292,6 +295,7 @@ export class Renderer extends RenderPasses {
       O.traffic + NEAR * 8 + 12,
     );
     f.set(others.beacons.slice(0, beacons * 4), O.traffic + NEAR * 8 + 28);
+    f.set(this.mirrorVP, O.traffic + NEAR * 8 + 28 + BEACONS * 4);
     f.set([...v.eye, car.time], O.cam);
     f.set([...sd, M.sunI], O.sun);
     f.set([...M.sunCol, M.shadow], O.sunCol);
@@ -374,7 +378,7 @@ export class Renderer extends RenderPasses {
         timestampWrites: this.time('mirror'),
       });
       if (this.P.refl) {
-        this.bundle(r, rvp, v.eye, 'refl', 1, this.seenWater?.wide ? 900 : 260, 260);
+        this.bundle(r, rvp, v.eye, 'refl', 1, this.seenWater?.wide ? 1500 : 260, 260);
         this.sky.behind(r, true);
         if (M.lamps > 0.01 && !this.skip.has('glints')) this.glints.draw(r, true, 1);
       }

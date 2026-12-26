@@ -5,6 +5,9 @@ import type { View, Lod, Cell, Draw } from './types';
 import { seenWater, type SeenWater } from './mirror';
 import { RenderTiles } from './tiles';
 
+/** metres from which on the mirror image shows a tile in its simple version */
+const PLAIN = 150;
+
 export class RenderPasses extends RenderTiles {
   protected others: TrafficView = {
     ids: [],
@@ -33,13 +36,13 @@ export class RenderPasses extends RenderTiles {
       const l = Math.hypot(q[0], q[1], q[2]);
       return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
     }); // the sides of the view
-    for (const { a, b, runs, hidden } of this.cells) {
+    for (const { a, b, runs, hidden, plain } of this.cells) {
       if (!runs.length || (hidden && !sh)) continue;
       const near = Math.hypot(Math.max(a[0] - ex, 0, ex - b[0]), Math.max(a[2] - ez, 0, ez - b[2]));
       if (near > trees || !boxVisible(P, a, b)) continue;
       for (const [n, from, count] of runs) {
         const k = this.kinds[n],
-          max = Math.min(k.max, k.tree ? trees : reach);
+          max = Math.min(k.max, k.tree ? trees : refl && plain ? 0 : reach);
         if (off[n] || near > max) continue;
         const last = k.lods.length - 1,
           max2 = max * max,
@@ -128,6 +131,20 @@ export class RenderPasses extends RenderTiles {
         () => {},
       );
   }
+  /** What the mirror image is made of: tiles that are some way off in their simple version, which has a fiftieth of the triangles. In water nobody can tell. */
+  protected reflected(eye: V3) {
+    const o: Cell[] = [];
+    for (const [key, { cells }] of this.parts) {
+      const f = this.fars.get(key),
+        t = f?.mesh,
+        plain = !!f?.spare && !!t && Math.hypot(Math.max(t[2] - eye[0], 0, eye[0] - t[5]), Math.max(t[4] - eye[2], 0, eye[2] - t[7])) > PLAIN;
+      for (const c of cells) c.plain = plain;
+      if (plain) o.push(f);
+      else o.push(...cells);
+    }
+    for (const c of this.fars.values()) if (!c.spare) o.push(c);
+    return o;
+  }
   protected bundle(r: GPURenderPassEncoder, vp: M4, eye: V3, mode: 'pre' | 'main' | 'refl' | 'shadow', slot: number, reach = 1e9, models = reach) {
     const t0 = this.tris;
     const P = planes(vp),
@@ -142,9 +159,8 @@ export class RenderPasses extends RenderTiles {
     r.setPipeline(this.P[a]);
     r.setVertexBuffer(1, this.order);
     let on: GPUBuffer | undefined;
-    for (const { mesh: t, hidden, part: p } of this.cells) {
+    for (const { mesh: t, hidden, part: p } of refl ? this.reflected(eye) : this.cells) {
       if (!t || (hidden && !sh) || near(t, 2) > reach || !vis(t)) continue;
-      if (refl && models < reach && near(t, 2) > models && t[6] + this.plane[3] < near(t, 2) * 0.012) continue; // from afar only what stands tall shows in water
       if (on !== p.v) {
         r.setVertexBuffer(0, (on = p.v));
         r.setIndexBuffer(p.i, 'uint32');
@@ -153,7 +169,7 @@ export class RenderPasses extends RenderTiles {
       this.draws++;
       this.tris += t[1] / 3;
     }
-    const list = mode === 'main' ? this.seen : this.choose(P, eye, mode, slot, models, refl ? reach : models);
+    const list = mode === 'main' ? this.seen : this.choose(P, eye, mode, slot, models, refl ? Math.min(reach, 900) : models);
     if (mode === 'pre') this.seen = list;
     /* the colour step shows exactly what the depth step drew */ r.setVertexBuffer(0, this.models.v);
     r.setIndexBuffer(this.models.i, 'uint32');
@@ -238,14 +254,13 @@ export class RenderPasses extends RenderTiles {
     for (const c of this.cells) c.hidden = false;
   }
   /** the water in view, if the mirror image is made for it, see mirror.ts */ protected seenWater?: SeenWater;
-  /** The mirror image must be fresh on wet roads, near water and in the dark, where the high exposure would show an old one. In daylight dry asphalt shows only a faint blur of it, so there every third frame is enough. */
-  protected mirrorDue(vp: M4, eye: V3) {
-    if (this.mirrorOld || this.mood.wet > 0.1 || this.mood.exposure > 0.8 || this.frame < 3 || this.frame % 3 === 0) return true;
-    const P = planes(vp),
-      reach = 16 * Math.max(3, eye[1] - this.W.land(eye[0], eye[2], eye[1])); /* 48 m from the driving cameras; further off, it cannot be told apart */
-    return this.water.some(
-      b => Math.hypot(Math.max(b[0] - eye[0], 0, eye[0] - b[3]), Math.max(b[2] - eye[2], 0, eye[2] - b[5])) < reach && boxVisible(P, b, b.slice(3)),
-    );
+  /** from the city to the picture, when the mirror image was last drawn */ protected mirrorVP: M4 = new Float32Array(16);
+  /** The mirror image must be fresh on wet roads and in the dark, where the high exposure would show an old one. In daylight dry asphalt shows only a faint blur of it, so there every third frame is enough. So it is for water, whose shader looks up where things were in the picture back then, unless the view turns and new things come in from the side. */
+  protected mirrorDue(vp: M4) {
+    if (this.mirrorOld || this.mood.wet > 0.1 || this.frame < 3 || this.frame % 3 === 0) return true;
+    if (!this.seenWater) return this.mood.exposure > 0.8;
+    const m = this.mirrorVP;
+    return Math.hypot(vp[3] - m[3], vp[7] - m[7], vp[11] - m[11]) > 0.02; // how far the direction of the view has turned
   }
   /** Lays the mirror on the water, if enough of it is in view, or else along the road in front of the camera. Where the ground differs from it, the shader shifts the image, see `mirrored` in scene.wgsl. */
   protected level({ eye, at }: View, ivp: M4) {
