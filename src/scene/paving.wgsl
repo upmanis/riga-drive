@@ -15,7 +15,7 @@ fn pavers(g: vec2f, u: vec2f, gx: vec2f, gy: vec2f, dirt: f32) -> Laid {
   let wide = max(px.x, px.y);
   let big = vnoise(o * .13 + 3.) * .6 + vnoise(o * .7) * .4;
   let plain = vec3f(.18, .156, .136) * mix(.84, 1.12, big) * (1. - dirt * .3);
-  if (px.x > .2 && px.y > .1 || wide > .6) { return Laid(plain, .78, vec2f(0.)); }
+  if ((px.x > .2 && px.y > .1) || wide > .6) { return Laid(plain, .78, vec2f(0.)); }
   let near = seen(.05, wide);
   let wavy = step(.62, h21(floor(u * 256. + .5) + floor(o / 512.)));
   if (wavy > 0.) { p.y += (abs(fract(p.x / .1) - .5) - .25) * .05 * seen(.03, wide); }
