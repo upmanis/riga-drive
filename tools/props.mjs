@@ -38,31 +38,6 @@ export function doorMesh() {
   m.box([-.95, 0, 0], [.25, 3.1, .2], S, M.STONE, t, 'xXYZ'); m.box([.7, 0, 0], [.25, 3.1, .2], S, M.STONE, t, 'xXYZ'); m.box([-1.1, 3.05, 0], [2.2, .22, .4], S, M.STONE, t, 'xXyYZ');
   return m;
 }
-export function treeMesh(seed, lod) { // bare winter lime tree, ~13 m
-  const r = rng(seed * 977 + 5), m = new Mesh(), B = [.2, .17, .14]; let cards = 0;
-  const card = (p, d, s) => { // two crossed twig sprays
-    const side = norm(cross(d, [r() - .5, r() - .5, r() - .5])), up = cross(side, d);
-    for (const q of lod ? [side] : [side, up]) { const a = mul(q, s * .5), e = mul(d, s); m.quad(add(p, mul(a, -1)), add(p, a), add(add(p, a), e), add(add(p, mul(a, -1)), e), [[0, 1], [1, 1], [1, 0], [0, 0]], [.115, .092, .075], M.TWIG, [0, 0, 0, 0], norm(add(d, [0, .6, 0]))); cards++; }
-  };
-  const grow = (p, d, L, rad, lvl) => {
-    const segs = lvl === 0 ? 4 : lvl === 1 ? 3 : 2, sides = lod ? (lvl ? 3 : 4) : [8, 5, 4, 3][lvl]; let q = p, dir = d, R = rad;
-    for (let s = 0; s < segs; s++) {
-      dir = norm(add(dir, [(r() - .5) * .28, lvl ? .1 : .05, (r() - .5) * .28])); const e = add(q, mul(dir, L / segs)), R2 = rad * (1 - (s + 1) / segs * (lvl === 0 ? .45 : .65));
-      if (!(lod && lvl > 1)) m.tube(q, e, R, R2, sides, B, M.BARK, [0, 0, 0, 0], s * L / segs);
-      if (lvl < 3 && !(lvl === 0 && s < 1)) {
-        const kids = lvl === 0 ? 3 : lvl === 1 ? 2 : 2;
-        for (let k = 0; k < kids; k++) {
-          const t = r(), a = r() * 6.283, side = norm(cross(dir, [Math.cos(a), .3, Math.sin(a)])), nd = norm(add(mul(dir, .55 + r() * .3), mul(side, .75)));
-          const at = add(q, mul(dir, L / segs * (.4 + t * .6)));
-          if (lvl === 2 || (lod && lvl === 1)) card(at, nd, lod ? 3.4 : 2.1); else grow(at, nd, L * (lvl === 0 ? .62 : .55) * (.8 + r() * .4), R2 * .55, lvl + 1);
-        }
-      }
-      q = e; R = R2;
-    }
-    card(q, dir, lod ? 3.2 : 2.2);
-  };
-  grow([0, -.2, 0], [0, 1, 0], 8.6, .2, 0); return m;
-}
 export function lampMesh(kind) {
   const m = new Mesh(), D = [.045, .05, .05];
   if (kind === 'heritage') { // cast-iron post with a glazed lantern

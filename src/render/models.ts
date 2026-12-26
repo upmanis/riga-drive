@@ -1,6 +1,7 @@
 // The shared models of the city: one buffer for all, their levels of detail, and those that come later.
 import type { World } from '../world';
-import { undo, OUTLINE, type Lod, type Kind, INST, FARS, MODELS } from './types';
+import { norm } from '../math';
+import { undo, type Lod, type Kind, INST, FARS, MODELS } from './types';
 import { RenderPrograms } from './programs';
 
 export class RenderModels extends RenderPrograms {
@@ -13,14 +14,14 @@ export class RenderModels extends RenderPrograms {
     for (let i = 27; i < a.length; i += 32) s.add(a[i]);
     return s.has(13) || s.has(15) ? 'Car' : s.size === 1 && s.has(33) ? 'Carved' : '';
   }
-  /** Sorts a tree into solid wood, then the first spray of every crossed pair of twigs, then the second. The sprays are squares, of which the shader would test and drop every empty pixel, so they are cut to the outline of the twigs. */
+  /** Sorts a tree into solid wood, then every second spray of leaves, then the others. The sprays are squares, of which the shader would test and drop every empty pixel, so they are cut to the outline of the leaves. */
   protected treeLod(v: Uint8Array, idx: Uint32Array) {
     const from = new Float32Array(v.slice().buffer),
       bytes = new Uint32Array(from.buffer),
+      small = new Int8Array(from.buffer),
       nv = v.length / 32,
       solid: number[] = [],
       cards: number[] = [],
-      K = OUTLINE.length,
       keep: number[] = [],
       at = new Int32Array(nv).fill(-1);
     for (let k = 0; k < idx.length; k += 3)
@@ -33,25 +34,39 @@ export class RenderModels extends RenderPrograms {
           }
           solid.push(at[o]);
         }
-      else if (idx[k + 1] === idx[k] + 1) cards.push(idx[k]); // each square is corners 0 1 2, 0 2 3
-    const V = new Float32Array((keep.length + cards.length * K) * 8),
-      U = new Uint32Array(V.buffer);
+      else if (idx[k + 1] === idx[k] + 1) cards.push(idx[k]); // each square is corners 0 1 2, 0 2 3: lower left, lower right, upper right, upper left
+    /** which of the four pictures a square shows */ const shape = (c: number) => this.sprays[(from[c * 8 + 4] >= 0.5 ? 1 : 0) + (from[(c + 2) * 8 + 5] >= 0.5 ? 2 : 0)],
+      V = new Float32Array((keep.length + cards.reduce((s, c) => s + shape(c).length, 0)) * 8),
+      U = new Uint32Array(V.buffer),
+      N = new Int8Array(V.buffer),
+      O = new Uint8Array(V.buffer);
     keep.forEach((o, k) => U.set(bytes.subarray(o * 8, o * 8 + 8), k * 8));
-    const twigs: number[][] = [[], []];
+    const leaves: number[][] = [[], []];
+    let base = keep.length;
     cards.forEach((c, n) => {
-      const base = keep.length + n * K,
-        P = (k: number, j: number) => from[(c + k) * 8 + j];
-      OUTLINE.forEach(([x, y], k) => {
-        const o = (base + k) * 8;
+      const cut = shape(c),
+        side = (k: number) => [0, 1, 2].map(j => from[(c + k) * 8 + j] - from[c * 8 + j]),
+        [a, b] = [side(1), side(3)],
+        flat = norm([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]),
+        /** which way the flat picture faces, for vsTwig: its x and z, y is the rest */ [fx, fz] = flat[1] < 0 ? [-flat[0], -flat[2]] : [flat[0], flat[2]];
+      cut.forEach(([x, y], k) => {
+        const o = (base + k) * 8,
+          mix = (a: ArrayLike<number>, step: number, j: number) => {
+            const q = (i: number) => a[(c + i) * step + j];
+            return (q(3) * (1 - x) + q(2) * x) * (1 - y) + (q(0) * (1 - x) + q(1) * x) * y;
+          };
         U.set(bytes.subarray(c * 8, c * 8 + 8), o);
-        for (let j = 0; j < 3; j++) V[o + j] = P(3, j) + (P(2, j) - P(3, j)) * x + (P(0, j) - P(3, j)) * y;
-        V[o + 4] = x;
-        V[o + 5] = y;
+        for (const j of [0, 1, 2, 4, 5]) V[o + j] = mix(from, 8, j);
+        for (const j of [12, 13, 14]) N[o * 4 + j] = Math.round(mix(small, 32, j));
+        O[o * 4 + 29] = Math.round(mix(v, 32, 29));
+        O[o * 4 + 30] = Math.round((fx * 0.5 + 0.5) * 255);
+        O[o * 4 + 31] = Math.round((fz * 0.5 + 0.5) * 255);
       });
-      for (let k = 2; k < K; k++) twigs[n & 1].push(base, base + k - 1, base + k);
+      for (let k = 2; k < cut.length; k++) leaves[n & 1].push(base, base + k - 1, base + k);
+      base += cut.length;
     });
-    const i = new Uint32Array([...solid, ...twigs[0], ...twigs[1]]);
-    return { v: V, i, wood: solid.length };
+    const i = new Uint32Array([...solid, ...leaves[0], ...leaves[1]]);
+    return { v: V, i, wood: solid.length, half: leaves[0].length };
   }
   /** Puts all models into one buffer and makes room for the tiles. */
   protected setup(W: World, cfg: Record<string, Partial<Kind>>, u8: (o: number, n: number) => Uint8Array) {
@@ -65,16 +80,18 @@ export class RenderModels extends RenderPrograms {
     const lod = (q: { v: number; nv: number; i: number; ni: number; d?: number }, tree: boolean): Lod => {
       let v = u8(q.v, q.nv * 32),
         i = q.d ? undo(u8(q.i, q.ni * 4)) : new Uint32Array(u8(q.i, q.ni * 4).slice().buffer),
-        wood = 0;
+        wood = 0,
+        half = 0;
       if (tree) {
         const t = this.treeLod(v, i);
         v = new Uint8Array(t.v.buffer);
         i = t.i;
         wood = t.wood;
+        half = t.half;
       }
       vs.push(v);
       is.push(i);
-      const r = { i0, v0, n: i.length, wood };
+      const r = { i0, v0, n: i.length, wood, half };
       v0 += v.length / 32;
       i0 += i.length;
       return r;
@@ -82,7 +99,7 @@ export class RenderModels extends RenderPrograms {
     const room = (q: { nv: number; ni: number }): Lod => {
       vs.push(new Uint8Array(q.nv * 32));
       is.push(new Uint32Array(q.ni));
-      const r = { i0, v0, n: q.ni, wood: 0 };
+      const r = { i0, v0, n: q.ni, wood: 0, half: 0 };
       v0 += q.nv;
       i0 += q.ni;
       return r;
@@ -97,7 +114,7 @@ export class RenderModels extends RenderPrograms {
         rough: !!H.fine?.meshes[k],
         lods: [...(H.fine?.meshes[k]?.map(room) ?? []), ...(H.meshes[k]?.map(m => lod(m, tree)) ?? H.late!.meshes[k].map(room))],
         far: tree ? 42 : carved ? 13 : 60,
-        mid: 28,
+        mid: tree ? 150 : 28,
         max: carved ? 420 : k.startsWith('win') ? 650 : 900,
         mask: tree || car,
         clear: /^tr[olr]_/.test(k),

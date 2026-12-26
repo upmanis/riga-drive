@@ -1,15 +1,8 @@
-// Street furniture for the photographed boulevard: clipped limes, signals, signs, planters.
+// Street furniture for the photographed boulevard: signals, signs, planters.
 import { Mesh, M, add, cross, mul, norm, rng } from './geom.mjs';
 import { S, drawn } from './drawn.mjs';
 const POLE = [.3, .31, .32], K = [.03, .032, .033];
 const uv = r => (x, y) => [(r[0] + (x * .5 + .5) * r[2]) / 2048, (r[1] + (.5 - y * .5) * r[3]) / 2048];
-export function limeMesh(seed, lod) { // clipped boulevard lime: clean trunk, a fist of upright limbs, a dense brush of shoots
-  const r = rng(seed * 613 + 9), m = new Mesh(), B = [.12, .1, .085], card = (p, d, s) => { const a = norm(cross(d, [r() - .5, .1, r() - .5])), b = cross(a, d); for (const q of lod ? [a] : [a, b]) { const w = mul(q, s * .42), e = mul(d, s); m.quad(add(p, mul(w, -1)), add(p, w), add(add(p, w), e), add(add(p, mul(w, -1)), e), [[0, 1], [1, 1], [1, 0], [0, 0]], [.1, .078, .062], M.TWIG, [0, 0, 0, 0], norm(add(d, [0, .4, 0]))); } };
-  const n = lod ? 5 : 10; m.tube([0, -.2, 0], [.03, 1.4, .02], .25, .2, n, B, M.BARK); m.tube([.03, 1.4, .02], [0, 3.1, 0], .2, .23, n, B, M.BARK, [0, 0, 0, 0], 1.6);
-  m.tube([0, 3.08, 0], [0, 3.42, 0], .235, .06, n, B, M.BARK, [0, 0, 0, 0], 3); const L = 8; for (let k = 0; k < L; k++) { const a = k / L * 6.283 + r() * .4, R = k % 3 === 0 ? .55 : 1.35 + r() * .35, h = 7.2 + r() * 1.5; let p = [0, 2.85 + r() * .3, 0], P = [p, [Math.cos(a) * R * .62, 3.75 + r() * .4, Math.sin(a) * R * .62], [Math.cos(a) * R, 5.4 + r() * .4, Math.sin(a) * R], [Math.cos(a) * R * 1.12 + (r() - .5) * .3, h, Math.sin(a) * R * 1.12 + (r() - .5) * .3]], W = [.13, .095, .075, .03];
-    for (let j = 0; j < 3; j++) { if (j && !lod) { const w = W[j]; m.lathe(P[j], [[0, -w], [w * .7, -w * .7], [w, 0], [w * .7, w * .7], [0, w]], 6, B, M.BARK); } m.tube(P[j], P[j + 1], W[j], W[j + 1], lod ? 3 : 6, B, M.BARK, [0, 0, 0, 0], j); const c = lod ? 2 : [2, 5, 7][j]; for (let q = 0; q < c; q++) { const t = r(), at = add(mul(P[j], 1 - t), mul(P[j + 1], t)), b = a + (r() - .5) * 2.6; card(at, norm([Math.cos(b) * .75, .9 + r() * .7, Math.sin(b) * .75]), (lod ? 2.5 : 1.75) * (.8 + r() * .4)); } } card(P[3], [0, 1, 0], 2); card(P[3], norm([Math.cos(a) * .4, 1, Math.sin(a) * .4]), 1.7); }
-  return m;
-}
 const post = (m, h) => m.tube([0, 0, 0], [0, h, 0], .032, .032, 8, POLE, M.METAL);
 export function face(m, id, y, s, round, z = .045) { const f = uv(S[id]), n = round ? 28 : 4, P = Array.from({ length: n }, (_, k) => { const a = k / n * 6.2832 + (round ? 0 : Math.PI / 4), q = round ? 1 : Math.SQRT2; return [Math.cos(a) * q, Math.sin(a) * q]; }); const c = m.vert([0, y, z], [0, 0, 1], f(0, 0), drawn(S[id]), M.SIGNTEX, [0, .05, 0, 0]), b = m.n; P.forEach(p => m.vert([p[0] * s, y + p[1] * s, z], [0, 0, 1], f(p[0] * .985, p[1] * .985), drawn(S[id]), M.SIGNTEX, [0, .05, 0, 0])); const d = m.vert([0, y, z - .012], [0, 0, -1], [0, 0], POLE, M.METAL), e = m.n; P.forEach(p => m.vert([p[0] * s, y + p[1] * s, z - .012], [0, 0, -1], [0, 0], POLE, M.METAL)); for (let k = 0; k < n; k++) { const j = (k + 1) % n; m.tri(c, b + k, b + j); m.tri(d, e + j, e + k); } }
 export const signMesh = (ids) => { const m = new Mesh(); post(m, 2.2 + ids.length * .62); ids.forEach(([id, round], k) => face(m, id, 2.5 + k * .64, .3, round)); return m; };

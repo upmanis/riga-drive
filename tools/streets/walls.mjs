@@ -132,7 +132,7 @@ export function walls(tile) {
             y = groundH(x, z);
           mesh.box([x - 0.012, y, z - 0.012], [0.024, H, 0.024], [0.04, 0.045, 0.045], M.METAL, undefined, 'xXzZ');
         }
-      } else wallQ(-0.4, H, hedge ? M.HEDGE : M.STONE, hedge ? [0.13, 0.16, 0.07] : [0.5, 0.47, 0.42], th);
+      } else wallQ(-0.4, H, hedge ? M.HEDGE : M.STONE, hedge ? [0.07, 0.125, 0.03] : [0.5, 0.47, 0.42], th);
     }
   }
   return { deckY };

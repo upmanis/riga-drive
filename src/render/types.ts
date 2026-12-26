@@ -75,21 +75,13 @@ export const undo = (b: Uint8Array) => {
   for (let i = 3; i < o.length; i++) o[i] = (o[i] + o[i - 3]) >>> 0;
   return o;
 };
-/** Closest shape around the painted twigs, as texture coordinates: nothing outside it is dense enough to be drawn. */
-export const OUTLINE = [
-  [0.022, 0],
-  [0.133, 0.785],
-  [0.492, 1],
-  [0.508, 1],
-  [1, 0.665],
-  [1, 0],
-];
-/** `wood`: how many of a tree's indices are solid wood, which comes first */
+/** `wood`: how many of a tree's indices are solid wood, which comes first; `half`: how many after them are every second spray of leaves */
 export interface Lod {
   i0: number;
   v0: number;
   n: number;
   wood: number;
+  half: number;
 }
 /** a model and how it is drawn: full detail up to `far` metres, middle up to `mid`, simplest up to `max`; `facing` models lie flat on a wall and cannot be seen from behind it */
 export interface Kind {

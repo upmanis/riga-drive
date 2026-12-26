@@ -5,6 +5,7 @@ import { roadW } from '../roads-width.mjs';
 import { spans } from '../terrain.mjs';
 import { inRing } from '../bridges.mjs';
 import { PLACE as PL } from '../places.mjs';
+import { species } from './greenery.mjs';
 
 const MON = PL.monument;
 
@@ -54,16 +55,19 @@ export function lampsAndTrees(tile, lit) {
       const l = pts(w);
       for (let i = 0; i + 1 < l.length; i += 2) if (samp(sGrass, l[i][0] + 2, l[i][1]) > -4) lamp(l[i][0] + 1.8, l[i][1] + 0.6, 2, w.id, i);
     }
-  const tree = (x, z, ...at) => {
-    if (own([x, z]) && !spans(x, z) && free(x, z, 1.6) && Math.hypot(x - MON[0], z - MON[1]) >= 15) trees.push({ at, x, z, y: groundH(x, z) });
+  const tree = (x, z, tags, ...at) => {
+    if (own([x, z]) && !spans(x, z) && free(x, z, 1.6) && Math.hypot(x - MON[0], z - MON[1]) >= 15) {
+      const near = { sort: species(tags), road: -samp(sRoad, x, z), wall: -samp(sBld, x, z), along: roadDir(x, z) }; // for treeLook
+      trees.push({ at, x, z, y: groundH(x, z), ...near });
+    }
   };
-  for (const n of N.values()) if (n.tags.natural === 'tree') tree(...n.p, 0, n.id, 0);
+  for (const n of N.values()) if (n.tags.natural === 'tree') tree(...n.p, n.tags, 0, n.id, 0);
   for (const w of Wy.values())
     if (w.tags.natural === 'tree_row') {
       const l = pts(w);
       for (let i = 0, q = 0; i + 1 < l.length; i++) {
         const L = Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]);
-        for (let s = 0; s < L; s += 7) tree(l[i][0] + ((l[i + 1][0] - l[i][0]) * s) / L, l[i][1] + ((l[i + 1][1] - l[i][1]) * s) / L, 1, w.id, q++);
+        for (let s = 0; s < L; s += 7) tree(l[i][0] + ((l[i + 1][0] - l[i][0]) * s) / L, l[i][1] + ((l[i + 1][1] - l[i][1]) * s) / L, w.tags, 1, w.id, q++);
       }
     }
   for (const n of N.values())

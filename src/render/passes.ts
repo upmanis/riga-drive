@@ -44,7 +44,7 @@ export class RenderPasses extends RenderTiles {
         const last = k.lods.length - 1,
           max2 = max * max,
           far = refl ? -1 : sh ? (slot > 2 ? -1 : Math.min(25, k.far)) : k.far,
-          mid = refl || sh ? -1 : k.mid,
+          mid = refl || sh ? (k.tree ? 90 : -1) : k.mid,
           far2 = far < 0 ? -1 : far * far,
           mid2 = mid < 0 ? -1 : mid * mid;
         for (let i = from, e = from + count; i < e; i++) {
@@ -172,7 +172,7 @@ export class RenderPasses extends RenderTiles {
       for (const { k, l, at, n } of list)
         if (k.tree) {
           pipe(!mask ? a + (colour ? k.pipe : '') : colour ? b + k.pipe : a + (half ? 'H' : 'T'));
-          if (mask) draw(l, n, at, l.wood, half && l === k.lods[0] ? (l.n - l.wood) / 2 : l.n - l.wood);
+          if (mask) draw(l, n, at, l.wood, half && l === k.lods[0] ? l.half : l.n - l.wood);
           else draw(l, n, at, 0, l.wood);
         } else if (k.mask === mask) {
           pipe((mask ? b : a) + (colour ? k.pipe : ''));

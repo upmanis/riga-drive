@@ -46,7 +46,7 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   }
   var gr: Tx;
   if (kG > 0. || bank) { gr = tx(5, g / 2.5, gx / 2.5, gy / 2.5); }
-  a = mix(a, gr.a * mix(vec3f(.075, .105, .03), vec3f(.12, .12, .045), nz) * mix(.78, 1.18, vnoise(g * 2.9)), kG);
+  a = mix(a, gr.a * lawn(g, nz), kG);
   r = mix(r, .95, kG);
   n = mix(n, gr.n, kG);
   if (kA > 0.) {

@@ -1,4 +1,4 @@
-// The models of the scene: what the shaders are given, their corners, and the masks of twigs and wheel arches.
+// The models of the scene: what the shaders are given, their corners, and the masks of leaves and wheel arches.
 struct View { m: mat4x4f };
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var sR: sampler; @group(0) @binding(2) var sC: sampler; @group(0) @binding(3) var sS: sampler_comparison;
@@ -41,7 +41,9 @@ struct VO {
     @location(12) @interpolate(flat) mine: u32 /* 1 on the player's own car */
 };
 @vertex fn vs(i: VI) -> VO {
-  var o: VO; let s = placed[i.at]; let p = vec4f(i.p, 1.); let w = vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)); o.pos = V.m * vec4f(w, 1.); o.w = w;
+  var o: VO; let s = placed[i.at]; let p = vec4f(i.p, 1.); var w = vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p));
+  if (u32(i.c.a * 255. + .5) == 19u) { w = sway(w, vec3f(s.r0.w, s.r1.w, s.r2.w)); }
+  o.pos = V.m * vec4f(w, 1.); o.w = w;
   let q2 = s.r0.xyz * s.r0.xyz + s.r1.xyz * s.r1.xyz + s.r2.xyz * s.r2.xyz;
   let ln = i.n.xyz / q2;
   o.n = normalize(vec3f(dot(s.r0.xyz, ln), dot(s.r1.xyz, ln), dot(s.r2.xyz, ln))); // dividing by the squared scale keeps normals right on stretched models
@@ -81,13 +83,21 @@ struct MO {
 @vertex fn vsMask(i: VI) -> MO { return MO(place(i), i.uv, u32(i.c.a * 255. + .5), i.e.x, i.p); }
 fn ign(p: vec2f) -> f32 { return .06 + .9 * fract(52.9829189 * fract(dot(p + 5.588238 * (F.carI.w % 64.), vec2f(.06711056, .00583715)))); }
 fn arch(mat: u32, l: vec3f, e: f32) -> bool { return mat == 13u && e > .5 && abs(l.x) > .5 && l.y < .8 && length(vec2f(abs(l.z) - 1.35, l.y - .316)) < .364; }
-// twigs of trees; BOOST: how much denser a spray is drawn where it stands in for a crossed pair
-override BOOST: f32 = 0.; struct TO { @builtin(position) @invariant pos: vec4f, @location(0) uv: vec2f };
-@vertex fn vsTwig(i: VI) -> TO { return TO(place(i), i.uv); }
-@fragment fn fsTwig(i: TO) { let a = textureSample(tTwig, sR, i.uv).a; if (a * (1. + BOOST * (1. - a)) < ign(i.pos.xy)) { discard; } }
+// leaves of trees; BOOST: how much larger the leaves are drawn, where half of the sprays stand in for all, or below 0 how much smaller, so that shadows are dappled
+override BOOST: f32 = 0.; struct TO { @builtin(position) @invariant pos: vec4f, @location(0) uv: vec2f, @location(1) edge: f32 };
+override EDGES: bool = false; // leave out the sprays that the camera sees from their edge, where they look like blades
+@vertex fn vsTwig(i: VI) -> TO {
+  let s = placed[i.at]; let p = vec4f(i.p, 1.); let w = sway(vec3f(dot(s.r0, p), dot(s.r1, p), dot(s.r2, p)), vec3f(s.r0.w, s.r1.w, s.r2.w));
+  var edge = 1.;
+  if (EDGES) {
+    let f = i.e.zw * 2. - 1.;
+    let l = vec3f(f.x, sqrt(max(0., 1. - dot(f, f))), f.y);
+    edge = sst(.08, .34, abs(dot(normalize(vec3f(dot(s.r0.xyz, l), dot(s.r1.xyz, l), dot(s.r2.xyz, l))), normalize(F.cam.xyz - w))));
+  }
+  return TO(V.m * vec4f(w, 1.), i.uv, edge);
+}
+@fragment fn fsTwig(i: TO) { let a = textureSample(tTwig, sR, i.uv).a; if (gap(a, fwidth(a), .5 - BOOST * .4, i.pos.xy) || i.edge < ign(i.pos.yx + 7.)) { discard; } }
 @fragment fn fsMask(i: MO) {
-  let a = textureSample(tTwig, sR, i.uv).a;
-  if (i.mat == 19u && a < ign(i.pos.xy)) { discard; }
   let lens = i.mat == 15u && i.l.z < -1.1 && abs(i.l.x) < .12 && abs(i.l.y - 1.082) < .01; // the brake lamp behind the E36's back window, see carGlass
   if ((i.mat == 34u || i.mat == 15u) && i.e > 0. && ign(i.pos.xy) > i.e && !lens) { discard; } // clear windows: only this share of their points is drawn, and the temporal filter blends them
   if (arch(i.mat, i.l, i.e)) { discard; }

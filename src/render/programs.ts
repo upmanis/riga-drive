@@ -1,4 +1,4 @@
-// Prepares the programs of the graphics card, the painted surfaces and the twigs, before the city is there.
+// Prepares the programs of the graphics card, the painted surfaces and the leaves, before the city is there.
 import common from '../common.wgsl?raw';
 import modelSrc from '../scene/model.wgsl?raw';
 import lightSrc from '../scene/light.wgsl?raw';
@@ -6,6 +6,7 @@ import surfaceSrc from '../scene/surface.wgsl?raw';
 import windowsSrc from '../scene/windows.wgsl?raw';
 import lettersSrc from '../scene/letters.wgsl?raw';
 import carSrc from '../scene/car.wgsl?raw';
+import leavesSrc from '../scene/leaves.wgsl?raw';
 import streetSrc from '../scene/street.wgsl?raw';
 import pavingSrc from '../scene/paving.wgsl?raw';
 import waterSrc from '../scene/water.wgsl?raw';
@@ -32,6 +33,7 @@ import { inks, posterInks } from '../citysigns';
 import { HDR, D, SH } from './types';
 import { RenderBase } from './base';
 import { BirdsDraw } from './birds';
+import { SPRAYS, LEVELS } from './leaves';
 
 export class RenderPrograms extends RenderBase {
   /** Prepares what draws the city in puddles and water. It can wait until the game runs; until then they stay dark, which looks more like wet asphalt than a reflection of the sky alone. */ mirrors!: () => Promise<void>;
@@ -110,6 +112,7 @@ export class RenderPrograms extends RenderBase {
           lettersSrc,
           carSrc,
           pavingSrc,
+          leavesSrc,
           streetSrc,
           waterSrc,
           sceneSrc,
@@ -143,7 +146,7 @@ export class RenderPrograms extends RenderBase {
             ? {
                 module: scene,
                 entryPoint: mask === 'Mask' ? 'fsMask' : 'fsTwig',
-                constants: mask === 'Mask' ? {} : { BOOST: mask === 'Half' ? 0.4 : 0 },
+                constants: mask === 'Mask' ? {} : { BOOST: mask === 'Half' ? 0.2 : sh ? -0.4 : 0, EDGES: sh ? 0 : 1 },
                 targets: [],
               }
             : undefined,
@@ -346,7 +349,8 @@ export class RenderPrograms extends RenderBase {
       d.queue.writeTexture({ texture: this.T.sign, origin: [x, y] }, b, { bytesPerRow: w * 4 }, [w, h]);
     };
     ads.onerror = e => console.warn('advertisements on trams: ' + e.message); // trams have plain sides until these are painted
-    this.twigs();
+    const leaves = this.leaves();
+    leaves.catch(() => {}); // reported below
     this.sky = new SkyDraw(d, this.ub, common);
     this.T.sky = this.sky.all;
     this.T.shadow = this.tex(SH, SH, D, 1, 3);
@@ -364,54 +368,23 @@ export class RenderPrograms extends RenderBase {
     this.people = new PeopleDraw(d, scene, this.L.scene, this.L.depth, this.vb);
     this.grass = new GrassDraw(d, scene, this.L.scene, this.L.depth, this.vb, this.T.field, this.T.land, this.S.r);
     this.birds = new BirdsDraw(d, scene, this.L.scene, this.L.depth, buffers, this.vb);
-    await Promise.all([programs, ...[this.people.init(), this.grass.init(), this.birds.init(), this.sky.init(this.L.view)].map(step)]);
+    await Promise.all([programs, leaves, ...[this.people.init(), this.grass.init(), this.birds.init(), this.sky.init(this.L.view)].map(step)]);
   }
-  protected twigs() {
-    // fine winter branches, drawn once to a texture; the shader dithers its alpha and the temporal filter resolves it to thin twigs
-    const N = 512,
-      t = (this.T.twig = this.tex(N, N, 'rgba8unorm', 8, 1, 0x16));
-    let seed = 3;
-    const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const c = new OffscreenCanvas(N, N),
-      g = c.getContext('2d', { willReadFrequently: true })!;
-    g.strokeStyle = '#fff';
-    g.lineCap = 'round';
-    const grow = (x: number, y: number, a: number, l: number, w: number, k: number) => {
-      let px = x,
-        py = y;
-      for (let s = 0; s < 6; s++) {
-        a += (r() - 0.5) * 0.3;
-        const nx = px + (Math.cos(a) * l) / 6,
-          ny = py + (Math.sin(a) * l) / 6;
-        g.lineWidth = w * (1 - s / 8);
-        g.beginPath();
-        g.moveTo(px, py);
-        g.lineTo(nx, ny);
-        g.stroke();
-        px = nx;
-        py = ny;
-        if (k) for (const q of [-1, 1]) if (r() < 0.85) grow(px, py, a + q * (0.45 + r() * 0.4), l * (0.36 + r() * 0.22), w * 0.58, k - 1);
-      }
-    };
-    grow(N / 2, N, -Math.PI / 2, N * 0.72, 5.5, 3);
-    let a = g.getImageData(0, 0, N, N).data,
-      n = N;
-    for (let m = 0; m < 8; m++) {
-      this.d.queue.writeTexture({ texture: t, mipLevel: m }, new Uint8Array(a), { bytesPerRow: n * 4 }, [n, n]);
-      const h = n / 2,
-        b = new Uint8ClampedArray(h * h * 4);
-      for (let y = 0; y < h; y++)
-        for (let x = 0; x < h; x++)
-          for (let k = 0; k < 4; k++)
-            b[(y * h + x) * 4 + k] =
-              (a[(y * 2 * n + x * 2) * 4 + k] +
-                a[(y * 2 * n + x * 2 + 1) * 4 + k] +
-                a[((y * 2 + 1) * n + x * 2) * 4 + k] +
-                a[((y * 2 + 1) * n + x * 2 + 1) * 4 + k]) /
-              4;
-      for (let i = 3; i < b.length; i += 4) b[i] = Math.min(255, b[i] * 1.06);
-      a = b;
-      n = h;
-    }
+  /** The sprays of leaves on the trees, painted in a worker while the programs are prepared. */
+  protected leaves() {
+    this.T.twig = this.tex(SPRAYS, SPRAYS, 'rgba8unorm', LEVELS, 1, 0x16);
+    const w = new Worker(new URL('./leaves-worker.ts', import.meta.url), { type: 'module' });
+    return new Promise<void>((done, fail) => {
+      w.onmessage = ({ data }: MessageEvent<{ sizes: Uint8Array<ArrayBuffer>[]; outlines: number[][][] }>) => {
+        data.sizes.forEach((a, mipLevel) => {
+          const n = SPRAYS >> mipLevel;
+          this.d.queue.writeTexture({ texture: this.T.twig, mipLevel }, a, { bytesPerRow: n * 4 }, [n, n]);
+        });
+        this.sprays = data.outlines;
+        w.terminate();
+        done();
+      };
+      w.onerror = e => fail(new Error('leaves: ' + e.message));
+    });
   }
 }
