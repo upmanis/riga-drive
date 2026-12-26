@@ -45,7 +45,7 @@ const HEAD = 0,
 
 type Nums = Float32Array | Float64Array | number[];
 /** three axes, x y z of each, at place k */
-function axes(o: Nums, k: number, ux: number, uy: number, uz: number, sx: number, sy: number, sz: number) {
+export function axes(o: Nums, k: number, ux: number, uy: number, uz: number, sx: number, sy: number, sz: number) {
   let l = Math.hypot(ux, uy, uz) || 1;
   ux /= l;
   uy /= l;

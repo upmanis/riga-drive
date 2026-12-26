@@ -2,7 +2,9 @@ import { clamp, mix, type V3 } from './math';
 import { GUARD, LOOKS, VARIANTS } from './human/cast';
 import { lifted } from './human/breath';
 import { curve, ease } from './human/curve';
+import { bear, steady, type Manner } from './human/manner';
 import { LOOSE, move, strideOf } from './human/motion';
+import type { Idle } from './human/idle';
 import { AXES, HAND, PHONE, PLACE, RIG, UMBRELLA, draw, type Rig } from './human/rig';
 import rigs from './human/rigs.json';
 export { CIVIL, COURIER, GUARD, LOOKS, ME, POLICEMAN, POLICEWOMAN, VARIANTS, type Look } from './human/cast';
@@ -40,7 +42,8 @@ export function raise(g: Gait, dt: number) {
   g.easy = mix(g.easy ?? g.v, g.v, Math.min(1, dt * 5));
   for (const k of [0, 1] as const) {
     const to = +(k ? g.umbrella : g.phone && !g.umbrella), is = upOf(g, k);
-    g.raised[k] = is + clamp(to - is, -dt * 2.2, dt * 2.2);
+    const most = dt * (k ? 1.5 : 2.2);
+    g.raised[k] = is + clamp(to - is, -most, most);
   }
 }
 /** Bone matrices (three rows each) that carry the mesh of this person to the joints J. Without `dt` the details of the pose are there at once. */
@@ -67,7 +70,7 @@ export function bones(g: Build, J: Float32Array, out: Float32Array, at: number, 
   draw(RIGS[g.variant], MADE, foot && MADE.air ? lifted(J, MADE.air * g.scale) : J, foot, D, out, at);
   out.fill(0, at + UMBRELLA * 12, at + RIG * 12);
   if (g.umbrella && rifle) thing(out, at + UMBRELLA * 12, [J[UMB * 3], J[UMB * 3 + 1], J[UMB * 3 + 2]], stick(J), g.scale, true);
-  else if (shade > 0.02) thing(out, at + UMBRELLA * 12, palm(0, g.scale, 0.085, 0.028), stick(J), g.scale * Math.min(1, shade * 1.3), true);
+  else if (shade > 0.02) thing(out, at + UMBRELLA * 12, palm(0, g.scale, 0.085, 0.028), opened(stick(J), shade), g.scale * Math.min(1, shade * 4), true);
   if (phone > 0.02) {
     const h = (HAND + 1) * 9, v = (n: number, f = 1): V3 => [AXES[h + n] * f, AXES[h + n + 1] * f, AXES[h + n + 2] * f];
     thing(out, at + PHONE * 12, palm(1, g.scale, 0.115, 0.036), [v(0), v(3), v(6)], g.scale * Math.min(1, phone * 2), false);
@@ -78,6 +81,12 @@ function palm(s: 0 | 1, k: number, along: number, out: number): V3 {
   const h = (HAND + s) * 9, t = (HAND + s) * 3;
   return [0, 1, 2].map(r => PLACE[t + r] + (AXES[h + r] * along + AXES[h + 3 + r] * out) * k) as V3;
 }
+/** An umbrella comes up closed, as thin as this, and is then spread; it is closed again before it goes down. */
+const CLOSED = 0.17;
+const opened = ([x, y, z]: [V3, V3, V3], up: number): [V3, V3, V3] => {
+  const wide = mix(CLOSED, 1, ease(clamp((up - 0.4) / 0.6, 0, 1)));
+  return [x.map(q => q * wide) as V3, y, z.map(q => q * wide) as V3];
+};
 /** the axes of what is held upright */
 function stick(J: Float32Array): [V3, V3, V3] {
   const d = (a: number, b: number): V3 => [0, 1, 2].map(r => J[a * 3 + r] - J[b * 3 + r]) as V3, unit = (v: V3): V3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -101,17 +110,19 @@ export interface Gait extends Build {
   time: number;
   crouch: number;
   limp: number;
+  /** the leg they spare when they limp: 1 = left, -1 = right */ lame?: number;
   /** which of the walks in motion.ts is theirs */ way: number;
   /** leaning forwards as they speed up and back as they brake, and into a turn, to their left; rad */ surge?: number;
-  /** their own way of walking: how far the arms swing, 1 = as recorded, and how far they stoop, rad */ arms?: number; stoop?: number;
+  /** their own way of walking; without one, as recorded */ manner?: Manner | null;
   /** the speed that head and arms have got used to, m/s, see raise() */ easy?: number;
   bank?: number;
+  /** what they do while they stand, see human/idle.ts */ idle?: Idle;
 }
 /** Set by pose() for each foot: whether it is on the ground, and the place it stands on, seen from the person: to the left, forwards. */
 export const PLANT = new Float32Array(6);
 /** metres covered by a left and a right step */
-export const stride = (g: Pick<Gait, 'v' | 'scale' | 'variant' | 'way'>) => strideOf(g.v / g.scale, !!LOOKS[g.variant].woman, g.way) * g.scale;
-const P = new Float32Array(JOINTS * 3), GO = { v: 0, arms: 0, phase: 0, time: 0, woman: false, way: 0, phone: 0, umbrella: 0 };
+export const stride = (g: Pick<Gait, 'v' | 'scale' | 'variant' | 'way' | 'manner'>) => strideOf(g.v / g.scale, !!LOOKS[g.variant].woman, g.way, g.manner?.reach) * g.scale;
+const P = new Float32Array(JOINTS * 3), GO = { v: 0, arms: 0, phase: 0, time: 0, woman: false, way: 0, reach: 1, phone: 0, umbrella: 0, idle: undefined as Idle | undefined };
 /** Walking, running and standing, from motion capture. */
 export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
   const [LA, LB, L1, L2] = LIMBS[g.variant], c = g.crouch;
@@ -121,17 +132,13 @@ export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
   GO.time = g.time + g.scale * 90;
   GO.woman = !!LOOKS[g.variant].woman;
   GO.way = g.way;
+  GO.reach = g.manner?.reach ?? 1;
+  GO.idle = g.idle;
   GO.phone = ease(upOf(g, 0));
   GO.umbrella = g.variant === GUARD ? 0 : ease(upOf(g, 1));
   move(GO, P, foot, g.wish, PLANT);
-  const go = clamp(g.v / 0.6, 0, 1), drop = 0.47 * c + g.limp * go * 0.025 * Math.max(0, Math.sin(g.phase * Math.PI * 2)), back = 0.1 * c, lean = c * 0.95 + (g.surge ?? 0) + (g.stoop ?? 0);
-  const swing = 1 + ((g.arms ?? 1) - 1) * go;
-  if (swing !== 1)
-    for (const s of [0, 1]) {
-      if (s ? GO.phone : GO.umbrella) continue;
-      const o = (SHL + s) * 3 + 2;
-      for (const j of [ELL, HAL]) P[(j + s) * 3 + 2] = P[o] + (P[(j + s) * 3 + 2] - P[o]) * swing;
-    }
+  const go = clamp(g.v / 0.6, 0, 1), drop = 0.47 * c + g.limp * go * 0.034 * Math.max(0, Math.sin(g.phase * Math.PI * 2) * (g.lame ?? 1)), back = 0.1 * c, lean = c * 0.95 + (g.surge ?? 0) + (g.manner?.stoop ?? 0);
+  if (g.manner) bear(g.manner, P, g.wish, PLANT, go, [1 - GO.umbrella, 1 - GO.phone], GO.arms, g.time, g.idle?.hands);
   if (lean || drop) {
     // the trunk leans from the hips, with head and arms
     const y = (P[HIL * 3 + 1] + P[HIR * 3 + 1]) / 2, z = (P[HIL * 3 + 2] + P[HIR * 3 + 2]) / 2, C = Math.cos(lean), S = Math.sin(lean);
@@ -141,6 +148,7 @@ export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
       P[o + 2] = z - back + a * S + b * C;
     }
   }
+  if (g.manner && !c) steady(P, g.wish, RIGS[g.variant].into, go * (1 - GO.phone));
   for (const s of [0, 1]) {
     const h = (HIL + s) * 3, a = (ANL + s) * 3, side = s ? -1 : 1, apart = 0.07 * c * side, ahead = (s ? 0.16 : -0.2) * c;
     P[h + 1] -= drop;
@@ -160,7 +168,7 @@ export function pose(g: Gait, J: Float32Array, foot: Float32Array) {
   }
   const h = HAL * 3;
   P.set([P[h], P[h + 1] - 0.02, P[h + 2] + 0.03, P[h] - 0.05, P[h + 1] + 0.73, P[h + 2] - 0.06], UMB * 3);
-  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), roll = g.limp * Math.sin(g.phase * Math.PI * 2) * 0.026 * go + (g.bank ?? 0);
+  const C = Math.cos(g.yaw), S = Math.sin(g.yaw), roll = g.limp * Math.sin(g.phase * Math.PI * 2) * 0.034 * go + (g.bank ?? 0);
   for (let o = 0; o < JOINTS * 3; o += 3) {
     const x = (P[o] + Math.max(0, P[o + 1] - 0.1) * roll) * g.scale, z = P[o + 2] * g.scale;
     J[o] = g.x + x * C + z * S;

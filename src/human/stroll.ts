@@ -32,9 +32,4 @@ export function gather(p: Person, want: number, dt: number, runs: boolean, now: 
   p.bank += (clamp((p.spin * p.v) / 9.81, -0.13, 0.13) * 0.6 - p.bank) * soft;
 }
 /** Who is hurt puts less time on one leg: how fast the step goes now, for a phase of 0 to 1. */
-export const hobble = (p: Person) => 1 + 0.34 * p.limp * Math.sin(p.phase * 2 * Math.PI);
-/** How somebody of this size swings their arms and stoops: everybody a little differently, and the same each time. */
-export function habit(scale: number): [number, number] {
-  const some = (k: number) => (((scale * k) % 1) + 1) % 1;
-  return [0.72 + some(7919) * 0.46, (some(104729) - 0.45) * 0.09];
-}
+export const hobble = (p: Person) => 1 + 0.34 * p.limp * p.lame * Math.sin(p.phase * 2 * Math.PI);

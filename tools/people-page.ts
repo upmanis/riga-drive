@@ -9,10 +9,13 @@ import { riderOf, sit } from '../src/cycle/couriers';
 import { Cycle } from '../src/cycle/cycle';
 import { POST } from '../src/guards';
 import { EYES, gaze } from '../src/human/gaze';
+import { mannerOf, type Manner } from '../src/human/manner';
+import { type Kind, clips } from '../src/human/idle';
 import { begin, rising } from '../src/human/rise';
 import { lookAt, mul, ortho, persp, type V3 } from '../src/math';
 import { FOLK, LOOK, PeopleDraw, type PeopleView } from '../src/people';
 import { Vehicle, type Spec } from '../src/traffic';
+import { film, type Ground, type Leg } from './film';
 
 interface Shot {
   who: number;
@@ -27,17 +30,32 @@ interface Shot {
   h: number;
   lod: number;
   has: '' | 'phone' | 'umbrella';
-  /** ride: a courier without his bicycle; phase is the turn of the cranks, t how far a foot is on the road */ act: '' | Act | 'post' | 'ride' | /** getting up, t seconds after they lay on their back, or with phase 1 on their belly */ 'rise';
+  /** ride: a courier without his bicycle; phase is the turn of the cranks, t how far a foot is on the road */ act: '' | Act | 'post' | 'ride' | /** the player, steered along `legs`, after t seconds */ 'film' | /** getting up, t seconds after they lay on their back, or with phase 1 on their belly */ 'rise';
   t: number;
   seed: number;
   time: number;
+  /** their own way of walking: the number they get theirs from, 0 to 1, from tired to in a hurry; nothing: as recorded; and what of it is to be otherwise */ own?: number;
+  as?: object;
+  /** what they do while they stand, see src/human/idle.ts, t seconds after they began; `#` and a number: which of those recordings */ does?: string;
+  /** 1 = they stand, down to 0 = they have begun to walk again */ still?: number;
+  /** where the head and the shoulders are turned, to their left, rad */ look?: [number, number];
+  /** somebody who stands opposite: number, what they do, for how long */ mate?: [number, string, number];
+  /** it is dark, and the player's car shines at them from this many metres, from the side of the camera; only what throws its light back is seen */
+  night?: number;
   /** how far the eyes are closed, and turned aside and up; nothing: as at this time */
   eyes?: number[];
+  legs?: Leg[];
+  ground?: Ground;
+  /** any pose, as `figure` in src/body.ts takes it, and how far the head is turned */ row?: number[];
+  turn?: number;
+  /** where they stand and which way they face: x, y, z, yaw */ spot?: number[];
+  /** how far the umbrella is raised and opened, 0 to 1 */
+  open?: number;
 }
 /** A light like that of the game, without the city: one sun with a shadow, a sky, a pavement. */
 const LIGHT = `
 @group(0) @binding(40) var tS: texture_depth_2d; @group(0) @binding(41) var sS2: sampler_comparison;
-fn skyOf(d: vec3f) -> vec3f { return mix(vec3f(.30, .28, .25), mix(vec3f(.78, .84, .92), vec3f(.42, .58, .86), sat(d.y)), sst(-.25, .15, d.y)); }
+fn skyOf(d: vec3f) -> vec3f { return F.sun.w * mix(vec3f(.30, .28, .25), mix(vec3f(.78, .84, .92), vec3f(.42, .58, .86), sat(d.y)), sst(-.25, .15, d.y)); }
 fn shadeOf(w: vec3f, n: vec3f) -> f32 {
   let q = F.shadow[0] * vec4f(w + n * .006, 1.); let uv = q.xy * vec2f(.5, -.5) + .5; var s = 0.;
   for (var x = -2; x < 3; x++) { for (var y = -2; y < 3; y++) { s += textureSampleCompareLevel(tS, sS2, uv + vec2f(f32(x), f32(y)) * .0006, q.z - .0016); } }
@@ -49,7 +67,7 @@ fn shade(i: VO, ff: bool) -> FO {
   return FO(vec4f(tone(lit(s, i.w, N, v)), 1.), vec2f(0.));
 }
 fn lit(s: Sf, w: vec3f, N: vec3f, v: vec3f) -> vec3f {
-  let sun = vec3f(1., .93, .82) * 2.7; let l = F.sun.xyz; let up = s.n.y * .5 + .5; let sh = shadeOf(w, N); let f0 = vec3f(.04);
+  let sun = vec3f(1., .93, .82) * 2.7 * F.sun.w; let l = F.sun.xyz; let up = s.n.y * .5 + .5; let sh = shadeOf(w, N); let f0 = vec3f(.04);
   let h = normalize(v + l); let a = s.r * s.r; let nh = sat(dot(s.n, h)); let nl = sat(dot(s.n, l)); let a2 = a * a; let d = nh * nh * (a2 - 1.) + 1.;
   var c = s.a * skyOf(s.n) * mix(.35, .8, up) * s.ao + sun * sh * nl * (s.a + a2 / (PI * d * d) * .25 * (f0 + (1. - f0) * pow(1. - sat(dot(h, v)), 5.))) + s.em;
   c += /*SKIN*/vec3f(0.); let nv = sat(dot(s.n, v));
@@ -62,7 +80,7 @@ struct GO { @builtin(position) pos: vec4f, @location(0) w: vec3f };
 @fragment fn fsG(i: GO) -> FO {
   let q = fract(i.w.xz / .6); let g = min(min(q.x, 1. - q.x), min(q.y, 1. - q.y));
   let s = Sf(vec3f(.3, .29, .275) * mix(.6, 1., sst(.0, .012, g)), .9, 0., vec3f(0., 1., 0.), vec3f(0.), 1., 0.);
-  let c = lit(s, i.w, s.n, normalize(F.cam.xyz - i.w)); return FO(vec4f(mix(tone(c), vec3f(.8, .84, .88), sst(4., 22., length(i.w.xz))), 1.), vec2f(0.));
+  let c = lit(s, i.w, s.n, normalize(F.cam.xyz - i.w)); return FO(vec4f(mix(tone(c), vec3f(.8, .84, .88) * F.sun.w, sst(4., 22., length(i.w.xz))), 1.), vec2f(0.));
 }`;
 /** makes the large picture small */
 const SMALL = `
@@ -73,6 +91,13 @@ const SMALL = `
   for (var y = 0u; y < ZOOMu; y++) { for (var x = 0u; x < ZOOMu; x++) { s += textureLoad(big, vec2u(p.xy) * ZOOMu + vec2u(x, y), 0); } }
   return vec4f(s.rgb / f32(ZOOMu * ZOOMu), 1.);
 }`;
+
+/** `what`: a kind of idle.ts, and after `#` which of its recordings */
+function doing(p: Person, what: string, t: number, still: number) {
+  const [kind, nth = 0] = what.split('#');
+  p.idle.did = [{ clip: clips(kind as Kind, !!LOOKS[p.variant].woman)[+nth], again: 0, t, share: 1 }];
+  p.idle.still = still;
+}
 
 export async function draw(shots: Shot[], /** of a courier */ bicycle: Spec) {
   const ad = await navigator.gpu?.requestAdapter();
@@ -134,7 +159,7 @@ export async function draw(shots: Shot[], /** of a courier */ bicycle: Spec) {
       fragment: { module: less, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
     });
   const D = new PeopleDraw(d, module, scene, deep, views);
-  await D.init([...new Set(shots.map(s => s.who))]);
+  await D.init([...new Set(shots.flatMap(s => (s.mate ? [s.who, s.mate[0]] : [s.who])))]);
   await D.loaded;
   // offsets in Frame, in numbers: four matrices, three of the shadow, those of moving parts, then rows of four
   // where the matrices of the frame end: common.wgsl knows how many there are
@@ -165,6 +190,13 @@ export async function draw(shots: Shot[], /** of a courier */ bicycle: Spec) {
       scale: s.who === ME ? 1 : LOOKS[s.who].woman ? 0.95 : 1.02,
     });
     if (s.has) p[s.has] = true;
+    if (s.own !== undefined) {
+      p.nimble = 1.05 + s.own * 0.6;
+      p.manner = Object.assign(mannerOf(p) ?? {}, s.as) as Manner;
+    }
+    if (s.does) doing(p, s.does, s.t, s.still ?? 1);
+    if (s.look) [p.turn, p.idle.twist] = s.look;
+    if (s.open !== undefined) p.raised[1] = s.open;
     seed = s.seed * 7919;
     if (s.who === ME) crowd.wear(crowd.outfit);
     else (crowd as unknown as { dress(p: Person, k: number): void }).dress(p, 1);
@@ -176,7 +208,12 @@ export async function draw(shots: Shot[], /** of a courier */ bicycle: Spec) {
     V.variant[0] = s.who;
     V.at.set([0, 0.9, 0, 1]);
     V.n = 1;
-    if (s.act === 'post') {
+    p.turn = s.turn ?? 0;
+    if (s.row) {
+      [p.x, p.y, p.z, p.yaw] = s.spot ?? [0, 0, 0, 0];
+      figure(p, s.row, p.J, p.foot);
+      p.fists = 0.9;
+    } else if (s.act === 'post') {
       p.umbrella = true;
       figure(p, POST, p.J, p.foot);
     } else if (s.act === 'ride') {
@@ -194,25 +231,49 @@ export async function draw(shots: Shot[], /** of a courier */ bicycle: Spec) {
       );
       rising(p, s.t, () => 0);
       V.at.set([p.x, 0.9, p.z, 1]);
-    } else if (s.act) act(p, s.act, s.t, p.J, p.foot);
+    } else if (s.act && s.act !== 'film') act(p, s.act, s.t, p.J, p.foot);
     else pose(p, p.J, p.foot);
     if (s.act && s.act !== 'rise') p.fists = 0.9;
-    bones(p, p.J, V.bones, 0, p.foot);
-    V.prev.set(V.bones.subarray(0, BONES * 12));
+    if (s.act === 'film') {
+      const { crowd: c, walker: w } = film(s.legs!, s.ground, t => t >= s.t);
+      V.bones.set(c.view.bones.subarray(0, BONES * 12));
+      for (let b = 0; b < BONES; b++) {
+        V.bones[b * 12 + 3] -= w.x;
+        V.bones[b * 12 + 11] -= w.z;
+      }
+    } else bones(p, p.J, V.bones, 0, p.foot);
+    if (s.mate) {
+      const [variant, does, t] = s.mate,
+        o = Object.assign(new Person(), { variant, time: s.time, z: 1.12, yaw: Math.PI, scale: LOOKS[variant].woman ? 0.95 : 1.02 });
+      doing(o, does, t, 1);
+      (crowd as unknown as { dress(p: Person, k: number): void }).dress(o, 1);
+      gaze(s.seed + 9, s.time, false, V.looks, LOOK + EYES);
+      V.variant[1] = variant;
+      V.at.set([0, 0.9, 1.12, 1], 4);
+      V.n = 2;
+      pose(o, o.J, o.foot);
+      bones(o, o.J, V.bones, BONES * 12, o.foot);
+    }
+    V.prev.set(V.bones.subarray(0, 2 * BONES * 12));
     D.update(V);
-    const mid: V3 = [0, s.at, 0],
+    const ahead = s.mate ? 0.56 : 0,
+      mid: V3 = [0, s.at, ahead],
       c = Math.cos(s.up),
-      eye: V3 = [Math.sin(s.yaw) * c * s.dist, s.at + Math.sin(s.up) * s.dist, Math.cos(s.yaw) * c * s.dist];
+      eye: V3 = [Math.sin(s.yaw) * c * s.dist, s.at + Math.sin(s.up) * s.dist, Math.cos(s.yaw) * c * s.dist + ahead];
     const a = s.yaw + 0.75,
       sun: V3 = [Math.sin(a) * 0.72, 0.62, Math.cos(a) * 0.72],
       sl = Math.hypot(...sun),
       F = new Float32Array(16384);
     const M = mul(persp(s.fov, W / H, 0.05), lookAt(eye, mid)),
-      SM = mul(ortho(1.3, 0.1, 8), lookAt([sun[0] * 4, 0.9 + sun[1] * 4, sun[2] * 4], [0, 0.9, 0]));
+      SM = mul(ortho(1.3, 0.1, 8), lookAt([sun[0] * 4, 0.9 + sun[1] * 4, sun[2] * 4 + ahead], [0, 0.9, ahead]));
     for (const k of [0, 32, 48]) F.set(M, k);
     F.set(SM, 64);
     F.set([...eye, s.time], REST);
-    F.set([sun[0] / sl, sun[1] / sl, sun[2] / sl, 1], REST + 4);
+    F.set([sun[0] / sl, sun[1] / sl, sun[2] / sl, s.night ? 0.05 : 1], REST + 4);
+    if (s.night) {
+      F.set([Math.sin(s.yaw) * (s.night + 2), 0, Math.cos(s.yaw) * (s.night + 2), s.yaw + Math.PI], REST + 36);
+      F.set([1], REST + 40);
+    }
     send(frame, 0, F);
     send(views, 0, M);
     send(views, 512, SM);

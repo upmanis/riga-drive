@@ -1,6 +1,7 @@
 // Everything the player can do with a bicycle, for player.ts: which one E would take, riding it, getting off, falling off, and going back to it.
 import type { Car, Input } from '../car';
-import { clamp } from '../math';
+import { glance } from '../human/look';
+import { clamp, mix } from '../math';
 import { profile } from '../vehicles';
 import { seen } from '../walker';
 import { show } from './afoot';
@@ -178,7 +179,9 @@ export class Riding {
     const G = { x: c.x, y: X.W.groundH(c.x, c.z, c.y), z: c.z, yaw: car.yaw };
     const { me } = X.crowd;
     // they look into the bend
-    me.turn += (clamp(c.steer * 0.8, -0.5, 0.5) - me.turn) * 0.04;
+    // and about while they stand
+    const [e, which] = car.rider.stand === 1 ? glance(0.3, car.rider.time, 5, 2.4) : [0, 0];
+    me.turn += (mix(clamp(c.steer * 0.8, -0.5, 0.5), which < 0.5 ? 0.8 : -0.8, e) - me.turn) * 0.04;
     wear(X.crowd.me, seated(c, car.rider, G, X.W, car.ax), G);
   }
 }

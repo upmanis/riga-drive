@@ -16,6 +16,8 @@ export interface Look {
   neat?: boolean;
   /** the avatar that has the head, if it is not the same one */
   head?: string;
+  /** wears a jacket over the trousers: how high its hem is in the mesh, m. Under it the trousers are made narrower, or they would look out of it from afar */
+  hem?: number;
   /** drives no car in these */
   walks?: boolean;
 }
@@ -36,12 +38,12 @@ export const LOOKS: Look[] = [
   man('Man in a suit', 'Professions/Business_Male_03', { dye: {}, plain: ['upper'] }),
   woman('Woman in a shirt', 'Adults/Female_Adult_01', { even: ['upper', 'lower'] }),
   woman('Woman in a leather jacket', 'Adults/Female_Adult_04', { plain: ['lower'] }),
-  woman('Woman in a blazer', 'Adults/Female_Adult_05', { even: ['lower'], plain: ['upper'] }),
-  woman('Woman in a short coat', 'Adults/Female_Adult_07'),
-  woman('Woman in a long cardigan', 'Adults/Female_Adult_09', { even: ['lower'], plain: ['upper'] }),
-  woman('Woman in a jacket', 'Adults/Female_Adult_14', { even: ['lower'], plain: ['upper'] }),
+  woman('Woman in a blazer', 'Adults/Female_Adult_05', { hem: 0.94, even: ['lower'], plain: ['upper'] }),
+  woman('Woman in a short coat', 'Adults/Female_Adult_07', { hem: 0.94 }),
+  woman('Woman in a long cardigan', 'Adults/Female_Adult_09', { hem: 0.72, even: ['lower'], plain: ['upper'] }),
+  woman('Woman in a jacket', 'Adults/Female_Adult_14', { hem: 0.9, even: ['lower'], plain: ['upper'] }),
   woman('Woman in a skirt', 'Adults/Female_Adult_15', { walks: true }),
-  woman('Woman in a costume', 'Professions/Business_Female_02', { plain: ['upper', 'lower'], neat: true }),
+  woman('Woman in a costume', 'Professions/Business_Female_02', { hem: 0.88, plain: ['upper', 'lower'], neat: true }),
   woman('Woman in a pinstripe suit', 'Professions/Business_Female_04', { dye: {} }),
   { name: 'Policeman', avatar: 'Professions/Security_Male_01' },
   { name: 'Policewoman', avatar: 'Professions/Security_Female_01', woman: true },

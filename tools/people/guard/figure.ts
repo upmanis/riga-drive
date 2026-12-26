@@ -1,10 +1,10 @@
 import { clamp, mix } from '../../../src/math';
-import { EXTRA, SCREEN, SHOE, UPPER } from '../../../src/human/cast';
+import { EXTRA, SHOE, UPPER } from '../../../src/human/cast';
 import { curve, ease } from '../../../src/human/curve';
 import { arms, belt } from './rifle';
-import { leg, shoe } from './legs';
+import { leg } from './legs';
 import { Shape, bell, sst, steps, type Ring } from './shape';
-/** The winter greatcoat of the honour guard with cap, belt, boots and rifle, and what people carry: an umbrella and a telephone. Built from code, because no
+/** The winter greatcoat of the honour guard with cap, belt, boots and rifle. Built from code, because no
  *  avatar wears them; tools/people/avatars.mjs puts head and hands of an avatar in. Bones are those of the joints in body.ts: 0 hips, 1 chest, 2 head, 3 to 12
  *  arms, legs and feet, 13 umbrella. The buttons and badges are painted by `guard` in people.wgsl, at the places used here. */
 
@@ -200,7 +200,6 @@ export function guardsman(lod: number) {
     leg(m, lod, s, at(7 + s), at(9 + s), an);
     const C = 9 + s,
       B = 11 + s;
-    shoe(m, an, B, d, lod);
     m.loft(
       [0.07, 0.11, mix(0.11, BOOTS, 0.5), BOOTS - 0.006, BOOTS].map((y, n) => {
         const wide = 0.012 * sst(0.12, 0.3, y);
@@ -220,37 +219,5 @@ export function guardsman(lod: number) {
   peaked(m, lod);
   belt(m, (y, off) => cloth(y, off + waist(y)));
   arms(m, at(13), lod);
-  return m.pack();
-}
-
-/** an open umbrella, its handle at the joint for it */
-export function umbrella(lod: number) {
-  const m = new Shape(8, 1),
-    u = PLACES.slice(39, 42),
-    n = [16, 16, 8][lod],
-    pole = (y: number, r: number, t = 1): Ring => ({ c: [u[0], u[1] + y, u[2]], r: [r, r], a: 13, t });
-  m.loft([pole(-0.1, 0.012), pole(0.02, 0.009), pole(0.75, 0.006)], SHOE, { seg: 6 });
-  const roof = [pole(0.7, 0.04, 0.5), pole(0.665, 0.27, 0.5), pole(0.61, 0.41, 0.5), pole(0.53, 0.505, 0.6), pole(0.54, 0.51)];
-  roof.push(pole(0.625, 0.42), pole(0.69, 0.28), pole(0.735, 0.1), pole(0.8, 0.006));
-  m.skin(
-    roof.map(q =>
-      Array.from({ length: n }, (_, k) => {
-        const a = (k / n) * Math.PI * 2,
-          tip = k % 2 && n > 8,
-          r = q.r[0] * (tip ? 0.965 : 1),
-          low = tip ? 0.02 * (q.r[0] / 0.5) ** 2 : 0;
-        return { p: [q.c[0] + Math.cos(a) * r, q.c[1] + low, q.c[2] + Math.sin(a) * r], e: [13, 13, 0], t: q.t! };
-      }),
-    ),
-    EXTRA,
-  );
-  return m.pack();
-}
-/** a telephone round 0, its screen towards +y, its top towards +x */
-export function telephone() {
-  const m = new Shape(12, 1),
-    ring = (y: number, t: number): Ring => ({ c: [0, y, 0], r: [0.072 * t, 0.036 * t], a: 14 });
-  m.loft([ring(-0.004, 0.96), ring(-0.003, 1), ring(0.003, 1), ring(0.004, 0.96)], SHOE, { seg: 12, square: 0.35 });
-  m.loft([ring(0.0042, 0.91), ring(0.0046, 0.91)], SCREEN, { seg: 12, square: 0.3 });
   return m.pack();
 }

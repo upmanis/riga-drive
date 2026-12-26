@@ -1,5 +1,6 @@
 import file from './motion.bin?url&inline';
 import { clamp, mix } from '../math';
+import { type Idle, settle } from './idle';
 import { ARM, CALF, DETAILS, FOOT, FOREARM, HAND, SKULL, THIGH, TOE, plain } from './rig';
 /** How people move: motion capture of men and women who walk, run and stand, made ready by tools/people/motion.mjs.
  *  Two walks are mixed for each speed. A foot on the ground is put where it has to be for that speed, so that it does not slide. */
@@ -20,6 +21,8 @@ interface Clip {
   edge: Float32Array;
   /** how far the hips move to the foot that stands, m */
   sway: number;
+  /** and how high they are at most */
+  high: number;
 }
 const POINTS = 39,
   TURNS = POINTS + 6,
@@ -119,9 +122,11 @@ for (const c of CLIPS)
   if (c.feet) {
     // some recordings have had their way sideways taken out
     c.sway = 0;
+    c.high = 0;
     for (let k = 0; k < c.n; k++) {
       const i = c.at + k * WIDE + HI * 3;
       c.sway += (((N[i] + N[i + 3]) / 2) * Math.cos(2 * Math.PI * (k / c.n - middle(c))) * 2) / c.n;
+      c.high = Math.max(c.high, (N[i + 1] + N[i + 4]) / 2);
     }
   }
 /** how far they should, walking and running */
@@ -136,12 +141,16 @@ function gear(way: Clip[], v: number): [Clip, Clip, number] {
   return [way[k], way[k + 1], clamp((v - way[k].v) / (way[k + 1].v - way[k].v), 0, 1)];
 }
 const wayOf = (woman: boolean, way: number) => WAYS[+woman][way % 3];
-/** metres covered by a left and a right step of somebody 1.75 m tall who goes at v m/s */
-export function strideOf(v: number, woman: boolean, way: number) {
+/** whoever takes shorter steps than recorded does so walking, not running */
+const reaches = (v: number, reach: number) => mix(reach, 1, clamp((v - 1.9) / 0.6, 0, 1));
+/** the sine of the slope of a foot, `reach` times as steep */
+const tipped = (up: number, reach: number) => (reach === 1 ? up : (up * reach) / Math.hypot(up * reach, Math.sqrt(Math.max(0, 1 - up * up))));
+/** metres covered by a left and a right step of somebody 1.75 m tall who goes at v m/s; `reach`: how long their steps are, 1 = as recorded */
+export function strideOf(v: number, woman: boolean, way: number, reach = 1) {
   const [a, b, t] = gear(wayOf(woman, way), v);
   // the fastest running of the men is a sprint: at the speeds here they take fewer and longer steps
   const long = woman ? 1 : 1 + 0.115 * clamp((v - 3) / 1.5, 0, 1);
-  return long * mix(a.stride, b.stride, t) * (v < a.v ? mix(SHORT, 1, v / a.v) : v > b.v ? Math.sqrt(v / b.v) : 1);
+  return long * reaches(v, reach) * mix(a.stride, b.stride, t) * (v < a.v ? mix(SHORT, 1, v / a.v) : v > b.v ? Math.sqrt(v / b.v) : 1);
 }
 
 /** the phase at which the left foot (0) or the right one (1) leaves the ground, walking */
@@ -158,9 +167,12 @@ export interface Goer {
   time: number;
   woman: boolean;
   way: number;
+  /** how long their steps are, see manner.ts */
+  reach: number;
   /** 0 to 1: what they hold up is raised */
   phone: number;
   umbrella: number;
+  /** what they do while they stand, see idle.ts */ idle?: Idle;
 }
 const W = new Float32Array(WIDE),
   S = new Float32Array(WIDE),
@@ -191,7 +203,8 @@ export function move(g: Goer, P: Float32Array, foot: Float32Array, detail: Float
   if (go > 0) {
     const way = wayOf(g.woman, g.way),
       [a, b, t] = gear(way, g.v),
-      far = strideOf(g.v, g.woman, g.way);
+      far = strideOf(g.v, g.woman, g.way, g.reach),
+      reach = Math.min(1, reaches(g.v, g.reach));
     W.fill(0);
     // trunk, head and arms
     const [c0, c1, q1] = gear(way, g.arms),
@@ -207,7 +220,12 @@ export function move(g: Goer, P: Float32Array, foot: Float32Array, detail: Float
     const shift =
       (mix(SWAY[0], SWAY[1], clamp((g.v - 1.8) / 0.6, 0, 1)) - mix(c0.sway, c1.sway, calm)) *
       Math.cos(2 * Math.PI * (g.phase - mix(middle(a), middle(b), t)));
-    for (let j = 0; j < KN; j++) W[j * 3] += shift;
+    // with short steps the hips do not come down as far between them
+    const rise = reach < 1 ? (mix(c0.high, c1.high, calm) - (W[HI * 3 + 1] + W[HI * 3 + 4]) / 2) * (1 - reach * reach) : 0;
+    for (let j = 0; j < KN; j++) {
+      W[j * 3] += shift;
+      W[j * 3 + 1] += rise;
+    }
     // running, the elbows stay near the ribs
     const near = clamp((g.arms - 2.2) / 0.8, 0, 1) * 0.3;
     if (near)
@@ -240,6 +258,8 @@ export function move(g: Goer, P: Float32Array, foot: Float32Array, detail: Float
       const x = mix(A.x, B.x, t),
         z = mix(A.z, B.z, t),
         /** where the ankle is while the foot goes back with the ground */ stands = (q: number, up: number) => roll(z + far * (share / 2 - q), up);
+      // nor do heel and toes
+      W[d + 1] *= reach;
       const up = Math.sin(Math.atan2(W[d + 1], Math.hypot(W[d], W[d + 2])));
       if (down) {
         [W[k + 2], W[k + 1]] = stands(u, up);
@@ -249,11 +269,18 @@ export function move(g: Goer, P: Float32Array, foot: Float32Array, detail: Float
         const q = (u - share) / (1 - share),
           e = q * q * (3 - 2 * q),
           edge = (n: number) => mix(a.edge[s * 12 + n], b.edge[s * 12 + n], t),
-          [z0, y0] = stands(share, edge(10)),
-          [z1, y1] = stands(0, edge(4));
+          [z0, y0] = stands(share, tipped(edge(10), reach)),
+          [z1, y1] = stands(0, tipped(edge(4), reach));
         W[k] += mix(x - edge(6), x - edge(0), e);
         W[k + 1] = Math.max(HIGH * 0.9, W[k + 1] + mix(y0 - edge(7), y1 - edge(1), e));
         W[k + 2] += mix(z0 - edge(8), z1 - edge(2), e);
+      }
+      if (g.reach !== 1) {
+        // the knee goes along, or it would bend the wrong way
+        const q = down ? 0 : (u - share) / (1 - share),
+          n = (KN + s) * 3;
+        W[n + 1] += rise / 2;
+        W[n + 2] += ((far - strideOf(g.v, g.woman, g.way)) / 2) * share * (down ? 0.5 - u / share : q * q * (3 - 2 * q) - 0.5);
       }
       const at = (AN + s) * 3;
       plant[s * 3] = +down;
@@ -272,7 +299,9 @@ export function move(g: Goer, P: Float32Array, foot: Float32Array, detail: Float
       plant[s * 3 + 2] = S[(AN + s) * 3 + 2];
     }
   }
-  if (g.phone > 0) hold(PHONES[+g.woman], g.phone, 1, g.time);
+  if (g.idle) settle(g.idle, go, W, plant);
+  const phone = g.phone * (1 - (g.idle?.phone ?? 0));
+  if (phone > 0) hold(PHONES[+g.woman], phone, 1, g.time);
   if (g.umbrella > 0) hold(UMBRELLAS[+g.woman], g.umbrella, 0, g.time);
   P.set(W.subarray(0, POINTS));
   foot.set(W.subarray(POINTS, TURNS));

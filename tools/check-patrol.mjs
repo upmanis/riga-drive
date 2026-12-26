@@ -56,18 +56,35 @@ export function patrol({ body, Crowd, Car, OWN, need }) {
   let apart = 0,
     near = 0,
     far = 0,
-    went = 0;
+    went = 0,
+    met = 0,
+    most = 0;
+  /** s that the two have been in step, or the left foot of one with the right one of the other */
+  const same = [0, 0];
+  let longest = 0;
   const N = 100 / DT;
   for (let t = 0; t < N; t++) {
     const was = four.map(p => [p.x, p.z]);
     frame();
     for (const [a, b] of pairs) {
-      if (!a.here || !b.here) continue;
+      // one who was left behind far away and whose companion came back elsewhere goes alone
+      if (!a.here || !b.here || b.first !== a) continue;
       ways.add(a.edge);
       const d = Math.hypot(a.x - b.x, a.z - b.z);
       if (t > 5 / DT) far = Math.max(far, d);
       near = Math.max(near, 0.35 - d);
       apart += +(d > 1.8) / N / 2;
+      const step = a.v > 0.8 && b.v > 0.8 && Math.abs(Math.sin((a.phase - b.phase) * 2 * Math.PI)) < 0.2,
+        k = +(a !== four[0]);
+      same[k] = step ? same[k] + DT : 0;
+      longest = Math.max(longest, same[k]);
+      // whether one looks at the other: 1.05 rad is as far as a head turns for that, and 0.95 for any other look
+      const at = (p, o) => {
+        const w = Math.atan2(o.x - p.x, o.z - p.z) - p.yaw;
+        return p.turn * Math.sign(Math.sin(w)) > 0.96;
+      };
+      met += +(at(a, b) || at(b, a)) / N / 2;
+      most = Math.max(most, Math.abs(a.turn), Math.abs(b.turn));
     }
     four.forEach((p, k) => {
       if (p.here && Math.hypot(p.x - was[k][0], p.z - was[k][1]) < 0.2) went += Math.hypot(p.x - was[k][0], p.z - was[k][1]) / 4;
@@ -75,6 +92,9 @@ export function patrol({ body, Crowd, Car, OWN, need }) {
   }
   need(ways.size > 3 && went > 60, `The officers walk only ${went.toFixed(0)} m in 100 s, on ${ways.size} paths`);
   need(apart < 0.1 && far < 5, `Two officers are apart for ${(apart * 100).toFixed(0)} % of the time, at most ${far.toFixed(1)} m`);
+  need(longest < 2.5, `Two officers walk in step for ${longest.toFixed(1)} s`);
+  need(met > 0.02 && met < 0.6, `Two officers look at each other ${(met * 100).toFixed(0)} % of the time`);
+  need(most < 1.2, `An officer turns his head by ${most.toFixed(2)} rad`);
   need(near < 0.05, 'Two officers walk through each other');
 
   // how far the front of the chest moves while somebody stands: the third row of its bone, for a point 12 cm before the back
@@ -104,7 +124,9 @@ export function patrol({ body, Crowd, Car, OWN, need }) {
   need(rest.every(v => v > 0.6 && v < 3), `The chests of people who stand widen by ${rest.map(v => v.toFixed(1)).join(', ')} %`);
   need(tired > rest[0] * 1.4, 'Somebody out of breath breathes no deeper');
   need(dead < 0.01, 'The dead breathe');
-  return `four officers walk ${went.toFixed(0)} m in 100 s, two and two at most ${far.toFixed(1)} m apart; chests widen by ${Math.min(...rest).toFixed(1)} %, out of breath ${tired.toFixed(1)} %`;
+  const pair = `at most ${far.toFixed(1)} m apart and in step for ${longest.toFixed(1)} s, one looks at the other ${(met * 100).toFixed(0)} % of the time`;
+  const chests = `chests widen by ${Math.min(...rest).toFixed(1)} %, out of breath ${tired.toFixed(1)} %`;
+  return `four officers walk ${went.toFixed(0)} m in 100 s, two and two ${pair}; ${chests}`;
 }
 /** hands at the seams, see POST in guards.ts */
 const ROW = [0, 0.927, 0, 0, 0, 0, 0.066, 0.085, 0, 0, -0.066, 0.085, 0, 0, 0.243, 0.872, 0.03, -0.262, 0.872, 0.085, 0, 0.12, 0, 0, 0.35, 1];

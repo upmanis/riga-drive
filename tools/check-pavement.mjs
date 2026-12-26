@@ -1,5 +1,6 @@
 // How people on the pavement stop, turn round and get up again, part of tools/check-game.mjs: on a flat piece of ground of its own.
 // A foot that stands may not slide, nobody turns like a gun on its turret, and whoever gets up keeps arms and legs as long as they are.
+import { alarms } from './check-alarm.mjs';
 const DT = 1 / 60,
   ANKLE = 33,
   SOLE = [-0.05, 0.125],
@@ -82,7 +83,9 @@ export function pavement({ body, Crowd, Car, need }) {
         need(cm < 30, `${LOOKS[variant].name} ${what} and slides ${cm.toFixed(0)} cm`);
       }
     }
+  const { swift, met } = company({ put, frame, need, LOOKS });
   need(spin < 2.8, `Somebody turns by ${spin.toFixed(1)} rad/s while they walk`);
+  const arms = alarms({ put, frame, need, variants: [0, woman] });
   // knocked over from all sides
   for (const variant of [0, woman])
     for (const kmh of [12, 18])
@@ -98,6 +101,7 @@ export function pavement({ body, Crowd, Car, need }) {
           car.vx *= 0.95;
           car.vz *= 0.95;
           frame(crowd);
+          if (p.state === 3 && !p.asleep) arms.falling(p.J);
           if (p.state !== 4) {
             if (old) break;
             continue;
@@ -112,7 +116,55 @@ export function pavement({ body, Crowd, Car, need }) {
           old = J.slice();
         }
       }
+  arms.done();
   need(rose > 6, `Only ${rose} people got up again`);
   need(fast < 7, `Getting up, a joint jumps: ${fast.toFixed(1)} m/s`);
-  return `people on the pavement slide ${slid.toFixed(0)} cm at most when they stop or turn round, and ${rose} got up again in one piece`;
+  const talk = `${met} pairs talk (hands up to ${swift.toFixed(1)} m/s)`;
+  return `people on the pavement slide ${slid.toFixed(0)} cm at most when they stop or turn round, ${talk}, and ${rose} got up again in one piece`;
 }
+
+/** Two who walk near each other: one stops, both talk face to face, do something with their hands, and go on. No joint may jump on the way. */
+function company({ put, frame, need, LOOKS }) {
+  const woman = LOOKS.findIndex(l => l.woman);
+  let swift = 0,
+    met = 0,
+    moved = 0;
+  for (const [a, b] of [[0, woman], [woman, 1], [2, 3], [woman + 1, woman + 2]])
+    for (const seed of [0, 0.007, 0.012, 0.019, 0.031]) {
+      const { crowd, p } = put(a, [[0, 0], [0, 60]], { scale: 1 + seed, until: 2 }),
+        o = Object.assign(crowd.folk[61], { ...pick(p), variant: b, scale: 0.98 - seed, z: 2.5, side: 0.4, until: 99 });
+      let old = null,
+        reach = [0, 0];
+      const mates = [0, 0];
+      for (let t = 0; t < 60; t += DT) {
+        frame(crowd);
+        const J = p.J;
+        if (p.mate === o && !p.comes) {
+          const d = Math.hypot(o.x - p.x, o.z - p.z),
+            off = Math.atan2(o.x - p.x, o.z - p.z) - p.yaw;
+          mates[0]++;
+          if (p.since > 9 && (d < 0.65 || d > 1.6 || Math.cos(off) < 0.6)) mates[1]++;
+          const up = Math.max(J[16], J[19]);
+          reach = [mates[0] === 1 ? up : Math.min(reach[0], up), Math.max(reach[1], up)];
+        }
+        if (old)
+          for (let j = 0; j < 21; j += 3) {
+            const v = Math.hypot(...[0, 1, 2].map(k => J[j + k] - old[j + k])) / DT;
+            swift = Math.max(swift, v);
+            need(v < 6.5, `${LOOKS[a].name} stands, talks or goes on, and joint ${j / 3} jumps: ${v.toFixed(1)} m/s`);
+          }
+        old = J.slice();
+      }
+      if (!mates[0]) continue;
+      met++;
+      moved = Math.max(moved, reach[1] - reach[0]);
+      need(!mates[1], `${LOOKS[a].name} and ${LOOKS[b].name} talk, but not face to face`);
+    }
+  need(met > 3, `Only ${met} pairs of 20 talk with one another`);
+  need(moved > 0.15, `Whoever talks raises their hands by ${(moved * 100).toFixed(0)} cm`);
+  return { swift, met };
+}
+/** what somebody else on the same path has in common with p */
+const pick = ({ here, state, since, edge, from, to, x, y, yaw, v, pace, way, time, nerve, phone, umbrella, fresh }) => ({
+  ...{ here, state, since, edge, from, to, x, y, yaw, v, pace, way, time, nerve, phone, umbrella, fresh },
+});

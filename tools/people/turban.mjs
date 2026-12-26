@@ -5,8 +5,8 @@ import { unit } from './matrix.mjs';
 /** turns of the cloth that can be seen, and points across each of them, from its lower edge up */ const LAYERS = 8;
 const ACROSS = [0, 0.04, 0.12, 0.35, 0.65, 0.88, 0.99];
 /** how thick the edge of one is, m */ const EDGE = 0.0026;
-/** points round the head, and on the crown above the turns */ const ROUND = 84;
-const CROWN = 22;
+/** points round the head, and on the crown above the turns */ const ROUND = 74;
+const CROWN = 17;
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);

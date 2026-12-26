@@ -12,7 +12,8 @@ import { BICYCLES } from './traffic/bicycles.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   [out = join(tmpdir(), 'people.png'), set = 'all'] = process.argv.slice(2);
 /** one picture. who: number in src/human/cast.ts, 18 and 19 = police officers, 20 = the honour guard, 21 = the player, 22 = a bicycle courier; v: speed; at: height looked at; yaw: where the camera stands, 0 = in front;
- *  has: phone or umbrella; act: see body.ts, or post = as the honour guard stands, or ride = as a courier sits on his bicycle, which is not drawn, or rise = t seconds after they began to get up from their back, or with phase 1 from their belly */
+ *  has: phone or umbrella; open: how far that is raised and opened, 0 to 1; does: what they do while they stand, see src/human/idle.ts, t seconds after they began; mate: [who, does, t] of somebody opposite; act: see body.ts, or post = as the honour guard stands, or ride = as a courier sits on his bicycle, which is not drawn, or rise = t seconds after they began to get up from their back, or with phase 1 from their belly;
+ *  or film = the player t seconds after he began to be steered along legs, see film.ts; night: it is dark, and the player's car lights them from so many metres */
 const SHOT = { who: 21, v: 0, phase: 0, yaw: 0.5, up: 0.12, at: 0.92, dist: 5.4, fov: 0.42, w: 260, h: 520, lod: 0, has: '', act: '', t: 0, seed: 1, time: 3 };
 const BUILDS = [21, ...Array(21).keys(), 22],
   face = { at: 1.64, dist: 1.5, fov: 0.28, w: 330, h: 380 };
