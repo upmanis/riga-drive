@@ -12,7 +12,11 @@ fn shade(i: VO, ff: bool) -> FO {
   let cgy = dpdy(cg);
   var hy = i.w.y - land(i.w.xz); if (hy < -1.) { hy = 3.; } // metres above the ground; what is under a bridge does not know
   let mat = select(i.mat, ONLY, ONLY != 99u);
-  if (REFL) { if (mat == 19u && textureSampleGrad(tTwig, sR, i.uv, ux, uy).a < ign(i.pos.xy)) { discard; } if (CAR && arch(mat, i.l, i.e.x)) { discard; } }
+  if (REFL) { if (CAR && arch(mat, i.l, i.e.x)) { discard; } }
+  var spray = vec4f(0.);
+  if (mat == 19u) { spray = textureSampleGrad(tTwig, sR, i.uv, ux, uy); }
+  let rim = fwidth(spray.a);
+  if (REFL && mat == 19u && gap(spray.a, rim, .5, i.pos.xy)) { discard; }
   let v = normalize(F.cam.xyz - i.w);
   let dist = distance(F.cam.xyz, i.w);
   var N = normalize(i.n);
@@ -23,7 +27,7 @@ fn shade(i: VO, ff: bool) -> FO {
   var s = Sf(i.c, .8, 0., N, vec3f(0.), 1., 0.); var ground = false; var glass = false; var puddle = 0.; var t: Tx;
   switch mat {
     case 11u: { ground = true; s = streetGround(s, i, N, dpx, dpy, gx, gy, wet, dist, &puddle); }
-    case 40u: { s.r = select(.95, mix(.85, .7, wet), i.e.x > .5); } // grass blades and fallen leaves, see grass.wgsl
+    case 40u: { s.r = select(.95, .8, i.e.x > .5); } // grass blades and flowers, see grass.wgsl
     case 23u: { t = tx(9, i.uv / 2., ux / 2., uy / 2.); s.a = vec3f(.27, .255, .24) * t.a * mix(1., .6, wet); s.r = mix(.7, .4, wet); }
     case 0u: {
       t = tx(3, i.uv / 3., ux / 3., uy / 3.);
@@ -204,14 +208,9 @@ fn shade(i: VO, ff: bool) -> FO {
       s.r = mix(.7, .2, wet);
       ground = true;
     }
-    case 10u: {
-      t = tx(9, i.uv * vec2f(2., .6), ux * 2., uy * .6);
-      s.a *= t.a * mix(1., .55, wet);
-      s.r = .85;
-      s.n = normalize(T * t.n.x + B * t.n.y + N * t.n.z);
-    }
-    case 19u: { s.a = i.c * mix(1., .6, wet); s.r = .9; if (dot(N, v) < 0.) { s.n = -N; } s.n = normalize(s.n + vec3f(0, .5, 0)); }
-    case 20u: { t = tx(5, i.uv / 1.2, ux / 1.2, uy / 1.2); s.a *= t.a; s.r = .9; s.n = normalize(T * t.n.x * 1.5 + B * t.n.y * 1.5 + N * t.n.z); }
+    case 10u: { s = bark(s, i.uv, N, T, max(length(dpx), length(dpy)), wet); }
+    case 19u: { s = foliage(s, i, N, T, spray, wet); }
+    case 20u: { s = hedge(s, i.uv, ux, uy, N, T, B, wet); } // these three in scene/leaves.wgsl
     case 21u: { t = tx(9, i.uv * vec2f(.6, 4.), ux * .6, uy * 4.); s.a *= mix(vec3f(1.), t.a, .4); s.r = .5; }
     case 12u: { s.em = i.c * F.par.y * 9. + i.c * .1; }
     case 14u: { s.a = i.c * .6; s.r = .75; }
@@ -326,7 +325,7 @@ fn shade(i: VO, ff: bool) -> FO {
   let R = normalize(vec3f(R0.x, max(R0.y, -.2), R0.z));
   let den = dense(i.w, hy);
   let uv = i.pos.xy * F.res.zw;
-  var ao = s.ao; if (!REFL) { ao *= textureSampleLevel(tAO, sC, uv, 0.).r; }
+  var ao = s.ao; if (!REFL && mat != 19u) { ao *= textureSampleLevel(tAO, sC, uv, 0.).r; }
   let up = s.n.y * .5 + .5;
   let vis = mix(1., .38, den);
   var amb = mix(skySoft(vec3f(s.n.x, .25, s.n.z), 7.) * .55, skySoft(vec3f(s.n.x * .4, .9, s.n.z * .4), 7.), up) * vis * mix(.5, 1., up);
@@ -336,7 +335,7 @@ fn shade(i: VO, ff: bool) -> FO {
     gi = textureSampleLevel(tBounce, sC, uv, 0.).rgb;
     if (F.sun.w == 0.) { // no sun: how much of the sky is seen from here
       amb *= mix(1., select(mix(.22, 1., gi.r) * select(1., .72, mat == 10u), .5, mat ==
-        19u) /* branches are seen from their shaded side; twigs are too fine for a value of their own */, F.own.y * select(sst(200., 150., dist), 1., mat ==
+        19u) /* branches are seen from their shaded side; leaves are too fine for a value of their own */, F.own.y * select(sst(200., 150., dist), 1., mat ==
         19u));
       gi = vec3f(0.);
     }
@@ -349,11 +348,12 @@ fn shade(i: VO, ff: bool) -> FO {
   var c = da * amb * aoc; // sky light and bounced sunlight; light also bounces inside corners
   let nl = sat(dot(s.n, F.sun.xyz));
   var sh = 0.;
-  if (nl > 0. || (flesh + fluff + comb.w > 0. && nl == 0. && dot(s.n, F.sun.xyz) > -.36) || mat == 19u || (s.coat > 0. && dot(N, F.sun.xyz) > 0.)) { sh = shadow(i.w, N, i.pos.xy); }
+  if (nl > 0. || (flesh + fluff + comb.w > 0. && nl == 0. && dot(s.n, F.sun.xyz) > -.36) || mat == 19u || (s.coat > 0. && dot(N, F.sun.xyz) > 0.)) { sh = shadow(select(i.w, i.w + F.sun.xyz * .3, mat == 19u) /* a leaf is not in the shade of the one beside it */, N, i.pos.xy); }
+  if (mat == 19u) { sh *= mix(.45, 1., i.e.y); }
   let sunL = F.sunCol.rgb * F.sun.w * sh;
   c += sunL * da * nl / PI * 3.14;
   if (s.m > .0 || !glass) { c += sunL * ggx(s.n, v, F.sun.xyz, max(s.r, .12), f0); } else { c += sunL * ggx(s.n, v, F.sun.xyz, .1, vec3f(.05)) * .4; }
-  if (mat == 19u) { c += sunL * s.a * .35; }
+  if (mat == 19u) { c += leafGlow(s, v, sunL); }
   if (mat == 36u) { c += fleshLight(s, F.sun.xyz, v, sunL, 1.); } // see people.wgsl
   c = lampLight(c, i, s, mat, v, da, f0, hy, ao, glass, ground);
   // reflections: planar for the ground, sky plus an assumed skyline elsewhere

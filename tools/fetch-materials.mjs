@@ -1,4 +1,4 @@
-// Makes public/materials: the photo scans of the ten surfaces. Scans from Poly Haven (polyhaven.com), CC0. Needs djpeg and avifenc: brew install jpeg-turbo libavif
+// Makes public/materials: the photo scans of nine surfaces. Scans from Poly Haven (polyhaven.com), CC0. Needs djpeg and avifenc: brew install jpeg-turbo libavif
 // Each surface becomes two pictures: `-color`, how much lighter or darker (and of what tint) each spot is than the surface as a whole, linear, half is average, so that every house keeps
 // its own colour; and `-relief`, the slope in red and green and the roughness in blue. The first row is the bottom one, because walls count their height upwards.
 import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { deflateSync } from 'node:zlib'; import { tmpdir } from 'node:os';
@@ -10,7 +10,6 @@ const LIST = {
   setts: { id: 'cobblestone_floor_07', mean: [.63, .59, .55], rough: .62, even: .4, tint: .8 },
   plaster: { id: 'painted_plaster_wall', mean: [.96, .96, .95], rough: .90, even: .7, tint: .5 },
   brick: { id: 'red_brick', mean: [.98, 1.01, 1.03], rough: .85, even: .5, tint: 1 },
-  grass: { id: 'leafy_grass', mean: [.97, .92, .72], rough: .90, even: .85, tint: .7 },
   metal: { id: 'rusty_metal_sheet', mean: [.99, .99, .99], rough: .50, even: .7, tint: .25, seams: 4 },
   ashlar: { id: 'sandstone_blocks_08', mean: [.94, .94, .94], rough: .76, even: .4, tint: .7, joints: [3, 6], faces: [[12, 12, 245], [308, 12, 215], [540, 12, 300], [665, 190, 230], [250, 367, 250], [315, 550, 248], [582, 550, 300], [178, 728, 258], [453, 728, 250]] },
   tiles: { id: 'roof_tiles', mean: [.90, .90, .90], rough: .80, even: .5, tint: .7 },

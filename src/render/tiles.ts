@@ -29,11 +29,7 @@ export class RenderTiles extends RenderModels {
   protected refresh() {
     this.cells = [...[...this.parts.values()].flatMap(p => p.cells), ...this.fars.values()];
     this.water = [...this.parts.values()].flatMap(p => p.water);
-    const trees: number[] = [];
-    for (const c of this.cells)
-      for (const [n, first, count] of c.runs)
-        if (this.kinds[n].tree) for (let i = first; i < first + count; i++) trees.push(this.spots[i * 6], this.spots[i * 6 + 2]);
-    this.grass?.reset(trees);
+    this.grass?.reset();
   }
   /** the geometry and signs of a tile, on their way to the graphics card one frame before the rest of it */
   geometry(u: Unpacked): Geometry {

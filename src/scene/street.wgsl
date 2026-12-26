@@ -25,7 +25,7 @@ fn streetGround(s0: Sf, i: VO, N: vec3f, dpx: vec3f, dpy: vec3f, gx: vec2f, gy: 
   a = mix(a, sett.a * vec3f(.27, .255, .24) * mix(.86, 1.1, nz) * mix(1.04, .9, patchy), kS);
   r = mix(r, sett.r, kS);
   n = mix(n, sett.n, kS);
-  a = mix(a, gr.a * mix(vec3f(.075, .105, .03), vec3f(.12, .12, .045), nz) * mix(.78, 1.18, vnoise(g * 2.9)), kG);
+  a = mix(a, gr.a * lawn(g, nz), kG);
   r = mix(r, .95, kG);
   n = mix(n, gr.n, kG);
   let track = sst(.35, .65, vnoise(vec2f(f.r * 1.3, patchy * 3.)));

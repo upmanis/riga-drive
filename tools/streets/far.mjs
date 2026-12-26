@@ -1,7 +1,8 @@
 // The tile as seen from more than half a kilometre away.
-import { M, inPoly, norm } from '../geom.mjs';
+import { M, inPoly } from '../geom.mjs';
 import { lowT, spans, waterLevel } from '../terrain.mjs';
 import { PLACE as PL } from '../places.mjs';
+import { farTree } from './greenery.mjs';
 
 const MON = PL.monument;
 
@@ -17,7 +18,7 @@ export function farTile(tile, trees) {
       G = [],
       ground = [
         [0.075, 0.075, 0.078],
-        [0.095, 0.11, 0.04],
+        [0.074, 0.115, 0.027],
         [0.07, 0.095, 0.11],
         [0.25, 0.235, 0.21],
         [0.27, 0.26, 0.24],
@@ -89,25 +90,7 @@ export function farTile(tile, trees) {
         far.polygon([r.map(p => [c[0] + (p[0] - c[0]) * s, c[1] + (p[1] - c[1]) * s])], lid, roof, M.FAR);
       }
     }
-    for (const { x, z, y } of trees) {
-      const w = 3.1,
-        h = 10.5,
-        P = [
-          [0, -w],
-          [w, 0],
-          [0, w],
-          [-w, 0],
-        ].map(([a, b]) => [x + a, y + 6, z + b]),
-        C = [0.15, 0.105, 0.075];
-      for (let i = 0; i < 4; i++) {
-        const a = P[i],
-          b = P[(i + 1) % 4],
-          n = norm([a[0] + b[0] - 2 * x, 1.6, a[2] + b[2] - 2 * z]),
-          V = q => far.vert(q, n, [0, 0], C, M.FAR);
-        far.tri(V(b), V(a), V([x, y + h, z]));
-        far.tri(V(a), V(b), V([x, y + 1.6, z]));
-      }
-    }
+    for (const t of trees) farTree(far, M.FAR, t);
     if (own(MON)) far.box([MON[0] - 1.3, groundH(...MON), MON[1] - 1.3], [2.6, 40, 2.6], [0.42, 0.4, 0.36], M.FAR);
   }
   return far;

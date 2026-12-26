@@ -54,7 +54,9 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `tools/draw-building.mjs`, `tools/draw-bridge.mjs` | Draws a whole building, or a bridge, without the game |
 | `…/detailed/opera/figures.mjs` | Its sculptures: gable relief, winged lions, spirit with a lion, muses with a lyre |
 | `tools/fronts.mjs` | What hand-modelled house fronts share: shopfronts, number plates, and the code that puts fronts in place of plain walls |
-| `tools/props.mjs` | Other models: windows, shopfronts, trees, lamps |
+| `tools/props.mjs` | Other models: windows, shopfronts, lamps |
+| `tools/trees.mjs`, `tools/streets/greenery.mjs` | Trees in May leaf: broad crowns, clipped limes, birches and spruces in three levels of detail, made of sprays of leaves over round clumps; and which of them stands where: by the tags of the map (`leaf_type`, `genus`, `species`), the distance to street and house, and otherwise chance. The second also draws the simple trees of the distance |
+| `src/render/leaves.ts`, `src/scene/leaves.wgsl` | The four pictures of leafy sprays, painted at the start in a worker, and how leaves, bark, clipped hedges and lawns are coloured and lit, with a little wind |
 | `tools/sculpt.mjs`, `tools/carvings.mjs` | Statues, faces and ornament, sculpted in code and turned into models with three levels of detail |
 | `src/signs.json`, `src/signs.ts` | Every shop sign, road sign and number plate, painted at start-up. City code reads the list only through `tools/drawn.mjs` |
 | `src/renderer.ts`, `src/render/`, `src/*.wgsl`, `src/scene/` | Renderer: shadows, one bounce of sunlight, or the shade under a covered sky (`bounce.wgsl`), wet-road reflections, ambient occlusion, sky, automatic exposure, temporal anti-aliasing |
@@ -63,7 +65,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `src/flare.wgsl` | The flare of the lens when the sun is in the picture and not behind a house: a faint star and three reflections. Strongest from the bonnet, none through the eyes of the player. After the LensFlare of [Shaders](https://github.com/shader-effects-inc/shaders) (MIT, the licence is in the file) |
 | `src/beacon.wgsl` | The glow of the blue and red lamps on the police car, over the finished picture. It never gets smaller than a share of the view, so it is seen from far away, also by day; what stands in front hides it |
 | `src/fountain.wgsl`, `src/fountain.ts`, `src/fountainsound.ts`, `src/fountain.json` | The fountain in front of the Riga Congress Centre: its measurements, and its water as drops over the finished picture, like the rain, with the sound of it falling, heard up to 90 m away. Its granite is built by `tools/streets/fountain.mjs` from the same measurements |
-| `src/grass.ts`, `src/grass.wgsl` | Grass blades (to 26 m) and fallen leaves (to 30 m) around the camera. The graphics card makes up each one from its number and the ground map, so nothing is stored or loaded; the TypeScript half picks the square metres in view. Leaves lie under trees and along kerbs. They cast no shadow and are left out of the road mirror |
+| `src/grass.ts`, `src/grass.wgsl` | Grass blades (to 26 m) and dandelions and daisies (to 22 m) around the camera. The graphics card makes up each one from its number and the ground map, so nothing is stored or loaded; the TypeScript half picks the square metres in view. They cast no shadow and are left out of the road mirror |
 | `src/streets.ts`, `tools/streets.mjs` | Lanes and footpaths, cut by tile and joined again in the game |
 | `src/stream.ts`, `src/tile-worker.ts` | Loads and drops tiles around the car; fetching and unpacking happen in two background workers |
 | `src/car.ts`, `src/vehicles.ts` | Tyre physics, suspension, collisions; and how each of the ten models drives, see [Driving other cars](#on-foot-and-driving-other-cars) |

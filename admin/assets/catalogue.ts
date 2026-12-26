@@ -395,26 +395,28 @@ function courier(list: Listed, spec: Spec, bike: Spec): Card {
 }
 
 // ---------- trees ----------
-/** Sizes as tools/steps/furnish.mjs gives them: least, usual and most, across and in height. */
-const GROWN = {
-  street: [[0.75, 0.9], [1, 1.02], [1.25, 1.15]],
-  lime: [[0.92, 0.9], [1, 1.02], [1.08, 1.15]],
-};
+/** Kinds by the start of their names, with their sizes as tools/streets/greenery.mjs gives them: least, usual and most, across and in height. */
+const GROWN: { of: string; name: string; about: string; turned: string; sizes: number[][] }[] = [
+  { of: 'treeLime', name: 'Clipped lime', about: 'In the rows along the streets', turned: 'Along the street', sizes: [[0.58, 0.95], [0.86, 1], [1, 1.05]] },
+  { of: 'treeBirch', name: 'Birch', about: 'In parks', turned: 'Any way, by chance', sizes: [[0.8, 0.92], [0.95, 1.02], [1.1, 1.12]] },
+  { of: 'treeFir', name: 'Spruce', about: 'Where the map has conifers', turned: 'Any way, by chance', sizes: [[0.72, 0.9], [0.93, 1.02], [1.14, 1.15]] },
+  { of: 'tree', name: 'Broad tree', about: 'In parks and streets', turned: 'Any way, by chance', sizes: [[0.75, 0.92], [1, 1.02], [1.25, 1.12]] },
+];
 function tree(list: Listed, id: string): Card {
-  const lime = id.startsWith('treeLime'),
+  const kind = GROWN.find(g => id.startsWith(g.of))!,
     lods = list.meshes[id].lods.length,
-    grown = GROWN[lime ? 'lime' : 'street'];
+    grown = kind.sizes;
   return {
     id,
     group: 'Trees',
-    name: `${lime ? 'Lime' : 'Street tree'} ${+id.at(-1)! + 1}`,
-    about: lime ? 'In the rows along the boulevards' : 'In streets and parks',
+    name: `${kind.name} ${+id.at(-1)! + 1}`,
+    about: kind.about,
     facts: [
       ['Name in the code', id],
-      ['Season', 'Winter, without leaves'],
+      ['Season', 'May, in fresh leaf'],
       ['Size', `${number(grown[0][0] * 100)}–${number(grown[2][0] * 100)} % of the model`],
       ['Height', `${number(grown[0][1] * 100)}–${number(grown[2][1] * 100)} % of that`],
-      ['Turned', 'Any way, by chance'],
+      ['Turned', kind.turned],
       ['In the city', number(list.count[id] ?? 0)],
       ['Triangles', Array.from({ length: lods }, (_, k) => number(triangles(list, [id], k))).join(' · ')],
     ],

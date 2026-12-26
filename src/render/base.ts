@@ -24,6 +24,7 @@ export class RenderBase {
   /** average milliseconds and triangles of each drawing step */ prof: Record<string, number> = {};
   count: Record<string, number> = {};
   /** steps to leave out, for measuring */ skip = new Set<string>();
+  /** the outlines of the four pictures of leaves, see leaves.ts */ protected sprays: number[][][] = [];
   protected names: string[] = [];
   protected tq?: GPUQuerySet;
   protected fu = new Float32Array(FU / 4);
