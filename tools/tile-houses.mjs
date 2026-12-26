@@ -21,6 +21,6 @@ for (const m of detailed.whole) { const b = m.build && blds.find(b => b.id === m
   ownLights.push(...out.lights ?? []); r.forEach((p, i) => addSeg(p, r[(i + 1) % r.length])); collide(out); }
 for (const m of detailed.whole) { const b = m.place && blds.find(b => b.id === m.id); if (b) collide(m.place({ at: cen(clean(b.rings[0])), put, groundH }) ?? {}); }
 KIT.city(houses, partsAll, { DETAIL, HERO: detailed.HERO, KERB, clean, only: b => mine.has(b) }); // the houses next door only count as neighbours
-if (!job.tile) KIT.horizon([X0, Z0, WX, WZ], allBlds, rimT, (x, z) => [[0, 0], [24, 0], [-24, 0], [0, 24], [0, -24]].some(([a, b]) => waterAt(x + a, z + b) !== undefined));
+if (!job.tile) KIT.horizon(allBlds, rimT, (x, z) => [[0, 0], [24, 0], [-24, 0], [0, 24], [0, -24]].some(([a, b]) => waterAt(x + a, z + b) !== undefined));
 return { mesh: plainMesh(mesh), far: plainMesh(farMesh), rest: { insts, segs, circles, segK, cirK, walls: walls.map(w => ({ ...w, b: w.b.key })), anchors: anchors.map(a => ({ ...a, b: a.b.key })), lights: ownLights, shells: KIT.shells }, stats: { buildings: blds.length, houses: KIT.n.houses, windows: KIT.n.windows } };
 }

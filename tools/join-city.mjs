@@ -1,7 +1,7 @@
 // From finished tiles to the files in public/world/. Whatever depends on the neighbours (spacing of lamps, signs, lanes, paths) is worked out tile by tile as well: each step in
 // tools/steps/ gets one tile, and the results of earlier steps for the tiles around it. Here is only the order of the steps, who needs what, and the few things that belong to the whole city:
 // which junctions have lights, which lanes and paths lead somewhere, the list of all kinds of models, and the largest numbers that the game must make room for.
-import { REGION, SIGNS_W, World, signRoom } from './world-files.mjs'; import { AREAS, PLACE as PL, areaAt } from './places.mjs'; import { KERB, NX, NZ, TILE, WX, WZ, X0, Z0, inside, ownerOf } from './shared.mjs'; import { load } from './detailed.mjs'; import { boxOf, passed, wider } from './map-index.mjs'; import { LOOK } from './signage.mjs'; import { get } from './store.mjs'; import { NEAR, spans } from './terrain.mjs';
+import { REGION, SIGNS_W, World, signRoom } from './world-files.mjs'; import { AREAS, PLACE as PL, areaAt } from './places.mjs'; import { KERB, NX, NZ, TILE, WX, WZ, X0, Z0, atEnd, inside, ownerOf } from './shared.mjs'; import { load } from './detailed.mjs'; import { boxOf, passed, wider } from './map-index.mjs'; import { LOOK } from './signage.mjs'; import { get } from './store.mjs'; import { UNIT, spans } from './terrain.mjs';
 import { SIDE, WIDE, isHouse, walkKind } from './steps/walk.mjs'; import { networks, strongest } from './streets.mjs'; import { forCars } from './traffic/open.mjs'; import { junctionsOf } from './traffic/signals.mjs'; import { tramLines } from './trams.mjs';
 const ij = k => k.split(',').map(Number), add = (to, from) => { for (const [k, v] of Object.entries(from ?? {})) to[k] = (to[k] ?? 0) + v; return to; }, sum = results => [...results.values()].reduce((s, r) => add(s, r.meta.stats), {});
 /** Tiles of the same round are never next to each other. */
@@ -10,7 +10,7 @@ const roundOf = k => { const [i, j] = ij(k); return i % 2 + j % 2 * 2; };
 export async function joinCity({ pool, map, built, frame, signs, about, folders, log }) {
   const keys = [...built.keys()].filter(k => k !== 'rim'), known = new Set(keys), ring = k => { const [i, j] = ij(k), out = []; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (known.has((i + a) + ',' + (j + b))) out.push((i + a) + ',' + (j + b)); return out; };
   const part = (results, k, name = 'list') => results.get(k).parts[name], from = (ks, f) => Object.fromEntries(ks.map(k => [k, f(k)]));
-  const atEdge = k => { const [i, j] = ij(k); return !i || !j || i === NX - 1 || j === NZ - 1; };
+  const atEdge = k => atEnd(...ij(k));
   /** a step in which each tile sees what its neighbours did in earlier rounds */ const rounds = async (step, jobOf) => { const done = new Map(); for (let r = 0; r < 4; r++) for (const [k, v] of await pool.run(step, keys.filter(k => roundOf(k) === r), k => jobOf(k, ring(k).filter(q => roundOf(q) < r).map(q => done.get(q))))) done.set(k, v); return done; };
 
   const furnish = await rounds('furnish', (k, before) => ({ marks: part(built, k, 'marks'), around: ring(k).filter(q => q !== k).map(q => part(built, q, 'marks')), before: before.map(r => r.parts.lamps) })); log('furniture', JSON.stringify(sum(furnish)));
@@ -60,7 +60,7 @@ export async function joinCity({ pool, map, built, frame, signs, about, folders,
   const bringing = []; for (const [n, h] of folders) { const m = await load(n); if (m.meshes || m.carvings) bringing.push([n, h]); }
   const models = (await pool.run('models', ['models'], () => ({ names, detailed: bringing }))).get('models'), designs = new Map([...signed].map(([k, r]) => [k, get(r.parts.designs)]));
   log('shared models');
-  const head = { origin: [X0, Z0], size: [WX, WZ], field: [WX * 2, WZ * 2], spawn: { ...spawn, sc }, spawns, tile: TILE, region: REGION, ...models.meta, signs: { ...LOOK, w: SIGNS_W, h: signRoom(designs, NX, NZ) }, names, unit: NEAR.unit, kerb: KERB, monument: PL.monument, rim: rimV, max, trams, ...world.lists() };
+  const head = { origin: [X0, Z0], size: [WX, WZ], boxes: PL.boxes, field: [WX * 2, WZ * 2], spawn: { ...spawn, sc }, spawns, tile: TILE, region: REGION, ...models.meta, signs: { ...LOOK, w: SIGNS_W, h: signRoom(designs, NX, NZ) }, names, unit: UNIT, kerb: KERB, monument: PL.monument, rim: rimV, max, trams, ...world.lists() };
   // the doors keep the plain layout of their corners: laid out as in planes.mjs that file is 14% larger
   for (const [k, l] of [['doors', head.late], ['monument', head.fine]]) l.v = world.put(k, k + '.pack', get((await pool.run('pack-base', [k], () => ({ head: {}, models: models.parts[k], meshes: k === 'doors' ? {} : l.meshes, level: !!process.env.RELEASE }))).get(k).parts.file)); // see World.late in src/world.ts
   world.put('base', 'base.pack', get((await pool.run('pack-base', ['base'], () => ({ head, models: models.parts.data, meshes: head.meshes, level: !!process.env.RELEASE }))).get('base').parts.file)); world.tidy();

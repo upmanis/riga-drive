@@ -73,7 +73,7 @@ async function drive(vite) {
   globalThis.self = { postMessage: m => { const [ok, no] = answers.get(m.id); answers.delete(m.id); if (m.u) ok(m.u); else no(new Error(m.error)); } }; // tile-worker.ts believes it is a worker
   const load = f => vite.ssrLoadModule(`/src/${f}.ts`);
   await planes(load);
-  await load('tile-worker'); const { World } = await load('world'), { Car } = await load('car'), { Traffic } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams'), { Birds } = await load('birds'), { Bikes } = await load('cycle/bikes');
+  await load('tile-worker'); const { World } = await load('world'), { Bounds } = await load('bounds'), { Car } = await load('car'), { Traffic } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams'), { Birds } = await load('birds'), { Bikes } = await load('cycle/bikes');
   steadyRandom();
   const world = await World.load('world/base.pack', () => {}), H = world.head, T = world.T; if (place) { need(H.spawns?.[place], `No start called ${place}: ${Object.keys(H.spawns ?? {}).join(', ')}`); H.spawn = H.spawns[place]; }
   const loose = world.loose = new Loose(world); self.onmessage({ data: { reach: H.names.map(() => [1, 0, 1, 1, false]) } }); // sizes matter only for drawing
@@ -106,7 +106,7 @@ async function drive(vite) {
   // every vehicle needs a longer way to stop on a wet street
   const dry = {}, { PROFILES } = await load('vehicles');
   const map = { ...H, origin: [-5000, -5000], size: [10000, 10000] };
-  const flat = { head: map, groundH: () => 0, field: k => k ? -1 : 5, near() {}, segs: [], circles: [], kinds: {} };
+  const flat = { head: map, groundH: () => 0, field: k => k ? -1 : 5, near() {}, segs: [], circles: [], kinds: {}, bounds: new Bounds([[...map.origin, ...map.size]], T) };
   for (const p of Object.values(PROFILES)) for (const wet of [0, 1]) {
     const c = new Car(flat);
     c.take(p, null, 0, 0, 0);
@@ -120,7 +120,7 @@ async function drive(vite) {
   // the Porsche 911 is the best car: first at 100 km/h, highest top speed, shortest way to stop, and it goes round a bend fastest
   {
     const best = 'porsche911',
-      wide = { ...flat, head: { ...map, origin: [-50000, -50000], size: [100000, 100000] } },
+      wide = { ...flat, head: { ...map, origin: [-50000, -50000], size: [100000, 100000] }, bounds: { on: () => true } },
       idle = { throttle: 0, brake: 0, steer: 0, hand: false };
     const all = Object.values(PROFILES).filter(p => !p.cycle).map(p => {
       const c = new Car(wide);

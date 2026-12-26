@@ -7,7 +7,7 @@
 //   public/world/f_I_J.pack   simple versions of 4 x 4 tiles for the distance
 //   public/world/rim.pack     invented houses around the map
 // Every file: magic, length of the JSON, JSON, then plain arrays, all gzipped; the corners of meshes lie as in planes.mjs. Positions are metres from the tile's own corner, so a tile can be put anywhere.
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { gzipSync, gunzipSync } from 'node:zlib'; import { M } from './geom.mjs'; import { isKit } from './kit-models.mjs'; import { LOW, NEAR } from './terrain.mjs'; import { TILE, WX, WZ, X0, Z0, shelve } from './shared.mjs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { gzipSync, gunzipSync } from 'node:zlib'; import { M } from './geom.mjs'; import { isKit } from './kit-models.mjs'; import { NONE, UNIT, rawLow, rawT } from './terrain.mjs'; import { TILE, WX, WZ, X0, Z0, shelve } from './shared.mjs';
 import { LAID, PLAIN, lay, openCity, pieces } from './planes.mjs';
 export const DIR = new URL('../public/world/', import.meta.url), CELLS = 6, REGION = 4, /** tiles per side of a block of the list; a multiple of REGION. LIST=4 makes small blocks, to test loading them */ BLOCK = +process.env.LIST || 16;
 if (BLOCK % REGION) throw new Error(`LIST must be a multiple of ${REGION}`);
@@ -66,9 +66,9 @@ function cut(P, meshes, list, ox, oz, S) {
 export function packTile({ i, j, meshes, signs, fields, lowRoad, w, h, insts, names, segs, segK, circles, cirK, segL = [], cirL = [], lights, built, streets }) {
   const P = new Pack(), ox = X0 + i * TILE, oz = Z0 + j * TILE, g = cut(P, meshes, numbered(insts, names), ox, oz, TILE / CELLS);
   const G = new Int8Array(TILE * TILE * 16); for (let y = 0, o = 0; y < TILE * 2; y++) for (let x = 0; x < TILE * 2; x++, o += 4) { const s = (Math.min(y, h * 2 - 1) * w * 2 + Math.min(x, w * 2 - 1)) * 5; for (let k = 0; k < 4; k++) G[o + k] = fields[s + k]; } // the last tiles of the map are narrower: their edge is repeated
-  const H = new Int16Array(TILE * TILE), hAt = (x, y) => NEAR.data[Math.min(NEAR.h - 1, oz - NEAR.z + y) * NEAR.w + Math.min(NEAR.w - 1, ox - NEAR.x + x)]; for (let y = 0, o = 0; y < TILE; y++) for (let x = 0; x < TILE; x++, o++) H[o] = hAt(x, y) - (x && y ? hAt(x - 1, y) + hAt(x, y - 1) - hAt(x - 1, y - 1) : x ? hAt(x - 1, y) : y ? hAt(x, y - 1) : 0); // one height per metre, as the difference to what the neighbours before suggest
+  const H = new Int16Array(TILE * TILE), hAt = (x, y) => rawT(ox + x, oz + y); for (let y = 0, o = 0; y < TILE; y++) for (let x = 0; x < TILE; x++, o++) H[o] = hAt(x, y) - (x && y ? hAt(x - 1, y) + hAt(x, y - 1) - hAt(x - 1, y - 1) : x ? hAt(x - 1, y) : y ? hAt(x, y - 1) : 0); // one height per metre, as the difference to what the neighbours before suggest
   // under bridges: the height of the ground, NONE where the deck is less than a metre above it, and metres inside a road in 4 m steps
-  let under = {}; { const L = new Int16Array(TILE * TILE).fill(LOW.NONE); let any = false; for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) { const k = Math.min(NEAR.h - 1, oz - NEAR.z + y) * NEAR.w + Math.min(NEAR.w - 1, ox - NEAR.x + x), v = LOW.data[k]; if (v !== LOW.NONE && NEAR.data[k] - v > LOW.unit) { L[y * TILE + x] = v; any = true; } }
+  let under = {}; { const L = new Int16Array(TILE * TILE).fill(NONE); let any = false; for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) { const v = rawLow(ox + x, oz + y); if (v !== NONE && hAt(x, y) - v > UNIT) { L[y * TILE + x] = v; any = true; } }
     if (any) { const R = new Int8Array(TILE * TILE * 4).fill(-127); if (lowRoad) for (let y = 0; y < h * 2; y++) for (let x = 0; x < w * 2; x++) R[y * TILE * 2 + x] = Math.max(-127, Math.min(127, Math.round(lowRoad[y * w * 2 + x] * 127 / 4))); under = { low: P.add(L), lowRoad: P.add(R) }; } }
   const D = density(i, j, built);
   // the up to 8 strongest lamps of each 8 m square, also those standing in the next tile

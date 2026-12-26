@@ -1,14 +1,14 @@
 // The ground and the colliders of a few tiles, read as if they were one piece. Asking beyond the tiles that were loaded is an error, not a guess.
-import { NX, NZ, RES, TILE, WX, WZ, X0, Z0, heights } from './shared.mjs';
+import { NX, NZ, RES, TILE, WX, WZ, X0, Z0, has, heights, onMap, ownerOf } from './shared.mjs';
 export const ROAD = 0, WATER = 1, BUILDING = 2, /** the road under a bridge */ LOW_ROAD = 3;
-export const tileAt = (x, z) => [Math.min(NX - 1, Math.max(0, Math.floor((x - X0) / TILE))), Math.min(NZ - 1, Math.max(0, Math.floor((z - Z0) / TILE)))];
+export const tileAt = ownerOf;
 /** tiles: Map of 'i,j' → the part `ground` of step tile */
 export function groundOf(tiles) {
   const grid = Array.from({ length: NX * NZ }), S = TILE * 2, Q = TILE * RES, at = (a, b) => { const t = grid[b * NX + a]; if (!t) throw new Error(`the ground of tile ${a},${b} was not loaded`); return t; }; for (const [k, t] of tiles) { const [i, j] = k.split(',').map(Number); grid[j * NX + i] = t; }
-  /** half-metre cell u, v of the map */ const cell = (n, u, v) => { const a = u / S | 0, b = v / S | 0, t = at(a, b); return !t.exact[n] ? -46 : t.exact[n][(v - b * S) * t.core[2] * 2 + u - a * S]; };
+  /** half-metre cell u, v of the map */ const cell = (n, u, v) => { let a = u / S | 0, b = v / S | 0; if (!has(a, b)) { const p = onMap(X0 + (u + .5) / 2, Z0 + (v + .5) / 2, .25); u = (p[0] - X0) * 2 | 0; v = (p[1] - Z0) * 2 | 0; a = u / S | 0; b = v / S | 0; } const t = at(a, b); return !t.exact[n] ? -46 : t.exact[n][(v - b * S) * t.core[2] * 2 + u - a * S]; };
   const samp = (n, x, z) => { const u = Math.min(WX * 2 - 1.001, Math.max(0, (x - X0) * 2 - .5)), v = Math.min(WZ * 2 - 1.001, Math.max(0, (z - Z0) * 2 - .5)), i = u | 0, j = v | 0, a = u - i, b = v - j; return (cell(n, i, j) * (1 - a) + cell(n, i + 1, j) * a) * (1 - b) + (cell(n, i, j + 1) * (1 - a) + cell(n, i + 1, j + 1) * a) * b; };
-  /** is there a building */ const built = (x, z) => { const u = (x - X0) * RES | 0, v = (z - Z0) * RES | 0; if (u < 0 || v < 0 || u >= WX * RES || v >= WZ * RES) return 0; const a = u / Q | 0, b = v / Q | 0, t = at(a, b); return t.mBld[(v - b * Q) * t.core[2] * RES + u - a * Q]; };
-  /** as the game sees it, metres inside: 0 road, 1 grass, 2 water, 3 cobbles; 4: is there a building */ const field = (c, x, z) => { const u = Math.floor((x - X0) * 2), v = Math.floor((z - Z0) * 2); if (u < 0 || v < 0 || u >= WX * 2 || v >= WZ * 2) return -4; const a = u / S | 0, b = v / S | 0, t = at(a, b); return t.fields[((v - b * S) * t.core[2] * 2 + u - a * S) * 5 + c] * 4 / 127; };
+  /** is there a building */ const built = (x, z) => { const u = (x - X0) * RES | 0, v = (z - Z0) * RES | 0; if (u < 0 || v < 0 || u >= WX * RES || v >= WZ * RES) return 0; const a = u / Q | 0, b = v / Q | 0; if (!has(a, b)) return 0; const t = at(a, b); return t.mBld[(v - b * Q) * t.core[2] * RES + u - a * Q]; };
+  /** as the game sees it, metres inside: 0 road, 1 grass, 2 water, 3 cobbles; 4: is there a building */ const field = (c, x, z) => { const u = Math.floor((x - X0) * 2), v = Math.floor((z - Z0) * 2); if (u < 0 || v < 0 || u >= WX * 2 || v >= WZ * 2) return -4; const a = u / S | 0, b = v / S | 0; if (!has(a, b)) return -4; const t = at(a, b); return t.fields[((v - b * S) * t.core[2] * 2 + u - a * S) * 5 + c] * 4 / 127; };
   return { samp, built, field, ...heights(samp, ROAD) };
 }
 /** Walls and posts, without those that only count under a bridge, or with low without those that only count on it. tiles: Map of 'i,j' → the part `near` of step solid. near(x, z): what is within 4 m, [x0, z0, x1, z1] or [x, z, radius]. */

@@ -61,7 +61,7 @@ export class Car {
   /** After each step: not off the map, not into the canal, and where to come back to. */
   settled(dt: number, au: number) {
     const g = this.wld;
-    const O = g.head.origin, S = g.head.size, m = EDGE; if (this.x < O[0] + m || this.x > O[0] + S[0] - m || this.z < O[1] + m || this.z > O[1] + S[1] - m) { this.x = clamp(this.x, O[0] + m, O[0] + S[0] - m); this.z = clamp(this.z, O[1] + m, O[1] + S[1] - m); this.vx *= .5; this.vz *= .5; }
+    if (!g.bounds.on(this.x, this.z, EDGE)) { [this.x, this.z] = g.bounds.hold(this.x, this.z, EDGE); this.vx *= .5; this.vz *= .5; }
     this.wetT = g.field(2, this.x, this.z, this.y) > .4 ? this.wetT + dt : 0; if (this.wetT > .9) this.reset(); // drove into the canal
     this.safeT += dt; if (this.safeT > 1 && g.field(0, this.x, this.z, this.y) > 1.5 && au < 25 && this.slip < .15) { this.safe = [this.x, this.z, this.yaw, this.y]; this.safeT = 0; } this.hit *= Math.exp(-dt * 6); this.scrape *= Math.exp(-dt * 11);
   }
