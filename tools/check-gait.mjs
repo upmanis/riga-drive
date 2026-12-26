@@ -1,21 +1,42 @@
 // How people walk, part of tools/check-game.mjs: every way of walking at every speed, one cycle each.
-// No joint may jerk, a foot that stands may not slide, and no sole may sink into the ground.
+// No joint may jerk, a foot that stands may not slide, and no sole may sink into the ground; the same for the manners of src/human/manner.ts.
 const N = 240,
   /** the heel and the ball of a foot, seen from the ankle, and the height of the ankle, m */ SOLE = [-0.05, 0.125],
   HIGH = 0.085,
-  ANKLE = 33;
+  ANKLE = 33,
+  /** steps in a minute that people take on a pavement */ STEPS = [84, 134];
 
-/** @param body src/body.ts @param Person of src/crowd.ts */
-export function gaits({ body, Person, need }) {
+/** @param body src/body.ts @param Person of src/crowd.ts @param mannerOf of src/human/manner.ts */
+export function gaits({ body, Person, mannerOf, need }) {
   const { LOOKS, PLANT, pose, stride } = body,
     woman = LOOKS.findIndex(l => l.woman);
   let jerk = 0,
     slide = 0;
-  for (const variant of [0, woman])
+  // `nimble` decides the manner, from tired to in a hurry; without one, they walk as recorded
+  const quickest = [];
+  for (const nimble of [0, 1.06, 1.15, 1.35, 1.64]) {
+    const cadence = [];
+    for (const variant of [0, woman])
+      for (const way of [0, 1, 2]) {
+        if (!nimble) continue;
+        const p = Object.assign(new Person(), { variant, way, nimble, scale: variant ? 0.95 : 1.02 });
+        p.manner = mannerOf(p);
+        p.v = p.pace;
+        const steps = (p.v / stride(p)) * 120,
+          told = `${steps.toFixed(0)} steps a minute at ${p.v.toFixed(2)} m/s`;
+        cadence.push(steps);
+        need(steps > STEPS[0] && steps < STEPS[1], `${LOOKS[variant].name}, walk ${way}, takes ${told}`);
+      }
+    if (nimble) quickest.push(cadence.reduce((a, b) => a + b) / cadence.length);
+  }
+  need(quickest.at(-1) > quickest[0] * 1.2, 'Somebody in a hurry steps hardly quicker than somebody tired');
+  for (const [variant, nimble] of [0, woman].flatMap(k => [0, 1.06, 1.35, 1.64].map(n => [k, n])))
     for (const way of [0, 1, 2])
-      for (const v of [0.5, 1, 1.2, 1.4, 1.6, 1.9, 2.3, 3, 4.5]) {
-        const p = Object.assign(new Person(), { variant, way, v, scale: 1, yaw: 0, time: 5 }),
-          who = `${LOOKS[variant].name}, walk ${way}, ${v} m/s`,
+      for (const v of nimble ? [0.5, 0.9, 1.35, 1.7, 2.1, 2.5] : [0.5, 1, 1.2, 1.4, 1.6, 1.9, 2.3, 3, 4.5]) {
+        const p = Object.assign(new Person(), { variant, way, v, scale: 1, yaw: 0, time: 5, nimble: nimble || 1.3 });
+        if (nimble) p.manner = mannerOf(p);
+        const
+          who = `${LOOKS[variant].name}, walk ${way}, ${v} m/s${nimble ? `, manner ${nimble}` : ''}`,
           far = stride(p) / N,
           seen = [];
         let slid = 0,
@@ -53,5 +74,9 @@ export function gaits({ body, Person, need }) {
         slide = Math.max(slide, rate);
         need(rate < 0.12, `Feet slide by ${(rate * 100).toFixed(0)} % of the way: ${who}`);
       }
-  return `feet slide at most ${(slide * 100).toFixed(1)} % of the way, joints jerk ${jerk.toFixed(1)} cm`;
+  // two people do not swing their arms alike, and neither do the two arms of one
+  const swing = [1, 0.97, 1.03].map(scale => mannerOf(Object.assign(new Person(), { scale, nimble: 1.35 })).arms).flat();
+  need(new Set(swing.map(a => a.toFixed(3))).size === swing.length, 'People swing all their arms alike');
+  const steps = quickest.map(q => q.toFixed(0)).join(', ');
+  return `feet slide at most ${(slide * 100).toFixed(1)} % of the way, joints jerk ${jerk.toFixed(1)} cm; ${steps} steps a minute from tired to in a hurry`;
 }

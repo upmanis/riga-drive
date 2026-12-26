@@ -7,7 +7,7 @@ const DT = 1 / 120,
 /** @param step moves the rest of the game by DT and, every fourth time, makes a picture */
 export function walkAbout({ player, crowd, car, step, need }) {
   const me = crowd.me,
-    feet = crowd.steps.feet,
+    feet = me.steps.feet,
     go = (sec, right, ahead, run, yaw, each) => {
       for (let k = 0; k < sec * 120; k++) {
         player.step(DT, right, ahead, run, yaw(k / 120));
