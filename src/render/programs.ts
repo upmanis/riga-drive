@@ -30,7 +30,7 @@ import { GrassDraw } from '../grass';
 import { FIELD, LAND } from '../world';
 import { TALL, layerInks, paintSigns } from '../signs';
 import { inks, posterInks } from '../citysigns';
-import { HDR, D, SH } from './types';
+import { HDR, D, SH, TREE } from './types';
 import { RenderBase } from './base';
 import { BirdsDraw } from './birds';
 import { Glints } from './glints';
@@ -139,7 +139,7 @@ export class RenderPrograms extends RenderBase {
       { arrayStride: 4, stepMode: 'instance', attributes: [attr(5, 0, 'uint32')] },
     ];
     const lay = (g: GPUBindGroupLayout) => d.createPipelineLayout({ bindGroupLayouts: [g, this.L.view] }),
-      dp = (mask: '' | 'Mask' | 'Twig' | 'Half', sh: boolean) =>
+      dp = (mask: '' | 'Mask' | 'Twig' | 'Half', sh: boolean, from = -99, to = 1e5) =>
         d.createRenderPipelineAsync({
           layout: lay(this.L.depth),
           vertex: { module: scene, entryPoint: !mask ? 'vsDepth' : mask === 'Mask' ? 'vsMask' : 'vsTwig', buffers },
@@ -147,7 +147,7 @@ export class RenderPrograms extends RenderBase {
             ? {
                 module: scene,
                 entryPoint: mask === 'Mask' ? 'fsMask' : 'fsTwig',
-                constants: mask === 'Mask' ? {} : { BOOST: mask === 'Half' ? 0.35 : sh ? -0.15 : 0, EDGES: sh ? 0 : 1 },
+                constants: mask === 'Mask' ? {} : { BOOST: mask === 'Half' ? 0.35 : sh ? -0.15 : 0, EDGES: sh ? 0 : 1, FROM: from, TO: to },
                 targets: [],
               }
             : undefined,
@@ -189,7 +189,9 @@ export class RenderPrograms extends RenderBase {
           mp('back', false, 'Car'),
           mp('none', false, 'Car'),
           mp('back', false, 'Carved'),
-          dp('Twig', false),
+          dp('Twig', false, -99, TREE[0]),
+          dp('Twig', false, TREE[0], TREE[1]),
+          dp('Twig', false, TREE[1]),
           dp('Twig', true),
           dp('Half', true),
         ].map(step),
@@ -204,7 +206,9 @@ export class RenderPrograms extends RenderBase {
           this.P.mainCar,
           this.P.mainMCar,
           this.P.mainCarved,
-          this.P.preT,
+          this.P.preT0,
+          this.P.preT1,
+          this.P.preT2,
           this.P.shT,
           this.P.shH,
         ] = l;

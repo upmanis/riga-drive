@@ -84,6 +84,10 @@ export interface Lod {
   wood: number;
   half: number;
 }
+/** metres up to which trees have full and middle detail */
+export const TREE = [38, 150];
+/** metres over which a tree passes from one detail to the next, leaf by leaf: both are drawn there, see fsTwig in scene/model.wgsl */
+export const BLEND = 7;
 /** a model and how it is drawn: full detail up to `far` metres, middle up to `mid`, simplest up to `max`; `facing` models lie flat on a wall and cannot be seen from behind it */
 export interface Kind {
   name: string;

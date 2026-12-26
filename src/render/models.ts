@@ -1,7 +1,7 @@
 // The shared models of the city: one buffer for all, their levels of detail, and those that come later.
 import type { World } from '../world';
 import { norm } from '../math';
-import { undo, type Lod, type Kind, INST, FARS, MODELS } from './types';
+import { undo, type Lod, type Kind, INST, FARS, MODELS, TREE } from './types';
 import { RenderPrograms } from './programs';
 
 export class RenderModels extends RenderPrograms {
@@ -123,8 +123,8 @@ export class RenderModels extends RenderPrograms {
         name: k,
         rough: !!H.fine?.meshes[k],
         lods: [...(H.fine?.meshes[k]?.map(room) ?? []), ...(H.meshes[k]?.map((m, level) => lod(m, tree, level)) ?? H.late!.meshes[k].map(room))],
-        far: tree ? 34 : carved ? 13 : 60,
-        mid: tree ? 150 : 28,
+        far: tree ? TREE[0] : carved ? 13 : 60,
+        mid: tree ? TREE[1] : 28,
         max: carved ? 420 : k.startsWith('win') ? 650 : 900,
         mask: tree || car,
         clear: /^tr[olr]_/.test(k),

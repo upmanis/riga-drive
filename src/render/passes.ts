@@ -1,7 +1,7 @@
 // Chooses what one drawing step has to draw, asks what is hidden, and draws the city once for the camera, a shadow or the mirror.
 import type { TrafficView } from '../traffic';
 import { boxVisible, norm, planes, type M4, type V3 } from '../math';
-import type { View, Lod, Cell, Draw } from './types';
+import { BLEND, type View, type Lod, type Cell, type Draw } from './types';
 import { seenWater, type SeenWater } from './mirror';
 import { RenderTiles } from './tiles';
 
@@ -46,10 +46,14 @@ export class RenderPasses extends RenderTiles {
         if (off[n] || near > max) continue;
         const last = k.lods.length - 1,
           max2 = max * max,
-          far = refl ? -1 : sh ? (slot > 2 ? -1 : Math.min(25, k.far)) : k.far,
+          /* the shadow of a tree must not change its shape where one sees it well: the sharpest map shows none that comes from further away */
+          far = refl ? -1 : sh ? (k.tree ? [48, 40, -1][slot - 2] : slot > 2 ? -1 : Math.min(25, k.far)) : k.far,
           mid = refl || sh ? (k.tree ? 90 : -1) : k.mid,
           far2 = far < 0 ? -1 : far * far,
-          mid2 = mid < 0 ? -1 : mid * mid;
+          mid2 = mid < 0 ? -1 : mid * mid,
+          soft = k.tree && !refl && !sh,
+          far3 = soft ? (far - BLEND) ** 2 : 1e12,
+          mid3 = soft ? (mid - BLEND) ** 2 : 1e12;
         for (let i = from, e = from + count; i < e; i++) {
           const o = i * 6,
             X = S[o],
@@ -70,6 +74,7 @@ export class RenderPasses extends RenderTiles {
             continue;
           const l = q <= far2 && !k.rough ? 0 : Math.min(last, q <= mid2 ? 1 : 2);
           k.pick[l][k.got[l]++] = i;
+          if (l < last && q > (l ? mid3 : far3)) k.pick[l + 1][k.got[l + 1]++] = i;
         }
       }
     }
@@ -187,7 +192,7 @@ export class RenderPasses extends RenderTiles {
       };
       for (const { k, l, at, n } of list)
         if (k.tree) {
-          pipe(!mask ? a + (colour ? k.pipe : '') : colour ? b + k.pipe : a + (half ? 'H' : 'T'));
+          pipe(!mask ? a + (colour ? k.pipe : '') : colour ? b + k.pipe : a + (half ? 'H' : 'T') + (sh ? '' : k.lods.indexOf(l)));
           if (mask) draw(l, n, at, l.wood, half && l === k.lods[0] ? l.half : l.n - l.wood);
           else draw(l, n, at, 0, l.wood);
         } else if (k.mask === mask) {
