@@ -1,12 +1,12 @@
-import { clamp } from './math'; import { openPack, type Unpacked } from './tile-worker'; import type { Tile } from './stream'; import type { Look } from './citysigns'; import { Streets } from './streets'; import type { Door, Spec } from './traffic'; import type { Line, TramInfo } from './trams'; import type { Loose } from './loose'; import { Parked } from './parked';
+import { Bounds, type Box } from './bounds'; import { clamp } from './math'; import { openPack, type Unpacked } from './tile-worker'; import type { Tile } from './stream'; import type { Look } from './citysigns'; import { Streets } from './streets'; import type { Door, Spec } from './traffic'; import type { Line, TramInfo } from './trams'; import type { Loose } from './loose'; import { Parked } from './parked';
 export interface MeshRef { v: number; nv: number; i: number; ni: number; d?: number }
 interface Late { v: string; meshes: Record<string, MeshRef[]> }
 interface Head {
-  origin: [number, number]; size: [number, number]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; /** height steps per metre */ unit: number; monument: [number, number];
+  origin: [number, number]; size: [number, number]; /** the parts of the map; without them it is one rectangle */ boxes?: Box[]; spawn: { x: number; z: number; yaw: number }; spawns?: Record<string, { x: number; z: number; yaw: number }>; kerb: number; /** height steps per metre */ unit: number; monument: [number, number];
   /** metres per tile, tiles per side of a distant region, per side of a block of the list of files, and the blocks there are, each with its version */ tile: number; region: number; block: number; blocks: Record<string, string>; rim: string; /** the most that one tile holds */ max: { inst: number; cells: number; segs: number; circles: number; lights: number; rim: number };
   names: string[]; meshes: Record<string, MeshRef[]>; signs?: Look; /** the other cars */ traffic?: { cars: Spec[]; /** front doors of each model that has them */ doors?: Record<string, Door>; tram?: TramInfo }; /** the tram lines, see tools/trams.mjs */ trams?: Line[];
   /** models that come after the start, from doors.pack: `v` is its version, the places are those in that file */ late?: Late; /** the finest version of a model, from monument.pack; `meshes` above has the simpler ones, drawn until it is here */ fine?: Late;
-  /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean; trim?: boolean }>;
+  /** drawing distances of single models */ cfg?: Record<string, { far: number; mid: number; max: number; shadow?: boolean; trim?: boolean; tree?: boolean }>;
 }
 /** in `high`: the wall around a parked car, whose shape says how high it is */ export const CAR = 35;
 const CELL = 8; /** a car or a person this far below the deck of a bridge is under it, not on it */ export const UNDER = 1.6;
@@ -16,13 +16,13 @@ export const FIELD = 3072; /** the same for the heights */ export const LAND = 1
 export class World {
   segGrid = new Map<number, number[]>(); cirGrid = new Map<number, number[]>(); segs: Float32Array; circles: Float32Array; kinds: { segs: Uint8Array; circles: Uint8Array };
   /** how high they stand over the ground, in tenths of a metre: 0 as high as a house, CAR a parked car */ high: { segs: Uint8Array; circles: Uint8Array };
-  fields = new Int8Array(FIELD * FIELD * 4); /** height of the road surface above sea level, one point per metre, laid out like the fields */ terrain = new Int16Array(LAND * LAND); T: number; private put_ = new Map<string, [Map<number, number[]>, number, number][]>(); private period: [number, number]; /** lanes and footpaths */ streets = new Streets(); private there = new Set<number>();
+  fields = new Int8Array(FIELD * FIELD * 4); /** height of the road surface above sea level, one point per metre, laid out like the fields */ terrain = new Int16Array(LAND * LAND); T: number; private put_ = new Map<string, [Map<number, number[]>, number, number][]>(); private period: [number, number]; /** lanes and footpaths */ streets = new Streets(); private there = new Set<number>(); /** where the map ends */ bounds: Bounds;
   /** What lies under the bridges, by tile: height of the ground there, one point per metre (NONE where no deck is above), and metres inside a road, two points per metre */ private low = new Map<number, { land: Int16Array; road: Int8Array }>(); /** walls and posts that only count on a deck (1) or only under it (2), and the height of that deck */ private levels = { segs: new Map<number, [number, number]>(), circles: new Map<number, [number, number]>() };
   /** repeat: for tests, the city set down again and again in both directions */
   constructor(public head: Head, public buf: ArrayBuffer, public base: number, public repeat?: [number, number]) {
     const m = head.max; this.T = head.tile; this.segs = new Float32Array(36 * m.segs * 4); this.circles = new Float32Array(36 * m.circles * 3); this.kinds = { segs: new Uint8Array(36 * m.segs), circles: new Uint8Array(36 * m.circles) };
     this.high = { segs: new Uint8Array(36 * m.segs), circles: new Uint8Array(36 * m.circles) };
-    this.period = [Math.floor(head.size[0] / this.T), Math.floor(head.size[1] / this.T)]; if (repeat) { const s = this.period.map(n => n * this.T); head.origin = [head.origin[0] - (repeat[0] >> 1) * s[0], head.origin[1] - (repeat[1] >> 1) * s[1]]; head.size = [s[0] * repeat[0], s[1] * repeat[1]]; }
+    this.period = [Math.floor(head.size[0] / this.T), Math.floor(head.size[1] / this.T)]; if (repeat) { const s = this.period.map(n => n * this.T); head.origin = [head.origin[0] - (repeat[0] >> 1) * s[0], head.origin[1] - (repeat[1] >> 1) * s[1]]; head.size = [s[0] * repeat[0], s[1] * repeat[1]]; } this.bounds = new Bounds(!repeat && head.boxes || [[...head.origin, ...head.size]], this.T);
   }
   static async load(url: string, progress: (f: number) => void, repeat?: [number, number]): Promise<World> {
     const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok || !r.body) throw new Error(`Could not load the city (${r.status})`);

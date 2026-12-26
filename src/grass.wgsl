@@ -9,12 +9,13 @@ fn clearOfCar(p: vec2f) -> bool { let q = p - F.car.xz; let c = cos(F.car.w); le
 struct Bit { w: vec3f, n: vec3f, c: vec3f, on: bool };
 fn blade(v: u32, inst: u32) -> Bit {
   var o: Bit; let id = v / 5u; let k = v % 5u; let P = patches[inst].at; let h = rnd(P, id); let g = P + h.xy; let d = distance(g, F.cam.xz); let f = ground(g); let nz = vnoise(g * .23) * .6 + vnoise(g * .9 + 7.) * .4;
-  let many = 520. * exp(-d / 11.) * sst(FAR, FAR * .6, d); let grow = sat((many - f32(id)) / (many * .25 + 1.)) * sst(.02, .22, min(f.g + (nz - .5) * .3, -f.r)); if (grow <= .02 || f.b > -.4 || !clearOfCar(g)) { return o; }
+  let many = 520. * exp(-d / 11.) * sst(FAR, FAR * .6, d); let grow = sat((many - f32(id)) / (many * .25 + 1.)) * sst(.02, .22, min(f.g + (nz - .5) * .3, max(-f.r, f.r - 1.))); if (grow <= .02 || f.b > -.4 || !clearOfCar(g)) { return o; }
   let h2 = rnd(P, id + 5000u); let tall = mix(.045, .105, h.z) * mix(.7, 1.45, vnoise(g * 1.7 + 3.)) * grow; let a = h.w * 6.2832; let side = vec2f(cos(a), sin(a)); let lean = vec2f(-side.y, side.x) * (h2.x * .8 + .1) * tall; let wide = (.0035 + d * .0006) * (.7 + .6 * h2.y);
   let gust = (sin(F.cam.w * 1.7 + g.x * .8 + g.y * .5) + sin(F.cam.w * 3.1 + h.z * 6.)) * .06 * tall; let t = select(select(1., .55, k < 4u), 0., k < 2u); let s = select(select(0., .8, k < 4u), 1., k < 2u) * select(-1., 1., (k & 1u) == 0u);
   o.w = vec3f(g.x, floorAt(g, f.r) - .012 + tall * t * (1. - .25 * h2.x * t), g.y); let off = side * s * wide + (lean + vec2f(gust)) * t * t; o.w += vec3f(off.x, 0., off.y);
   o.n = normalize(vec3f(-side.y * .35 + side.x * s * .3, 1., side.x * .35 + side.y * s * .3)); let dry = step(.88, h2.z); // mostly the light of the lawn itself, so that blades and ground melt into each other
-  o.c = mix(vec3f(.075, .105, .03), vec3f(.12, .12, .045), nz) * mix(.78, 1.18, vnoise(g * 2.9)) * mix(.5, 1.45, t) * mix(.8, 1.2, h2.w); o.c = mix(o.c, vec3f(.2, .165, .085) * mix(.6, 1.1, t), dry * .8); o.on = true; return o; }
+  o.c = mix(vec3f(.075, .105, .03), vec3f(.12, .12, .045), nz) * mix(.78, 1.18, vnoise(g * 2.9)) * mix(.5, 1.45, t) * mix(.8, 1.2, h2.w); if (inStrip(g)) { o.c = meadow(g, nz) * mix(.8, 1.16, vnoise(g * 2.9)) * mix(.5, 1.45, t) * mix(.8, 1.2, h2.w); if (f.a > -2. && h.w > .22) { o.on = false; return o; } } // few blades in a wood
+  o.c = mix(o.c, vec3f(.2, .165, .085) * mix(.6, 1.1, t), dry * .8); o.on = true; return o; }
 const LEAF = array<vec2f, 6>(vec2f(0., -.5), vec2f(.3, -.24), vec2f(.36, .1), vec2f(0., .5), vec2f(-.36, .1), vec2f(-.3, -.24));
 fn leaf(v: u32, inst: u32) -> Bit {
   var o: Bit; let id = v / 6u; let P = patches[inst]; let h = rnd(P.at, id + 9000u); let h2 = rnd(P.at, id + 14000u); let g = P.at + h.xy; let d = distance(g, F.cam.xz); let q = unpack4x8unorm(P.leaves); let f = ground(g);

@@ -130,6 +130,8 @@ export interface Cell {
 export const TILES = DYN,
   DIST = TILES + 37,
   FARS = 1200,
+  /** questions about hidden squares that a graphics card takes at once; squares beyond that count as seen */
+  QUERIES = 4096,
   MODELS = DIST + FARS;
 export interface Draw {
   k: Kind;

@@ -51,6 +51,7 @@ function layer(g: G, id: string, k: number, w: number, h: number) {
   else if (id === 'lv') { // number plate of a car: blue band, black rim, white LV. Band and rim run on past the plate, so that no ground shows outside the rim
     if (!k) g.fillRect(-PAD, -PAD, w * .1 + PAD, h + 2 * PAD); else if (k === 1) { const e = PAD + 4.5; for (const y of [-PAD, h + PAD - e]) g.fillRect(-PAD, y, w + 2 * PAD, e); for (const x of [-PAD, w + PAD - e]) g.fillRect(x, -PAD, e, h + 2 * PAD); }
     else { g.font = `700 ${h * .26}px Arial`; g.textAlign = 'center'; g.fillText('LV', w * .055, h * .74); } }
+  else if (id === 'limit') { if (k < 2) disc(m, m, (k ? .74 : .97) * m); }
   else if (id === 'priority') box(.12, .12, .76, .76);
   else if (id === 'oneway') { const s = 30, y = h * .32; line(s, [m, h * .84], [m, y]); g.beginPath(); g.moveTo(m, y - s * 2.1); g.lineTo(m + s * 1.3, y); g.lineTo(m - s * 1.3, y); g.fill(); }
   else if (id === 'crossing') { // a man on the stripes, in a white triangle
