@@ -51,3 +51,13 @@ const some = what => (x, z) => {
 export const lowT = some('low'), overT = some('over');
 /** Is this under the deck of a road bridge, or on it: the deck lies well above the ground? */ export const spans = (x, z) => { const l = lowT(x, z); return l !== undefined && groundT(x, z) - l > 1.5; };
 /** Level of the canal and the ponds, by the key of their outline in readOsm. */ export const waterLevel = key => H.water[key] ?? 0;
+/** the sheet of the city, the first in the file */ export const CITY = near;
+/** What belongs in data/terrain.bin, unpacked, if the heights in CITY are changed to these metres and all else stays; for tools/mend-ground.mjs. */
+export function repack(metres) {
+  const { w, h } = H.near,
+    o = Int16Array.from(metres, v => Math.round(v * H.unit)),
+    d = new Int16Array(w * h);
+  for (let j = 0, k = 0; j < h; j++)
+    for (let i = 0; i < w; i++, k++) d[k] = o[k] - (i && j ? o[k - 1] + o[k - w] - o[k - w - 1] : i ? o[k - 1] : j ? o[k - w] : 0);
+  return Buffer.concat([Buffer.from(d.buffer), raw.subarray(d.byteLength)]);
+}

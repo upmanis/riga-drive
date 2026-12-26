@@ -8,6 +8,7 @@ import { highway } from './streets/highway.mjs';
 import { lampsAndTrees } from './streets/lamps.mjs';
 import { airfield } from './streets/airfield.mjs';
 import { walls } from './streets/walls.mjs';
+import { drops } from './streets/drops.mjs';
 import { furniture } from './streets/furniture.mjs';
 import { fountain, paved } from './streets/fountain.mjs';
 import { apronThings } from './streets/apron-things.mjs';
@@ -100,6 +101,7 @@ export function buildTile(job, ground, houses, low, bridges = {}) {
   if (job.tile) highway(onStreets, strip, levelOf);
   fountain(tile);
   apronThings(tile);
+  drops(tile);
 
   // ---------- spawn: Brīvības bulvāris / Raiņa bulvāris, facing the monument ----------
   const spawnAt = [];

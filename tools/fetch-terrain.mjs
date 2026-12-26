@@ -5,6 +5,7 @@
 // tools/join-terrain.mjs adds to it. Reads twenty files for the city, 3.2 GB, and four to twenty for another box. Downloads each once, to node_modules/.cache/lidar or the folder in LIDAR. HOLD=file.json leaves out every tenth point and keeps some of them there, for tools/check-terrain.mjs.
 import { deckHeights } from './folded.mjs';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'; import { Readable } from 'node:stream'; import { pipeline } from 'node:stream/promises'; import { fileURLToPath } from 'node:url'; import { deflateRawSync } from 'node:zlib';
+import { mend } from './mend-ground.mjs';
 import { nearAirfield, paintAirfield } from './airfield.mjs'; import { heaps } from './airfield-heaps.mjs'; import { PLACE as PL } from './places.mjs'; import { CAR, mergeOsm, readOsm } from './osm.mjs'; import { roadW } from './roads-width.mjs'; import { closeAbutments, closeRoads } from './abutments.mjs'; import { evenSteps, levelShoulders, smoothJoints } from './road-steps.mjs';
 const BOX = +(process.env.BOX ?? 0), [BX, BZ, BW, BH] = PL.boxes[BOX], WEB = 'https://s3.storage.pub.lvdc.gov.lv/lgia-opendata/las/', DIR = process.env.LIDAR || fileURLToPath(new URL('../node_modules/.cache/lidar', import.meta.url)), UNIT = 256, KERB = .12;
 
@@ -134,6 +135,7 @@ if (BOX) { // for tools/join-terrain.mjs
 const far = fs.map((s, q) => fc[q] ? s / fc[q] : 0), fok = Uint8Array.from(fc, c => c > 20 ? 1 : 0); close(far, fok, F.w, F.h);
 
 // ---------- write ----------
+if (!BOX) console.log('ground mended', mend({ T, X, Z, W, D }), 'm²'); // data/ground-repairs.json, all in the city
 const pack = (t, w) => { const q = Int16Array.from(t, v => Math.max(-32768, Math.round(v * UNIT))), o = new Int16Array(q.length); for (let k = 0; k < q.length; k++) { const i = k % w, j = (k - i) / w; o[k] = q[k] - (i && j ? q[k - 1] + q[k - w] - q[k - w - 1] : i ? q[k - 1] : j ? q[k - w] : 0); } return Buffer.from(o.buffer); };
 const bin = deflateRawSync(Buffer.concat([pack(T, W), pack(far, F.w), pack(lowG, W), pack(over, W)]), { level: 9 }); writeFileSync(new URL('../data/terrain.bin', import.meta.url), bin);
 writeFileSync(new URL('../data/terrain.json', import.meta.url), JSON.stringify({ source: 'Latvian Geospatial Information Agency (LĢIA), airborne laser scan of 2016, open data, CC BY 4.0, https://www.lgia.gov.lv/en/atvertie-dati', heights: 'metres above sea level, LAS-2000.5', unit: UNIT, near: { x: X, z: Z, step: 1, w: W, h: D }, far: F, water: Object.fromEntries(wet.map((a, k) => [a.key, level[k]])) }, null, 1) + '\n');
