@@ -1,6 +1,8 @@
-// What stands round an aircraft on the apron: tug, belt loader, baggage tractor and carts, stairs, catering lorry, tanker, bus, ground power unit, cones and chocks.
+// What stands round an aircraft on the apron: tug, belt loader, baggage tractor and carts, stairs, catering lorry, tanker, bus, ground power unit, cones
+// and chocks.
 // The sizes are those of common makes, nobody's in particular. The origin is on the ground under the middle, +z is forwards.
-import { BLACK, DARK, GLASS, LENS, Mesh, STEEL, TAU, add, both, box, face, flat, join, lid, metal, mirrored, mix, norm, paint, pipe, rod, rounded, skin, sub, tube, turned, wheel } from './kit.mjs';
+import { BLACK, DARK, GLASS, LENS, Mesh, STEEL, TAU, add, both, box, face, flat, join, lid, metal, mirrored, mix, norm, paint, pipe, rod, rounded, skin,
+  sub, tube, turned, wheel } from './kit.mjs';
 
 const WHITE = paint('#eceeee'),
   YELLOW = paint('#e6b21e'),
@@ -28,7 +30,8 @@ function block(m, pts, x0, x1, mat, { glass = [], cap = mat } = {}) {
     if (g) {
       const [, a, b, e = 0.08] = g, // from a to b along this side
         P = t => [mix(p[0], q[0], t), mix(p[1], q[1], t)];
-      face(m, [[x0 + e, ...P(a).reverse()], [x1 - e, ...P(a).reverse()], [x1 - e, ...P(b).reverse()], [x0 + e, ...P(b).reverse()]].map(v => add(v, n.map(k => k * 0.008))), GLASS, n);
+      face(m, [[x0 + e, ...P(a).reverse()], [x1 - e, ...P(a).reverse()], [x1 - e, ...P(b).reverse()],
+        [x0 + e, ...P(b).reverse()]].map(v => add(v, n.map(k => k * 0.008))), GLASS, n);
     }
   });
   face(m, pts.map(([z, y]) => [x1, y, z]), cap, [1, 0, 0]);
@@ -65,8 +68,10 @@ const mirrors = (m, x, y, z, q) => {
     box(h, [x + 0.12, y - 0.25, z + 0.07], [x + 0.3, y + 0.14, z + 0.15], BLACK);
   });
 };
-const lamps = (m, x, y, z, w = 0.22, h = 0.14) => both(m, k => face(k, [[x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z]], LAMP, [0, 0, 1]));
-const tails = (m, x, y, z, w = 0.12, h = 0.24) => both(m, k => face(k, [[x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z]], RED, [0, 0, -1]));
+const lamps = (m, x, y, z, w = 0.22, h = 0.14) => both(m, k => face(k,
+  [[x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z]], LAMP, [0, 0, 1]));
+const tails = (m, x, y, z, w = 0.12, h = 0.24) => both(m, k => face(k,
+  [[x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z]], RED, [0, 0, -1]));
 /** A railing through points on the floor. */
 function rail(m, pts, h, q, mat = ZINC) {
   if (q === 2) return;
@@ -96,12 +101,15 @@ function tug(q) {
     both(m, h => { // arches over the wheels
       for (const z of [1.62, -1.62]) {
         const N = q ? 6 : 14;
-        skin(h, Array.from({ length: N + 1 }, (_, i) => [0.53, 0.66].map(r => [1.226, 0.5 + Math.sin((i / N) * Math.PI) * r, z + Math.cos((i / N) * Math.PI) * r])), BLACK);
-        skin(h, Array.from({ length: N + 1 }, (_, i) => [0, 0.56].map(r => [1.224, 0.5 + Math.sin((i / N) * Math.PI) * r, z + Math.cos((i / N) * Math.PI) * r])), DARK);
+        skin(h, Array.from({ length: N + 1 }, (_, i) => [0.53,
+          0.66].map(r => [1.226, 0.5 + Math.sin((i / N) * Math.PI) * r, z + Math.cos((i / N) * Math.PI) * r])), BLACK);
+        skin(h, Array.from({ length: N + 1 }, (_, i) => [0, 0.56].map(r => [1.224, 0.5 + Math.sin((i / N) * Math.PI) * r,
+          z + Math.cos((i / N) * Math.PI) * r])), DARK);
       }
     });
     for (let i = 0; i < 6; i++) box(m, [-0.7, 1.121, -2.3 + i * 0.3], [0.7, 1.135, -2.12 + i * 0.3], DARK); // grille over the engine
-    for (const z of [2.66, -2.66]) for (let i = 0; i < 8; i++) across(m, z + Math.sign(z) * 0.004, -1 + i * 0.25, 0.36, -0.875 + i * 0.25, 0.58, i % 2 ? YELLOW : INK, Math.sign(z));
+    for (const z of [2.66, -2.66]) for (let i = 0; i < 8; i++) across(m, z + Math.sign(z) * 0.004, -1 + i * 0.25, 0.36, -0.875 + i * 0.25, 0.58,
+      i % 2 ? YELLOW : INK, Math.sign(z));
     box(m, [-0.14, 0.42, 2.64], [0.14, 0.62, 2.84], FRAME); // coupling
     box(m, [-0.14, 0.42, -2.84], [0.14, 0.62, -2.64], FRAME);
   }
@@ -135,7 +143,8 @@ function loader(q) {
   slab(0.42, 0.5, -0.2, 0.1, YELLOW);
   if (q < 2) {
     for (const t of [0, 1]) rod(m, at(t, -0.42, -0.02), at(t, 0.42, -0.02), 0.07, STEEL, q ? 6 : 12);
-    for (const [z, t] of [[1.7, 0.83], [-1.7, 0.27]]) both(m, h => rod(h, [0.36, 0.8, z], [0.36, mix(lo[1], hi[1], t) - 0.15, mix(lo[2], hi[2], t)], 0.05, ZINC, 6));
+    for (const [z, t] of [[1.7, 0.83], [-1.7, 0.27]]) both(m,
+      h => rod(h, [0.36, 0.8, z], [0.36, mix(lo[1], hi[1], t) - 0.15, mix(lo[2], hi[2], t)], 0.05, ZINC, 6));
     rail(m, [[-0.95, 0.86, -2.1], [-0.95, 0.86, -0.4]], 0.9, q);
     box(m, [-0.95, 0.86, 0.1], [-0.45, 1.12, 0.6], BLACK); // seat
     box(m, [-0.95, 1.12, 0.06], [-0.45, 1.6, 0.16], BLACK);
@@ -185,7 +194,8 @@ function cart(q, full) {
   both(m, h => {
     for (const z of [-1.45, 1.45]) tube(h, [0.72, 0.52, z], [0.72, 1.93, z], 0.03, ZINC, n);
     if (q < 2) for (const y of [0.85, 1.2]) tube(h, [0.72, y, -1.45], [0.72, y, 1.45], 0.015, ZINC, 4);
-    if (q < 2) turned(h, [0.74, 1.86, 0], [0, 0, 1], [[-1.42, 0], [-1.42, 0.06], [1.42, 0.06], [1.42, 0]], q ? 5 : 10, () => flat('#2c4a63')); // rolled curtain
+    // rolled curtain
+    if (q < 2) turned(h, [0.74, 1.86, 0], [0, 0, 1], [[-1.42, 0], [-1.42, 0.06], [1.42, 0.06], [1.42, 0]], q ? 5 : 10, () => flat('#2c4a63'));
   });
   for (const z of [-1.45, 1.45]) {
     if (q === 2) continue;
@@ -204,7 +214,8 @@ function cart(q, full) {
           const d = 0.24 + rnd() * 0.12,
             h = 0.3 + rnd() * 0.06,
             x = -0.68 + c * 0.7;
-          if (rnd() < 0.86 - row * 0.2) round(m, [x + rnd() * 0.05, 0.53 + row * 0.36, z], [x + 0.6 + rnd() * 0.05, 0.53 + row * 0.36 + h, z + d - 0.02], 0.05, flat(BAGS[Math.floor(rnd() * BAGS.length)]), q === 0 ? 1 : 2);
+          if (rnd() < 0.86 - row * 0.2) round(m, [x + rnd() * 0.05, 0.53 + row * 0.36, z],
+            [x + 0.6 + rnd() * 0.05, 0.53 + row * 0.36 + h, z + d - 0.02], 0.05, flat(BAGS[Math.floor(rnd() * BAGS.length)]), q === 0 ? 1 : 2);
           z += d;
         }
   }
@@ -234,10 +245,12 @@ function stairs(q) {
       S = [[...at(0)], [...at(1)]];
     for (const [x, n] of [[0.72 + w, 1], [0.72, -1]])
       face(h, [[x, S[0][1] - 0.2, S[0][0]], [x, S[1][1] - 0.2, S[1][0]], [x, S[1][1] + 1.05, S[1][0]], [x, S[0][1] + 1.0, S[0][0]]], WHITE, [n, 0, 0]);
-    face(h, [[0.72, S[0][1] + 1, S[0][0]], [0.72 + w, S[0][1] + 1, S[0][0]], [0.72 + w, S[1][1] + 1.05, S[1][0]], [0.72, S[1][1] + 1.05, S[1][0]]], FRAME, norm([0, 1, -0.55]));
+    face(h, [[0.72, S[0][1] + 1, S[0][0]], [0.72 + w, S[0][1] + 1, S[0][0]], [0.72 + w, S[1][1] + 1.05, S[1][0]], [0.72, S[1][1] + 1.05, S[1][0]]],
+      FRAME, norm([0, 1, -0.55]));
     face(h, [[0.72, S[0][1] - 0.2, z0], [0.72 + w, S[0][1] - 0.2, z0], [0.72 + w, S[0][1] + 1, z0], [0.72, S[0][1] + 1, z0]], WHITE, [0, 0, -1]);
     // platform sides
-    for (const [x, n] of [[0.72 + w, 1], [0.72, -1]]) face(h, [[x, H - 0.2, z1], [x, H - 0.2, 2.85], [x, H + 1.05, 2.85], [x, H + 1.05, z1]], WHITE, [n, 0, 0]);
+    for (const [x, n] of [[0.72 + w, 1], [0.72, -1]]) face(h, [[x, H - 0.2, z1], [x, H - 0.2, 2.85], [x, H + 1.05, 2.85], [x, H + 1.05, z1]], WHITE,
+      [n, 0, 0]);
     face(h, [[0.72, H + 1.05, z1], [0.72 + w, H + 1.05, z1], [0.72 + w, H + 1.05, 2.85], [0.72, H + 1.05, 2.85]], FRAME, [0, 1, 0]);
     face(h, [[0.72, H - 0.2, 2.85], [0.72 + w, H - 0.2, 2.85], [0.72 + w, H + 1.05, 2.85], [0.72, H + 1.05, 2.85]], WHITE, [0, 0, 1]);
     for (const z of [0.2, 2.2]) tube(h, [0.6, 0.45, z], [0.6, z > 1 ? H - 0.1 : 1.75, z], 0.05, ZINC, q ? 4 : 8);
@@ -255,7 +268,8 @@ function stairs(q) {
 
 /** Cab and chassis of a lorry; its front is at z. */
 function lorry(m, z, q, { paint: P = WHITE, h = 2.55, back, wheels }) {
-  block(m, [[z, 0.45], [z, 1.35], [z - 0.12, 2.0], [z - 0.32, h], [z - 1.75, h], [z - 1.75, 0.45]], -1.12, 1.12, P, { glass: [[1, 0.1, 1, 0.1], [2, 0, 0.72, 0.1]] });
+  block(m, [[z, 0.45], [z, 1.35], [z - 0.12, 2.0], [z - 0.32, h], [z - 1.75, h], [z - 1.75, 0.45]], -1.12, 1.12, P,
+    { glass: [[1, 0.1, 1, 0.1], [2, 0, 0.72, 0.1]] });
   sheet(m, 1.128, z - 1.32, 1.42, z - 0.32, 2.12);
   if (q < 2) {
     both(m, k => {
@@ -302,11 +316,13 @@ function tanker(q) {
       [u, v] = [Math.sin(a), Math.cos(a)];
     return [Math.sign(u) * Math.abs(u) ** 0.72 * 1.2 * k, 1.95 + Math.sign(v) * Math.abs(v) ** 0.72 * 0.95 * k, z];
   });
-  skin(m, [[2.62, 0.05], [2.6, 0.7], [2.5, 0.93], [2.35, 1], [-4.2, 1], [-4.35, 0.93], [-4.45, 0.7], [-4.47, 0.05]].map(([z, k]) => ring(z, k)), WHITE, { wrap: true, flip: true });
+  skin(m, [[2.62, 0.05], [2.6, 0.7], [2.5, 0.93], [2.35, 1], [-4.2, 1], [-4.35, 0.93], [-4.45, 0.7], [-4.47, 0.05]].map(([z, k]) => ring(z, k)), WHITE,
+    { wrap: true, flip: true });
   if (q < 2) {
     round(m, [-1.22, 0.62, -0.9], [1.22, 1.35, 1.5], 0.05, GREY, q); // pumps and hoses
     both(m, h => {
-      for (let i = 0; i < 9; i++) face(h, [[1.226, 0.7 + i * 0.065, -0.7], [1.226, 0.7 + i * 0.065, 1.3], [1.226, 0.72 + i * 0.065, 1.3], [1.226, 0.72 + i * 0.065, -0.7]], DARK, [1, 0, 0]);
+      for (let i = 0; i < 9; i++) face(h, [[1.226, 0.7 + i * 0.065, -0.7], [1.226, 0.7 + i * 0.065, 1.3], [1.226, 0.72 + i * 0.065, 1.3],
+        [1.226, 0.72 + i * 0.065, -0.7]], DARK, [1, 0, 0]);
       face(h, [[1.21, 1.88, -2.6], [1.21, 1.88, -2], [1.21, 2.18, -2], [1.21, 2.18, -2.6]], flat('#c9891c'), [1, 0, 0]);
       face(h, [[1.21, 1.8, -1.4], [1.21, 1.8, 1.7], [1.21, 1.98, 1.7], [1.21, 1.98, -1.4]], flat('#b3262a'), [1, 0, 0]);
     });
@@ -350,7 +366,8 @@ function gpu(q) {
   if (q < 2) {
     both(m, h => {
       for (const [z, w] of [[-0.95, 0.75], [0.25, 0.75]])
-        for (let i = 0; i < 8; i++) face(h, [[0.756, 0.62 + i * 0.1, z], [0.756, 0.62 + i * 0.1, z + w], [0.756, 0.66 + i * 0.1, z + w], [0.756, 0.66 + i * 0.1, z]], DARK, [1, 0, 0]);
+        for (let i = 0; i < 8; i++) face(h, [[0.756, 0.62 + i * 0.1, z], [0.756, 0.62 + i * 0.1, z + w], [0.756, 0.66 + i * 0.1, z + w],
+          [0.756, 0.66 + i * 0.1, z]], DARK, [1, 0, 0]);
     });
     across(m, -1.306, -0.5, 0.95, 0.5, 1.45, DARK, -1);
     turned(m, [0.4, 1.62, -0.9], [0, 1, 0], [[0, 0.05], [0.25, 0.05], [0.25, 0.035], [0.1, 0.03]], 10, () => STEEL);
@@ -365,7 +382,8 @@ function cone(q) {
   const m = new Mesh(),
     r = y => mix(0.145, 0.03, y / 0.72);
   box(m, [-0.2, 0, -0.2], [0.2, 0.035, 0.2], q ? ORANGE : BLACK);
-  turned(m, [0, 0.03, 0], [0, 1, 0], [[0, r(0)], [0.2, r(0.2)], [0.33, r(0.33)], [0.44, r(0.44)], [0.55, r(0.55)], [0.72, r(0.72)], [0.72, 0]], [20, 8, 4][q], i => (i === 1 || i === 3 ? flat('#e9e9e4') : ORANGE));
+  turned(m, [0, 0.03, 0], [0, 1, 0], [[0, r(0)], [0.2, r(0.2)], [0.33, r(0.33)], [0.44, r(0.44)], [0.55, r(0.55)], [0.72, r(0.72)], [0.72, 0]],
+    [20, 8, 4][q], i => (i === 1 || i === 3 ? flat('#e9e9e4') : ORANGE));
   return m;
 }
 /** A pair of chocks with their rope: in front of and behind a wheel 1.06 m high whose middle is the origin. */

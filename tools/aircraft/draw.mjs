@@ -1,6 +1,8 @@
 // Draws an aircraft or a vehicle of the apron without the game, checks its size and counts its triangles.
-// usage: node tools/aircraft/draw.mjs a220 out.png [view] [--lod=0]    view: front34 rear34 side front top low, or turn,tilt,distance,x,y,z[,opening angle] in degrees and metres
-//        node tools/aircraft/draw.mjs --stands=x,z,turn[,height[,angle]] out.png    what stands on the apron, as seen from a place of the map (0 looks north, 90 east)
+// usage: node tools/aircraft/draw.mjs a220 out.png [view] [--lod=0]    view: front34 rear34 side front top low, or turn,tilt,distance,x,y,z[,opening
+//     angle] in degrees and metres
+//        node tools/aircraft/draw.mjs --stands=x,z,turn[,height[,angle]] out.png    what stands on the apron, as seen from a place of the map (0 looks
+//     north, 90 east)
 // Faces seen from behind are magenta: in the game they are invisible.
 import { writeFileSync } from 'node:fs';
 import { M, cross, norm, sub } from './kit.mjs';
@@ -30,7 +32,18 @@ export function draw(list, cam, W = 1600, H = 900, { ss = 2, box } = {}) {
       b = P.length / 10;
     for (let o = 0; o < m.v.length; o += 14) {
       const v = m.v;
-      P.push(v[o] * c + v[o + 2] * s + x, v[o + 1] + y, v[o + 2] * c - v[o] * s + z, v[o + 3] * c + v[o + 5] * s, v[o + 4], v[o + 5] * c - v[o + 3] * s, v[o + 8], v[o + 9], v[o + 10], v[o + 11]);
+      P.push(
+        v[o] * c + v[o + 2] * s + x,
+        v[o + 1] + y,
+        v[o + 2] * c - v[o] * s + z,
+        v[o + 3] * c + v[o + 5] * s,
+        v[o + 4],
+        v[o + 5] * c - v[o + 3] * s,
+        v[o + 8],
+        v[o + 9],
+        v[o + 10],
+        v[o + 11],
+      );
     }
     for (const i of m.i) I.push(i + b);
   }
@@ -43,7 +56,11 @@ export function draw(list, cam, W = 1600, H = 900, { ss = 2, box } = {}) {
     S = new Float32Array(R * R).fill(-1e9);
   const toS = (a, b, c) => {
     const d = [a - mid[0], b - mid[1], c - mid[2]];
-    return [((d[0] * sr[0] + d[1] * sr[1] + d[2] * sr[2]) / B / 2 + 0.5) * R, ((d[0] * su[0] + d[1] * su[1] + d[2] * su[2]) / B / 2 + 0.5) * R, d[0] * sun[0] + d[1] * sun[1] + d[2] * sun[2]];
+    return [
+      ((d[0] * sr[0] + d[1] * sr[1] + d[2] * sr[2]) / B / 2 + 0.5) * R,
+      ((d[0] * su[0] + d[1] * su[1] + d[2] * su[2]) / B / 2 + 0.5) * R,
+      d[0] * sun[0] + d[1] * sun[1] + d[2] * sun[2],
+    ];
   };
   const tri = (A, C, D, w, h, hit) => {
     const ar = (C[0] - A[0]) * (D[1] - A[1]) - (C[1] - A[1]) * (D[0] - A[0]);
@@ -125,7 +142,12 @@ export function draw(list, cam, W = 1600, H = 900, { ss = 2, box } = {}) {
   const shade = (p, n) => {
     const [a, b, d] = toS(p[0] + n[0] * 0.05, p[1] + n[1] * 0.05, p[2] + n[2] * 0.05);
     let s = 0;
-    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    for (const [i, j] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ]) {
       const x = (a - 0.5 + i) | 0,
         y = (b - 0.5 + j) | 0;
       if (x < 0 || y < 0 || x >= R || y >= R || S[y * R + x] < d + 0.03) s += 0.25;
@@ -160,7 +182,12 @@ export function draw(list, cam, W = 1600, H = 900, { ss = 2, box } = {}) {
             fr = met ? 0.8 : gloss ? 0.04 + 0.85 * (1 - nv) ** 5 : 0.01,
             sp = (gloss || met) && nl > 0 ? Math.max(0, rf[0] * sun[0] + rf[1] * sun[1] + rf[2] * sun[2]) ** 300 * 3 : 0,
             occ = n[1] < 0 ? 0.55 + 0.45 * Math.min(1, p[1] / 3) : 1;
-          c = [0, 1, 2].map(j => col[i + j] * (met ? 0.15 : m === M.PAINT ? 2 : 1.35) * ((0.33 + 0.2 * n[1] + [0, 0.01, 0.03][j]) * occ + 0.95 * nl) + env[j] * fr * (met ? col[i + j] * 1.5 : 1) + sp);
+          c = [0, 1, 2].map(
+            j =>
+              col[i + j] * (met ? 0.15 : m === M.PAINT ? 2 : 1.35) * ((0.33 + 0.2 * n[1] + [0, 0.01, 0.03][j]) * occ + 0.95 * nl) +
+              env[j] * fr * (met ? col[i + j] * 1.5 : 1) +
+              sp,
+          );
         }
       } else if (g < 400) {
         const p = [cam.eye[0] + d[0] * g, 0, cam.eye[2] + d[2] * g],
@@ -204,15 +231,29 @@ if (process.argv[1]?.endsWith('aircraft/draw.mjs')) {
       eye = [x, up, z],
       tilt = +(opt('tilt') ?? 0),
       to = [x + Math.sin(a) * 40, up - Math.tan((tilt * Math.PI) / 180) * 40, z - Math.cos(a) * 40];
-    const r = draw(list.map(l => ({ ...l, y: l.y - g })), { eye, to, angle, sun: [-0.5, 0.45, 0.45] }, 1600, 900, { box: +(opt('box') ?? 60) });
+    const r = draw(
+      list.map(l => ({ ...l, y: l.y - g })),
+      { eye, to, angle, sun: [-0.5, 0.45, 0.45] },
+      1600,
+      900,
+      { box: +(opt('box') ?? 60) },
+    );
     writeFileSync(args[0], png(r));
-    console.log(args[0], list.length, 'things', list.reduce((s, l) => s + l.m.i.length / 3, 0), 'triangles, seen from behind', r.back.toFixed(3), '%');
+    console.log(
+      args[0],
+      list.length,
+      'things',
+      list.reduce((s, l) => s + l.m.i.length / 3, 0),
+      'triangles, seen from behind',
+      r.back.toFixed(3),
+      '%',
+    );
   } else {
-    const { models, SPECS } = await import('./index.mjs'),
+    const { distant, models, SPECS } = await import('./index.mjs'),
       [id, out, view = 'front34'] = args,
       q = +(opt('lod') ?? 0),
       list = models(id),
-      m = list[q],
+      m = q === 3 ? distant(id) : list[q],
       S = SPECS[id] ?? {},
       [lo, hi] = limits(m),
       size = hi.map((v, j) => v - lo[j]);
@@ -221,13 +262,26 @@ if (process.argv[1]?.endsWith('aircraft/draw.mjs')) {
       if (!l.v.every(Number.isFinite)) bad++;
       if (!l.i.every(i => i >= 0 && i < l.n)) bad++;
     }
-    console.log(id, S.name ?? '', 'triangles', list.map(l => l.i.length / 3).join(' '), 'corners', list.map(l => l.n).join(' '), bad ? 'BROKEN NUMBERS' : '');
+    console.log(
+      id,
+      S.name ?? '',
+      'triangles',
+      list.map(l => l.i.length / 3).join(' '),
+      'corners',
+      list.map(l => l.n).join(' '),
+      bad ? 'BROKEN NUMBERS' : '',
+    );
     console.log('size', size.map(v => v.toFixed(2)).join(' x '), 'lowest', lo[1].toFixed(3), S.L ? `should be ${S.span} x ${S.height} x ${S.L}` : '');
     const L = Math.max(size[2], size[0], 1.2) * (S.L ? 1 : 1.3),
       mid = [0, (hi[1] + lo[1]) * 0.42, (lo[2] + hi[2]) / 2],
       V = {
-        front34: [38, 9, L * 1.15, ...mid, 45], rear34: [142, 12, L * 1.15, ...mid, 45], side: [90, 1, L * 4, ...mid, 15], front: [0, 1, L * 4, ...mid, 14], rear: [180, 1, L * 4, ...mid, 14],
-        top: [90, 89, L * 4, ...mid, 15], low: [25, -2, L * 0.7, mid[0], 2.4, mid[2], 60],
+        front34: [38, 9, L * 1.15, ...mid, 45],
+        rear34: [142, 12, L * 1.15, ...mid, 45],
+        side: [90, 1, L * 4, ...mid, 15],
+        front: [0, 1, L * 4, ...mid, 14],
+        rear: [180, 1, L * 4, ...mid, 14],
+        top: [90, 89, L * 4, ...mid, 15],
+        low: [25, -2, L * 0.7, mid[0], 2.4, mid[2], 60],
       },
       [turn, tilt, dist, x, y, z, angle = 40] = V[view] ?? view.split(',').map(Number),
       a = (turn * Math.PI) / 180,

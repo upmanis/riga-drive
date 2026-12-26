@@ -2,7 +2,8 @@
 // In the lists of a type, s is the distance behind the tip of the nose and heights are above the lowest line of the fuselage (`belly` is how high that is).
 // q is the level of detail: 0 the finest, 1 from 60 m on, 2 from 200 m on.
 import {
-  BARE, BLACK, BURNT, DARK, GLASS, LENS, Mesh, STEEL, TAU, add, both, box, cross, curve, face, flat, join, letters, lid, line, metal, mirrored, mix, mixv, mul, norm, pipe,
+  BARE, BLACK, BURNT, DARK, GLASS, LENS, Mesh, STEEL, TAU, add, both, box, cross, curve, face, flat, join, letters, lid, line, metal, mirrored, mix,
+    mixv, mul, norm, pipe,
   rod, rounded, sat, skin, sub, tube, turned, wheel, wing,
 } from './kit.mjs';
 
@@ -102,7 +103,8 @@ function fuselage(m, F, S, q) {
   }
   const end = A.map(a => F.at(L, a)); // the hole of the auxiliary engine
   if (F.W(L) > 0.03) lid(m, end, S.apu ? BURNT : mat ?? S.paint, [0, 0, -1]);
-  if (S.apu && q === 0) turned(m, [0, F.belly + (F.T(L) + F.B(L)) / 2, F.Z(L) - 0.02], [0, 0, -1], [[0, F.W(L) * 0.98], [0.05, F.W(L) * 0.85], [0.02, F.W(L) * 0.7]], 20, () => STEEL);
+  if (S.apu && q === 0) turned(m, [0, F.belly + (F.T(L) + F.B(L)) / 2, F.Z(L) - 0.02], [0, 0, -1],
+    [[0, F.W(L) * 0.98], [0.05, F.W(L) * 0.85], [0.02, F.W(L) * 0.7]], 20, () => STEEL);
   // sheets of another colour along the whole side
   for (const { up, low, mat: c, thin } of S.stripes ?? [])
     both(m, h => sheet(h, F, up, low, [0.012, 0.03, 0.08][q], c, thin ? 1 : [10, 5, 3][q], [0.7, 1.6, 4][q]));
@@ -122,7 +124,8 @@ function windows(m, F, S, q) {
         for (const [a, b] of W.rows) {
           const p = F.page(a, W.y, side),
             n = 6;
-          skin(m, Array.from({ length: n + 1 }, (_, i) => [-1, 1].map(k => p(((b - a) * (side > 0 ? i : i - n)) / n * 1, k * W.h * 0.3, h))), flat('#7c8287'), {});
+          skin(m, Array.from({ length: n + 1 }, (_, i) => [-1, 1].map(k => p(((b - a) * (side > 0 ? i : i - n)) / n * 1, k * W.h * 0.3, h))),
+            flat('#7c8287'), {});
         }
         continue;
       }
@@ -137,7 +140,8 @@ function windows(m, F, S, q) {
         }
         lid(m, out.map(c => p(...c, h)), blind ? BLIND : GLASS, N);
         if (blind) return;
-        if (!q) face(m, [p(-W.w * 0.36, W.h * 0.2, h + 0.003), p(W.w * 0.36, W.h * 0.2, h + 0.003), p(W.w * 0.26, W.h * 0.4, h + 0.003), p(-W.w * 0.26, W.h * 0.4, h + 0.003)], BLIND, N);
+        if (!q) face(m, [p(-W.w * 0.36, W.h * 0.2, h + 0.003), p(W.w * 0.36, W.h * 0.2, h + 0.003), p(W.w * 0.26, W.h * 0.4, h + 0.003),
+          p(-W.w * 0.26, W.h * 0.4, h + 0.003)], BLIND, N);
       });
     }
   }
@@ -211,7 +215,8 @@ function pod(m, F, { x = 0, y, s0, s1, w, h, mat, blunt = 0.5, power = 2.3, drop
       const a = (j / n) * TAU,
         u = Math.sin(a),
         v = Math.cos(a);
-      return [x + (Math.sign(u) * Math.abs(u) ** (2 / power) * w * f) / 2, F.belly + y + (Math.sign(v) * Math.abs(v) ** (2 / power) * h * f) / 2 + drop * t, F.Z(mix(s0, s1, t))];
+      return [x + (Math.sign(u) * Math.abs(u) ** (2 / power) * w * f) / 2,
+        F.belly + y + (Math.sign(v) * Math.abs(v) ** (2 / power) * h * f) / 2 + drop * t, F.Z(mix(s0, s1, t))];
     });
   }), mat ?? S.paint, { wrap: true, flip: true });
 }
@@ -227,8 +232,10 @@ function engine(m, F, E, S, q) {
   const prof = q === 2
     ? [[-len, R * 0.72], [-len * 0.6, R * 0.97], [-len * 0.3, R], [-0.05, r], [0, r * 0.95], [-len * 0.21 - 0.2, fan]]
     : [
-      [-len * 0.82, R * 0.7], [-len, R * 0.735], [-len, R * 0.76], [-len * 0.86, R * 0.85], [-len * 0.68, R * 0.945], [-len * 0.5, R * 0.99], [-len * 0.35, R], [-len * 0.2, R * 0.975],
-      [-len * 0.1, R * 0.93], [-0.12, r * 1.028], [-0.045, r * 0.995], [-0.01, r * 0.97], [0, r * 0.945], [-0.012, r * 0.92], [-0.06, r * 0.9], [-0.16, r * 0.885], [-len * 0.13, fan * 1.005], [-len * 0.21, fan], [-len * 0.21 - 0.2, fan],
+      [-len * 0.82, R * 0.7], [-len, R * 0.735], [-len, R * 0.76], [-len * 0.86, R * 0.85], [-len * 0.68, R * 0.945], [-len * 0.5, R * 0.99],
+        [-len * 0.35, R], [-len * 0.2, R * 0.975],
+      [-len * 0.1, R * 0.93], [-0.12, r * 1.028], [-0.045, r * 0.995], [-0.01, r * 0.97], [0, r * 0.945], [-0.012, r * 0.92], [-0.06, r * 0.9],
+        [-0.16, r * 0.885], [-len * 0.13, fan * 1.005], [-len * 0.21, fan], [-len * 0.21 - 0.2, fan],
     ];
   const k = prof.length;
   /** half its width, d metres behind the inlet */
@@ -237,7 +244,8 @@ function engine(m, F, E, S, q) {
     while (i < k - 1 && prof[i][0] < -d) i++;
     return mix(prof[i - 1][1], prof[i][1], (-d - prof[i - 1][0]) / (prof[i][0] - prof[i - 1][0]));
   };
-  turned(m, c, way, prof, n, i => (q === 2 ? (i < 3 ? mat : i === 3 ? lip : BURNT) : i < 1 ? BURNT : i < 9 ? mat : i < k - 4 ? lip : metal('#8f9396')), { squash });
+  turned(m, c, way, prof, n, i => (q === 2 ? (i < 3 ? mat : i === 3 ? lip : BURNT) : i < 1 ? BURNT : i < 9 ? mat : i < k - 4 ? lip : metal('#8f9396')),
+    { squash });
   // fan
   const f = [x, y, F.Z(s) - len * 0.21],
     hub = fan * 0.3;
@@ -261,7 +269,8 @@ function engine(m, F, E, S, q) {
       skin(m, rows.map(l => l.map(p => add(p, [0, 0, -0.012]))), E.blade ?? metal('#4a5054'));
     }
   }
-  turned(m, f, [0, 0, 1], [[-0.05, hub], [fan * 0.1, hub * 0.93], [fan * 0.26, hub * 0.68], [fan * 0.4, hub * 0.34], [fan * 0.46, 0]], q ? 10 : 28, () => E.spinner ?? flat('#2a2d30'));
+  turned(m, f, [0, 0, 1], [[-0.05, hub], [fan * 0.1, hub * 0.93], [fan * 0.26, hub * 0.68], [fan * 0.4, hub * 0.34], [fan * 0.46, 0]], q ? 10 : 28,
+    () => E.spinner ?? flat('#2a2d30'));
   if (q === 0) {
     // the white mark on the spinner that shows when it turns
     const at = t => {
@@ -280,8 +289,10 @@ function engine(m, F, E, S, q) {
   const e = [x, y, F.Z(s) - len];
   turned(m, e, [0, 0, 1], q === 2
     ? [[-core, R * 0.4], [len * 0.1, R * 0.6]]
-    : [[-core + 0.25, R * 0.35], [-core, R * 0.375], [-core, R * 0.39], [-core * 0.5, R * 0.49], [0, R * 0.575], [len * 0.18, R * 0.62]], q ? n : 36, i => (i < 1 && q < 2 ? BURNT : STEEL), { squash });
-  turned(m, e, [0, 0, 1], [[-core - R * 0.42, 0.01], [-core - R * 0.2, R * 0.13], [-core + 0.12, R * 0.26], [-core + 0.25, R * 0.28], [-core + 0.25, R * 0.35]], q ? 8 : 24, () => BURNT);
+    : [[-core + 0.25, R * 0.35], [-core, R * 0.375], [-core, R * 0.39], [-core * 0.5, R * 0.49], [0, R * 0.575], [len * 0.18, R * 0.62]], q ? n : 36,
+      i => (i < 1 && q < 2 ? BURNT : STEEL), { squash });
+  turned(m, e, [0, 0, 1], [[-core - R * 0.42, 0.01], [-core - R * 0.2, R * 0.13], [-core + 0.12, R * 0.26], [-core + 0.25, R * 0.28],
+    [-core + 0.25, R * 0.35]], q ? 8 : 24, () => BURNT);
   if (q === 0) turned(m, e, [0, 0, 1], [[len * 0.05, R * 0.6], [len * 0.05, R * 0.74]], n, () => DARK, { squash }); // looking up the duct
   // seams of the cowls
   if (q === 0)
@@ -351,7 +362,8 @@ function turboprop(m, F, E, S, q) {
     lid(m, rounded(iw * 2, 0.2, 0.09, 3).map(([u, v]) => [x + u, y + iy + v, F.Z(s) + 0.005 - 0.001]), DARK, [0, 0, 1]);
     if (E.exhaust) {
       const [ex, ey, es] = E.exhaust;
-      turned(m, [x + ex, y + ey, F.Z(es)], norm([ex * 0.8, 0.05, -1]), [[-0.4, 0.2], [0.25, 0.2], [0.25, 0.17], [-0.1, 0.16]], 16, i => (i < 1 ? STEEL : DARK));
+      turned(m, [x + ex, y + ey, F.Z(es)], norm([ex * 0.8, 0.05, -1]), [[-0.4, 0.2], [0.25, 0.2], [0.25, 0.17], [-0.1, 0.16]], 16,
+        i => (i < 1 ? STEEL : DARK));
     }
   }
 }
@@ -393,7 +405,9 @@ export function leg(m, F, G, q, nose = false) {
   if (q === 0) {
     pipe(m, [add(along(0.1), [0.07, 0, 0.05]), add(along(H * 0.4), [0.13, 0, 0.1]), add(along(H * 0.95), [0.1, 0, 0.12])], 0.012, BLACK, 5); // brake hoses
     pipe(m, [add(along(0.1), [-0.07, 0, 0.05]), add(along(H * 0.45), [-0.12, 0, 0.09]), add(along(H * 0.95), [-0.09, 0, 0.1])], 0.012, BLACK, 5);
-    if (nose) for (const d of [-0.13, 0.13]) turned(m, add(along(H * 0.62), [d, 0, 0.1]), [0, 0, 1], [[-0.08, 0.03], [0, 0.085], [0.03, 0.085], [0.03, 0]], 14, i => (i < 2 ? GEAR : LENS('#c9d0d2'))); // taxi lights
+    // taxi lights
+    if (nose) for (const d of [-0.13, 0.13]) turned(m, add(along(H * 0.62), [d, 0, 0.1]), [0, 0, 1],
+      [[-0.08, 0.03], [0, 0.085], [0.03, 0.085], [0.03, 0]], 14, i => (i < 2 ? GEAR : LENS('#c9d0d2')));
   }
 }
 /** a thin plate with two sides, such as the door of a wheel bay */
@@ -439,7 +453,8 @@ export function aircraft(S, q) {
     const h = new Mesh(),
       list = put(W.sections),
       body = W.tipFrom ?? list.length - 1;
-    const at = wing(h, spans(list.slice(0, body + 1), [5, 2]), { n: N, mat: W.mat ?? G, front: q === 2 ? undefined : W.front ?? BARE, camber: W.camber ?? 0.014, tip: !W.tipFrom });
+    const at = wing(h, spans(list.slice(0, body + 1), [5, 2]),
+      { n: N, mat: W.mat ?? G, front: q === 2 ? undefined : W.front ?? BARE, camber: W.camber ?? 0.014, tip: !W.tipFrom });
     if (W.tipFrom) wing(h, spans(list.slice(body), [q ? 2 : 4, 2]), { n: N, mat: W.tipMat, camber: 0 });
     if (q === 0 && W.seams) seams(h, at, W.seams, q);
     if (q < 2)
@@ -458,16 +473,14 @@ export function aircraft(S, q) {
       const p = add([W.lamp[0], F.belly + W.lamp[1], F.Z(W.lamp[2])], [0, 0, 0]);
       box(h, add(p, [-0.03, -0.03, -0.1]), add(p, [0.03, 0.03, 0.1]), LENS('#3a6b45'));
     }
-    if (S.wingsExtra) S.wingsExtra(h, F, q);
     join(m, h);
     join(m, mirrored(h));
   }
   // fin
   {
     const V = S.fin,
-      list = V.sections.map(([y, s, c, t]) => ({ p: [0, F.belly + y, F.Z(s)], c, t, up: [1, 0, 0] })),
-      at = wing(m, spans(list, [5, 2]).map(p => ({ ...p })), { n: N, mat: V.mat ?? S.paint, camber: 0, front: q < 2 ? V.front : undefined });
-    void at;
+      list = V.sections.map(([y, s, c, t]) => ({ p: [0, F.belly + y, F.Z(s)], c, t, up: [1, 0, 0] }));
+    wing(m, spans(list, [5, 2]).map(p => ({ ...p })), { n: N, mat: V.mat ?? S.paint, camber: 0, front: q < 2 ? V.front : undefined });
     const side = (y, s, h) => { // half its thickness there, for lettering
       let i = 1;
       while (i < V.sections.length - 1 && y > V.sections[i][0]) i++;
@@ -496,16 +509,19 @@ export function aircraft(S, q) {
   // tailplane
   {
     const h = new Mesh(),
-      at = wing(h, spans(put(S.tailplane.sections), [3, 1]), { n: N, mat: S.tailplane.mat ?? G, front: q === 2 ? undefined : S.tailplane.front ?? BARE, camber: 0 });
+      at = wing(h, spans(put(S.tailplane.sections), [3, 1]), { n: N, mat: S.tailplane.mat ?? G, front: q === 2 ? undefined : S.tailplane.front ?? BARE,
+        camber: 0 });
     if (q === 0) seams(h, at, [[[0.12, 0.7], [0.97, 0.7]]], q);
     join(m, h);
     join(m, mirrored(h));
   }
   for (const E of S.engines ?? []) {
     for (const k of E.single ? [1] : [1, -1]) engine(m, F, { ...E, x: E.x * k }, S, q);
-    if (E.pylon) both(m, h => pylon(h, E.pylon.map(([x, y, s, c, t, up]) => ({ p: [x, F.belly + y, F.Z(s)], c, t, up: up ?? [1, 0, 0] })), q, E.pylonMat ?? G));
+    if (E.pylon) both(m, h => pylon(h, E.pylon.map(([x, y, s, c, t, up]) => ({ p: [x, F.belly + y, F.Z(s)], c, t, up: up ?? [1, 0, 0] })), q,
+      E.pylonMat ?? G));
   }
-  for (const E of S.props ?? []) for (const k of [1, -1]) turboprop(m, F, { ...E, x: E.x * k, exhaust: E.exhaust && [E.exhaust[0] * k, E.exhaust[1], E.exhaust[2]] }, S, q);
+  for (const E of S.props ?? []) for (const k of [1, -1]) turboprop(m, F,
+    { ...E, x: E.x * k, exhaust: E.exhaust && [E.exhaust[0] * k, E.exhaust[1], E.exhaust[2]] }, S, q);
   for (const g of S.gear) {
     const legs = new Mesh();
     leg(legs, F, g, q, !g.x);
@@ -526,13 +542,15 @@ export function aircraft(S, q) {
       for (const side of [1, -1]) {
         if (q === 2 && T.tall < 0.8) continue;
         const L = T.len ?? 0; // the first letter is at the nose on the left side, and at the back on the right one
-        letters(m, F.page(side > 0 ? T.s : T.s + L, T.y, side), T.text, T.tall, { mat: T.mat, bold: T.bold ?? 0.17, gap: T.gap ?? 0.12, slant: T.slant ?? 0, h: [0.008, 0.022, 0.06][q], step: [0.12, 0.3, 0.7][q] });
+        letters(m, F.page(side > 0 ? T.s : T.s + L, T.y, side), T.text, T.tall,
+          { mat: T.mat, bold: T.bold ?? 0.17, gap: T.gap ?? 0.12, slant: T.slant ?? 0, h: [0.008, 0.022, 0.06][q], step: [0.12, 0.3, 0.7][q] });
       }
   if (q === 0) {
     for (const [s, h, c, a = 0] of S.blades ?? []) { // aerials: small fins on the back and below
       const p = F.at(s, a),
         up = a > 1 ? -1 : 1;
-      wing(m, [{ p: add(p, [0, -0.02 * up, 0]), c, t: 0.12, up: [up, 0, 0] }, { p: add(p, [0, h * up, -c * 0.6]), c: c * 0.5, t: 0.12, up: [up, 0, 0] }], { n: 4, k: 1, camber: 0, mat: S.paint });
+      wing(m, [{ p: add(p, [0, -0.02 * up, 0]), c, t: 0.12, up: [up, 0, 0] },
+        { p: add(p, [0, h * up, -c * 0.6]), c: c * 0.5, t: 0.12, up: [up, 0, 0] }], { n: 4, k: 1, camber: 0, mat: S.paint });
     }
     for (const [s, y] of S.probes ?? [])
       for (const side of [1, -1]) {

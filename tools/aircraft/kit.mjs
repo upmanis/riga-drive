@@ -191,7 +191,9 @@ export function both(m, fn) {
 }
 
 // ---------- wings ----------
-/** Upper and lower side of a wing section of chord 1, thickness t: [distance from the nose of the section, height], from the back over the top to the front and back below. */
+/** Upper and lower side of a wing section of chord 1, thickness t: [distance from the nose of the section, height], from the back over the top to the
+ * front and back below.
+ */
 const profile = (t, n, camber) => {
   const half = x => 5 * t * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1015 * x ** 4) + 0.0012 * x,
     mid = x => camber * 4 * x * (1 - x),
@@ -202,7 +204,8 @@ const profile = (t, n, camber) => {
   for (let k = 1; k <= n; k++) low.push([X(k), mid(X(k)) - half(X(k))]);
   return [...up, ...low];
 };
-/** A wing through sections { p: place of its front edge, c: chord, t: thickness, up: direction of its upper side, twist }. n: points along the chord; k: steps between sections.
+/** A wing through sections { p: place of its front edge, c: chord, t: thickness, up: direction of its upper side, twist }. n: points along the chord; k:
+ * steps between sections.
  *  matOf(x, span): material by distance from the front edge. Returns the place on its surface for (span 0…1 between two sections, x, upper side?). */
 export function wing(m, S, { n = 12, k = 4, camber = 0.012, mat, front, tip = true, root = false, back } = {}) {
   const sect = (a, b, f) => ({
@@ -241,7 +244,8 @@ export function wing(m, S, { n = 12, k = 4, camber = 0.012, mat, front, tip = tr
     const q = sat(f) * (list.length - 1),
       a = Math.min(list.length - 2, Math.floor(q)),
       s = sect(list[a], list[a + 1], q - a),
-      y = (upper ? 1 : -1) * (5 * s.t * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1015 * x ** 4) + 0.0012 * x) + camber * 4 * x * (1 - x),
+      y = (upper ? 1 : -1) * (5 * s.t * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1015 * x ** 4) + 0.0012 * x)
+        + camber * 4 * x * (1 - x),
       u = x * Math.cos(s.twist) + y * Math.sin(s.twist),
       v = y * Math.cos(s.twist) - x * Math.sin(s.twist);
     return add(s.p, add([0, 0, -u * s.c], mul(s.up, v * s.c + (upper ? h : -h))));
@@ -276,7 +280,8 @@ const FONT = {
   i: [0.04, [[[0.02, 0], [0.02, 0.7]], [[0.02, 0.88], [0.02, 1]]]],
   k: [0.46, [[[0, 0], [0, 1]], [[0.43, 0.7], [0.02, 0.32]], [[0.16, 0.44], [0.46, 0]]]],
   l: [0.04, [[[0.02, 0], [0.02, 1]]]],
-  m: [0.8, [[[0, 0], [0, 0.7]], [[0, 0.45], ...arc(0.2, 0.45, 0.2, 0.25, 180, 0, 6).slice(1), [0.4, 0]], [[0.4, 0.45], ...arc(0.6, 0.45, 0.2, 0.25, 180, 0, 6).slice(1), [0.8, 0]]]],
+  m: [0.8, [[[0, 0], [0, 0.7]], [[0, 0.45], ...arc(0.2, 0.45, 0.2, 0.25, 180, 0, 6).slice(1), [0.4, 0]],
+    [[0.4, 0.45], ...arc(0.6, 0.45, 0.2, 0.25, 180, 0, 6).slice(1), [0.8, 0]]]],
   n: [0.48, [[[0, 0], [0, 0.7]], [[0, 0.42], ...arc(0.24, 0.42, 0.24, 0.28, 180, 0, 7).slice(1), [0.48, 0]]]],
   o: [0.54, [o(0.27, 0.27)]],
   r: [0.3, [[[0, 0], [0, 0.7]], [[0, 0.4], [0.08, 0.6], [0.2, 0.69], [0.32, 0.69]]]],
@@ -286,7 +291,8 @@ const FONT = {
   v: [0.48, [[[0, 0.7], [0.24, 0], [0.48, 0.7]]]],
   y: [0.48, [[[0, 0.7], [0.25, 0.05]], [[0.48, 0.7], [0.16, -0.27]]]],
   A: [0.8, [[[0, 0], [0.4, 1], [0.8, 0]], [[0.13, 0.3], [0.67, 0.3]]]],
-  B: [0.66, [[[0, 0], [0, 1], [0.34, 1], ...arc(0.34, 0.765, 0.27, 0.235, 90, -90, 9).slice(1, -1), [0.34, 0.53], [0, 0.53]], [[0.34, 0.53], ...arc(0.36, 0.265, 0.3, 0.265, 90, -90, 10).slice(1, -1), [0.36, 0], [0, 0]]]],
+  B: [0.66, [[[0, 0], [0, 1], [0.34, 1], ...arc(0.34, 0.765, 0.27, 0.235, 90, -90, 9).slice(1, -1), [0.34, 0.53], [0, 0.53]],
+    [[0.34, 0.53], ...arc(0.36, 0.265, 0.3, 0.265, 90, -90, 10).slice(1, -1), [0.36, 0], [0, 0]]]],
   C: [0.72, [arc(0.39, 0.5, 0.39, 0.5, 45, 315, 12)]],
   D: [0.74, [[[0, 0], [0, 1], [0.32, 1], ...arc(0.32, 0.5, 0.42, 0.5, 90, -90, 9).slice(1, -1), [0.32, 0], [0, 0]]]],
   E: [0.58, [[[0.58, 1], [0, 1], [0, 0], [0.58, 0]], [[0, 0.52], [0.52, 0.52]]]],
@@ -349,13 +355,15 @@ export function letters(m, at, text, tall, { bold = 0.15, gap = 0.14, slant = 0,
   if (!SHOWN) return W;
   let x = middle ? -W / 2 : 0;
   for (const [w, lines] of g) {
-    for (const l of lines) line(m, at, h, l.map(([a, b]) => [x + (bold / 2 + a + b * slant) * tall, (bold / 2 + b * (1 - bold)) * tall]), bold * tall, mat, step);
+    for (const l of lines) line(m, at, h, l.map(([a, b]) => [x + (bold / 2 + a + b * slant) * tall, (bold / 2 + b * (1 - bold)) * tall]), bold * tall,
+      mat, step);
     x += (w + gap + bold) * tall;
   }
   return W;
 }
 /** Outline of a rectangle with round corners, counter-clockwise: u and v from the middle. */
-export const rounded = (w, h, r, n = 3) => [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]].flatMap(([a, b, t]) => arc(a * (w / 2 - r), b * (h / 2 - r), r, r, t, t + 90, n));
+export const rounded = (w, h, r, n = 3) => [[1, 1, 0], [-1, 1, 90], [-1, -1, 180],
+  [1, -1, 270]].flatMap(([a, b, t]) => arc(a * (w / 2 - r), b * (h / 2 - r), r, r, t, t + 90, n));
 
 // ---------- wheels ----------
 /** A tyre on its rim, axle along x, outer face at +x. */
@@ -365,7 +373,8 @@ export function wheel(m, [x, y, z], r, w, q, { rim = 0.56, hub = metal('#c9cccd'
     p = q
       ? [[-w / 2, 0], [-w / 2, r * 0.9], [-w / 4, r], [w / 4, r], [w / 2, r * 0.9], [w / 2, r * rim], [w / 2 - 0.03, 0]]
       : [
-        [-w / 2 + 0.05, 0], [-w / 2 + 0.05, r * rim], [-w / 2, r * (rim + 0.06)], [-w / 2, r - c], [-w / 2 + c * 0.35, r - c * 0.3], [-w / 2 + c, r], [-w * 0.1, r],
+        [-w / 2 + 0.05, 0], [-w / 2 + 0.05, r * rim], [-w / 2, r * (rim + 0.06)], [-w / 2, r - c], [-w / 2 + c * 0.35, r - c * 0.3], [-w / 2 + c, r],
+          [-w * 0.1, r],
         [w * 0.1, r], [w / 2 - c, r], [w / 2 - c * 0.35, r - c * 0.3], [w / 2, r - c], [w / 2, r * (rim + 0.06)], [w / 2 - 0.02, r * rim],
         [w / 2 - 0.05, r * rim * 0.92], [w / 2 - 0.07, r * 0.3], [w / 2 - 0.02, r * 0.27], [w / 2, r * 0.16], [w / 2, 0],
       ];

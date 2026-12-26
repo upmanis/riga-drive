@@ -1,5 +1,6 @@
 // A light helicopter of the Robinson R44 size: rotor 10.06 m, 11.66 m long over the rotors, 3.28 m high, cabin 1.28 m wide. Colours are plain.
-import { BLACK, DARK, GLASS, Mesh, STEEL, TAU, add, both, box, curve, face, flat, metal, mix, mul, norm, paint, rod, skin, tube, turned, wing } from './kit.mjs';
+import { BLACK, DARK, GLASS, Mesh, STEEL, TAU, add, both, box, curve, face, flat, metal, mix, mul, norm, paint, rod, skin, tube, turned,
+  wing } from './kit.mjs';
 
 const RED = paint('#a3242b'),
   GREY = metal('#b4b8ba'),
@@ -21,7 +22,8 @@ export function helicopter(q) {
       p = 2 / 2.5;
     return [Math.sign(s) * Math.abs(s) ** p * (half(d) + h), (top(d) + low(d)) / 2 + Math.sign(c) * Math.abs(c) ** p * ((top(d) - low(d)) / 2 + h), 1.9 - d];
   };
-  skin(m, Array.from({ length: k + 1 }, (_, i) => Array.from({ length: n }, (_, j) => at(3.9 * (i / k) ** 1.4, (j / n) * TAU))), RED, { wrap: true, flip: true });
+  skin(m, Array.from({ length: k + 1 }, (_, i) => Array.from({ length: n }, (_, j) => at(3.9 * (i / k) ** 1.4, (j / n) * TAU))), RED,
+    { wrap: true, flip: true });
   const pane = (d0, d1, a0, a1, bend = 0) => both(m, h => {
     const N = [8, 5, 2][q];
     skin(h, Array.from({ length: N + 1 }, (_, i) => Array.from({ length: N + 1 }, (_, j) => {
@@ -54,8 +56,10 @@ export function helicopter(q) {
   }
   // tail boom, tail rotor, fins
   tube(m, [0, 1.46, -1.75], [0, 1.72, -6.1], 0.15, RED, q ? 8 : 18, 0.085);
-  wing(m, [{ p: [0, 1.65, -5.55], c: 0.42, t: 0.1, up: [1, 0, 0] }, { p: [0, 2.5, -5.95], c: 0.32, t: 0.1, up: [1, 0, 0] }], { n: q ? 3 : 6, k: 2, camber: 0, mat: RED });
-  wing(m, [{ p: [0, 0.98, -5.85], c: 0.26, t: 0.1, up: [1, 0, 0] }, { p: [0, 1.7, -5.6], c: 0.4, t: 0.1, up: [1, 0, 0] }], { n: q ? 3 : 6, k: 2, camber: 0, mat: RED });
+  wing(m, [{ p: [0, 1.65, -5.55], c: 0.42, t: 0.1, up: [1, 0, 0] }, { p: [0, 2.5, -5.95], c: 0.32, t: 0.1, up: [1, 0, 0] }],
+    { n: q ? 3 : 6, k: 2, camber: 0, mat: RED });
+  wing(m, [{ p: [0, 0.98, -5.85], c: 0.26, t: 0.1, up: [1, 0, 0] }, { p: [0, 1.7, -5.6], c: 0.4, t: 0.1, up: [1, 0, 0] }],
+    { n: q ? 3 : 6, k: 2, camber: 0, mat: RED });
   wing(m, [{ p: [0.05, 1.68, -5.5], c: 0.32, t: 0.1 }, { p: [0.62, 1.68, -5.55], c: 0.26, t: 0.1 }], { n: q ? 3 : 6, k: 1, camber: 0, mat: RED });
   rod(m, [0.05, 1.7, -6.13], [0.32, 1.7, -6.13], 0.045, LEG, 8);
   for (const s of [1, -1]) {

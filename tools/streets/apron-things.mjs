@@ -1,5 +1,7 @@
-// Parked aircraft, their bridges and the vehicles round them on the aprons of the airport. What stands where: data/airport-stands.json and tools/aircraft/stands.mjs;
-// the models: tools/aircraft/index.mjs. Walls have no height in the game: under a wing there is none, so a car can drive there; what hangs lower than a car is one.
+// Parked aircraft, their bridges and the vehicles round them on the aprons of the airport. What stands where: data/airport-stands.json and
+// tools/aircraft/stands.mjs;
+// the models: tools/aircraft/index.mjs. Walls have no height in the game: under a wing there is none, so a car can drive there; what hangs lower than a
+// car is one.
 import { distant } from '../aircraft/index.mjs';
 import { join } from '../aircraft/kit.mjs';
 import { bridges, frame, things } from '../aircraft/stands.mjs';

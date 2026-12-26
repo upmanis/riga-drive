@@ -1,4 +1,5 @@
-// What stands where on the aprons, from data/airport-stands.json: the aircraft and bridges of that list, and round every aircraft the vehicles that its `work` calls for.
+// What stands where on the aprons, from data/airport-stands.json: the aircraft and bridges of that list, and round every aircraft the vehicles that its
+// `work` calls for.
 import { readFileSync } from 'node:fs';
 import { FOOT } from './ground.mjs';
 import { SPECS } from './specs.mjs';

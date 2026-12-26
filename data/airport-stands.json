@@ -35,13 +35,13 @@
     { "stand": "A1-2", "type": "a220", "at": [-8333.2, 3687.5], "yaw": -95, "work": "quiet", "source": "laser scan 2016 (place), typical (type)" },
     { "stand": "A1-3", "type": "a220", "at": [-8335.3, 3731.8], "yaw": -95, "work": "steps", "source": "laser scan 2016 (place), typical (type)" },
     { "stand": "A1-4", "type": "a320", "at": [-8340.5, 3775.3], "yaw": -95, "work": "quiet", "source": "laser scan 2016 (place), typical (type)" },
-    { "stand": "A1-5", "type": "atr72", "at": [-8240, 3655], "yaw": -95, "work": "quiet", "source": "typical" },
-    { "stand": "GA-1", "type": "bizjet", "at": [-8297, 4080], "yaw": 85, "work": "quiet", "source": "typical" },
-    { "stand": "GA-2", "type": "bizjet", "at": [-8295, 4108], "yaw": 85, "work": "quiet", "source": "typical" },
+    { "stand": "A1-5", "type": "atr72", "at": [-8304, 3640], "yaw": 85, "work": "quiet", "source": "typical" },
+    { "stand": "GA-1", "type": "bizjet", "at": [-8345, 4185], "yaw": 85, "work": "quiet", "source": "typical" },
+    { "stand": "GA-2", "type": "bizjet", "at": [-8345, 4209], "yaw": 85, "work": "quiet", "source": "typical" },
     { "stand": "GA-3", "type": "bizjet", "at": [-8290, 4164], "yaw": 85, "work": "quiet", "source": "typical" },
-    { "stand": "E-1", "type": "bizjet", "at": [-7951, 2390], "yaw": 5, "work": "quiet", "source": "typical" },
-    { "stand": "E-2", "type": "bizjet", "at": [-7925, 2392], "yaw": 5, "work": "quiet", "source": "typical" },
-    { "stand": "N-1", "type": "atr72", "at": [-8230, 2450], "yaw": 5, "work": "quiet", "source": "typical" },
+    { "stand": "E-1", "type": "bizjet", "at": [-7956, 2322], "yaw": 5, "work": "quiet", "source": "typical" },
+    { "stand": "E-2", "type": "bizjet", "at": [-7836, 2240], "yaw": 5, "work": "quiet", "source": "typical" },
+    { "stand": "N-1", "type": "atr72", "at": [-8238, 2382], "yaw": 5, "work": "quiet", "source": "typical" },
     { "stand": "heli", "type": "heli", "at": [-8434, 4197.2], "yaw": 175, "work": "museum", "source": "map (helipad w1222787424), typical (type)" },
     { "stand": "museum-1", "type": "an24", "at": [-8985.5, 3803], "yaw": 90, "work": "museum",
       "source": "typical: an An-24 of the former aviation museum stands beside the place for watching aircraft at Skulte; its exact place and direction are a guess" },
@@ -63,7 +63,7 @@
     { "kind": "tug", "at": [-8222, 2931], "yaw": -5 },
     { "kind": "loader", "at": [-8249, 2976], "yaw": 85 },
     { "kind": "tanker", "at": [-8312, 4058], "yaw": 5 },
-    { "kind": "tractor", "at": [-8240, 3614], "yaw": 5 },
-    { "kind": "cart0", "at": [-8239.7, 3610.2], "yaw": 5 }
+    { "kind": "tractor", "at": [-8294, 3716], "yaw": 5 },
+    { "kind": "cart0", "at": [-8293.7, 3712.2], "yaw": 5 }
   ]
 }
