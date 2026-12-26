@@ -19,6 +19,7 @@ export class Renderer extends RenderPasses {
   protected lastEye?: V3;
   /** speed of the camera, for the slant of the rain */ protected drift: V3 = [0, 0, 0];
   protected seenAt = 0;
+  /** the time of the game, for the clocks in its streets */ hour = 0;
   /** the rest, once prepare() is done and the city is there */
   init(W: World) {
     const d = this.d,
@@ -286,7 +287,7 @@ export class Renderer extends RenderPasses {
     f.set(others.lights, O.traffic + NEAR * 8);
     f.set(this.plane, O.traffic + NEAR * 8 + 8);
     f.set(
-      [M.rain, 1.1, -0.6, STREAK, ...this.drift, 0, ...car.focus, +others.at.some((s, k) => k % 8 === 7 && s >= 4), +car.own, M.sunI > 0 ? 0 : M.dome, v.lens ?? LENS, beacons],
+      [M.rain, 1.1, -0.6, STREAK, ...this.drift, this.hour, ...car.focus, +others.at.some((s, k) => k % 8 === 7 && s >= 4), +car.own, M.sunI > 0 ? 0 : M.dome, v.lens ?? LENS, beacons],
       O.traffic + NEAR * 8 + 12,
     );
     f.set(others.beacons.slice(0, beacons * 4), O.traffic + NEAR * 8 + 28);

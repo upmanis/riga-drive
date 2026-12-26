@@ -47,13 +47,18 @@ export function laimaClock(lod) {
 
     picture('lc_screen', -.415, led + .015, .415, led + .585, .433, GLOW);
 
-    // dial: enamel disc in a steel ring, raised hands at ten past ten
+    // dial: enamel disc in a steel ring, raised hands
     const c = box + .48, R = .385, seg = lod ? 20 : 48, [a, b, w, h] = S.lc_dial, face = .482, uv = (x, y) => [(a + (x * .5 + .5) * w) / 2048, (b + (.5 - y * .5) * h) / 2048], mid = m.vert(P(0, c, face), n, uv(0, 0), drawn(S.lc_dial), M.SIGNTEX, GLOW), rim = m.n, ang = k => k / seg * Math.PI * 2;
     for (let k = 0; k < seg; k++) m.vert(P(Math.cos(ang(k)) * R, c + Math.sin(ang(k)) * R, face), n, uv(Math.cos(ang(k)) * .985, Math.sin(ang(k)) * .985), drawn(S.lc_dial), M.SIGNTEX, GLOW); for (let k = 0; k < seg; k++) m.tri(mid, rim + k, rim + (k + 1) % seg);
     const ring = (r0, d0, r1, d1) => { const s = m.n, L = Math.hypot(r1 - r0, d1 - d0), nr = (d0 - d1) / L, nd = (r1 - r0) / L; for (let k = 0; k <= seg; k++) { const x = Math.cos(ang(k)), y = Math.sin(ang(k)), N = norm(add(add(mul(u, x * nr), [0, y * nr, 0]), mul(n, nd))); m.vert(P(x * r0, c + y * r0, d0), N, [0, 0], STEEL, M.METAL); m.vert(P(x * r1, c + y * r1, d1), N, [0, 0], STEEL, M.METAL); } for (let k = 0; k < seg; k++) { const q = s + k * 2; m.tri(q, q + 1, q + 3); m.tri(q, q + 3, q + 2); } };
     ring(R - .008, face, R, .515); ring(R, .515, R + .022, .515); ring(R + .022, .515, R + .03, .474);
-    const hand = (t, L, w0, w1, d) => { const s = Math.sin(t), k = Math.cos(t), H = (x, y) => P(x * k + y * s, c - x * s + y * k, d); m.quad(H(-w0, -.06), H(w0, -.06), H(w1, L), H(-w1, L), null, DARK, M.METAL, undefined, n); };
-    hand((10 + 10 / 60) / 12 * Math.PI * 2, .2, .013, .011, .49); hand(10 / 60 * Math.PI * 2, .295, .009, .006, .496);
+    // both point at twelve here; the game turns them to its own time. It finds the height of their axis in uv and which one it is in e
+    const hand = (minute, L, w0, w1, d) => {
+      const at = Array.from({ length: 4 }, () => [c, 0]);
+      m.quad(P(-w0, c - .06, d), P(w0, c - .06, d), P(w1, c + L, d), P(-w1, c + L, d), at, DARK, M.HAND, [minute, 0, 0, 0], n);
+    };
+    hand(0, .2, .013, .011, .49);
+    hand(1, .295, .009, .006, .496);
     if (!lod) for (let k = 0; k < 12; k++) { const g = q => P(Math.cos(q / 12 * 6.2832) * .02, c + Math.sin(q / 12 * 6.2832) * .02, .499), s = m.n; m.vert(P(0, c, .501), n, [0, 0], DARK, M.METAL); m.vert(g(k), n, [0, 0], DARK, M.METAL); m.vert(g(k + 1), n, [0, 0], DARK, M.METAL); m.tri(s, s + 1, s + 2); }
 
     if (!lod) for (let k = 0; k < 20; k++) { const x = -.507 + k * 1.014 / 19; block(x - .013, crown + .02, x + .013, crown + .285, .52, .538, DARK); }
