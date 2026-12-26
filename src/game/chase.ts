@@ -140,6 +140,12 @@ export class Chase {
     c.pilot = { step: dt => this.drive(dt) };
     return true;
   }
+  /** With every step: while it is wanted, a police car comes as soon as there is one, and another one if the player takes it. */
+  keep(wanted: boolean) {
+    if (this.on === wanted) return;
+    if (wanted) this.start();
+    else this.stop();
+  }
   /** Is somebody after the player? Not any more once the player has taken the car. */
   get on() {
     if (this.unit && !this.unit.pilot) {
