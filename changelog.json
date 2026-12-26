@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.19.1",
+    "date": "2026-12-26",
+    "en": "Cars no longer jump onto bridge ramps when you drive into them from the side, and the road surface is smoother on Brīvības iela, Kuģu iela and 11. novembra krastmala.",
+    "lv": "Ietriecoties tilta uzbrauktuves sānos, auto vairs neuzlec uz tās, un Brīvības ielā, Kuģu ielā un 11. novembra krastmalā ceļa segums ir līdzenāks."
+  },
+  {
     "version": "1.19.0",
     "date": "2026-12-26",
     "en": "Drive to Riga Airport: along Kārļa Ulmaņa gatve to the terminal and the runway, and the Laima clock shows the time of the game.",
