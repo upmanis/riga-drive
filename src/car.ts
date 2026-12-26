@@ -6,6 +6,7 @@ export interface Input { throttle: number; brake: number; steer: number; hand: b
 import { E36, WET, type Profile } from './vehicles';
 import type { Cycle } from './cycle/cycle';
 import { ride, Rider } from './cycle/ride';
+import { hangs, Springs, unleant } from './springs';
 const G = 9.81;
 /** The one vehicle that is being driven; its numbers come from vehicles.ts. Planar rigid body with slip-angle tyres and load transfer, plus sprung ride height, pitch and roll. */
 export const EDGE = 5; // the car is stopped this many metres inside the end of the map
@@ -16,6 +17,7 @@ export class Car {
   private contacts = new Set<number>(); private safeT = 0;
   /** the bicycle being ridden, if it is one, and what its rider does */ cycle: Cycle | null = null;
   rider = new Rider();
+  /** what carries the body, and whether it flies */ springs = new Springs();
   constructor(private wld: World) { this.reset(true); }
   /** size and weight, as others meet it */ get body() { return this.profile.body; }
   /** Changes into another vehicle that stands at this place. */
@@ -26,7 +28,7 @@ export class Car {
   reset(home = false) { const s = this.wld.head.spawn; this.put(home || !this.safe.length ? [s.x, s.z, s.yaw] : this.safe); }
   /** Jump to another place; from then on that is also where "back to the road" leads. */
   teleport(x: number, z: number, yaw: number, y?: number) { this.safe = y === undefined ? [x, z, yaw] : [x, z, yaw, y]; this.safeT = 0; this.put(this.safe); }
-  private put(p: number[]) { [this.x, this.z, this.yaw] = p; const y = p[3]; /* under a bridge, if that is where the car was */ this.vx = this.vz = this.w = this.vy = this.vp = this.vr = this.pitch = this.roll = this.steer = this.wetT = 0; this.gear = 1; this.y = this.wld.groundH(this.x, this.z, y); }
+  private put(p: number[]) { [this.x, this.z, this.yaw] = p; const y = p[3]; /* under a bridge, if that is where the car was */ this.vx = this.vz = this.w = this.vy = this.vp = this.vr = this.pitch = this.roll = this.steer = this.wetT = 0; this.gear = 1; this.y = this.wld.groundH(this.x, this.z, y); this.springs.reset(); }
   step(dt: number, i: Input) {
     if (!this.on) return; // nobody in it
     if (this.cycle) return ride(this, this.wld, dt, i);
@@ -39,31 +41,34 @@ export class Car {
     const ratios = P.gears, ratio = ratios[this.gear - 1] * P.final; this.rpm = Math.max(P.idle, Math.min(P.limit, au / WR * ratio * 9.549)) + (i.throttle && au < 4 ? P.launch * i.throttle * (1 - au / 4) : 0);
     this.shiftT -= dt; if (this.shiftT <= 0) { if (this.rpm > P.up && this.gear < ratios.length) { this.gear++; this.shiftT = P.shiftUp; } else if (this.rpm < P.down && this.gear > 1) { this.gear--; this.shiftT = P.shiftDown; } }
     const tq = P.torque(this.rpm); if (i.throttle) { if (u < -1) brake = i.throttle * 12000; else drive = i.throttle * tq * ratio * P.efficiency / WR * (this.shiftT > 0 ? .25 : 1); } if (i.brake) { if (this.reversing) drive = u > -P.reverse[1] ? -i.brake * P.reverse[0] : 0; else brake = i.brake * P.brake; }
-    const Fz = MASS * G, dl = this.ax * MASS * CG / (A + B), Nf = Math.max(500, Fz * B / (A + B) - dl), Nr = Math.max(500, Fz * A / (A + B) + dl), k = Math.max(au, 2.2), sg = u < -.3 ? -1 : 1;
+    const Fz = MASS * G, dl = this.ax * MASS * CG / (A + B); let Nf = Math.max(500, Fz * B / (A + B) - dl), Nr = Math.max(500, Fz * A / (A + B) + dl); const k = Math.max(au, 2.2), sg = u < -.3 ? -1 : 1;
+    Nf = Math.max(1, Nf * this.springs.front);
+    Nr = Math.max(1, Nr * this.springs.rear);
+    const onRoad = this.springs.load;
+    if (this.springs.air) this.rpm += (P.limit - this.rpm) * i.throttle * Math.min(1, this.springs.air * 4); // nothing holds the wheels back
     const af = Math.atan2(v + A * this.w, k) - this.steer * sg, ar = Math.atan2(v - B * this.w, k), tyre = (a: number, N: number, m: number, C: number) => -m * N * Math.sin(1.45 * Math.atan(C * a));
     if (P.traction) drive = Math.min(drive, P.traction * mu * Math.min(P.front ? Nf / P.front : 1e9, P.front < 1 ? Nr / (1 - P.front) : 1e9)) * (1 - .8 * clamp((Math.abs(ar) - .12) / .15, 0, 1)); // traction control; it also takes power away while the tail slides
     const lim = (f: number, m: number) => clamp(f, -m, m), tyreRoll = au > .05 ? Math.sign(u) : 0; let Xf = -tyreRoll * brake * P.brakeFront + drive * P.front, Xr = -tyreRoll * brake * (P.id === 'e36' ? .38 : 1 - P.brakeFront) + drive * (1 - P.front); if (i.hand) Xr = -tyreRoll * mu * Nr * .8; Xf = lim(Xf, mu * Nf); Xr = lim(Xr, mu * Nr);
     const rem = (X: number, N: number) => Math.sqrt(Math.max(.06, 1 - (X / (mu * N)) ** 2)); let Yf = tyre(af, Nf, mu, P.stiff[0]) * rem(Xf, Nf), Yr = tyre(ar, Nr, mu * P.rear, P.stiff[1]) * (i.hand ? P.hand : rem(Xr, Nr));
     const fade = clamp(au / 2.2 + Math.abs(v), 0, 1); const cs = Math.cos(this.steer), sn = Math.sin(this.steer); this.slip = Math.max(Math.abs(ar) * clamp(au / 5, 0, 1), i.hand && au > 3 ? .4 : 0, brake > P.brake * .9 && au > 6 ? .2 : 0);
-    let Fu = Xf * cs - Yf * sn + Xr - P.drag * u * au - (grass ? P.rollGrass : P.roll) * tyreRoll, Fv = Yf * cs + Xf * sn + Yr; let Mz = A * (Yf * cs + Xf * sn) - B * Yr;
-    { const out = i.hand || this.w * v > 0 ? 0 : clamp((Math.atan2(Math.abs(v), au) - .3) / .5, 0, 1), most = mu * G / Math.max(au, 4) * (1.15 - out * 1.15) /* with the handbrake off, a wide slide may not grow: the car straightens */, over = this.w - clamp(this.w, -most, most); Mz -= over * IZ * P.calm; } // turning faster than the tyres could hold is a slide: calm it, so the tail steps out but does not spin round
+    let Fu = Xf * cs - Yf * sn + Xr - P.drag * u * au - (grass ? P.rollGrass : P.roll) * tyreRoll * onRoad, Fv = Yf * cs + Xf * sn + Yr; let Mz = A * (Yf * cs + Xf * sn) - B * Yr;
+    { const out = i.hand || this.w * v > 0 ? 0 : clamp((Math.atan2(Math.abs(v), au) - .3) / .5, 0, 1), most = mu * G / Math.max(au, 4) * (1.15 - out * 1.15) /* with the handbrake off, a wide slide may not grow: the car straightens */, over = this.w - clamp(this.w, -most, most); Mz -= over * IZ * P.calm * onRoad; } // turning faster than the tyres could hold is a slide: calm it, so the tail steps out but does not spin round
     const g = this.wld, h = (x: number, z: number) => g.groundH(x, z, this.y), wheel = (lx: number, lz: number) => h(this.x + lx * c + lz * s, this.z - lx * s + lz * c); const hfl = wheel(-TR, A), hfr = wheel(TR, A), hrl = wheel(-TR, -B), hrr = wheel(TR, -B);
-    Fu -= MASS * G * clamp(((hfl + hfr) - (hrl + hrr)) / P.along, -.6, .6); Fv -= MASS * G * clamp(((hfr + hrr) - (hfl + hrl)) / P.across, -.6, .6) * .6;
+    Fu -= onRoad * MASS * G * clamp(((hfl + hfr) - (hrl + hrr)) / P.along, -.6, .6); Fv -= onRoad * MASS * G * clamp(((hfr + hrr) - (hfl + hrl)) / P.across, -.6, .6) * .6;
     const au2 = Fu / MASS, av2 = Fv / MASS; this.ax += (clamp(au2, -11, 11) - this.ax) * Math.min(1, dt * 9); this.ay += (clamp(av2, -11, 11) - this.ay) * Math.min(1, dt * 9);
     const u0 = u; u += (au2 + v * this.w * 0) * dt; v += av2 * dt; this.w += Mz / IZ * dt; if (!drive && Math.abs(u) < .25 && (brake || !i.throttle)) u *= 1 - Math.min(1, dt * 8); if (!drive && (u0 * u < 0 || !i.throttle && Math.abs(u) < .06)) u = 0; /* a parked car stays where it is, also on a slope */
-    if (fade < 1) { const kill = Math.min(1, dt * 9 * (1 - fade)); v *= 1 - kill; if (!u && Math.abs(v) < .03) v = 0; this.w += ((u * Math.tan(this.steer) / (A + B)) - this.w) * kill; }
+    if (fade < 1) { const kill = Math.min(1, dt * 9 * (1 - fade)) * onRoad; v *= 1 - kill; if (!u && Math.abs(v) < .03) v = 0; this.w += ((u * Math.tan(this.steer) / (A + B)) - this.w) * kill; }
     this.vx = u * s + v * c; this.vz = u * c - v * s; this.x += this.vx * dt; this.z += this.vz * dt; this.yaw += this.w * dt; this.spin += u / WR * dt; this.spinR += (i.hand ? 0 : u / WR) * dt;
     // sprung body
-    const ty = (hfl + hfr + hrl + hrr) / 4, spring = (x: number, t: number, vel: number, K: number, D: number) => (t - x) * K - vel * D; this.vy += spring(this.y, ty, this.vy, ...P.heave) * dt; this.y += this.vy * dt; if (this.y < ty - .09) { this.y = ty - .09; this.vy = Math.max(0, this.vy); }
-    const tp = Math.atan2((hrl + hrr - hfl - hfr) / 2, P.pitchSpan) - this.ax * P.dive, tr = Math.atan2((hfr + hrr - hfl - hrl) / 2, P.rollSpan) + this.ay * P.lean; this.vp += spring(this.pitch, tp, this.vp, ...P.pitching) * dt; this.pitch += this.vp * dt; this.vr += spring(this.roll, tr, this.vr, ...P.rolling) * dt; this.roll += this.vr * dt;
+    this.springs.step(this, g, dt, [hfl, hfr, hrl, hrr]);
     this.collide(); this.settled(dt, au);
   }
   /** After each step: not off the map, not into the canal, and where to come back to. */
   settled(dt: number, au: number) {
     const g = this.wld;
     const O = g.head.origin, S = g.head.size, m = EDGE; if (this.x < O[0] + m || this.x > O[0] + S[0] - m || this.z < O[1] + m || this.z > O[1] + S[1] - m) { this.x = clamp(this.x, O[0] + m, O[0] + S[0] - m); this.z = clamp(this.z, O[1] + m, O[1] + S[1] - m); this.vx *= .5; this.vz *= .5; }
-    this.wetT = g.field(2, this.x, this.z, this.y) > .4 ? this.wetT + dt : 0; if (this.wetT > .9) this.reset(); // drove into the canal
-    this.safeT += dt; if (this.safeT > 1 && g.field(0, this.x, this.z, this.y) > 1.5 && au < 25 && this.slip < .15) { this.safe = [this.x, this.z, this.yaw, this.y]; this.safeT = 0; } this.hit *= Math.exp(-dt * 6); this.scrape *= Math.exp(-dt * 11);
+    this.wetT = !this.springs.air && g.field(2, this.x, this.z, this.y) > .4 ? this.wetT + dt : 0; if (this.wetT > .9) this.reset(); // drove into the canal
+    this.safeT += dt; if (this.safeT > 1 && !this.springs.air && g.field(0, this.x, this.z, this.y) > 1.5 && au < 25 && this.slip < .15) { this.safe = [this.x, this.z, this.yaw, this.y]; this.safeT = 0; } this.hit *= Math.exp(-dt * 6); this.scrape *= Math.exp(-dt * 11);
   }
   collide() { // oriented box against walls and posts, resolved with impulses
     const { hw: HW, hl: HL, zc: ZC, mass: MASS, iz: IZ } = this.body, far = Math.max(2.6, Math.hypot(HW, HL + Math.abs(ZC)) + .1), g = this.wld; for (let it = 0; it < 3; it++) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let best = 0, post = -1, kind = 0, side = 0, nx = 0, nz = 0, px = 0, pz = 0; const S = g.segs, C = g.circles, K = g.kinds; let now = 0, which = -1;
@@ -83,9 +88,10 @@ export class Car {
   /** Body and wheel transforms as column-major matrices, then the front callipers if one can see them. */
   matrices(): M4[] {
     const { a: A, b: B, tr: TR, wr: WR, back } = this.profile, RT = back ? back.track / 2 : TR, RR = back?.wheelR ?? WR, brakes: M4[] = [];
+    const still = unleant(this);
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), f: V3 = [s * cp, -sp, c * cp], r0: V3 = [c, Math.sin(this.roll), -s], up = norm(cross(f, r0)), r = cross(up, f);
     const body = new Float32Array([...r, 0, ...up, 0, ...f, 0, this.x, this.y, this.z, 1]), out = [body];
-    for (const [lx, lz, st] of [[TR, A, 1], [-TR, A, 1], [RT, -B, 0], [-RT, -B, 0]]) { const wx = this.x + lx * c + lz * s, wz = this.z - lx * s + lz * c, wy = this.wld.groundH(wx, wz, this.y) + (st ? WR : RR), y = this.yaw + (st ? this.steer : 0) + (lx < 0 ? Math.PI : 0), a = (st ? this.spin : this.spinR * WR / RR) * (lx < 0 ? -1 : 1), S = Math.sin(y), C = Math.cos(y), ca = Math.cos(a), sa = Math.sin(a), X: V3 = [C, 0, -S], F: V3 = [S, 0, C]; out.push(new Float32Array([...X, 0, F[0] * sa, ca, F[2] * sa, 0, F[0] * ca, -sa, F[2] * ca, 0, wx, wy, wz, 1]));
+    for (const [lx, lz, st] of [[TR, A, 1], [-TR, A, 1], [RT, -B, 0], [-RT, -B, 0]]) { const wx = this.x + lx * c + lz * s, wz = this.z - lx * s + lz * c, wy = Math.max(this.wld.groundH(wx, wz, this.y), hangs(this.y, still, lx, lz)) + (st ? WR : RR), y = this.yaw + (st ? this.steer : 0) + (lx < 0 ? Math.PI : 0), a = (st ? this.spin : this.spinR * WR / RR) * (lx < 0 ? -1 : 1), S = Math.sin(y), C = Math.cos(y), ca = Math.cos(a), sa = Math.sin(a), X: V3 = [C, 0, -S], F: V3 = [S, 0, C]; out.push(new Float32Array([...X, 0, F[0] * sa, ca, F[2] * sa, 0, F[0] * ca, -sa, F[2] * ca, 0, wx, wy, wz, 1]));
       if (back && st) brakes.push(calliper([wx, wy, wz], this.yaw + this.steer, Math.sign(lx))); }
     return [...out, ...brakes];
   }

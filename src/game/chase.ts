@@ -3,6 +3,7 @@ import { Car } from '../car';
 import type { Place3 } from '../focus';
 import type { Traffic, Vehicle } from '../traffic';
 import { profile, type Profile } from '../vehicles';
+import { unleant } from '../springs';
 import type { World } from '../world';
 import { Pilot, even, type Mover, type Point } from './pilot';
 
@@ -205,7 +206,7 @@ export class Chase {
     car.step(dt, i);
     car.hits.length = 0;
     const v0 = c.v;
-    Object.assign(c, { x: car.x, y: car.y, z: car.z, yaw: car.yaw, pitch: car.pitch, roll: car.roll });
+    Object.assign(c, { x: car.x, y: car.y, z: car.z, yaw: car.yaw, pitch: car.pitch, roll: car.roll, leans: unleant(car) });
     Object.assign(c, { vx: car.vx, vz: car.vz, w: car.w, v: car.speed, steer: car.steer, spin: car.spin, lag: car.spinR - car.spin });
     c.acc += ((c.v - v0) / dt - c.acc) * Math.min(1, dt * 7);
     c.brake = car.braking;

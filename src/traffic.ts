@@ -1,4 +1,5 @@
 import { coast } from './coast';
+import { hangs } from './springs';
 import { calliper, partsOf, type Axle } from './axles';
 import type { Car } from './car';
 import type { Place3 } from './focus'; import { World } from './world'; import type { Lane } from './streets';
@@ -31,6 +32,7 @@ interface Spot { lane: Lane; s: number; x: number; z: number }
 export class Vehicle implements Body {
   /** how far its front doors are open, left and right, in radians */ open = [0, 0]; /** nobody at the wheel: it stands, can be pushed, and never drives by itself */ driverless = false; /** the driver has jumped out: it rolls on, see coast.ts */ rolling = false; /** one body of a tram: it follows the rails, whatever hits it, see trams.ts */ rails = false; /** the player has hold of its door: it stands still */ held = false;
   /** somebody else moves it, with the physics of the player's car, and its lamps flash: see game/chase.ts */ pilot: { step(dt: number): void } | null = null;
+  /** its pitch and roll without what braking and bends add, as in springs.ts */ leans: [number, number] | null = null;
   x = 0; z = 0; yaw = 0; vx = 0; vz = 0; w = 0; hw: number; hl: number; zc: number; mass: number; iz: number;
   /** without a driver: the matrices last shown, which it keeps while the ground around it is not loaded; seconds it has not moved; how much further its rear wheels have turned than its front ones */ shown: M4[] | null = null; calm = 0; lag = 0;
   y = 0; pitch = 0; roll = 0; v = 0; acc = 0; steer = 0; spin = 0; brake = false; /** seconds left of sliding and standing after a collision */ loose = 0; /** at a red light, or behind somebody who is */ wait = false; /** who it stands behind */ after: Body | null = null; dodge = 0; dodgeTo = 0; still = 0; push = 0; back = 0; /** seconds left of making room for a tram: first it goes back, then it waits */ yield = 0; goal = 0; blink = 0; lost = false; /** not on the streets: there is no loaded lane for it at the moment */ off = true;
@@ -274,8 +276,13 @@ export class Traffic {
   seats(id: string) { return id === POLICE ? 2 : 1; }
   private doorsAt(c: { open: number[]; spec: { id: string } }, body: M4, out: M4[]) { const [hx, hz] = this.doors[c.spec.id].hinge; [1, -1].forEach((s, k) => { const S = Math.sin(c.open[k] * s), K = Math.cos(c.open[k] * s), x = s * hx; out.push(mul(body, new Float32Array([K, 0, S, 0, 0, 1, 0, 0, -S, 0, K, 0, x - x * K + hz * S, 0, hz - x * S - hz * K, 1]))); }); }
   /** body and four wheels, in the same order as Car.matrices */
+  /** What a wheel stands on, or how low it hangs under a police car that flies. */
+  private under(c: Vehicle, x: number, z: number, lx: number, lz: number) {
+    const h = this.wld.groundH(x, z, c.y);
+    return c.pilot && c.leans ? Math.max(h, hangs(c.y, c.leans, lx, lz)) : h;
+  }
   private models(c: Vehicle, out: M4[]) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), cp = Math.cos(c.pitch), f: V3 = [s * cp, -Math.sin(c.pitch), k * cp], r0: V3 = [k, Math.sin(c.roll), -s], up = norm(cross(f, r0)), r = cross(up, f), S = c.spec, brakes: M4[] = []; out.push(new Float32Array([...r, 0, ...up, 0, ...f, 0, c.x, c.y, c.z, 1]));
-    for (const [g, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const { track, wheelR } = z < 0 && S.back || S, lx = g * track / 2, lz = z * S.axle, x = c.x + lx * k + lz * s, q = c.z - lx * s + lz * k, y = c.yaw + (z > 0 ? c.steer : 0) + (g < 0 ? Math.PI : 0), a = (z < 0 ? (c.spin + c.lag) * S.wheelR / wheelR : c.spin) * g, sy = Math.sin(y), cy = Math.cos(y), sa = Math.sin(a), ca = Math.cos(a); out.push(new Float32Array([cy, 0, -sy, 0, sy * sa, ca, cy * sa, 0, sy * ca, -sa, cy * ca, 0, x, this.wld.groundH(x, q, c.y) + wheelR, q, 1]));
+    for (const [g, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const { track, wheelR } = z < 0 && S.back || S, lx = g * track / 2, lz = z * S.axle, x = c.x + lx * k + lz * s, q = c.z - lx * s + lz * k, y = c.yaw + (z > 0 ? c.steer : 0) + (g < 0 ? Math.PI : 0), a = (z < 0 ? (c.spin + c.lag) * S.wheelR / wheelR : c.spin) * g, sy = Math.sin(y), cy = Math.cos(y), sa = Math.sin(a), ca = Math.cos(a); out.push(new Float32Array([cy, 0, -sy, 0, sy * sa, ca, cy * sa, 0, sy * ca, -sa, cy * ca, 0, x, this.under(c, x, q, lx, lz) + wheelR, q, 1]));
       if (S.back && z > 0) brakes.push(calliper([x, out[out.length - 1][13], q], c.yaw + c.steer, g));
     }
     out.push(...brakes); }

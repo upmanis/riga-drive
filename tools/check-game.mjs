@@ -15,6 +15,7 @@ import { couriers } from './check-couriers.mjs';
 import { knockOff } from './check-knocked.mjs';
 import { police } from './check-police.mjs';
 import { hunted } from './check-chase.mjs';
+import { jumps } from './check-jumps.mjs';
 import { onPost } from './check-guards.mjs';
 import { jumpOut } from './check-bailout.mjs';
 import { tryStarts } from './check-starts.mjs';
@@ -108,7 +109,7 @@ async function drive(vite) {
   // every vehicle needs a longer way to stop on a wet street
   const dry = {}, { PROFILES } = await load('vehicles');
   const map = { ...H, origin: [-5000, -5000], size: [10000, 10000] };
-  const flat = { head: map, groundH: () => 0, field: k => k ? -1 : 5, near() {}, segs: [], circles: [], kinds: {} };
+  const flat = { head: map, groundH: () => 0, land: () => 0, field: k => k ? -1 : 5, near() {}, segs: [], circles: [], kinds: {} };
   for (const p of Object.values(PROFILES)) for (const wet of [0, 1]) {
     const c = new Car(flat);
     c.take(p, null, 0, 0, 0);
@@ -119,6 +120,7 @@ async function drive(vite) {
     if (!wet) dry[p.id] = c.z;
     else need(c.z > dry[p.id] * 1.2 && c.z < dry[p.id] * 1.45, `${p.id} stops from ${kmh} km/h in ${dry[p.id].toFixed(1)} m when dry and ${c.z.toFixed(1)} m when wet`);
   }
+  const hills = jumps({ need, flat, Car, PROFILES });
   // the Porsche 911 is the best car: first at 100 km/h, highest top speed, shortest way to stop, and it goes round a bend fastest
   {
     const best = 'porsche911',
@@ -235,7 +237,7 @@ async function drive(vite) {
   const { Guards } = await load('guards'),
     { GUARDS, OWN } = await load('people');
   const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN, GUARD });
-  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${caught}; ${jumps}; ${seated}; ${thrown}; ${cycled}`;
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${hills}; ${officers}; ${caught}; ${jumps}; ${seated}; ${thrown}; ${cycled}`;
 }
 
 // ---------- shaders ----------
