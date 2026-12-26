@@ -1,5 +1,6 @@
 // Step 9: the paths people walk on that begin in one tile, from the map, checked against the walls and kerbs of the city. Coordinates of the result are decimetres in the game's own axes (x east, z south).
 // A stretch belongs to the tile of its first point, which is the more westerly one, and is always measured from there, so that every tile comes to the same answer about it.
+import { onAirfield } from '../airfield.mjs';
 import { inPoly } from '../geom.mjs'; import { groundOf, solidsOf, tileAt } from '../ground.mjs'; import { readOsm } from '../osm.mjs'; import { TILE, X0, Z0, inside } from '../shared.mjs'; import { spans } from '../terrain.mjs';
 const open = t => t.highway && !t.tunnel && !t.indoor && t.access !== 'private' && !(t.level && +t.level < 0), closed = w => w.nodes.length > 3 && w.nodes[0] === w.nodes.at(-1);
 /** What a way on the map means for people. square: only its outline is drawn; path: people walk on the line; kerbs: a street whose pavements may not be drawn */
@@ -11,7 +12,7 @@ const S = 5 /* metres between the points inside a square */;
 /** job: { tile, osm, near: { 'i,j': { ground, solid } } } */
 export function run(job, get) {
   const near = Object.entries(job.near), { N, Wy, Rel, pts } = readOsm(job.osm), { field } = groundOf(new Map(near.map(([k, t]) => [k, get(t.ground)]))), { wall } = solidsOf(new Map(near.map(([k, t]) => [k, get(t.solid)]))), here = job.tile.join();
-  const X = X0 + job.tile[0] * TILE, Z = Z0 + job.tile[1] * TILE, by = (p, m) => p[0] > X - m && p[0] < X + TILE + m && p[1] > Z - m && p[1] < Z + TILE + m, within = p => inside(p, 7), dm = p => [Math.round(p[0] * 10), Math.round(p[1] * 10)], home = p => tileAt(...dm(p).map(v => v / 10)).join();
+  const X = X0 + job.tile[0] * TILE, Z = Z0 + job.tile[1] * TILE, by = (p, m) => p[0] > X - m && p[0] < X + TILE + m && p[1] > Z - m && p[1] < Z + TILE + m, within = p => inside(p, 7) && !onAirfield(p), dm = p => [Math.round(p[0] * 10), Math.round(p[1] * 10)], home = p => tileAt(...dm(p).map(v => v / 10)).join();
   const houses = [], hg = new Map(); for (const w of Wy.values()) if (closed(w) && isHouse(w.tags)) houses.push(pts(w)); for (const r of Rel) if (isHouse(r.tags || {})) for (const m of r.members) if (m.role === 'outer' && Wy.has(m.ref) && closed(Wy.get(m.ref))) houses.push(pts(Wy.get(m.ref)));
   for (const h of houses) { const xs = h.map(p => p[0]), zs = h.map(p => p[1]); for (let i = Math.floor(Math.min(...xs) / 32); i <= Math.max(...xs) / 32; i++) for (let j = Math.floor(Math.min(...zs) / 32); j <= Math.max(...zs) / 32; j++) { const k = i * 65536 + j, l = hg.get(k); if (l) l.push(h); else hg.set(k, [h]); } }
   const indoors = (x, z) => (hg.get(Math.floor(x / 32) * 65536 + Math.floor(z / 32)) ?? []).some(h => inPoly(h, x, z));
