@@ -377,7 +377,8 @@ fn shade(i: VO, ff: bool) -> FO {
   let sk = mix(town, sky(R, s.r * 7.5), sst(hz * .45, hz + .06, R.y + s.r * .15));
   var env = sk;
   if (glass && !ground && mat != 15u && mat != 34u) {
-    let dn = sat(den * 1.6);
+    var dn = sat(den * 1.6);
+    if (mat == 31u && i.e.x > 0.) { dn = min(dn, sat(dense(i.w + N * 70., 0.) * 1.6)); } // coated glass over an open field, as at the airport: no street opposite
     let gap = mix(60., 17., dn);
     let t = gap / max(dot(R, N), .02);
     let hit = i.w + R * t;
