@@ -21,6 +21,7 @@ export function pull({ D }: Doorway, a: number): V3 {
   const r = D.length * 0.62;
   return [D.hinge[0] + Math.sin(a) * r - 0.07 * Math.cos(a), D.handle - 0.06, D.hinge[1] - Math.cos(a) * r - 0.07 * Math.sin(a)];
 }
+/** doors this far inside the wheel arches have their handle beside the shoulder, where the arm finds no room: the hand lets go soon, m */ const SLIM = 0.15;
 /** a floor this high is a step up: the second foot leaves the road sooner and comes down later, m */ const STEP = 0.65;
 /** After the time: hips; trunk; left foot; right foot; head, elbows, knees; which way they face; hands, seen from the hips. */
 type Key = [number, V3, V3, number[], number[], number[], number, number[]];
@@ -81,6 +82,7 @@ export function boarding(p: Person, w: Doorway, from: Row, open: number): (t: nu
     ],
   ];
   const move = table(from, keys, sits);
+  const slim = w.hw - w.D.hinge[0] > SLIM;
   const right = rim(w.P.id, Math.PI - 0.25);
   const door = pull(w, open);
   return t => {
@@ -88,7 +90,7 @@ export function boarding(p: Person, w: Doorway, from: Row, open: number): (t: nu
     stand(v, 6, near, t, 0, step ? 0.3 : 0.56);
     v[11] = Math.max(v[11], FLAT);
     // one hand on the door as long as that is within reach, the other takes the wheel and pulls
-    grip(v, p, 1, door, soft(t / 0.3) * (1 - soft((t - 0.5) / 0.25)));
+    grip(v, p, 1, door, slim ? soft(t / 0.12) * (1 - soft((t - 0.1) / 0.25)) : soft(t / 0.3) * (1 - soft((t - 0.5) / 0.25)));
     grip(v, p, -1, right, soft((t - 0.12) / 0.3));
     return v;
   };

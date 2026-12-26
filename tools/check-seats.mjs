@@ -4,6 +4,7 @@ import { CARS, hung } from './traffic/index.mjs';
 import * as superb from './traffic/superb.mjs';
 
 /** from the wrist to the middle of a closed hand, as in src/cycle/rider.ts */ const PALM = 0.085;
+/** from this height of the floor on, they step up and the second foot leaves the road sooner, as in src/boarding.ts */ const STEP = 0.65;
 /** joints, as in src/body.ts */ const [EL, HA, AN] = [3, 5, 11];
 
 /** @param body src/body.ts @param wheel src/atwheel.ts @param board src/boarding.ts @param rowOf of src/cycle/rider.ts @param profile of src/vehicles.ts */
@@ -52,13 +53,14 @@ export function seats({ body, wheel, board, rowOf, profile, Person, need }) {
       const p = Object.assign(new Person(), { variant: body.ME, scale: 1, x: w.hw + 0.45, z: P.door[1], yaw: -Math.PI / 2, time: 5 });
       body.pose(p, p.J, p.foot);
       const move = out ? board.alighting(p, w, 1.1, true) : board.boarding(p, w, rowOf(p, G), 1.1);
+      const steps = wheel.seatedIn(p, P, 1)[7] > STEP;
       let was = null;
       let stood = null;
       for (let t = 0; t <= 1; t += 1 / 72) {
         const at = wear(p, move(t));
         const foot = at(AN);
         need(Math.min(foot[1], at(AN + 1)[1]) > 0.07, `A foot goes into the road beside ${id}`);
-        if (out ? t > 0.73 && t < 0.87 : t < (id === 'sprinter' ? 0.29 : 0.55)) {
+        if (out ? t > 0.73 && t < 0.87 : t < (steps ? 0.29 : 0.55)) {
           const slip = far(foot, (stood ??= foot));
           need(slip < 0.03, `The foot on the road slides ${(slip * 100).toFixed(0)} cm beside ${id}`);
         }
