@@ -55,3 +55,29 @@ export function evenSteps({ T, X, Z, W, D, lines, keep }) {
   for (const [q, { y, share }] of done) T[q] += (y - T[q]) * share;
   return done.size;
 }
+
+/**
+ * The shoulders of a road bridge lie level with its roadway. The scan has guard rails and railings there, which would make a kerb go up and down.
+ * T: the ground, changed. deck(q), road(q): is this point on a deck, on a roadway?
+ */
+export function levelShoulders({ T, W, D, deck, road }) {
+  const R = 6, MOST = .7; // metres to the roadway, and of height that are taken for noise
+  const was = T.slice();
+  let count = 0;
+  for (let q = 0; q < T.length; q++) {
+    if (!deck(q) || road(q)) continue;
+    const i = q % W, j = Math.floor(q / W);
+    let sum = 0, all = 0;
+    for (let b = Math.max(-R, -j); b <= Math.min(R, D - 1 - j); b++) for (let a = Math.max(-R, -i); a <= Math.min(R, W - 1 - i); a++) {
+      const p = q + b * W + a;
+      if (!deck(p) || !road(p) || Math.abs(was[p] - was[q]) > MOST) continue;
+      const w = Math.exp(-(a * a + b * b) / 8);
+      sum += was[p] * w;
+      all += w;
+    }
+    if (all < 1e-3) continue;
+    T[q] = sum / all;
+    count++;
+  }
+  return count;
+}

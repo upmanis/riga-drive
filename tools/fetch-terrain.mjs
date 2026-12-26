@@ -5,7 +5,7 @@
 // tools/join-terrain.mjs adds to it. Reads twenty files for the city, 3.2 GB, and four to twenty for another box. Downloads each once, to node_modules/.cache/lidar or the folder in LIDAR. HOLD=file.json leaves out every tenth point and keeps some of them there, for tools/check-terrain.mjs.
 import { deckHeights } from './folded.mjs';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'; import { Readable } from 'node:stream'; import { pipeline } from 'node:stream/promises'; import { fileURLToPath } from 'node:url'; import { deflateRawSync } from 'node:zlib';
-import { nearAirfield, paintAirfield } from './airfield.mjs'; import { heaps } from './airfield-heaps.mjs'; import { PLACE as PL } from './places.mjs'; import { CAR, mergeOsm, readOsm } from './osm.mjs'; import { roadW } from './roads-width.mjs'; import { closeAbutments, closeRoads } from './abutments.mjs'; import { evenSteps } from './road-steps.mjs';
+import { nearAirfield, paintAirfield } from './airfield.mjs'; import { heaps } from './airfield-heaps.mjs'; import { PLACE as PL } from './places.mjs'; import { CAR, mergeOsm, readOsm } from './osm.mjs'; import { roadW } from './roads-width.mjs'; import { closeAbutments, closeRoads } from './abutments.mjs'; import { evenSteps, levelShoulders } from './road-steps.mjs';
 const BOX = +(process.env.BOX ?? 0), [BX, BZ, BW, BH] = PL.boxes[BOX], WEB = 'https://s3.storage.pub.lvdc.gov.lv/lgia-opendata/las/', DIR = process.env.LIDAR || fileURLToPath(new URL('../node_modules/.cache/lidar', import.meta.url)), UNIT = 256, KERB = .12;
 
 // ---------- national grid -> metres of the map ----------
@@ -121,6 +121,7 @@ const NONE = -128, lowG = new Float32Array(T.length).fill(NONE), over = new Floa
 }
 if (BOX) { // roads that are newer than the scan
   const lines = roads.filter(w => CAR.has(w.tags.highway) && !w.tags.tunnel && !w.tags.bridge).map(w => ({ l: pts(w), w: roadW(w.tags) }));
+  console.log('shoulders of bridges levelled', levelShoulders({ T, W, D, deck: q => isDeck[q], road: q => isRoad[q] }), 'm²');
   console.log('steps in roads evened out', evenSteps({ T, X, Z, W, D, lines, keep: q => isDeck[q] || wetAll[q] || lowG[q] !== NONE }), 'm²');
 }
 if (BOX) { // for tools/join-terrain.mjs
