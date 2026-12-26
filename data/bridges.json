@@ -10,6 +10,7 @@
  "viaduct-station-east": { "name": "Railway over Dzirnavu and Elizabetes iela", "rail": true, "areas": ["w1070691332", "w1204470542"], "under":[155650172,155650293,155650368], "thick": 1.2 },
  "viaduct-lacplesa": { "name": "Railway over Lāčplēša iela", "rail": true, "areas": ["w1574294473"], "thick": 1.2 },
  "railway-mukusala": { "name": "Railway over Mūkusalas iela and the park", "rail": true, "areas": ["w395293942"], "thick": 1 },
+ "airport-viaduct": { "name": "Rail Baltica at the airport, north of the station", "rail": true, "areas": ["w1563538491"], "under": [8000000002708, 8000000002939], "thick": 3.35 },
  "krastmala": { "name": "Ģenerāļa Radziņa krastmalas tilts", "areas": ["w1070592036"], "thick": 0.9 },
  "lastadijas": { "name": "Lastādijas ielas tilts", "areas": ["w379715652"], "thick": 0.7 },
  "pragas": { "name": "Prāgas ielas tilts", "areas": ["w156043109"], "thick": 0.8 },
