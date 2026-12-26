@@ -5561,5 +5561,30 @@
 "shape": "lv"
 }
 ]
+},
+{
+"id": "airport_departures",
+"rect": [
+1720,
+520,
+300,
+60
+],
+"bg": "#121212",
+"inks": [
+"#f6c51c"
+],
+"items": [
+{
+"t": "Izlidošana / Departure",
+"s": 27,
+"c": "#f6c51c",
+"x": 0.5,
+"y": 0.5,
+"f": "700 {}px 'Helvetica Neue', Arial, sans-serif",
+"a": "center",
+"fit": 0.92
+}
+]
 }
 ]

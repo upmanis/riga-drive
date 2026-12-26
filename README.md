@@ -46,6 +46,7 @@ A drivable piece of Riga (3,328 × 3,328 m: the Old Town and the centre, the sta
 | `…/detailed/dailes-theatre` | The Dailes Theatre: glass foyer on columns, the hall with its folded concrete relief (`relief.mjs`, a sheet of flat facets that checks itself for gaps), chamber hall, stage tower. The rear is a guess and the posters are invented; `BRANDS=0 npm run cities` builds it without the names |
 | `…/detailed/` Lāčplēša iela | `lacplesa-43` (plate 43/45; `plates.mjs` has the plates and dormers all three use), `lacplesa-47` and the corner house `caka-39`, with their signs of April 2025. The side of `caka-39` on Aleksandra Čaka iela is partly a guess. The names MILU, URiS, CENTRS, LABI, tev.lv and KEBAB HUT are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without |
 | `…/detailed/` left bank | `national-library`, `saules-akmens` (Swedbank), `radisson-daugava`, `lu-nature-house`, `lu-science-house`, `lu-letters-house` (almost all a guess: no open photograph), `tv-centre`, `railway-museum`. The names Swedbank and Radisson Blu are trademarks of their owners, shown only because they are on the real buildings; `BRANDS=0 npm run cities` builds them without |
+| `…/detailed/` airport | `airport-terminal`, `airport-tower` (both control towers and the offices round them), `airport-station` (Rail Baltica, a bare frame; almost all a guess). They share `airport-terminal/kit.mjs`. Plans and heights are measured, the walls are by eye from a few open photographs; the first lines of each model name the guesses. `BRANDS=0 npm run cities` leaves out the letters on the roof |
 | `data/splits.json` | Outlines of the map that hold more than one house, and how they are cut |
 | `data/bridges.json`, `data/bridges/`, `tools/bridges.mjs` | The bridges, see [Bridges](#bridges) |
 | `tools/tracks.mjs` | Railway tracks |
@@ -132,7 +133,7 @@ A bridge is a pair of levels, so that cars and people can be on it and under it.
 - In the game, `groundH`, `land`, `field` and `near` of `src/world.ts` take the height of whoever asks. More than 1.6 m below the deck counts as under it. Leave the height out only for things that are always on top. People of the city walk on decks, never under them; the player can do both. Colliders can belong to one level (1 = on the deck, 2 = under it).
 - `data/bridges/<name>/model.mjs` draws the bridge: `export default { soffit, sides, rails, lamps, slab, build(ctx), far(ctx) }`. `false` leaves out that part of the plain deck; `build` adds piers, arches, cables, the real railing; `far` is the version for the distance. Each file says at its top what was measured in the scan, what comes from photographs and what is a guess. No open photograph shows the railings of the bridges `kronvalda-west`, `krastmala`, `muitas`, `mukusalas`, `buru` and `library-footbridge`: they are plain.
 - `node tools/draw-bridge.mjs vansu out.png 0 15 4` draws one without the game.
-- Not built: the Rail Baltica bridge, which was under construction in the map data.
+- Not built: the Rail Baltica bridge over the Daugava, which was under construction in the map data. Its viaduct at the airport, `airport-viaduct`, stands as a building site: piers, girders and a bare deck.
 
 ## Streaming
 

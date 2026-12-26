@@ -8,9 +8,16 @@ const ABC = { A: [.64, A], Ā: [.64, [...A, [.16, 1.18, .48, 1.18]]], C: [.56, C
   Б: [.54, [[.5, 1, 0, 1, 0, 0, .4, 0, .54, .13, .54, .42, .4, .56, 0, .56]]], В: [.54, [[0, 0, 0, 1, .38, 1, .5, .88, .5, .64, .38, .53, 0, .53], [.38, .53, .54, .4, .54, .12, .4, 0, 0, 0]]], З: [.52, [[0, .88, .14, 1, .38, 1, .5, .86, .5, .64, .38, .53, .18, .53], [.38, .53, .52, .4, .52, .14, .38, 0, .14, 0, 0, .12]]], Л: [.6, [[0, 0, .1, .1, .2, 1, .6, 1, .6, 0]]], '·': [.1, [[.02, .5, .08, .5]]], ' ': [.36, []], '-': [.3, [[0, .5, .3, .5]]] };
 for (const [a, b] of ['ОO', 'КK', 'АA']) ABC[a] = ABC[b];
 /** Letters of height h on the wall f, starting at u with their foot at v, d0..d1 deep. gap: space between letters, wt: stroke, both in letter heights. Returns the end. */
-export function letters(f, text, u, v, h, d0, d1, col, { gap = .22, wt = .16, back = false, mat = M.METAL } = {}) {
+export function letters(f, text, u, v, h, d0, d1, col, { gap = .22, wt = .16, back = false, mat = M.METAL, mitre = false } = {}) {
+  // mitre: at a bend the bars end where their outer edges meet, instead of sticking out; for large letters
+  const ext = (s, k) => {
+    if (!mitre || k < 2 || k + 3 >= s.length) return .9;
+    const a = Math.atan2(s[k + 1] - s[k - 1], s[k] - s[k - 2]);
+    const b = Math.atan2(s[k + 3] - s[k + 1], s[k + 2] - s[k]);
+    return min(1, abs(Math.tan((b - a) / 2)));
+  };
   for (const ch of text) { const [w, strokes] = ABC[ch] ?? ABC[' ']; for (const s of strokes) for (let k = 0; k + 3 < s.length; k += 2) { const p = [u + s[k] * h, v + s[k + 1] * h], q = [u + s[k + 2] * h, v + s[k + 3] * h], l = hypot(q[0] - p[0], q[1] - p[1]) || 1, x = (q[0] - p[0]) / l * wt * h / 2, y = (q[1] - p[1]) / l * wt * h / 2; // a bar with square ends, a little longer than the stroke, so corners close
-      const e = d1 - (k / 2 % 2) * .004, c = [[p[0] - x * .9 + y, p[1] - y * .9 - x], [q[0] + x * .9 + y, q[1] + y * .9 - x], [q[0] + x * .9 - y, q[1] + y * .9 + x], [p[0] - x * .9 - y, p[1] - y * .9 + x]]; f.quad(...c.map(a => [...a, e]), null, col, mat); for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; f.quad([...a, d0], [...b, d0], [...b, e], [...a, e], null, mul(col, .8), mat); } if (back) f.quad(...c.map(a => [...a, d0]).reverse(), null, mul(col, .7), mat); } u += (w + gap) * h; } return u - gap * h; }
+      const e = d1 - (k / 2 % 2) * .004, i0 = ext(s, k), i1 = ext(s, k + 2), c = [[p[0] - x * i0 + y, p[1] - y * i0 - x], [q[0] + x * i1 + y, q[1] + y * i1 - x], [q[0] + x * i1 - y, q[1] + y * i1 + x], [p[0] - x * i0 - y, p[1] - y * i0 + x]]; f.quad(...c.map(a => [...a, e]), null, col, mat); for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; f.quad([...a, d0], [...b, d0], [...b, e], [...a, e], null, mul(col, .8), mat); } if (back) f.quad(...c.map(a => [...a, d0]).reverse(), null, mul(col, .7), mat); } u += (w + gap) * h; } return u - gap * h; }
 export const widthOf = (text, h, gap = .22) => [...text].reduce((s, c) => s + (ABC[c] ?? ABC[' '])[0] + gap, -gap) * h;
 /** One pane; mirror 0..1, kind 0 room, 1 dark, 2 lit shop */
 export const pane = (f, u0, v0, u1, v1, d, kind = 0, mirror = .6) => f.quad([u0, v0, d], [u1, v0, d], [u1, v1, d], [u0, v1, d], [[0, 0], [1, 0], [1, 1], [0, 1]], [min(1, (u1 - u0) / 8), min(1, (v1 - v0) / 8), kind / 4], M.GLASS, [mirror, next(), 0, 0]);
