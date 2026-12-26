@@ -38,6 +38,10 @@ import { SPRAYS, LEVELS } from './leaves';
 
 export class RenderPrograms extends RenderBase {
   /** Prepares what draws the city in puddles and water. It can wait until the game runs; until then they stay dark, which looks more like wet asphalt than a reflection of the sky alone. */ mirrors!: () => Promise<void>;
+  /** the materials that get programs of their own, as they are named in `P`: M for those seen from both sides, Only, and the number */
+  protected alone(): string[] {
+    return [];
+  }
   protected paint!: (layer: number, size: number, to: GPUTextureView[]) => void;
   /** Everything that does not depend on the city, so that it can go on while the city is still on its way: textures, and above all the programs of the graphics card, which take seconds on a first visit. Call before init(). */
   async prepare(progress: (f: number) => void) {
@@ -166,7 +170,7 @@ export class RenderPrograms extends RenderBase {
         fragment: {
           module: scene,
           entryPoint: 'fs',
-          constants: { REFL: refl ? 1 : 0, CAR: pipe === 'Car' ? 1 : 0, ONLY: pipe === 'Carved' ? 33 : 99 },
+          constants: { REFL: refl ? 1 : 0, CAR: pipe === 'Car' ? 1 : 0, ONLY: pipe === 'Carved' ? 33 : pipe.startsWith('Only') ? +pipe.slice(4) : 99 },
           targets: refl ? [{ format: HDR }, { format: 'rg16float', writeMask: 0 }] : [{ format: HDR }, { format: 'rg16float' }],
         },
         primitive: { cullMode: cull },
@@ -303,6 +307,10 @@ export class RenderPrograms extends RenderBase {
       ]);
       Object.assign(this.P, { refl, reflM, reflCar, reflMCar, reflCarved });
       this.mirrorOld = true;
+      // one after the other, as the game runs meanwhile: until they are ready, the programs for all materials stand in, see `ready` in passes.ts
+      for (const k of this.alone())
+        for (const [name, cull, mirror] of [['main', 'back', false], ['refl', 'front', true]] as const)
+          this.P[name + k] = await mp(k.startsWith('M') ? 'none' : cull, mirror, k.replace('M', ''));
     };
     for (const m of [this.postMod, scene, texM, bounceM, flareM, beaconM, rainM, jetM])
       for (const g of (await step(m.getCompilationInfo())).messages)
