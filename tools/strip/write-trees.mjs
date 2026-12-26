@@ -96,7 +96,7 @@ const left = {},
     return false;
   };
 const every = new Near();
-for (const c of crowns) every.put(c, [c.x - 10, c.z - 10, c.x + 10, c.z + 10]);
+for (const c of crowns) every.put(c, [c.x - 15, c.z - 15, c.x + 15, c.z + 15]);
 const lamps = new Near();
 for (const n of map.N.values()) if (/^(street_lamp|traffic_signals)$/.test(n.tags.highway ?? '') || n.tags.power || n.tags.man_made === 'mast') lamps.put(n.p, boxOf([n.p], 2));
 
@@ -105,6 +105,8 @@ let list = crowns.filter(c => {
     bush = h < 3;
   if (!inStrip(x, z)) return out('old city');
   if (h > 4 && c.w < 1.3) return out('thin: a mast or a wire');
+  // tall, narrow and alone: a floodlight mast or a crane. On the orthophoto of the airport nearly all such are
+  if (h > 10 && c.w < h / 4 && every.at(x, z).filter(o => o !== c && o.h > 5 && Math.hypot(o.x - x, o.z - z) < 15).length < 2) return out('alone and narrow: a mast or a crane');
   if (onAirfield([x, z])) return out('airfield');
   if (spans(x, z)) return out('bridge');
   for (const { s, r } of lines.at(x, z)) if ((r > 0 || bush) && toLine(s, x, z) < Math.abs(r)) return out('road, path or track');

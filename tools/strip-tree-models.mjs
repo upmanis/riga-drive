@@ -45,13 +45,14 @@ function pine(seed, lod) {
     m = new Mesh(),
     bend = [(r() - 0.5) * 0.9, (r() - 0.5) * 0.9],
     axis = y => [bend[0] * Math.sin((y / 20) * 3), y, bend[1] * Math.sin((y / 20) * 2.4)],
-    cuts = lod === 2 ? [-0.3, 13] : lod ? [-0.3, 7, 18] : [-0.3, 3.5, 7.5, 12, 16, 19],
+    cuts = lod === 2 ? [-0.3, 17] : lod ? [-0.3, 7, 18] : [-0.3, 3.5, 7.5, 12, 16, 19],
     rad = y => 0.19 * (1 - y / 24) + (y < 0 ? 0.05 : 0),
     bark = y => (y < 6 ? [0.2, 0.155, 0.125] : [0.4, 0.215, 0.115]);
   for (let k = 0; k + 1 < cuts.length; k++)
     m.tube(axis(cuts[k]), axis(cuts[k + 1]), rad(cuts[k]), rad(cuts[k + 1]), lod === 2 ? 3 : lod ? 4 : 7, lod === 2 ? [0.29, 0.18, 0.12] : bark((cuts[k] + cuts[k + 1]) / 2), M.BARK, [0, 0, 0, 0], cuts[k]);
   if (lod === 2) {
-    lump(m, axis(15.8), [[1.7, -2.7], [2.6, 0], [1.7, 2.8]], 5, -3.6, 4, PINE, r, 0.55);
+    // three jagged clouds, one above the other and a little beside it
+    for (let k = 0; k < 3; k++) lump(m, add(axis(12.9 + k * 2.6), on(k * 2.4 + r(), k === 2 ? 0.2 : 0.6, 0)), [[2.7 - k * 0.4, 0]], 6, -1.7, 2.5, PINE, r, 0.45, 0.25);
     return m;
   }
   const n = lod ? 9 : 22;
@@ -162,7 +163,7 @@ function bare(seed, lod, o) {
   return m;
 }
 const LEAF = { H: 15, W: 8.6, clean: 2.7, rise: 0.75, hang: 0, thick: 0.23, trunk: [0.2, 0.17, 0.14], foot: [0.17, 0.15, 0.12], limb: [0.17, 0.14, 0.115], twig: [0.115, 0.092, 0.075] };
-const BIRCH = { H: 18, W: 5.6, clean: 4.6, rise: 1.15, hang: 0.9, thick: 0.17, trunk: [0.62, 0.6, 0.55], foot: [0.2, 0.18, 0.16], limb: [0.24, 0.2, 0.18], twig: [0.125, 0.078, 0.068] };
+const BIRCH = { H: 18, W: 5.6, clean: 4.6, rise: 1.15, hang: 0.9, thick: 0.145, trunk: [0.46, 0.44, 0.4], foot: [0.2, 0.18, 0.16], limb: [0.24, 0.2, 0.18], twig: [0.125, 0.078, 0.068] };
 
 /** A bare bush of many stems. 2 m high, 2.4 m wide */
 function bush(seed, lod) {
@@ -182,7 +183,7 @@ function green(seed, lod) {
   const r = rng(seed * 401 + 7),
     m = new Mesh(),
     C = [0.082, 0.112, 0.05];
-  lump(m, [0, 0, 0], lod === 2 ? [[0.75, 0.6]] : [[0.62, 0.15], [0.78, 0.7], [0.5, 1.4]], [8, 5, 4][lod], -0.1, 1.95, C, r, 0.3);
+  lump(m, [0, 0, 0], lod === 2 ? [[0.68, 0], [0.62, 1.1]] : [[0.62, 0], [0.78, 0.6], [0.52, 1.4]], [9, 7, 5][lod], -0.1, 1.95, C, r, 0.25);
   if (!lod) for (let k = 0; k < 12; k++) spray(m, on(k * 2.4, 0.45, 0.2 + (k / 12) * 1.3), norm([Math.cos(k * 2.4), 1.1, Math.sin(k * 2.4)]), 0.62, mul(C, 1.15), r, false);
   return m;
 }

@@ -234,6 +234,15 @@ About 4,170 buildings, in the districts `vienibas`, `ulmana-bierini`, `ulmana-pl
 - Houses newer than both sources have a height worked out from the floors on the map or guessed from use and size; `confidence` is 0.15 instead of 0.3, and `notes` says so.
 - Halls, hangars and greenhouses are built by `tools/kit-halls.mjs`, not by the building kit.
 
+### Trees along the strip to the airport
+
+The map has few trees there, so they come from the laser scan of 2016 (Latvian Geospatial Information Agency, open data): 62,600 trees and bushes, each with its measured place, height and width of crown, in `data/strip-trees.bin`. The old city keeps the trees of the map.
+
+- `tools/strip/find-trees.py` finds the crowns, `tools/strip/tree-kinds.py` tells conifers from broadleaved trees, `tools/strip/write-trees.mjs` leaves out what cannot stand there today (roads, paths, tracks, buildings, car parks, building sites, the airfield) and thins the inside of woods. How to run them is at the top of each file. Run `write-trees.mjs` again after a change of the map.
+- `tools/strip-trees.mjs` gives a tile its trees. A single tree of the map stays where it is and takes the measured size; where the scan shows none, it becomes a young tree. A row of trees is only a line on the map, so the trees of the scan replace it where there are any.
+- `tools/strip-tree-models.mjs` has the shapes: pine, spruce, birch, another broadleaved tree, and two kinds of bush, each in three versions, and the bodies that stand for them in the distance.
+- What is a guess: conifer or not is right for about three trees of four where no orthophoto was at hand (all but the airport); pine or spruce goes by the shape of the crown; birch or not is chance, unless the map says it. Trees felled or planted since 2016 are only known where the map shows what was built instead.
+
 ## Roads to the airport
 
 Kārļa Ulmaņa gatve, Vienības gatve and the road to the airport lie in the strip west of the city. The map has few lane counts there, so they are kept apart from it:
