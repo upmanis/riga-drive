@@ -283,7 +283,11 @@ const tris = [], how = [], keep = (P, k) => { tris.push(...P[0], ...P[1], ...P[2
       continue;
     }
     if (S === 1 && twoAt(x, z)) { const road = (a, b) => samp(sRoad, a, b), beside = (a, b) => Math.max(road(a, b), sLow ? samp(sLow, a, b) : -1e4), /* the road below goes on beside the deck */ on = clip(c, p => deckAt(...p)), off = clip(c, p => -deckAt(...p)); // the deck, the ground beside it, and the ground below
-      if (off.length > 2) lower(off, beside, false, own); if (on.length < 3) continue; for (const [P, k] of [[clip(on, p => road(...p)), 0], [clip(on, p => -road(...p)), KERB]]) if (P.length > 2) poly(P, k, own); lower(on, sLow && ((a, b) => samp(sLow, a, b)), true, own); if (on.length !== 4 || off.length > 2 || s.every(v => v === s[0])) continue; }
+      if (off.length > 2) { // on the high side of a wall that ends at the bridge, the street comes up to the deck
+        const w = cutNear && cutNear(x + S / 2, z + S / 2);
+        if (w && w.d > 0) lower(off, road, false, own, above);
+        else lower(off, beside, false, own);
+      } if (on.length < 3) continue; for (const [P, k] of [[clip(on, p => road(...p)), 0], [clip(on, p => -road(...p)), KERB]]) if (P.length > 2) poly(P, k, own); lower(on, sLow && ((a, b) => samp(sLow, a, b)), true, own); if (on.length !== 4 || off.length > 2 || s.every(v => v === s[0])) continue; }
     // where the ground has come up to the deck there is a street, although the map has water under it: it is not cut
     const w = S === 1 && (twoAt(x, z) || (decks.length && c.some(p => deckAt(...p) > 0))) ? [-1, -1, -1, -1] : c.map(out), dry = S === 1 && w.some(v => v > 0) ? P => clip(P, p => -out(p)) : P => P;
     if (w.every(v => v > 0)) continue; // open water: nobody sees its bed

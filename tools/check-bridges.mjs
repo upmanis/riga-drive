@@ -22,11 +22,17 @@ export async function bridgeEnds({ tiles, fetchTile, T, origin: [X, Z] }) {
     ),
     walks = [],
     ends = new Set();
-  for (const a of areas) {
-    if (!two.has(a.key)) continue;
+  const decks = areas.filter(a => two.has(a.key)),
+    open = roads.filter(w => !w.tags.tunnel && !/steps|proposed|construction/.test(w.tags.highway)),
+    onBridges = open.filter(w => w.tags.bridge),
+    /** the streets that begin or end at a point of the map */ from = new Map();
+  for (const w of open) {
+    if (w.tags.indoor) continue;
+    for (const n of new Set([w.nodes[0], w.nodes.at(-1)])) from.set(n, [...(from.get(n) ?? []), w]);
+  }
+  for (const a of decks) {
     const r = a.rings[0];
-    for (const w of roads) {
-      if (!w.tags.bridge || w.tags.tunnel || /steps|proposed|construction/.test(w.tags.highway)) continue;
+    for (const w of onBridges) {
       const l = pts(w);
       // the map cuts a street in pieces where a bridge begins, so the walk goes on along the piece that begins where this one ends
       for (const [p, q, node] of [
@@ -36,14 +42,15 @@ export async function bridgeEnds({ tiles, fetchTile, T, origin: [X, Z] }) {
         if (!q) continue;
         const L = Math.hypot(p[0] - q[0], p[1] - q[1]),
           u = [(p[0] - q[0]) / L, (p[1] - q[1]) / L],
-          at = s => [p[0] + u[0] * s, p[1] + u[1] * s],
-          turn = b => ((b[0] - p[0]) * u[0] + (b[1] - p[1]) * u[1]) / (Math.hypot(b[0] - p[0], b[1] - p[1]) || 1),
-          next = roads
-            .filter(o => o !== w && !o.tags.tunnel && !o.tags.indoor && !/steps|proposed|construction/.test(o.tags.highway))
+          at = s => [p[0] + u[0] * s, p[1] + u[1] * s];
+        if (L < 1 || !inPoly(r, ...at(-Math.min(3, L * 0.6))) || decks.some(b => inPoly(b.rings[0], ...at(3)))) continue;
+        const turn = b => ((b[0] - p[0]) * u[0] + (b[1] - p[1]) * u[1]) / (Math.hypot(b[0] - p[0], b[1] - p[1]) || 1),
+          next = (from.get(node) ?? [])
+            .filter(o => o !== w)
             .flatMap(o => (o.nodes[0] === node ? [pts(o)] : o.nodes.at(-1) === node ? [pts(o).toReversed()] : []))
             .filter(o => o.length > 1 && turn(o[1]) > 0.5)
             .sort((a, b) => turn(b[1]) - turn(a[1]))[0];
-        if (!next || L < 1 || !inPoly(r, ...at(-Math.min(3, L * 0.6))) || areas.some(b => two.has(b.key) && inPoly(b.rings[0], ...at(3)))) continue;
+        if (!next) continue;
         const walk = [];
         for (let s = -Math.min(FAR, L); s < 0; s += STEP) walk.push(at(s));
         for (let i = 0, gone = 0; i + 1 < next.length && gone < FAR; i++) {
