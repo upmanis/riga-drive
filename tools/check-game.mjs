@@ -5,6 +5,7 @@
 //   drive     loads the real city around a place in Node (that of the main checkout, if this worktree has none and does not change it) and lets the car, the other cars and the people move, as main.ts does
 //   accounts  signs a player in and out and saves settings, see tools/check-accounts.mjs
 //   sky       chooses a time and weather and starts again, see tools/check-sky.mjs
+//   clock     the hands of the Laima clock show the time of the game, see tools/check-clock.mjs
 //   admin     tries to get into the admin pages and compares their numbers, see tools/check-admin.mjs
 //   patrol    police officers on foot walk side by side, and everybody breathes but the dead, see tools/check-patrol.mjs;
 //             and those in cars hold the wheel, see tools/check-seats.mjs
@@ -19,6 +20,8 @@ import { couriers } from './check-couriers.mjs';
 import { knockOff } from './check-knocked.mjs';
 import { police } from './check-police.mjs';
 import { hunted } from './check-chase.mjs';
+import { jumps as overHills } from './check-jumps.mjs';
+import { cityTops, tops } from './check-tops.mjs';
 import { wantedByPolice } from './check-wanted.mjs';
 import { onPost } from './check-guards.mjs';
 import { jumpOut } from './check-bailout.mjs';
@@ -81,7 +84,7 @@ async function drive(vite) {
   globalThis.self = { postMessage: m => { const [ok, no] = answers.get(m.id); answers.delete(m.id); if (m.u) ok(m.u); else no(new Error(m.error)); } }; // tile-worker.ts believes it is a worker
   const load = f => vite.ssrLoadModule(`/src/${f}.ts`);
   await planes(load);
-  await load('tile-worker'); const { World } = await load('world'), { Car } = await load('car'), { Traffic } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams'), { Birds } = await load('birds'), { Bikes } = await load('cycle/bikes');
+  await load('tile-worker'); const { World } = await load('world'), { Car } = await load('car'), { Traffic, Vehicle } = await load('traffic'), { Crowd } = await load('crowd'), { Loose } = await load('loose'), { Player } = await load('player'), { NEAR } = await load('stream'), { Trams } = await load('trams'), { Birds } = await load('birds'), { Bikes } = await load('cycle/bikes');
   steadyRandom();
   const world = await World.load('world/base.pack', () => {}), H = world.head, T = world.T; if (place) { need(H.spawns?.[place], `No start called ${place}: ${Object.keys(H.spawns ?? {}).join(', ')}`); H.spawn = H.spawns[place]; }
   const loose = world.loose = new Loose(world); self.onmessage({ data: { reach: H.names.map(() => [1, 0, 1, 1, false]) } }); // sizes matter only for drawing
@@ -114,7 +117,7 @@ async function drive(vite) {
   // every vehicle needs a longer way to stop on a wet street
   const dry = {}, { PROFILES } = await load('vehicles');
   const map = { ...H, origin: [-5000, -5000], size: [10000, 10000] };
-  const flat = { head: map, groundH: () => 0, field: k => k ? -1 : 5, near() {}, segs: [], circles: [], kinds: {} };
+  const flat = { head: map, groundH: () => 0, land: () => 0, field: k => k ? -1 : 5, near() {}, segs: [], circles: [], kinds: {} };
   for (const p of Object.values(PROFILES)) for (const wet of [0, 1]) {
     const c = new Car(flat);
     c.take(p, null, 0, 0, 0);
@@ -125,6 +128,8 @@ async function drive(vite) {
     if (!wet) dry[p.id] = c.z;
     else need(c.z > dry[p.id] * 1.2 && c.z < dry[p.id] * 1.45, `${p.id} stops from ${kmh} km/h in ${dry[p.id].toFixed(1)} m when dry and ${c.z.toFixed(1)} m when wet`);
   }
+  const hills = overHills({ need, flat, Car, PROFILES });
+  const heights = tops({ need, flat, Car, Traffic, Vehicle, PROFILES });
   // the Porsche 911 is the best car: first at 100 km/h, highest top speed, shortest way to stop, and it goes round a bend fastest
   {
     const best = 'porsche911',
@@ -249,8 +254,9 @@ async function drive(vite) {
   const sides = await groundSteps({ need, world: empty, all, fetchTile, Car });
   const { Guards } = await load('guards'),
     { GUARDS, OWN } = await load('people');
+  cityTops({ need, world, crowd, car });
   const posted = await onPost({ need, world: empty, all, fetchTile, Car, Crowd, Guards, GUARDS, OWN, GUARD });
-  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${officers}; ${caught}; ${wanted}; ${jumps}; ${sides}; ${seated}; ${thrown}; ${cycled}`;
+  return `${starts} starts, ${tiles.length} tiles, ${(top * 3.6).toFixed(0)} km/h in 4 s, ${drove} of ${cars.size} cars, ${rode} of ${trams.length} tram bodies and ${walked} of ${folk.length} people moved, ${flock.length} birds, ${posted}, ${walk}; ${heights}; ${hills}; ${officers}; ${caught}; ${wanted}; ${jumps}; ${sides}; ${seated}; ${thrown}; ${cycled}`;
 }
 
 // ---------- shaders ----------
@@ -306,5 +312,5 @@ const looks = async () => {
   return bodies({ cast, rig, gaze, wardrobe, fabric, need });
 };
 let failed = false; const part = (name, work) => { const t = Date.now(); return work.then(s => console.log(`ok      ${name.padEnd(9)}${s} (${((Date.now() - t) / 1000).toFixed(1)} s)`), e => { failed = true; console.error(`FAILED  ${name.padEnd(8)}${e.message}${name === 'drive' && !/^[A-Z][^\n]*$/.test(e.message) ? '\n' + e.stack : ''}`); }); };
-await Promise.all([part('types', types()), part('files', files()), part('gait', gait()), part('pavement', paving()), part('patrol', patrols()), part('bodies', looks()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
+await Promise.all([part('types', types()), part('files', files()), part('gait', gait()), part('pavement', paving()), part('patrol', patrols()), part('bodies', looks()), part('versions', alone('check-versions.mjs')), part('accounts', alone('check-accounts.mjs')), part('sky', alone('check-sky.mjs')), part('clock', alone('check-clock.mjs')), part('admin', alone('check-admin.mjs')), draws ? part('shaders', shaders(vite, answer)) : console.log(`left out shaders ${has('--no-shaders') ? 'as asked' : 'nothing for the graphics card has changed'}`), part('drive', drive(vite))]);
 await vite.close(); console.log(`${failed ? 'Something is wrong' : 'Good'}, after ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(failed ? 1 : 0);

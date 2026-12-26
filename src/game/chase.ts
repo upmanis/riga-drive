@@ -4,6 +4,7 @@ import type { Place3 } from '../focus';
 import type { Lane } from '../streets';
 import type { Traffic, Vehicle } from '../traffic';
 import { profile, type Profile } from '../vehicles';
+import { unleant } from '../springs';
 import type { World } from '../world';
 import { Pilot, even, type Mover, type Point } from './pilot';
 
@@ -246,6 +247,7 @@ export class Chase {
     private eager = EAGER,
   ) {
     this.car = new Car(W);
+    this.car.above.others = () => traffic.roofs(this.car);
     this.pilot = new Pilot(this.car, W, () => this.movers(), DARES);
     this.kind = { ...profile('superb'), torque: rpm => profile('superb').torque(rpm) * this.power };
   }
@@ -264,6 +266,7 @@ export class Chase {
     this.guess = null;
     this.board(c);
     c.pilot = { step: dt => this.drive(dt) };
+    c.flies = this.car;
     return true;
   }
   /** Is somebody after the player? Not any more once the player has taken the car. */
@@ -280,7 +283,7 @@ export class Chase {
     if (!c) return;
     this.unit = null;
     this.way = 'none';
-    c.pilot = null;
+    c.pilot = c.flies = null;
     c.loose = 0.1; // it stops, and finds the nearest lane
   }
   /** metres to the player */
@@ -330,10 +333,12 @@ export class Chase {
     const v = Math.hypot(p.vx, p.vz),
       most = this.way === 'sight' ? Math.max(0, v + Math.min(15, (this.far - 7) * 0.8)) : this.way === 'none' ? 0 : this.knows ? 60 : LOOKS,
       i = pilot.step(dt, c.held || this.halt ? 0 : most);
-    car.step(dt, i);
+    // on a wall or a roof there is nothing to wait for: it gets off
+    const off = car.above.perched && !c.held && Math.hypot(car.vx, car.vz) < 3;
+    car.step(dt, off ? { throttle: 1, brake: 0, steer: 0, hand: false } : i);
     car.hits.length = 0;
     const v0 = c.v;
-    Object.assign(c, { x: car.x, y: car.y, z: car.z, yaw: car.yaw, pitch: car.pitch, roll: car.roll });
+    Object.assign(c, { x: car.x, y: car.y, z: car.z, yaw: car.yaw, pitch: car.pitch, roll: car.roll, leans: unleant(car) });
     Object.assign(c, { vx: car.vx, vz: car.vz, w: car.w, v: car.speed, steer: car.steer, spin: car.spin, lag: car.spinR - car.spin });
     c.acc += ((c.v - v0) / dt - c.acc) * Math.min(1, dt * 7);
     c.brake = car.braking;

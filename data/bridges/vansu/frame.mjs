@@ -46,7 +46,7 @@ export class Frame {
   /** calls f(a, b) for the pieces of about `step` metres between s0 and s1 that this tile makes */
   run(s0, s1, step, f, d = 0) { const n = max(1, round((s1 - s0) / step)); for (let k = 0; k < n; k++) { const a = lerp(s0, s1, k / n), b = lerp(s0, s1, (k + 1) / n); if (this.own((a + b) / 2, d)) f(a, b, k); } }
   /** colliders along a line of [s, d] */
-  fence(l, kind, level, y = 0) { for (let i = 0; i + 1 < l.length; i++) { const [a, b] = [l[i], l[i + 1]], n = max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 8)); for (let k = 0; k < n; k++) { const p = [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)], q = [lerp(a[0], b[0], (k + 1) / n), lerp(a[1], b[1], (k + 1) / n)], c = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (this.own(...c)) this.ctx.solid(this.A.at(...p), this.A.at(...q), kind, level, level === 1 ? this.h(c[0]) : y || this.low(...c)); } } }
+  fence(l, kind, level, y = 0) { for (let i = 0; i + 1 < l.length; i++) { const [a, b] = [l[i], l[i + 1]], n = max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 8)); for (let k = 0; k < n; k++) { const p = [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)], q = [lerp(a[0], b[0], (k + 1) / n), lerp(a[1], b[1], (k + 1) / n)], c = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (this.own(...c)) this.ctx.solid(this.A.at(...p), this.A.at(...q), kind, level, level === 1 ? this.h(c[0]) : y || this.low(...c), level === 1 && kind === 1 ? 1.1 : 0); } } }
 }
 
 /** Something that follows the edge of the deck: t metres from p towards q, o metres outwards, y metres above the pavement. s of both ends is known, so the height follows the deck. */
@@ -84,5 +84,5 @@ export function guardRail(F, d, s0, s1, face, { col, post = col, gap = 2, base =
     for (let k = 0; k < n; k++) { const p = lerp(a, b, k / n), q = lerp(a, b, (k + 1) / n); for (let i = 0; i < 4; i++) F.quad([at(p, ...W[i]), at(q, ...W[i]), at(q, ...W[i + 1]), at(p, ...W[i + 1])], [0, face, i % 2 ? -.6 : .6].map((v, j) => j === 2 ? -v : v), col, M.METAL); F.quad([at(p, ...back[0]), at(q, ...back[0]), at(q, ...back[1]), at(p, ...back[1])], [0, -face, 0], col, M.METAL); F.quad([at(p, ...W[4]), at(q, ...W[4]), at(q, ...back[0]), at(p, ...back[0])], [0, 0, 1], col, M.METAL); }
     for (let s = a + gap / 2; s < b; s += gap) { const d = f(s), y = F.floor(s, d) + base, [o0, o1] = [-.12 * face, 0].sort((x, z) => x - z); F.box(s - .05, s + .05, d + o0, d + o1, y - .05, y + .7, post, M.METAL, 'y'); }
     for (const [s, e] of [[a, a - s0 < .1 || !free(a - 1)], [b, s1 - b < .1 || !free(b + 1)]]) if (e) { const d = f(s), [o0, o1] = [.002 * face, .108 * face].sort((x, z) => x - z), y = F.floor(s, d) + base; F.box(s - .02, s + .02, d + o0, d + o1, y + .43, y + .755, col, M.METAL); }
-    if (solid) F.ctx.solid(F.A.at(a, f(a)), F.A.at(b, f(b)), 1, 1, F.h((a + b) / 2)); }, f((s0 + s1) / 2));
+    if (solid) F.ctx.solid(F.A.at(a, f(a)), F.A.at(b, f(b)), 1, 1, F.h((a + b) / 2), base + .75); }, f((s0 + s1) / 2));
 }
